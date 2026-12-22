@@ -29,13 +29,14 @@ func pose(from: Vector3, to: Vector3, pole: Vector3, hinge: Vector3, spread: flo
 	var b: float = sizes[1] * slack
 	var way := span / far
 	var axis := way.normalized()
-	var want := _inside((pole - axis * pole.dot(axis)).normalized(), axis.cross(hinge), axis, spread)
+	var ideal := axis.cross(hinge)
+	var want := _inside((pole - axis * pole.dot(axis)).normalized(), ideal, axis, spread)
 	var bend := _bend - axis * _bend.dot(axis)
 	if bend.length() < 0.1:
 		_bend = want
 	elif want != Vector3.ZERO:
 		bend = bend.normalized()
-		_bend = bend.rotated(axis, clampf(bend.signed_angle_to(want, axis) * FOLLOW, -MAX_TURN, MAX_TURN))
+		_bend = _inside(bend.rotated(axis, clampf(bend.signed_angle_to(want, axis) * FOLLOW, -MAX_TURN, MAX_TURN)), ideal, axis, spread)
 	var along := clampf((a * a + far * far - b * b) / (2.0 * far), -a, a)
 	var bulge := sqrt(maxf(a * a - along * along, 0.0))
 	var joint := from + way * along + _bend * bulge

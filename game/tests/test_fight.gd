@@ -1157,8 +1157,11 @@ func _fight_can_be_finished() -> void:
 		var causes := {}
 		var downs := 0
 		var was_down := false
+		var worst := {}
+		var bends := {}
 		for i in 60 * 60 * 6:
 			main.step(bot.think(main))
+			_joints(worst, bends)
 			if main.player.health < 5:
 				hits += 5 - main.player.health
 				causes[main.cause] = causes.get(main.cause, 0) + 1
@@ -1169,7 +1172,33 @@ func _fight_can_be_finished() -> void:
 			if main.phase != main.Phase.FIGHT:
 				break
 		print("  bot skill %.1f: %s in %.0f s, hits taken %d, knockdowns %d, fists broken %d %s" % [run[0], "won" if main.phase == main.Phase.WON else "did not finish", main.frame / 60.0, hits, downs, main.broken, causes])
+		_check(worst.get("knee", 0.0) < 1.0 and worst.get("elbow", 0.0) < 1.0, "knees and elbows bend inside their limits, %s" % worst)
+		_check(worst.get("knee turn", 0.0) < 50.0 and worst.get("elbow turn", 0.0) < 90.0, "no knee or elbow flips over in one frame, %s" % worst)
 		_check(main.phase == main.Phase.WON, "a bot that cannot die finishes the fight")
+
+
+func _joints(worst: Dictionary, bends: Dictionary) -> void:
+	if main.freeze > 0:
+		return
+	var t: Titan = main.titan
+	var limbs := []
+	for foot: Titan.Foot in t.feet:
+		limbs.append([foot.leg, t._pelvis().x, lerpf(Titan.KNEE_SPREAD, Titan.FROG_SPREAD, smoothstep(0.0, 1.0, t._on_wall)), "knee"])
+	for hand: Titan.Hand in t.hands:
+		limbs.append([hand.arm, -t._torso.transform.basis.x, Titan.ELBOW_SPREAD, "elbow"])
+	for limb: Array in limbs:
+		var top: Vector3 = limb[0].upper.transform.basis.y.normalized()
+		var low: Vector3 = limb[0].lower.transform.basis.y.normalized()
+		var axis: Vector3 = (top * limb[0].sizes[0] + low * limb[0].sizes[1]).normalized()
+		var hinge: Vector3 = limb[1] - axis * axis.dot(limb[1])
+		var bend: Vector3 = limb[0]._bend
+		var bent := top.angle_to(low) > deg_to_rad(30.0)
+		var resting: bool = limb[0].lower.transform.origin.y < Titan.KNEE_FLOOR + 0.2
+		if bent and hinge.length() > 0.3 and not resting:
+			worst[limb[3]] = maxf(worst.get(limb[3], 0.0), rad_to_deg(top.cross(low).angle_to(hinge) - limb[2]))
+		if bent and bends.has(limb[0]):
+			worst[limb[3] + " turn"] = maxf(worst.get(limb[3] + " turn", 0.0), rad_to_deg(bend.angle_to(bends[limb[0]])))
+		bends[limb[0]] = bend
 
 
 func _he_falls_flat_beside_the_hero() -> void:

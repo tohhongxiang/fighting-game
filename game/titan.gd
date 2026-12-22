@@ -31,6 +31,7 @@ const FROG_SPREAD := 1.6
 const ANKLE_UP := 0.8
 const TOE_PIVOT := Vector3(0, 0, 2.6)
 const ELBOW_SPREAD := 1.75
+const SHOULDER_BACK := 1.05
 const GRIP_HITS := 3
 const NUMB_FRAMES := 480
 const COLD_FRAMES := 420
@@ -668,7 +669,7 @@ func _sweep(t: int, hand: Hand) -> bool:
 		tell = 38
 		side = -side
 		last = true
-	_stand = t >= tell / 2 or not last or side != hand.side
+	_stand = true
 	if t == 0:
 		_aim = Vector3(clampf(_body.x, -PLAZA_X + 4.0, PLAZA_X - 4.0) if main.player.position.z > main.PLAZA.position.y else 0.0, 0, clampf(main.player.position.z, main.STREET.position.y + SWEEP_HALF, main.STREET.end.y - SWEEP_HALF))
 		main.hazards.warn_lane(_aim, SWEEP_HALF, -side, tell)
@@ -853,12 +854,12 @@ func _crash_down(t: int) -> bool:
 		_rise = 0.0
 		_lean_speed += Vector3(0.12, 0, 0)
 		plug_open = PLUG_FRAMES
-		for foot in feet:
-			foot.lift = 0.0
 		main.landing(_body, LEAP_RADIUS, "Leap")
 		if _fury:
 			main.hazards.ring(_body, 34)
 	var held := t < (52 if _fury else 70)
+	for foot in feet:
+		foot.lift = move_toward(foot.lift, 0.0, 0.75)
 	_sink_to = 4.6 if held else 0.0
 	_lean_to = Vector3(0.8 + 0.05 * sin(t * 0.35), 0.05 * sin(t * 0.21), 0) if held else Vector3(0.42, 0, 0)
 	for hand in hands:
@@ -1148,10 +1149,10 @@ func _collapse(t: int) -> void:
 	var wobble := 0.07 * exp(-rest / 10.0) * sin(rest * 0.6)
 	var pitch := lerpf(lerpf(_lean.x, 0.4, buckle * buckle), 1.52, drop) - wobble
 	_slump = drop
-	_yaw = lerp_angle(_yaw, heading, 0.1)
+	_yaw = lerp_angle(_yaw, heading, 0.2)
 	_sink = lerpf(lerpf(_sink, 3.0, buckle * buckle), PRONE_SINK, drop)
 	_shift = _shift.lerp(_prone.basis * Vector3(0, 0, 1.5), buckle * buckle * 0.3).lerp(Build.flat(_prone.origin - _body), drop)
-	_lean = Vector3(pitch, lerp_angle(_lean.y, heading, 0.08), lerpf(_lean.z, 0.0, 0.1))
+	_lean = Vector3(pitch, lerp_angle(_lean.y, heading, 0.15), lerpf(_lean.z, 0.0, 0.1))
 	_lean_to = _lean
 	_lean_speed = Vector3.ZERO
 	_sink_to = _sink
@@ -1309,6 +1310,7 @@ func _pose() -> void:
 		smoke.amount_ratio = 1.0 if strong or _heat > 0.5 else 0.4
 	for hand in hands:
 		var shoulder := _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1))
+		_shoulder_room(hand, shoulder)
 		var wrist := _wrist(hand, shoulder)
 		shoulder += hand.arm.missing(shoulder, wrist).limit_length(SHOULDER_SLIDE)
 		hand.arm.pose(shoulder, wrist, _elbow(hand, (wrist - shoulder).normalized()), -_torso.basis.x, ELBOW_SPREAD)
@@ -1348,6 +1350,17 @@ func _balance(torso: Transform3D) -> Transform3D:
 		for foot in feet:
 			torso.origin += foot.leg.missing(torso.origin + _hip(foot, torso), _shin(foot))
 	return torso
+
+
+func _shoulder_room(hand: Hand, shoulder: Vector3) -> void:
+	var turn := _torso.transform.basis.orthonormalized()
+	var reach := turn.inverse() * (hand.pos - shoulder)
+	var most := -sin(SHOULDER_BACK) * reach.length()
+	if reach.z >= most:
+		return
+	var flat := Vector2(reach.x, reach.y)
+	flat = (flat if flat.length() > 0.01 else Vector2(hand.side, 0)).normalized() * sqrt(reach.length_squared() - most * most)
+	hand.pos = shoulder + turn * Vector3(flat.x, flat.y, most)
 
 
 func _hangs(hand: Hand) -> bool:
