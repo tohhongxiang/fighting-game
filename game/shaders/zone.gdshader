@@ -52,7 +52,7 @@ void fragment() {
 	vec3 color = mix(ember, vec3(1.0, 0.95, 0.72), max(vein * hot, rim));
 	float strength = max(mix(0.5, 0.88, hot), max(rim, vein * 0.75));
 	if (lane) {
-		float pulse = fract((ground.x * way) * 0.16 + abs(local.y) * 0.22 - TIME * 1.8);
+		float pulse = fract((local.x * way) * 0.16 + abs(local.y) * 0.22 - TIME * 1.8);
 		float arrow = smoothstep(0.78, 0.84, pulse) * (1.0 - smoothstep(0.93, 0.99, pulse));
 		color = mix(color, vec3(1.0, 0.95, 0.72), arrow);
 		strength = max(strength, arrow * 0.9);

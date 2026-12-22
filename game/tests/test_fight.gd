@@ -15,7 +15,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	var bots_only := "bots" in OS.get_cmdline_user_args()
-	for test: Callable in [_fight_can_be_finished] if bots_only else [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _volley_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge]:
+	for test: Callable in [_fight_can_be_finished] if bots_only else [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _rake_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge]:
 		main.restart(11)
 		main.best = 0
 		main.full_effects = true
@@ -44,7 +44,7 @@ func _tap(change: Dictionary) -> void:
 
 func _hold_titan() -> void:
 	main.titan._pause = 1 << 30
-	main.titan._last = "volley"
+	main.titan._last = "rake"
 
 
 func _force(attack: Callable) -> void:
@@ -244,7 +244,7 @@ func _broken_fist_stops_attacking() -> void:
 		seen[main.titan._last] = true
 	for gone in ["slam", "sweep", "double", "barrage", "hurl"]:
 		_check(not seen.has(gone), "no %s without fists" % gone)
-	_check(seen.has("stomp") and seen.has("volley") and seen.has("leap"), "other attacks continue: %s" % [seen.keys()])
+	_check(seen.has("stomp") and seen.has("rake") and seen.has("leap"), "other attacks continue: %s" % [seen.keys()])
 
 
 func _broken_fist_keeps_other_warnings() -> void:
@@ -343,9 +343,9 @@ func _killing_bullet_clears_hazards() -> void:
 	_hold_titan()
 	main.titan.health = 1.0
 	main.hazards.bullet(Vector3(0, 2, 6), main.titan._torso.transform * Vector3(0, 4.6, 0.6))
-	main.hazards.orb(Vector3(0, 11, -8), Vector3.BACK)
+	main.hazards.trench(Vector3(0, 0, -8), 90)
 	_play(40)
-	_check(main.titan.health == 0.0 and main.hazards.count("orb") == 0, "a killing bullet clears all hazards")
+	_check(main.titan.health == 0.0 and main.hazards.count("trench") == 0, "a killing bullet clears all hazards")
 
 
 func _hit_keeps_hero_visible() -> void:
@@ -354,11 +354,11 @@ func _hit_keeps_hero_visible() -> void:
 	_check(main.freeze > 0 and main.player.visible, "the hero is visible during the hit freeze")
 
 
-func _volley_hits_a_still_player() -> void:
-	_force(main.titan._volley)
+func _rake_hits_a_still_player() -> void:
+	_force(main.titan._rake)
 	main.player.position = Vector3(3, 0, 6)
 	_play(260)
-	_check(main.player.health < 5, "the volley hits a still player")
+	_check(main.player.health < 5, "the beam hits a still player")
 
 
 func _corner_is_not_a_trap() -> void:
@@ -447,7 +447,7 @@ func _leap_never_teleports() -> void:
 
 
 func _windups_stay_on_screen() -> void:
-	var attacks := {slam = 42, sweep = 46, stomp = 44, double = 44, volley = 32, hurl = 56}
+	var attacks := {slam = 42, sweep = 46, stomp = 44, double = 44, rake = 32, hurl = 56}
 	for title: String in attacks:
 		for side in 2:
 			main.restart(11)
@@ -455,14 +455,14 @@ func _windups_stay_on_screen() -> void:
 			main.player.position = Vector3([-9.0, 9.0][side], 0, 5)
 			_play(150)
 			var hand: Titan.Hand = main.titan.hands[side]
-			_force({slam = main.titan._slam.bind(hand), sweep = main.titan._sweep.bind(hand), stomp = main.titan._stomp, double = main.titan._double, volley = main.titan._volley, hurl = main.titan._hurl.bind(hand)}[title])
+			_force({slam = main.titan._slam.bind(hand), sweep = main.titan._sweep.bind(hand), stomp = main.titan._stomp, double = main.titan._double, rake = main.titan._rake, hurl = main.titan._hurl.bind(hand)}[title])
 			_play(attacks[title])
 			var limb: Vector3 = hand.pos
 			if title == "stomp":
 				limb = main.titan.feet[0].pos + Vector3(0, main.titan.feet[0].lift + 1, 0)
 			elif title == "hurl":
 				limb = main.hazards.stones()[0].position
-			elif title == "volley":
+			elif title == "rake":
 				limb = main.titan._torso.transform * Titan.FURNACE
 			var local: Vector3 = main._camera.transform.affine_inverse() * limb
 			var spot := Vector2(local.x * 9.0 / 16.0, -local.y) / (-local.z * tan(deg_to_rad(main._camera.fov / 2.0)))
@@ -680,7 +680,7 @@ func _last_shot_ends_the_fight() -> void:
 	_check(main.phase == main.Phase.FIGHT and main.titan.doomed() and main.arrow == null, "he waits for the last shot, and a held button does not fire it")
 	_check(main._camera.cine == 1.0, "the camera leaves the fight")
 	var gap: Vector3 = Build.flat(main.player.position - main.titan.ankle())
-	_check(gap.length() > 7.0 and gap.length() < 12.0 and gap.z > 0.0, "the hero takes the mark in front of the ankle, %s" % gap)
+	_check(gap.length() > 7.0 and gap.length() < 15.0 and gap.z > 0.0, "the hero takes the mark in front of the ankle, %s" % gap)
 	_tap({melee = true})
 	_check(main.arrow != null, "any attack button fires the pistol")
 	_play(120)
@@ -716,7 +716,7 @@ func _wound_calms_fury() -> void:
 
 func _fury_is_faster() -> void:
 	var titan: Titan = main.titan
-	for attack: Callable in [titan._slam.bind(titan.hands[1]), titan._stomp, titan._leap, titan._volley, titan._barrage.bind(titan._ready_hands())]:
+	for attack: Callable in [titan._slam.bind(titan.hands[1]), titan._stomp, titan._leap, titan._rake, titan._barrage.bind(titan._ready_hands())]:
 		var lengths := []
 		for fury: bool in [false, true]:
 			titan._fury = fury
@@ -724,12 +724,12 @@ func _fury_is_faster() -> void:
 			var t := 0
 			while titan._attack.is_valid() and t < 900:
 				main.player.health = 9999
-				main.hazards.clear(["ring", "orb"])
+				main.hazards.clear(["ring", "beam", "trench"])
 				_play(1)
 				t += 1 if main.freeze == 0 else 0
 			lengths.append(t)
 		print("  %s: %s frames" % [attack.get_method(), lengths])
-		_check(lengths[1] < lengths[0] or attack.get_method() in ["_volley", "_barrage"], "%s is faster in the second phase" % attack.get_method())
+		_check(lengths[1] < lengths[0] or attack.get_method() in ["_rake", "_barrage"], "%s is faster in the second phase" % attack.get_method())
 
 
 func _fury_sweep_returns() -> void:

@@ -3,6 +3,7 @@ extends Node3D
 const Build = preload("res://build.gd")
 const Particles = preload("res://particles.gd")
 const Keres = preload("res://keres.gd")
+const Limb = preload("res://limb.gd")
 
 const MAX_HEALTH := 2000.0
 const FIST_HEALTH := 150.0
@@ -15,11 +16,14 @@ const NECK := Vector3(0, 8.1, 0.8)
 const FURNACE := Vector3(0, 3.95, 2.75)
 const REACH_AHEAD := 15.0
 const CROWDED := 3.0
-const SIDE_ROOM := 6.5
+const SIDE_ROOM := 3.5
+const SHOULDER_SLIDE := 1.7
+const HIP_JOINT := Vector3(2.2, -0.6, 0)
 const RANGE_X := 7.5
 const RANGE_Z := Vector2(-36, -3)
-const STRIDE_FRAMES := 24
-const FURY_STRIDE := 21
+const STRIDE_FRAMES := 21
+const LIMP_STRIDE := 30
+const FURY_STRIDE := 18
 const FURY_SLAM := 5.0
 const SLAM_RADIUS := 4.2
 const SWEEP_HALF := 2.3
@@ -38,8 +42,11 @@ const RISE_FRAMES := 20
 const PLUG_FRAMES := 120
 const TOPPLE := 190
 const FALL_FRAMES := 400
-const BLEED_FRAMES := 210
+const BLEED_FRAMES := 330
+const REEL_FRAMES := 74
 const DRAIN := 0.2
+const RAKE_HALF := 1.6
+const RAKE_TIME := 13
 const WALL := 15.5
 const BRONZE := Color("a8622a")
 
@@ -55,8 +62,7 @@ class Hand:
 	var embers: GPUParticles3D
 	var streams: Array[GPUParticles3D] = []
 	var glow: OmniLight3D
-	var upper: Node3D
-	var lower: Node3D
+	var arm: Limb
 	var fist: Node3D
 
 	func title() -> String:
@@ -70,8 +76,8 @@ class Foot:
 	var lift := 0.0
 	var step := -1
 	var stride := STRIDE_FRAMES
-	var upper: Node3D
-	var lower: Node3D
+	var leg: Limb
+	var yaw := 0.0
 	var sole: Node3D
 
 var main: Node3D
@@ -126,6 +132,8 @@ var _gush: GPUParticles3D
 var _aura: GPUParticles3D
 var _plug: Node3D
 var _plug_halo: MeshInstance3D
+var _gash := Node3D.new()
+var _yaw := 0.0
 
 
 func _ready() -> void:
@@ -148,8 +156,7 @@ func _ready() -> void:
 	for side: float in [-1.0, 1.0]:
 		var hand := Hand.new()
 		hand.side = side
-		hand.upper = _copy(parts.UpperArm)
-		hand.lower = _copy(parts.Forearm)
+		hand.arm = Limb.new(_copy(parts.UpperArm), _copy(parts.Forearm), ARM)
 		hand.fist = _copy(parts.Fist)
 		hand.blaze = _make_blaze()
 		hand.embers = _stream("gather", hand.fist, Vector3.ZERO, 4.2, Color("ffb050"))
@@ -162,8 +169,7 @@ func _ready() -> void:
 		var foot := Foot.new()
 		foot.side = side
 		foot.pos = _stance(foot, _body)
-		foot.upper = _copy(parts.Thigh)
-		foot.lower = _copy(parts.Shin)
+		foot.leg = Limb.new(_copy(parts.Thigh), _copy(parts.Shin), LEG)
 		foot.sole = _copy(parts.Foot)
 		feet.append(foot)
 	_foot_blaze = _make_blaze()
@@ -177,7 +183,20 @@ func _ready() -> void:
 	_plug = parts.Plug
 	add_child(_plug)
 	_plug_halo = Build.add(_plug, Build.ball(1.2), Build.paint(Color(Build.ACT, 0.28), true), Vector3(0, 0, 0.3))
-	_gush = _stream("ichor", self, Vector3.ZERO, 0.8)
+	_gush = _stream("ichor", _gash, Vector3.ZERO, 1.25)
+	add_child(_gash)
+	var gold := Build.paint(Build.MOLTEN * 1.3, true)
+	for i in 9:
+		var tear := PrismMesh.new()
+		tear.size = Vector3(0.42, 1.1 + 0.9 * absf(sin(i * 2.7)), 0.12)
+		var out := Basis(Vector3.BACK, TAU * i / 9.0)
+		Build.add(_gash, tear, gold, out * Vector3(0, tear.size.y * 0.42, 0)).basis = out
+	var shine := OmniLight3D.new()
+	shine.light_color = Build.ICHOR
+	shine.light_energy = 5.0
+	shine.omni_range = 9.0
+	shine.position = Vector3(0, 0.5, 1.6)
+	_gash.add_child(shine)
 	_aura = _stream("embers", _torso, Vector3(0, 5.0, 1.0), 1.7, Build.ICHOR)
 	_keres = Keres.new()
 	add_child(_keres)
@@ -221,7 +240,7 @@ func solids() -> Array[Vector3]:
 	var list: Array[Vector3] = []
 	for foot in feet:
 		if foot.lift < 1.5 and foot.step < 0:
-			list.append(foot.pos + TOES)
+			list.append(foot.pos + Basis(Vector3.UP, foot.yaw) * TOES)
 	for hand in hands:
 		if hand.resting and hand.health > 0.0:
 			list.append(Build.flat(hand.pos))
@@ -309,9 +328,34 @@ func shot_down() -> void:
 	main.slain(ankle())
 
 
+func lagging() -> bool:
+	return bleed > 0 and _clock % 3 == 0
+
+
 func _wound() -> void:
 	bleed = BLEED_FRAMES
 	main.bled(ankle())
+	if kneel == 0 and _rise <= 0.0:
+		_stop()
+		main.hazards.clear(["warning", "step"])
+		_attack = _reel
+		_t = 0
+
+
+func _reel(t: int) -> bool:
+	_stand = true
+	_sink_to = 5.2
+	_lean_to = Vector3(0.95 + 0.05 * sin(t * 0.3), -0.3, 0.2)
+	_shift_to = Vector3(-1.2, 0, 1.0)
+	for hand in hands:
+		hand.pos = hand.pos.lerp(ankle() + (Vector3(2.4, 0.4, 0.6) if hand.side > 0 else Vector3(-4.5, -0.6, 2.4)) + _tremble(0.12), 0.16)
+	if t == 4:
+		main.sfx.play("last")
+	return t >= REEL_FRAMES
+
+
+func _bearing(at: Vector3) -> float:
+	return atan2(at.x - _body.x, maxf(at.z - _body.z, 3.0))
 
 
 func tick() -> void:
@@ -329,10 +373,11 @@ func tick() -> void:
 	for hand in hands:
 		hand.heat = move_toward(hand.heat, 0.0, 0.05)
 		hand.scrape = false
-	var facing := clampf((main.player.position.x - _body.x) * 0.045, -0.5, 0.5)
-	_lean_to = Vector3(0.42, facing, -facing * 0.2)
+	var facing := clampf(_bearing(main.player.position), -0.95, 0.95)
+	var limp := feet[0].lift < 0.1 and bleed > 0
+	_lean_to = Vector3(0.42 + (0.18 if bleed > 0 else 0.0), facing * 0.9, -facing * 0.15 - (0.16 if limp else 0.0))
 	_shift_to = Vector3.ZERO
-	_sink_to = 0.0
+	_sink_to = 1.5 if limp else 0.0
 	_stand = false
 	if doomed():
 		_tick_doomed()
@@ -359,6 +404,8 @@ func _settle() -> void:
 
 
 func _tick_attack() -> void:
+	if lagging():
+		return
 	if not _attack.is_valid():
 		for hand in hands:
 			_send_home(hand)
@@ -368,7 +415,7 @@ func _tick_attack() -> void:
 		return
 	if _attack.call(_t):
 		_attack = Callable()
-		_pause = 4 if _fury else 18
+		_pause = 4 if _fury else 30 if bleed > 0 else 18
 	_t += 1
 
 
@@ -381,7 +428,7 @@ func _choose() -> void:
 		return
 	var ready := _ready_hands()
 	var away: float = absf(main.player.position.z - _body.z)
-	var options := {stomp = _stomp, volley = _volley, leap = _leap}
+	var options := {stomp = _stomp, rake = _rake, leap = _leap}
 	if not ready.is_empty():
 		var near: Hand = ready[0]
 		for hand: Hand in ready:
@@ -478,12 +525,13 @@ func _double(t: int) -> bool:
 func _punch(hand: Hand, t: int, tell: int, rest: int, spot: Vector3, title: String, radius := SLAM_RADIUS) -> bool:
 	if hand.health <= 0.0:
 		return true
-	_stand = true
 	var raised := int(tell * 0.5)
+	_stand = _stand or t >= raised
 	var strike := tell - STRIKE_FRAMES
 	var down := spot + Vector3(0, 1.7, 0)
-	var turn := clampf((spot.x - _body.x) * 0.05, -0.6, 0.6)
+	var turn := clampf(_bearing(spot), -0.8, 0.8)
 	var lunge := clampf(spot.z - _body.z - 11.0, -2.0, 7.0)
+	var drift := clampf((spot.x - _body.x) * 0.3, -4.0, 4.0)
 	hand.resting = t > tell and t < tell + rest
 	if t < strike:
 		if t == 1:
@@ -505,16 +553,16 @@ func _punch(hand: Hand, t: int, tell: int, rest: int, spot: Vector3, title: Stri
 			_lean_speed += Vector3(0.2, 0, 0)
 			main.sfx.play("swing_heavy")
 		_lean_to = Vector3(1.0, turn, -0.1 * hand.side)
-		_shift_to = Vector3(turn * 4.0, -1.5, lunge)
+		_shift_to = Vector3(drift, -1.5, lunge)
 		hand.pos = hand.from.lerp(down, pow((t - strike + 1.0) / (STRIKE_FRAMES + 1.0), 1.7))
 	elif t == tell:
 		hand.pos = down
 		_lean_to = Vector3(1.0, turn, 0)
-		_shift_to = Vector3(turn * 4.0, -2.2, lunge)
+		_shift_to = Vector3(drift, -2.2, lunge)
 		main.crash(spot, radius, title, 0.75)
 	elif t < tell + rest:
 		_lean_to = Vector3(0.9 + 0.02 * sin(t * 0.8), turn, 0)
-		_shift_to = Vector3(turn * 4.0, -1.8, lunge)
+		_shift_to = Vector3(drift, -1.8, lunge)
 	else:
 		_send_home(hand)
 		return t >= tell + rest + 12
@@ -534,7 +582,7 @@ func _sweep(t: int, hand: Hand) -> bool:
 		tell = 38
 		side = -side
 		last = true
-	_stand = true
+	_stand = t >= tell / 2 or not last or side != hand.side
 	if t == 0:
 		_aim = Vector3(0, 0, clampf(main.player.position.z, main.STREET.position.y + SWEEP_HALF, main.STREET.end.y - SWEEP_HALF))
 		main.hazards.warn_lane(_aim.z, SWEEP_HALF, -side, tell)
@@ -585,7 +633,7 @@ func _hurl(t: int, first: Hand) -> bool:
 	var fists := [first]
 	if _fury:
 		fists.append_array(_ready_hands().filter(func(h: Hand) -> bool: return h != first))
-	_stand = true
+	_stand = t >= 12
 	for i: int in fists.size():
 		if t >= i * gap:
 			_throw(fists[i], t - i * gap, tell)
@@ -726,37 +774,45 @@ func _leap(t: int) -> bool:
 	return t >= land + (66 if _fury else 88)
 
 
-func _volley(t: int) -> bool:
-	var waves := 5 if _fury else 3
-	var tell := 38 if _fury else 48
-	var gap := 17 if _fury else 22
+func _rake(t: int) -> bool:
+	var tell := 28 if _fury else 34
+	var gap := tell + RAKE_TIME + 3
+	var start := 26 if _fury else 38
+	var rakes := 4 if _fury else 3
 	for hand in hands:
-		_send_home(hand, 3.0)
-	if t < tell:
-		_heat = maxf(_heat, float(t) / tell * 1.6)
-		_gather.emitting = t < tell - 8
-		_lean_to = Vector3(0.02, _lean_to.y, 0)
+		hand.pos = hand.pos.lerp(_torso.transform * Vector3(10.5 * hand.side, 0.5, -2.5), 0.12)
+	_heat = 1.6
+	_gather.emitting = t < start + gap * (rakes - 1)
+	if t == 2:
+		main.sfx.play("stoke")
+	if t < start:
+		_lean_to = Vector3(0.0, _lean_to.y, 0)
 		_shift_to = Vector3(0, -1.8, -2.5)
-		if t == 2:
-			main.sfx.play("stoke")
-		if t == tell - GLINT_FRAMES:
-			main.glint(_torso.transform * (FURNACE + Vector3(0, 0, 1.0)))
-	elif t < tell + waves * gap:
-		_heat = 1.0
-		_lean_to = Vector3(0.4, _lean_to.y, 0)
-		if (t - tell) % gap == 0:
-			var from := _torso.transform * FURNACE
-			var many := 7 if _fury else 5
-			var toward: Vector3 = Build.flat(main.player.position - from).normalized()
-			var offset := 0.0 if (t - tell) % (gap * 2) == 0 else 0.135
-			for i in many:
-				main.hazards.orb(from, toward.rotated(Vector3.UP, offset + (i - (many - 1) / 2.0) * 0.27))
-			_lean_speed += Vector3(-0.07, 0, 0)
-			main.hazards.flash(from, 9.0, Build.DANGER)
-			main.hazards.spray("bloom", from, 0.7, Build.DANGER, toward + Vector3.UP * 0.2)
-			main.jolt(0.24)
-			main.sfx.play("fire")
-	return t >= tell + waves * gap + 24
+		return false
+	_stand = true
+	var i := (t - start) / gap
+	var k := (t - start) % gap
+	if i >= rakes:
+		_lean_to = Vector3(0.7, _lean.y, 0)
+		return t >= start + gap * rakes + (26 if _fury else 44)
+	if k == 0:
+		var way: Vector3 = Build.flat(main.player.position + main.player.velocity * 10.0 - _body).normalized()
+		var far: float = Build.flat(main.player.position - _body).length() + 8.0
+		_aims = [_body + way * 6.5, _body + way * far]
+		main.hazards.warn_rake(_aims[0], _aims[1], RAKE_HALF, tell)
+	var part := clampf(float(k - tell) / RAKE_TIME, 0.0, 1.0)
+	_lean_to = Vector3(lerpf(0.75, 0.12, part), clampf(_bearing(_aims[1]), -0.95, 0.95), 0)
+	_shift_to = Vector3(0, -2.2, -3.0 if k >= tell else -1.0)
+	if k == tell - GLINT_FRAMES:
+		main.glint(_torso.transform * (FURNACE + Vector3(0, 0, 1.0)))
+	if k == tell:
+		_lean_speed += Vector3(-0.14, 0, 0)
+		main.hazards.beam(_aims[0], _aims[1], RAKE_TIME)
+	return false
+
+
+func furnace() -> Vector3:
+	return _torso.transform * (FURNACE + Vector3(0, 0, 0.5))
 
 
 func _tick_drop() -> void:
@@ -773,6 +829,7 @@ func _tick_drop() -> void:
 func _carry_feet() -> void:
 	for foot in feet:
 		foot.pos = _stance(foot, _body)
+		foot.yaw = _yaw
 		foot.lift = _rise + 1.5
 		foot.step = -1
 
@@ -800,24 +857,28 @@ func _tick_feet() -> void:
 		foot.step += 1
 		var u := float(foot.step) / foot.stride
 		foot.pos = foot.from.lerp(foot.to, smoothstep(0.0, 1.0, u))
-		foot.lift = 2.6 * sin(PI * minf(u, 1.0))
-		_lean_to.z += 0.09 * foot.side
+		foot.lift = 2.9 * sin(PI * minf(u, 1.0))
+		foot.yaw = lerp_angle(foot.yaw, _yaw, 0.14)
+		_lean_to.z += 0.12 * foot.side
+		_lean_to.y += 0.2 * foot.side * sin(PI * u)
 		if foot.step >= foot.stride:
 			foot.step = -1
 			foot.lift = 0.0
 			_lean_speed += Vector3(0.012, 0, -0.02 * foot.side)
 			main.footfall(foot.pos, foot.side < 0)
+	if not _stand:
+		_yaw = lerpf(_yaw, clampf(_bearing(main.player.position), -0.85, 0.85), 0.04)
 	if not moving and not _stand:
 		var worst: Foot = feet[0]
 		for foot in feet:
 			if foot.pos.distance_to(_stance(foot, goal)) > worst.pos.distance_to(_stance(worst, goal)):
 				worst = foot
 		var gap := _stance(worst, goal) - worst.pos
-		if gap.length() > 2.6:
+		if gap.length() > 2.0 or absf(worst.yaw - _yaw) > 0.45:
 			worst.from = worst.pos
 			worst.to = worst.pos + gap.limit_length(7.5)
 			worst.step = 0
-			worst.stride = FURY_STRIDE if _fury else STRIDE_FRAMES
+			worst.stride = FURY_STRIDE if _fury else LIMP_STRIDE if bleed > 0 else STRIDE_FRAMES
 			main.hazards.warn_circle(worst.to, 2.4, worst.stride, "step")
 	_body = _body.lerp((feet[0].pos + feet[1].pos) * 0.5, 0.09)
 
@@ -929,11 +990,11 @@ func _send_home(hand: Hand, lift := 0.0) -> void:
 
 
 func _stance(foot: Foot, body: Vector3) -> Vector3:
-	return body + Vector3(4.3 * foot.side, 0, 2.0 if foot.side < 0 else -1.8)
+	return body + Basis(Vector3.UP, _yaw) * Vector3(4.3 * foot.side, 0, 2.0 if foot.side < 0 else -1.8)
 
 
 func ankle() -> Vector3:
-	return feet[0].pos + Vector3(0.95, 2.35 + feet[0].lift, 1.15)
+	return feet[0].pos + Basis(Vector3.UP, feet[0].yaw) * Vector3(0.95, 2.35 + feet[0].lift, 1.15)
 
 
 func _copy(part: Node3D) -> Node3D:
@@ -946,7 +1007,7 @@ func _pose() -> void:
 	var breath := sin(_clock * 0.05) * 0.16
 	var hips := _body + _shift + Vector3(0, HIP + breath - _sink + _rise, 0)
 	hips.x += (feet[1].lift - feet[0].lift) * 0.25 if _rise <= 0.0 else 0.0
-	_torso.transform = Transform3D(Basis(Vector3.UP, _lean.y) * Basis(Vector3.RIGHT, _lean.x) * Basis(Vector3.BACK, _lean.z), hips)
+	_torso.transform = _balance(Transform3D(Basis(Vector3.UP, _lean.y) * Basis(Vector3.RIGHT, _lean.x) * Basis(Vector3.BACK, _lean.z), hips))
 	var gaze: Vector3 = _torso.transform.affine_inverse() * (main.player.position + Vector3(0, 1.5, 0)) - NECK
 	_head.rotation = Vector3(clampf(atan2(-gaze.y, maxf(gaze.z, 1.0)), -0.5, 0.45), clampf(atan2(gaze.x, maxf(gaze.z, 1.0)), -0.8, 0.8), 0)
 	_furnace.scale = Vector3.ONE * (1.0 + 0.2 * _heat + 0.03 * sin(_clock * 0.25))
@@ -962,14 +1023,17 @@ func _pose() -> void:
 	_furnace.get_node("FurnaceGlow").material_override.albedo_color = Color.WHITE * 1.7 * life
 	_aura.emitting = strong
 	_gush.emitting = bleed > 0 or doomed() or fallen > 0 and fallen < TOPPLE
-	_keres.swarm(ankle(), bleed > 0 or doomed())
+	_keres.swarm(ankle(), bleed > 0, doomed())
+	_gash.visible = bleed > 0 or _gush.emitting
+	_gash.transform = Transform3D(Basis(Vector3.UP, feet[0].yaw + 0.3).scaled(Vector3.ONE * (1.0 + 0.12 * sin(_clock * 0.2))), ankle() + Basis(Vector3.UP, feet[0].yaw) * Vector3(0, 0, 0.35))
 	for smoke in _smoke:
 		smoke.amount_ratio = 1.0 if strong or _heat > 0.5 else 0.4
 	for hand in hands:
 		var shoulder := _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1))
 		var back := (shoulder - hand.pos).normalized()
-		var wrist := hand.pos + (back + Vector3(0, 0.35, 0)).normalized() * 1.3
-		_reach(hand.upper, hand.lower, shoulder, wrist, ARM, Vector3(0.9 * hand.side, 0.75, -0.55))
+		var wrist := _wrist(hand, shoulder)
+		shoulder += hand.arm.missing(shoulder, wrist).limit_length(SHOULDER_SLIDE)
+		hand.arm.pose(shoulder, wrist, _elbow(hand, (wrist - shoulder).normalized()))
 		hand.fist.transform = Transform3D(_aim_basis(-back, Vector3.UP + Vector3.BACK * 0.3), hand.pos)
 		hand.blaze.albedo_color.a = 0.72 * hand.heat * hand.heat
 		hand.glow.light_energy = 7.0 * hand.heat * hand.heat
@@ -978,17 +1042,47 @@ func _pose() -> void:
 			stream.emitting = hand.scrape
 		_shine(hand.fist, _lit.has(hand.title()), hand.blaze if hand.heat > 0.02 else null)
 	for foot in feet:
-		var hip := _torso.position + Basis(Vector3.UP, _lean.y * 0.4) * Vector3(2.2 * foot.side, -0.6, 0)
-		_reach(foot.upper, foot.lower, hip, foot.pos + Vector3(0, 2.1 + foot.lift, -0.3), LEG, Vector3(0.35 * foot.side, 0.15, 1.0))
-		foot.sole.position = foot.pos + Vector3(0, foot.lift, 0)
-		foot.sole.rotation.x = clampf(foot.lift * 0.06, 0.0, 0.4)
+		var turn := Basis(Vector3.UP, foot.yaw)
+		foot.leg.pose(_torso.position + _hip(foot), _shin(foot), turn * Vector3(0.4 * foot.side, 0.25, 1.0))
+		foot.sole.transform = Transform3D(turn * Basis(Vector3.RIGHT, clampf(foot.lift * 0.06, 0.0, 0.4)), foot.pos + Vector3(0, foot.lift, 0))
 		_shine(foot.sole, _lit.has("foot"), _foot_blaze if _foot_heat > 0.02 and (foot.side < 0 or _last == "leap") else null)
 	_foot_blaze.albedo_color.a = 0.72 * _foot_heat * _foot_heat
 	_shine(_torso, _lit.has("body"))
 	_plug.position = ankle()
 	_plug.visible = plug_open > 0 or doomed()
-	_gush.position = _plug.position
 	_plug_halo.scale = Vector3.ONE * (1.0 + 0.2 * sin(_clock * 0.35))
+
+
+func _balance(torso: Transform3D) -> Transform3D:
+	for i in 4:
+		for hand in hands:
+			if hand.health > 0.0:
+				var shoulder := torso * (SHOULDER * Vector3(hand.side, 1, 1))
+				var short := hand.arm.missing(shoulder, _wrist(hand, shoulder))
+				torso.origin += (short - short.limit_length(SHOULDER_SLIDE)) * 0.6
+		for foot in feet:
+			torso.origin += foot.leg.missing(torso.origin + _hip(foot), _shin(foot))
+	return torso
+
+
+func _wrist(hand: Hand, shoulder: Vector3) -> Vector3:
+	return hand.pos + ((shoulder - hand.pos).normalized() + Vector3(0, 0.35, 0)).normalized() * 1.3
+
+
+func _hip(foot: Foot) -> Vector3:
+	return Basis(Vector3.UP, lerp_angle(_yaw, _lean.y, 0.4)) * (HIP_JOINT * Vector3(foot.side, 1, 1))
+
+
+func _shin(foot: Foot) -> Vector3:
+	return foot.pos + Basis(Vector3.UP, foot.yaw) * Vector3(0, 2.1 + foot.lift, -0.3)
+
+
+func _elbow(hand: Hand, way: Vector3) -> Vector3:
+	var turn := Basis(Vector3.UP, _lean.y)
+	var out := turn * Vector3(hand.side, 0, 0)
+	var crossed := smoothstep(-0.1, 0.7, -way.dot(out))
+	var raised := smoothstep(0.1, 0.8, way.y)
+	return out * lerpf(1.0, 0.45, crossed) + turn * Vector3(0, 0, -0.55 + 0.5 * raised) + Vector3.UP * (0.45 + 0.5 * crossed - 0.9 * raised)
 
 
 func _make_blaze() -> StandardMaterial3D:
@@ -1007,27 +1101,6 @@ func _shine(part: Node3D, lit: bool, blaze: Material = null) -> void:
 	for mesh in part.get_children():
 		if mesh is MeshInstance3D:
 			mesh.material_overlay = null if mesh.name.ends_with("Line") else (_glare if lit else blaze)
-
-
-func _reach(upper: Node3D, lower: Node3D, from: Vector3, to: Vector3, sizes: Array, pole: Vector3) -> void:
-	var span := to - from
-	var far := maxf(span.length(), 0.5)
-	var slack := maxf(1.0, far / (sizes[0] + sizes[1]) * 1.001)
-	var a: float = sizes[0] * slack
-	var b: float = sizes[1] * slack
-	var way := span / far
-	var along := clampf((a * a + far * far - b * b) / (2.0 * far), -a, a)
-	var side := (pole - way * pole.dot(way)).normalized()
-	var joint := from + way * along + side * sqrt(maxf(a * a - along * along, 0.0))
-	_lay(upper, from, joint, sizes[0], side)
-	_lay(lower, joint, to, sizes[1], side)
-
-
-func _lay(part: Node3D, from: Vector3, to: Vector3, size: float, front: Vector3) -> void:
-	var up := to - from
-	var y := up.normalized()
-	var x := y.cross(front).normalized()
-	part.transform = Transform3D(Basis(x, y * up.length() / size, x.cross(y)), from)
 
 
 func _aim_basis(way: Vector3, up: Vector3) -> Basis:

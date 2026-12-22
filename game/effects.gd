@@ -6,6 +6,7 @@ const ZONE = preload("res://shaders/zone.gdshader")
 const STAR = preload("res://assets/fx/star_08.png")
 const FLARE = preload("res://assets/fx/flare_01.png")
 const FALL := 0.022
+const SLOWED := ["warning", "rock", "boulder"]
 
 var main: Node3D
 var _items: Array[Dictionary] = []
@@ -24,7 +25,7 @@ func _ready() -> void:
 
 func tick() -> void:
 	for item: Dictionary in _items.duplicate():
-		if item.node.is_queued_for_deletion():
+		if item.node.is_queued_for_deletion() or item.kind in SLOWED and main.titan.lagging():
 			continue
 		item.t += 1
 		if item.step.call(item.t, item.node):

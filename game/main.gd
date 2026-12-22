@@ -505,6 +505,7 @@ func bled(at: Vector3) -> void:
 	hazards.crater(at, 2.6, Build.MOLTEN)
 	hazards.wave(at, 6.0, Build.ICHOR)
 	sfx.play("scrape")
+	sfx.play("wail")
 
 
 func footfall(at: Vector3, ankle: bool) -> void:
@@ -512,6 +513,9 @@ func footfall(at: Vector3, ankle: bool) -> void:
 	hazards.spray("dust_ring", at, 1.1)
 	hazards.spray("debris", at, 0.4)
 	sfx.play("step")
+	if ankle and titan.bleed > 0:
+		hazards.crater(at, 1.9, Build.MOLTEN)
+		hazards.spray("ichor", at, 0.8)
 	if hazards.crush(at, 2.2) and ankle:
 		titan.graze(0.0)
 	hit_point(at, 2.3 + Player.RADIUS, "Trampled")
@@ -520,6 +524,40 @@ func footfall(at: Vector3, ankle: bool) -> void:
 		if Build.flat(car.pos - at).length() < 3.2:
 			cars.erase(car)
 			hazards.toss(car.node, Vector3(0.12 * signf(car.pos.x), 0.4, 0.1), Vector3(0.1, 0.03, 0.12))
+
+
+func ignite(at: Vector3) -> void:
+	jolt(0.6, Vector3.BACK * 0.8)
+	_camera.zoom = 2.5
+	hazards.flash(at, 15.0, Build.DANGER, Hazards.FLARE, 10)
+	hazards.spray("bloom", at, 1.1, Build.DANGER)
+
+
+func scorch(at: Vector3) -> void:
+	jolt(0.16)
+	hazards.spray("sparks", at, 1.5, Build.DANGER)
+	hazards.rocks(at, 1, 0.3, 0.7)
+	street.crush(at, 1.6)
+	hit_point(at, Titan.RAKE_HALF + Player.RADIUS, "Furnace beam")
+
+
+func beam_blocked(at: Vector3) -> bool:
+	for car in cars:
+		if Build.flat(car.pos - at).length() < 2.4 and car.fuse < 0:
+			_light(car)
+			return true
+	return hazards.crush(at, 1.4)
+
+
+func erupt(at: Vector3) -> void:
+	jolt(0.32, Vector3.DOWN * 0.5)
+	hazards.spray("plume", at, 0.75)
+	hazards.spray("embers", at, 1.1)
+	hazards.spray("ichor", at, 1.0)
+	hazards.rocks(at, 3, 0.34, 0.9)
+	hazards.flash(at + Vector3.UP, 5.0, Build.DANGER, Hazards.FLARE, 8)
+	sfx.play("erupt")
+	hit_circle(at, 1.7, "Molten trench")
 
 
 func roar(at: Vector3) -> void:

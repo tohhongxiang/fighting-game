@@ -3,8 +3,6 @@ extends "res://effects.gd"
 const BOULDER_RADIUS := 2.6
 const MAX_BOULDERS := 3
 const FLIGHT := 26
-const ORB_SPEED := 13.0 / 60.0
-const ORB_HIT := 1.0
 const RING_SPEED := 18.0 / 60.0
 const RING_END := 27.0
 const SLABS := 56
@@ -13,7 +11,7 @@ const ARROW_FRAMES := 78
 
 
 func clear_all() -> void:
-	clear(["warning", "step", "blast", "rock", "boulder", "returned", "orb", "ring", "bullet", "sight"])
+	clear(["warning", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "ring", "bullet", "sight"])
 
 
 func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning") -> void:
@@ -118,17 +116,71 @@ func return_boulder(stone: Node3D, power: float) -> void:
 		return true)
 
 
-func orb(from: Vector3, way: Vector3) -> void:
-	var node := Build.add(self, Build.ball(0.62), Build.paint(Build.DANGER * 1.5, true, Build.INK, 0.09), from)
-	Build.add(node, Build.ball(0.4), Build.paint(Build.CORE * 1.6, true), Vector3(0, 0.22, 0.32))
-	node.add_child(Particles.make("flame"))
-	_track("orb", node, func(t: int, ball: Node3D) -> bool:
-		ball.position += way * ORB_SPEED
-		ball.position.y = lerpf(from.y, 1.2, minf(t / 30.0, 1.0))
-		ball.scale = Vector3.ONE * (1.0 + 0.12 * sin(t * 0.7))
-		if t >= 24 and main.hit_point(ball.position, ORB_HIT, "Furnace shot"):
-			return true
-		return t > 170 or absf(ball.position.x) > 17.0)
+func warn_rake(from: Vector3, to: Vector3, half: float, tell: int) -> void:
+	var gap := to - from
+	var node := _zone((from + to) * 0.5, Vector2(gap.length() * 0.5, half), true)
+	node.rotation.y = atan2(-gap.z, gap.x)
+	node.set_meta("rake", gap.normalized())
+	_track("warning", node, func(t: int, lane: Node3D) -> bool:
+		_heat(lane, t, tell)
+		return t >= tell)
+
+
+func beam(from: Vector3, to: Vector3, time: int) -> void:
+	var node := Node3D.new()
+	var core := Build.add(node, _pipe(0.42), Build.paint(Color(3.4, 3.0, 2.0), true))
+	var skin := Build.paint(Color(3.0, 1.2, 0.15, 0.55), true)
+	skin.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var sheath := Build.add(node, _pipe(1.15), skin)
+	var glow := OmniLight3D.new()
+	glow.light_color = Build.DANGER
+	glow.light_energy = 14.0
+	glow.omni_range = 16.0
+	node.add_child(glow)
+	main.sfx.play("beam")
+	main.ignite(main.titan.furnace())
+	var state := {end = float(time), last = 0.0}
+	_track("beam", node, func(t: int, _node: Node3D) -> bool:
+		var u := minf(t, state.end) / time
+		var spot := from.lerp(to, u)
+		var mouth: Vector3 = main.titan.furnace()
+		var gap := spot - mouth
+		var fade := clampf((state.end + 6.0 - t) / 6.0, 0.0, 1.0)
+		for pipe: MeshInstance3D in [core, sheath]:
+			var thick := fade * randf_range(0.85, 1.15)
+			pipe.transform = Transform3D(_along(gap).scaled_local(Vector3(thick, gap.length(), thick)), mouth + gap * 0.5)
+		glow.position = spot + Vector3.UP * 1.5
+		if t > state.end:
+			return fade <= 0.0
+		main.scorch(spot)
+		if main.beam_blocked(spot):
+			state.end = float(t)
+		if spot.distance_to(from) - state.last > 2.6 or t == 1:
+			state.last = spot.distance_to(from)
+			trench(spot, 22)
+		return false)
+
+
+func trench(pos: Vector3, wait: int) -> void:
+	crater(pos, 1.9, Build.MOLTEN)
+	_track("trench", Node3D.new(), func(t: int, _node: Node3D) -> bool:
+		if t < wait:
+			return false
+		main.erupt(pos)
+		return true)
+
+
+func _pipe(radius: float) -> CylinderMesh:
+	var pipe := CylinderMesh.new()
+	pipe.top_radius = radius
+	pipe.bottom_radius = radius * 0.7
+	pipe.height = 1.0
+	pipe.radial_segments = 10
+	return pipe
+
+
+func _along(gap: Vector3) -> Basis:
+	return Basis(Quaternion(Vector3.DOWN, gap.normalized()))
 
 
 func ring(center: Vector3, wait := 0) -> void:

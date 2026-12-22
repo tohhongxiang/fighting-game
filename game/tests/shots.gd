@@ -14,7 +14,7 @@ func _initialize() -> void:
 		slam = [[6, 26, 44, 54, 59, 70], func() -> Callable: return main.titan._slam.bind(main.titan.hands[1])],
 		sweep = [[10, 34, 50, 60, 74, 92], func() -> Callable: return main.titan._sweep.bind(main.titan.hands[0])],
 		stomp = [[8, 26, 46, 57, 62, 74], func() -> Callable: return main.titan._stomp],
-		volley = [[10, 26, 38, 49, 62, 80], func() -> Callable: return main.titan._volley],
+		rake = [[14, 46, 66, 76, 82, 96, 118, 124], func() -> Callable: return main.titan._rake],
 		leap = [[10, 30, 40, 52, 97, 112], func() -> Callable: return main.titan._leap],
 		back = [[10, 40, 58, 86, 100, 114], func() -> Callable: return main.titan._sweep.bind(main.titan.hands[1])],
 		hurl = [[20, 32, 56, 72, 90, 110], func() -> Callable: return main.titan._hurl.bind(main.titan.hands[1])],
@@ -28,7 +28,7 @@ func _initialize() -> void:
 			continue
 		main.restart(11)
 		main.player.position = Vector3(3, 0, 6)
-		main.titan._last = "volley"
+		main.titan._last = "rake"
 		main.titan._pause = 1 << 30
 		for i in 200:
 			main.step(Bot.idle())

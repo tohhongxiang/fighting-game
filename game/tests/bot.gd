@@ -63,9 +63,13 @@ func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 			if absf(gap.length() - radius) < 1.6 and gap.length() > radius - 0.4:
 				input.roll = rng.randf() < skill
 				return -gap.normalized()
-		elif item.kind == "orb" and item.node.position.y < 3.0 and gap.length() < 2.6:
-			input.roll = rng.randf() < skill
-			return gap.normalized().rotated(Vector3.UP, 1.3)
+		elif item.kind == "trench" and gap.length() < 2.8:
+			return gap.normalized() if gap.length() > 0.1 else Vector3.BACK
+		elif item.node.has_meta("rake"):
+			var along: Vector3 = item.node.get_meta("rake")
+			var off := gap - along * gap.dot(along)
+			if off.length() < 2.9 and rng.randf() < skill:
+				return off.normalized() if off.length() > 0.1 else along.cross(Vector3.UP)
 		elif item.kind in ["warning", "step", "rock", "blast"]:
 			if rng.randf() > skill:
 				continue
