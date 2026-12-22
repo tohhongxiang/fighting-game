@@ -54,8 +54,8 @@ func tick() -> void:
 	var blend := smoothstep(0.0, 1.0, title)
 	_vista = move_toward(_vista, 1.0 if main.titan.clinging() else 0.0, 0.022)
 	var high := smoothstep(0.0, 1.0, _vista)
-	var place := Transform3D(Basis.from_euler(Vector3(lerpf(TILT, -0.2, high), 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
-	var wide := lerpf(FOV + 15.0 * high + zoom - 5.0 * main.player.charge(), 52.0, blend)
+	var place := Transform3D(Basis.from_euler(Vector3(lerpf(TILT, -0.14, high), 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
+	var wide := lerpf(FOV + 18.0 * high + zoom - 5.0 * main.player.charge(), 52.0, blend)
 	var calm := 1.0
 	if shot.is_valid():
 		cine = move_toward(cine, 1.0, 1.0 / BLEND_FRAMES)

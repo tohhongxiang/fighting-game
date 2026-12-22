@@ -89,13 +89,23 @@ func _draw() -> void:
 		main.Phase.FIGHT:
 			if cine == 0.0:
 				_draw_marks()
+			elif main.stalled():
+				_draw_prompt()
 		main.Phase.PAUSED:
 			_draw_card("Paused", "", [["Start" if main.on_gamepad else "Esc", "Continue"], ["Y" if main.on_gamepad else "V", "Shake and flashes: " + ("on" if main.full_effects else "off")]], PALE)
 		main.Phase.LOST when _since > 1.5:
-			_draw_card("Fallen", main.cause, [["LB" if main.on_gamepad else "Space", "Retry"]], Color("ff5a6e"))
+			_draw_ending("Fallen", main.cause, "Retry", Color("ff5a6e"))
 		main.Phase.WON:
 			var time := "%s%s" % [clock(main.frame), ", your best time" if main.new_best else ", best %s" % clock(main.best)]
-			_draw_card("Talos has fallen", time, [["LB" if main.on_gamepad else "Space", "Fight again"]], BRONZE)
+			_draw_ending("Talos has fallen", time, "Fight again", BRONZE)
+
+
+func _draw_ending(title: String, note: String, action: String, tint: Color) -> void:
+	var line := size.y * 0.965
+	var cap := "LB" if main.on_gamepad else "Space"
+	_write(_title, title, Vector2(size.x * 0.05, line), 46, tint)
+	_write(TEXT, note, Vector2(size.x / 2.0, line - 4), 28, SOFT, 0.5)
+	_key(cap, action, Vector2(size.x * 0.95 - _key_width(cap, action), line - 16))
 
 
 static func clock(frames: int) -> String:
@@ -195,19 +205,28 @@ func _draw_marks() -> void:
 	var camera := get_viewport().get_camera_3d()
 	var target: Dictionary = main.marked
 	if not target.is_empty() and not camera.is_position_behind(target.pos):
-		var spot := camera.unproject_position(target.pos)
-		var reach := 26.0 + 3.0 * sin(_since * 9.0)
-		for i in 4:
-			var way := Vector2.from_angle(PI / 4.0 + i * PI / 2.0)
-			var side := way.orthogonal()
-			var tip := spot + way * reach
-			draw_polyline(PackedVector2Array([tip - way * 11 + side * 11, tip, tip - way * 11 - side * 11]), DARK, 7.0, true)
-			draw_polyline(PackedVector2Array([tip - way * 10 + side * 10, tip, tip - way * 10 - side * 10]), Build.ACT, 3.0, true)
+		_brackets(camera.unproject_position(target.pos), 26.0)
 	if not main.on_gamepad:
 		var mouse := get_local_mouse_position()
 		draw_arc(mouse, 11, 0, TAU, 32, DARK, 5.0, true)
 		draw_arc(mouse, 11, 0, TAU, 32, PALE if main.player.ammo > 0 else Color(PALE, 0.4), 2.0, true)
 		draw_circle(mouse, 2.5, Build.CRIMSON)
+
+
+func _draw_prompt() -> void:
+	var spot := get_viewport().get_camera_3d().unproject_position(main.titan.ankle())
+	_brackets(spot, 54.0)
+	_key("RT" if main.on_gamepad else "Right click", "Shoot", spot + Vector2(78, 0), 1.2)
+
+
+func _brackets(spot: Vector2, wide: float) -> void:
+	var reach := wide + 3.0 * sin(_since * 9.0)
+	for i in 4:
+		var way := Vector2.from_angle(PI / 4.0 + i * PI / 2.0)
+		var side := way.orthogonal()
+		var tip := spot + way * reach
+		draw_polyline(PackedVector2Array([tip - way * 11 + side * 11, tip, tip - way * 11 - side * 11]), DARK, 7.0, true)
+		draw_polyline(PackedVector2Array([tip - way * 10 + side * 10, tip, tip - way * 10 - side * 10]), Build.ACT, 3.0, true)
 
 
 func _draw_card(title: String, note: String, keys: Array, tint: Color) -> void:

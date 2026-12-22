@@ -25,7 +25,10 @@ func _ready() -> void:
 
 func tick() -> void:
 	for item: Dictionary in _items.duplicate():
-		if item.node.is_queued_for_deletion() or item.kind in SLOWED and main.titan.lagging():
+		if not is_instance_valid(item.node) or item.node.is_queued_for_deletion():
+			_items.erase(item)
+			continue
+		if item.kind in SLOWED and main.titan.lagging():
 			continue
 		item.t += 1
 		if item.step.call(item.t, item.node):
@@ -35,7 +38,8 @@ func tick() -> void:
 
 func clear(kinds: Array) -> void:
 	for item in _items.filter(func(i: Dictionary) -> bool: return i.kind in kinds):
-		item.node.queue_free()
+		if is_instance_valid(item.node):
+			item.node.queue_free()
 		_items.erase(item)
 
 

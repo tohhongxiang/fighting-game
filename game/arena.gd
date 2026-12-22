@@ -30,6 +30,7 @@ func _ready() -> void:
 	for spot: Vector3 in COLUMNS:
 		var node: Node3D = parts.Column.duplicate()
 		node.position = spot
+		node.get_node("ColumnLine").material_override = Build.paint(Color("00a3bd"), true)
 		add_child(node)
 		columns.append({pos = spot, node = node})
 	parts.Column.free()
@@ -50,33 +51,29 @@ func light(car: Dictionary, fuse := BLAST_FUSE) -> void:
 	main.hazards.warn_blast(car, BLAST_RADIUS, fuse)
 
 
+func near(list: Array[Dictionary], at: Vector3, reach: float) -> Array[Dictionary]:
+	return list.filter(func(thing: Dictionary) -> bool: return Build.flat(thing.pos - at).length() < reach)
+
+
 func light_near(center: Vector3, radius: float) -> bool:
-	var near := cars.filter(func(c: Dictionary) -> bool: return Build.flat(c.pos - center).length() < radius + 1.0)
-	for car: Dictionary in near:
+	var close := near(cars, center, radius + 1.0)
+	for car in close:
 		light(car)
-	return not near.is_empty()
+	return not close.is_empty()
 
 
 func burst(center: Vector3, radius: float) -> bool:
-	var near := cars.filter(func(c: Dictionary) -> bool: return Build.flat(c.pos - center).length() < radius + 1.4)
-	for car: Dictionary in near:
-		_explode(car)
-	return not near.is_empty()
+	var close := near(cars, center, radius + 1.4)
+	for car in close:
+		_explode(car, "")
+	return not close.is_empty()
 
 
-func grab_car(at: Vector3, reach: float) -> Node3D:
-	for car in cars:
-		if car.fuse < 0 and Build.flat(car.pos - at).length() < reach:
-			cars.erase(car)
-			return car.node
-	return null
-
-
-func car_near(at: Vector3, reach: float) -> Vector3:
-	for car in cars:
-		if car.fuse < 0 and Build.flat(car.pos - at).length() < reach:
-			return car.pos
-	return Vector3.INF
+func take_car(car: Dictionary) -> Node3D:
+	if not car in cars or car.fuse >= 0:
+		return null
+	cars.erase(car)
+	return car.node
 
 
 func strike(reaches: Callable, way: Vector3, force: float) -> Vector3:
@@ -107,10 +104,10 @@ func shot(from: Vector3, to: Vector3) -> bool:
 
 
 func shake(center: Vector3, radius: float) -> bool:
-	var near := columns.filter(func(c: Dictionary) -> bool: return Build.flat(c.pos - center).length() < radius + 1.2)
-	for column: Dictionary in near:
+	var close := near(columns, center, radius + 1.2)
+	for column in close:
 		_topple(column, Build.flat(column.pos - center).normalized())
-	return not near.is_empty()
+	return not close.is_empty()
 
 
 func clear_path(from: Vector3, to: Vector3) -> void:
@@ -135,20 +132,22 @@ func tick() -> void:
 				if target.part != "body" and target.pos.y < 5.0 and Build.flat(target.pos - car.pos).length() < target.radius + 1.6:
 					car.fuse = 0
 		car.node.position = car.pos + Vector3.UP * 0.12 * absf(sin(car.fuse * 1.3))
-		if car.fuse <= 0 and car in cars:
-			_explode(car)
+		if car.fuse <= 0:
+			_explode(car, "" if car.push != Vector3.ZERO else "Exploding car")
 
 
-func _explode(car: Dictionary) -> void:
+func _explode(car: Dictionary, title: String) -> void:
+	if not car in cars:
+		return
 	cars.erase(car)
 	car.fuse = 0
-	main.wreck(car.pos, car.node, BLAST_RADIUS, "Exploding car")
+	main.wreck(car.pos, car.node, BLAST_RADIUS, title)
 
 
 func _topple(column: Dictionary, way: Vector3) -> void:
 	columns.erase(column)
 	var axis := Vector3.UP.cross(way).normalized()
-	main.hazards.warn_rake(column.pos, column.pos + way * COLUMN_TALL, 1.4, TOPPLE_FRAMES, "topple")
+	main.hazards.warn_rake(column.pos, column.pos + way * (COLUMN_TALL + 1.2), 2.3, TOPPLE_FRAMES, "topple")
 	main.sfx.play("crumble")
 	main.hazards.track_prop("falling", column.node, func(t: int, node: Node3D) -> bool:
 		node.basis = Basis(axis, PI / 2.0 * pow(t / float(TOPPLE_FRAMES), 2.2))

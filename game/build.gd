@@ -2,7 +2,6 @@ extends RefCounted
 
 const CRIMSON := Color("d8122f")
 const DANGER := Color("ffa008")
-const CORE := Color("fff7d6")
 const ACT := Color("7ff4ff")
 const INK := Color("0d0a18")
 const ICHOR := Color("ffd36a")

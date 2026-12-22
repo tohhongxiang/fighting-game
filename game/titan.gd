@@ -22,7 +22,7 @@ const HIP_JOINT := Vector3(2.2, -0.6, 0)
 const RANGE_X := 7.5
 const PLAZA_X := 17.0
 const PLAZA_Z := -10.0
-const PERCH := Vector3(11.0, 9.0, -21.0)
+const PERCH := Vector3(11.0, 7.0, -21.0)
 const GRIP_HITS := 3
 const NUMB_FRAMES := 480
 const COLD_FRAMES := 420
@@ -63,7 +63,7 @@ class Hand:
 	var health := FIST_HEALTH
 	var resting := false
 	var numb := 0
-	var prey := Vector3.INF
+	var prey := {}
 	var smoke: GPUParticles3D
 	var heat := 0.0
 	var scrape := false
@@ -114,6 +114,8 @@ var _aims: Array[Vector3] = []
 var _shot := false
 var _reach_out := 60.0
 var _power := 0.0
+var _weak := 0.0
+var _vapor: GPUParticles3D
 var _clock := 0
 var _body := Vector3(0, 0, -14)
 var _leap_from := Vector3.ZERO
@@ -201,7 +203,8 @@ func _ready() -> void:
 	_plug = parts.Plug
 	add_child(_plug)
 	_plug_halo = Build.add(_plug, Build.ball(1.2), Build.paint(Color(Build.ACT, 0.28), true), Vector3(0, 0, 0.3))
-	_grip_halo = Build.add(self, Build.ball(3.0), Build.paint(Color(Build.ACT, 0.3), true))
+	_grip_halo = Build.add(self, Build.ball(3.0), Build.paint(Color(Build.ACT, 0.5), true))
+	_grip_halo.material_override.no_depth_test = true
 	_gush = _stream("ichor", _gash, Vector3.ZERO, 1.25)
 	add_child(_gash)
 	var gold := Build.paint(Build.MOLTEN * 1.3, true)
@@ -217,6 +220,7 @@ func _ready() -> void:
 	shine.position = Vector3(0, 0.5, 1.6)
 	_gash.add_child(shine)
 	_aura = _stream("embers", _torso, Vector3(0, 5.0, 1.0), 1.7, Build.ICHOR)
+	_vapor = _stream("steam", _torso, Vector3(0, 5.0, 1.5), 2.2)
 	_keres = Keres.new()
 	add_child(_keres)
 	_pose()
@@ -304,6 +308,7 @@ func loom() -> void:
 	_clock += 1
 	_stand = true
 	_heat = 1.0
+	_grip = 0
 	_sink_to = 0.0
 	_lean_to = Vector3(0.5 + 0.03 * sin(_clock * 0.04), 0.0, 0.0)
 	_shift_to = Vector3.ZERO
@@ -313,6 +318,8 @@ func loom() -> void:
 		foot.lift = move_toward(foot.lift, 0.0, 0.2) if _rise <= 0.0 else foot.lift
 	for hand in hands:
 		hand.heat = move_toward(hand.heat, 0.0, 0.02)
+		hand.scrape = false
+		hand.resting = false
 		_send_home(hand)
 	_settle()
 
@@ -401,6 +408,10 @@ func _reel(t: int) -> bool:
 	if t == 4:
 		main.sfx.play("last")
 	return t >= REEL_FRAMES
+
+
+func reeling() -> bool:
+	return _attack.is_valid() and _attack.get_method() == "_reel"
 
 
 func _bearing(at: Vector3) -> float:
@@ -576,6 +587,7 @@ func _double(t: int) -> bool:
 
 func _punch(hand: Hand, t: int, tell: int, rest: int, spot: Vector3, title: String, radius := SLAM_RADIUS) -> bool:
 	if hand.out():
+		hand.resting = false
 		return true
 	var raised := int(tell * 0.5)
 	_stand = _stand or t >= raised
@@ -703,17 +715,18 @@ func _throw(hand: Hand, t: int, tell: int) -> void:
 		return
 	var grab := 28
 	if t == 0:
-		hand.prey = main.arena.car_near(_body + Vector3(9.0 * hand.side, 0, 6.0), 9.0)
+		var close: Array = main.arena.near(main.arena.cars, _body + Vector3(9.0 * hand.side, 0, 6.0), 9.0)
+		hand.prey = {} if close.is_empty() else close[0]
 	var release: int = tell - main.hazards.FLIGHT
 	if t < grab:
 		_lean_to = Vector3(0.2, 0.55 * hand.side, -0.3 * hand.side)
 		_shift_to = Vector3(4.5 * hand.side, -0.6, 0)
-		hand.pos = hand.pos.lerp(hand.prey + Vector3.UP * 1.6 if hand.prey != Vector3.INF else Vector3(17.2 * hand.side, 11.5, _body.z + 5.0) if _body.z < PLAZA_Z else _body + Vector3(10.0 * hand.side, 1.2, 7.0), 0.17)
+		hand.pos = hand.pos.lerp(hand.prey.pos + Vector3.UP * 1.6 if not hand.prey.is_empty() else Vector3(17.2 * hand.side, 11.5, _body.z + 5.0) if _body.z < PLAZA_Z else _body + Vector3(10.0 * hand.side, 1.2, 7.0), 0.17)
 		if t == 1:
 			main.sfx.play("groan")
 	elif t == grab:
 		main.tear(hand.pos)
-		main.hazards.boulder(main.clamp_to_street(main.player.position + main.player.velocity * 14.0, 1.9), tell - grab, hand, main.arena.grab_car(hand.prey, 1.0) if hand.prey != Vector3.INF else null)
+		main.hazards.boulder(main.clamp_to_street(main.player.position + main.player.velocity * 14.0, 1.9), tell - grab, hand, main.arena.take_car(hand.prey))
 	elif t < release:
 		var hold := float(t - grab) / (release - grab)
 		hand.heat = maxf(hand.heat, hold)
@@ -773,7 +786,7 @@ func _stomp(t: int) -> bool:
 			graze(0.5)
 	else:
 		_lean_to = Vector3(0.6, 0, -0.12)
-		_shift_to = Vector3(-1.0, -1.8, 1.5)
+		_shift_to = Vector3(-1.0, -0.5, 1.5)
 	return t >= tell + (78 if _fury else 112)
 
 
@@ -856,6 +869,9 @@ func _perch(t: int, grip: Hand) -> bool:
 	var land := pounce + 32
 	var side := grip.side
 	var free := hands[0 if side > 0 else 1]
+	if t < jump and grip.out():
+		main.hazards.clear(["warning"])
+		return true
 	var wall := Vector3(PERCH.x * side, 0, PERCH.z)
 	_stand = true
 	if t == 0:
@@ -921,7 +937,7 @@ func _perch(t: int, grip: Hand) -> bool:
 
 
 func _ledge(side: float) -> Vector3:
-	return Vector3(17.0 * side, 27.0, PERCH.z - 1.0)
+	return Vector3(17.0 * side, 24.0, PERCH.z - 1.0)
 
 
 func _rake(t: int) -> bool:
@@ -1092,7 +1108,7 @@ func _start_kneel() -> void:
 	_lean_speed += Vector3(0.1, 0.05, 0.05)
 	main.hazards.clear(["warning", "step"])
 	if _rise > 0.0:
-		main.hazards.warn_circle(_body, DROP_RADIUS, ceili(sqrt(_rise / 0.045)))
+		main.hazards.warn_circle(_body, DROP_RADIUS, ceili(sqrt(_rise / 0.045)), "step")
 	main.felled(ankle())
 
 
@@ -1139,12 +1155,12 @@ func _hand_home(hand: Hand) -> Vector3:
 	return _torso.transform * Vector3(8.8 * hand.side, -1.6, 4.2 + swing)
 
 
-func _send_home(hand: Hand, lift := 0.0) -> void:
+func _send_home(hand: Hand) -> void:
 	if hand.numb > 0:
 		var drag := _body + Basis(Vector3.UP, _yaw) * Vector3(9.5 * hand.side, 0, 4.0)
 		hand.pos = hand.pos.lerp(Vector3(drag.x, 1.9 + _rise, drag.z), 0.09)
 		return
-	hand.pos = hand.pos.lerp(_hand_home(hand) + Vector3(0, lift, 0), 0.12)
+	hand.pos = hand.pos.lerp(_hand_home(hand), 0.12)
 
 
 func _stance(foot: Foot, body: Vector3) -> Vector3:
@@ -1172,7 +1188,10 @@ func _pose() -> void:
 	var strong := _enraged and bleed == 0 and _cold == 0 and health > 0.0
 	_power = move_toward(_power, 1.0 if strong or health <= 0.0 else 0.0 if _cold > 0 else 0.3 if _enraged else 0.0, 0.03)
 	_ichor.set_shader_parameter("power", _power)
+	_weak = move_toward(_weak, 1.0 if health > 0.0 and (bleed > 0 or _cold > 0) else 0.0, 0.04)
+	_vapor.emitting = _cold > 0
 	_bronze.set_shader_parameter("fury", _power)
+	_bronze.set_shader_parameter("weak", _weak)
 	main.street.mood(_power)
 	_ichor.set_shader_parameter("reach", _reach_out)
 	_ichor.set_shader_parameter("heart", ankle() if health <= 0.0 else _torso.transform * FURNACE)

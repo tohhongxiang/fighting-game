@@ -23,6 +23,7 @@ const INK_GAP := 26
 const BOULDER_REACH := 2.0
 const MARK := Vector3(3.0, 0, 13.0)
 const DRAW_FRAMES := 70
+const HINT_FRAMES := 300
 const KEYS := {
 	left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], up = [KEY_W, KEY_UP], down = [KEY_S, KEY_DOWN],
 	roll = [KEY_SPACE], pause = [KEY_ESCAPE], effects = [KEY_V], melee = [], shoot = [],
@@ -227,19 +228,23 @@ func _step_fight(input: Dictionary) -> void:
 
 func _step_finale(input: Dictionary) -> void:
 	cinema.clock += 1
-	player.take_aim(titan.ankle(), clamp_to_street(Build.flat(titan.ankle()) + MARK))
+	player.take_aim(titan.ankle(), clamp_to_street(Build.flat(titan.ankle()) + MARK), titan.fallen < Titan.TOPPLE)
 	if titan.doomed() and arrow == null:
 		if cinema.clock == DRAW_FRAMES:
 			hazards.sight()
 		if cinema.clock >= DRAW_FRAMES and cinema.clock % 52 == 0:
 			sfx.play("heart")
-			_camera.zoom = -2.5
+			_camera.zoom = -1.2
 		if cinema.clock >= DRAW_FRAMES and (input.shoot or input.melee):
 			_loose()
 	elif titan.fallen == Titan.TOPPLE:
 		_camera.shot = cinema.topple
 	elif titan.fallen > 60 and input.roll:
 		titan.fallen = Titan.FALL_FRAMES
+
+
+func stalled() -> bool:
+	return titan.doomed() and arrow == null and cinema.clock > DRAW_FRAMES + HINT_FRAMES
 
 
 func _loose() -> void:
@@ -306,11 +311,13 @@ func lock(from: Vector3, way: Vector3) -> Dictionary:
 	return found
 
 
-func hit_circle(center: Vector3, radius: float, title: String) -> void:
-	hit_point(center, radius + Player.RADIUS, title)
+func hit_circle(center: Vector3, radius: float, title: String, fire := true) -> void:
+	if title != "":
+		hit_point(center, radius + Player.RADIUS, title)
 	street.crush(center, radius)
 	hazards.crush(center, radius)
-	arena.light_near(center, radius)
+	if fire:
+		arena.light_near(center, radius)
 	arena.shake(center, radius)
 
 
@@ -447,7 +454,7 @@ func ink(at: Vector3, frames: int) -> void:
 	_ink.material.set_shader_parameter("aspect", get_viewport().get_visible_rect().size.aspect())
 
 
-func crash(at: Vector3, radius: float, title: String, power: float) -> void:
+func crash(at: Vector3, radius: float, title: String, power: float, fire := true) -> void:
 	jolt(power, Vector3.DOWN * power * 1.6)
 	hazards.crater(at, radius)
 	hazards.spray("dust_ring", at, radius * 0.45)
@@ -457,7 +464,7 @@ func crash(at: Vector3, radius: float, title: String, power: float) -> void:
 	hazards.rocks(at, int(radius * 1.6), 0.3, 1.0)
 	hazards.wave(at + Vector3.UP * 0.4, radius * 1.9)
 	sfx.play("slam")
-	hit_circle(at, radius, title)
+	hit_circle(at, radius, title, fire)
 	if player.position.distance_to(at) < radius * 2.2:
 		freeze = maxi(freeze, 3)
 
@@ -713,8 +720,11 @@ func column_falls(from: Vector3, way: Vector3, tall: float) -> void:
 
 
 func splash(at: Vector3, radius: float) -> void:
-	crash(at, radius, "Water tower", 0.9)
-	hazards.spray("water", at + Vector3.UP, 2.6)
+	crash(at, radius, "Water tower", 0.9, false)
+	for i in 6:
+		hazards.spray("water", at + Vector3(cos(i * 1.05), 0.4, sin(i * 1.05)) * 3.0, 1.7, Color.WHITE, Vector3(cos(i * 1.05), 1.4, sin(i * 1.05)))
+	hazards.spray("steam", at, 3.0)
+	hazards.flash(at + Vector3.UP * 2.0, 12.0, Color("bfeaff"), Hazards.FLARE, 10)
 	hazards.wave(at + Vector3.UP * 0.3, 13.0, Color("bfeaff"))
 	sfx.play("steam")
 	if Build.flat(titan.center() - at).length() < radius + 6.0:

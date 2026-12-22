@@ -10,7 +10,7 @@ const SETS := {
 	swing = {files = ["swing_1", "swing_2"], db = -7.0}, swing_heavy = {files = ["swing_heavy"], db = -9.0},
 	shot = {files = ["shot_1", "shot_2"], db = -7.0}, dash = {files = ["dash"], db = -12.0},
 	run = {files = ["run_1", "run_2", "run_3"], db = -17.0}, hurt = {files = ["hurt"], db = 0.0},
-	rock = {files = ["rock"], db = -7.0}, fire = {files = ["fire"], db = -7.0},
+	rock = {files = ["rock"], db = -7.0},
 	beam = {files = ["beam"], db = 0.0}, erupt = {files = ["erupt"], db = 0.0}, heart = {files = ["heart"], db = 4.0}, arrow = {files = ["arrow"], db = 0.0},
 	toll = {files = ["toll"], db = 6.0}, last = {files = ["last"], db = 3.0}, fallen = {files = ["fallen"], db = 5.0}, wail = {files = ["wail"], db = -3.0},
 	steam = {files = ["steam"], db = 2.0}, wreck = {files = ["wreck"], db = 3.0},

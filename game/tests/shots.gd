@@ -67,9 +67,7 @@ func _initialize() -> void:
 			main.player.health = 5
 			await physics_frame
 			if i in plans[title][0]:
-				await process_frame
-				await RenderingServer.frame_post_draw
-				root.get_texture().get_image().save_png("%s/%s_%d.png" % [asked[0], title, shot])
+				await _snap("%s/%s_%d.png" % [asked[0], title, shot])
 				shot += 1
 	if asked.size() == 1:
 		await _states(asked[0])
@@ -110,9 +108,7 @@ func _hold(frames: int, path: String) -> void:
 		main.titan._pause = 1 << 30
 		await physics_frame
 	if path != "":
-		await process_frame
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(path)
+		await _snap(path)
 
 
 func _finale(folder: String) -> void:
@@ -124,7 +120,7 @@ func _finale(folder: String) -> void:
 	main.titan.health = 1.0
 	main.titan.take("body", 50.0, 0.0, false)
 	for i in 6:
-		await _hold([40, 40, 100, 60, 40, 40][i], "%s/finale_%d.png" % [folder, i])
+		await _hold([40, 40, 100, 60, 40, 160][i], "%s/finale_%d.png" % [folder, i])
 	var input := Bot.idle()
 	input.shoot = true
 	main.step(input)
@@ -157,9 +153,7 @@ func _combo(folder: String) -> void:
 		main.step(input)
 		await physics_frame
 		if i % 4 == 0 and shot < 18:
-			await process_frame
-			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().get_region(Rect2i(450, 330, 700, 480)).save_png("%s/combo_%d.png" % [folder, shot])
+			await _snap("%s/combo_%d.png" % [folder, shot])
 			shot += 1
 
 
@@ -177,3 +171,9 @@ func _angles(folder: String) -> void:
 		await _hold(40, "%s/angles_%d.png" % [folder, shot + 1])
 		await _hold(26, "%s/angles_%d.png" % [folder, shot + 2])
 		shot += 3
+
+
+func _snap(path: String) -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(path)

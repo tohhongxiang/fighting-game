@@ -102,7 +102,7 @@ func _ready() -> void:
 	add_child(_glow)
 	_anim = _model.find_child("AnimationPlayer", true, false)
 	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	for clip in ["Running_A", "Idle", "1H_Ranged_Aiming"]:
+	for clip in ["Running_A", "Idle"]:
 		_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	_slash_paint = ShaderMaterial.new()
 	_slash_paint.shader = SLASH
@@ -160,6 +160,7 @@ func idle() -> void:
 		_blaze.albedo_color.a = 0.0
 	else:
 		velocity = Vector3.ZERO
+		_aiming = 0
 		_enter(State.MOVE)
 		_pose()
 
@@ -194,16 +195,12 @@ func hurt(from: Vector3) -> bool:
 	_knock = (Build.flat(position - from).normalized() if position.distance_to(from) > 0.1 else -facing) * 0.5
 	_speed = Vector3.ZERO
 	_enter(State.DEAD if health <= 0 else State.MOVE)
-	_play("Death_A" if state == State.DEAD else "Hit_A", 0.03, 1.4)
+	_play("Death_B" if state == State.DEAD else "Hit_A", 0.03, 1.4)
 	_pose()
 	return true
 
 
-func shove(way: Vector3) -> void:
-	_knock = way
-
-
-func take_aim(at: Vector3, mark: Vector3) -> void:
+func take_aim(at: Vector3, mark: Vector3, armed: bool) -> void:
 	if state != State.MOVE:
 		_enter(State.MOVE)
 	safe = 0
@@ -211,8 +208,8 @@ func take_aim(at: Vector3, mark: Vector3) -> void:
 	position = position.move_toward(mark, RUN)
 	velocity = position - before
 	facing = Build.flat(velocity if velocity.length() > 0.02 else at - position).normalized()
-	_aiming = 0 if velocity.length() > 0.02 else AIM_FRAMES
-	if _aiming > 0:
+	_aiming = AIM_FRAMES if armed and velocity.length() <= 0.02 else 0
+	if _aiming > 0 and _anim.assigned_animation != "1H_Ranged_Aiming":
 		_play("1H_Ranged_Aiming", 0.2)
 	_pose()
 

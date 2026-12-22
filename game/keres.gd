@@ -19,18 +19,21 @@ func _ready() -> void:
 		add_child(spirit)
 		_spirits.append(spirit)
 		var body: Node3D = load("res://assets/keres/keres.glb").instantiate()
-		body.scale = Vector3.ONE * 1.55
-		body.position.y = -1.7
+		body.scale = Vector3.ONE * 1.95
+		body.position.y = -2.1
 		spirit.add_child(body)
-		var cloth := Build.paint(Color(0.26, 0.3, 0.62), false, Color("ff2a55"), 0.022)
+		var cloth := Build.paint(Color("8a74c9"), false, Color("e9e0ff"), 0.02)
+		var bone := Build.paint(Color(1.1, 1.08, 1.2), false, Color("e9e0ff"), 0.02)
 		for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 			if mesh.name.contains("Leg"):
 				mesh.visible = false
 			elif mesh.name.contains("Eyes"):
 				mesh.material_override = Build.paint(Color(3.2, 0.35, 0.7), true)
-			else:
-				cloth.albedo_texture = mesh.mesh.surface_get_material(0).albedo_texture
+			elif mesh.name.contains("Hood") or mesh.name.contains("Cape") or mesh.name.contains("Body"):
 				mesh.material_override = cloth
+			else:
+				bone.albedo_texture = mesh.mesh.surface_get_material(0).albedo_texture
+				mesh.material_override = bone
 		var anim: AnimationPlayer = body.find_child("AnimationPlayer", true, false)
 		anim.get_animation("Dualwield_Melee_Attack_Slice").loop_mode = Animation.LOOP_LINEAR
 		anim.play("Dualwield_Melee_Attack_Slice")
@@ -61,7 +64,7 @@ func swarm(at: Vector3, hungry: bool, mourning: bool) -> void:
 	for i in COUNT:
 		var a := TAU * i / COUNT + _clock * lerpf(0.035, 0.015, _wide)
 		var bite := pow(maxf(sin(_clock * 0.09 + i * 2.4), 0.0), 3.0) * (1.0 - _wide)
-		var out := lerpf(24.0, lerpf(5.0 - 2.2 * bite, 11.0, _wide), near)
+		var out := lerpf(24.0, lerpf(6.2 - 2.8 * bite, 11.0, _wide), near)
 		var high := lerpf(20.0, lerpf(2.2 + 1.1 * sin(_clock * 0.05 + i * 1.7) - 1.2 * bite, 13.0 + sin(i * 2.0), _wide), near)
 		var spirit := _spirits[i]
 		spirit.position = Vector3(cos(a) * out, high, sin(a) * out)

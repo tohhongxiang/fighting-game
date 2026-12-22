@@ -4,6 +4,7 @@ render_mode fog_disabled;
 #include "noise.gdshaderinc"
 
 uniform float fury : hint_range(0.0, 1.0) = 0.0;
+uniform float weak : hint_range(0.0, 1.0) = 0.0;
 varying vec3 at;
 
 void vertex() {
@@ -18,6 +19,7 @@ void fragment() {
 	vec3 metal = COLOR.rgb * mix(0.72, 1.2, grain);
 	metal = mix(metal, metal * vec3(0.4, 0.26, 0.24), grime * 0.7);
 	metal = mix(metal, COLOR.rgb * vec3(1.6, 1.45, 1.2), wear * 0.5);
+	metal = mix(metal, vec3(dot(metal, vec3(0.3, 0.59, 0.11))) * vec3(0.62, 0.74, 0.95), weak * 0.82);
 	vec3 bounce = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
 	float sheen = smoothstep(0.15, 0.95, bounce.y) + 0.5 * smoothstep(0.9, 0.98, bounce.y);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);

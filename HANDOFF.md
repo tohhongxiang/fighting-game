@@ -33,7 +33,7 @@ Stage 1 starts only when the user says that the Talos fight feels good.
 |---|---|
 | The hero feels clunky near a target | A sword swing lunges up to 7.5 m to the marked target |
 | The boss stands still | He stalks, lunges and leaps. He holds his ground when the hero is close. |
-| Too much text | No hint text during the fight. Cyan marks what reacts. The start screen still lists the keys. |
+| Too much text | No hint text during the fight. One prompt appears after 5 seconds without the last shot. Cyan marks what reacts. The start screen still lists the keys. |
 | Sword hits felt gentle | Body whip, bright cut line, 7 to 12 frames of hitstop, new low impact sounds |
 | The bullet attack felt weak | A furnace beam rakes the street, and the trench explodes after it |
 | The arena was a plain square | A street and a square, with cars, columns, water towers and a wall climb |
@@ -82,7 +82,7 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 | `titan.gd` | Talos: walking, body springs, arm and leg bending, attacks |
 | `hazards.gd` | Warnings, boulders, shots, shock ring, bullets. Extends `effects.gd`. |
 | `effects.gd` | Sprays, flashes, craters, flying objects |
-| `particles.gd` | One table of 17 particle looks with cached materials |
+| `particles.gd` | One table of 19 particle looks with cached materials |
 | `limb.gd` | One arm or leg with two bones. The bend direction follows slowly, so a joint cannot snap over. |
 | `arena.gd` | Cars, columns and water towers |
 | `camera.gd` | Fight camera, shake, wide view for the climb, change to a scene |
@@ -100,6 +100,8 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 - A wound (`bleed`) drains health, dims the ichor and removes `_fury` from the next attacks.
 - `lagging()` skips every third frame of an attack and of its warnings, so both stay together.
 - `_balance()` moves the hips until each hand and foot is in reach. Then `limb.gd` bends the joints.
+- A blast that Talos causes, or a car that the hero strikes, does not hurt the hero. An empty title turns the damage off.
+- The aim clip starts at the hip. Play it once and hold it. A loop makes the arm jump.
 - At zero health `doomed()` is true and `_step_finale()` takes control. `shot_down()` starts the fall.
 - The hero and Talos also use render layer 2. One light affects only that layer, so they stay clear of the background.
 - Health share by part: plug 1.2, fists and body 0.5, feet 0.3. A finisher on the plug gives 3.0.
@@ -133,10 +135,10 @@ Open question from PLAN section 15: mythical creatures only, or half machine?
 - [game/CREDITS.md](game/CREDITS.md) lists each source. All downloaded models, sounds, music and pictures are CC0. The fonts use OFL.
 - [concept-art](concept-art) holds the titan designs. Its `source` folder has a model for all six titans.
 - [tools/assets](tools/assets) holds the scripts that made Talos, the sounds and the interface art:
-  - `parts.js` defines the Talos parts, the gunblade, the rocks and the barriers.
+  - `parts.js` defines the Talos parts, the gunblade, the wing of the Keres, the column, the rocks and the barriers.
   - `ui.mjs` draws the health and ammo pictures.
   - `prep.mjs`, `prep2.mjs` and `prep3.mjs` recolor textures and mix sounds. Run them in this order. `prep3.mjs` also uses finished sounds from the game folder.
-  - `fxfix.mjs` makes the particle pictures transparent and exports Talos again.
+  - `fxfix.mjs` makes the particle pictures transparent and exports Talos, the wing and the column.
 - These scripts need `three`, `puppeteer-core`, Chrome and `bun`. The two `prep` scripts also need the original downloads in a `dl` folder beside the script folder. That folder is not in the project, so download the packs again from the links in CREDITS.
 - To export Talos: copy `tools/assets` to an empty folder, install `three` and `puppeteer-core`, run `bun build parts.js --outfile bundle/parts.js`, then `node fxfix.mjs <assets folder>`.
 - `tools/sheet.mjs` combines pictures into one sheet for a quick look.

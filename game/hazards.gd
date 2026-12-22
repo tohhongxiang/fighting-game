@@ -22,7 +22,7 @@ func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning") -> v
 
 
 func warn_lane(center: Vector3, half: float, way: float, tell: int) -> void:
-	var node := _zone(center, Vector2(17, half), true)
+	var node := _zone(center, Vector2(18.2, half), true)
 	node.get_meta("paint").set_shader_parameter("way", way)
 	_track("warning", node, func(t: int, lane: Node3D) -> bool:
 		_heat(lane, t, tell)
@@ -53,7 +53,7 @@ func boulder(pos: Vector3, tell: int, hand: RefCounted, car: Node3D = null) -> v
 		if state.rest:
 			return false
 		if t < tell - FLIGHT:
-			if hand.out() or main.titan.kneel > 0:
+			if hand.out() or main.titan.kneel > 0 or main.titan.reeling():
 				shatter(stone)
 				return false
 			stone.position = hand.pos + Vector3(0, 2.6, 0.4)
@@ -125,7 +125,8 @@ func return_boulder(stone: Node3D, power: float) -> void:
 			return false
 		main.ankle_struck(stone.position, power)
 		if stone.get_meta("state").car:
-			main.wreck(Build.flat(stone.position), stone, CAR_RADIUS, "Hurled car")
+			_release(stone)
+			main.wreck(Build.flat(stone.position), stone, CAR_RADIUS, "")
 			return false
 		return true)
 
