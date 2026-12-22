@@ -155,6 +155,8 @@ var _yaw := 0.0
 var _cold := 0
 var _grip := 0
 var _on_wall := 0.0
+var _slump := 0.0
+var _prone := Transform3D.IDENTITY
 var _wall := Vector3.ZERO
 var _crouch := 0.0
 var _grip_hand: Hand
@@ -1120,16 +1122,35 @@ func _tick_fall() -> void:
 		hands[0].pos = hands[0].pos.lerp(_body + Vector3(-8.0, lerpf(3.0, 9.0, u), 5.0), 0.05)
 		hands[1].pos = hands[1].pos.lerp(_body + Vector3(5.5, 25.0, 4.0), 0.022) + _tremble(0.05 * (1.0 - u))
 	else:
-		_sink_to = 8.4
-		_shift_to = Vector3(0, 0, -7.0)
-		_lean_to = Vector3(1.3, 0.12, 0.1)
-		for hand in hands:
-			hand.pos = hand.pos.lerp(_body + Vector3(9.0 * hand.side, 1.5, 3.5), 0.07)
+		_collapse(fallen - TOPPLE)
 	if fallen == TOPPLE:
 		main.sfx.play("last")
-	if fallen == TOPPLE + 38:
-		main.landing(_body, 8.0, "")
-		main.hazards.spray("dust_ring", _body + Vector3(0, 0, 6), 7.0)
+
+
+func _collapse(t: int) -> void:
+	if t == 0:
+		var heading := _bearing(main.player.position) + (1.4 if _body.x <= 0.0 else -1.4)
+		_prone = Transform3D(Basis(Vector3.UP, heading), _body + Basis(Vector3.UP, heading) * Vector3(0, 3.2, 6.0))
+	var buckle := minf(t / 18.0, 1.0)
+	var drop := pow(clampf((t - 12) / 54.0, 0.0, 1.0), 2.0)
+	var rest := maxf(t - 66, 0)
+	var heading := _prone.basis.get_euler().y
+	_slump = drop
+	_yaw = lerp_angle(_yaw, heading, 0.1)
+	_sink = lerpf(lerpf(_sink, 3.0, buckle * buckle), 8.4, drop)
+	_shift = _shift.lerp(_prone.basis * Vector3(0, 0, 1.5), buckle * buckle * 0.3).lerp(Build.flat(_prone.origin - _body), drop)
+	_lean = Vector3(lerpf(lerpf(_lean.x, 0.4, buckle * buckle), 1.52, drop) - 0.07 * exp(-rest / 10.0) * sin(rest * 0.6), lerp_angle(_lean.y, heading, 0.08), lerpf(_lean.z, 0.0, 0.1))
+	_lean_to = _lean
+	_lean_speed = Vector3.ZERO
+	_sink_to = _sink
+	_shift_to = _shift
+	for hand in hands:
+		var reach := hand == hands[1] and t > 36
+		var spot := Vector3(6.5, -1.9, 12.0) if reach else Vector3(8.5 * hand.side, lerpf(0.8, -1.9, drop), lerpf(-2.0, -4.0, drop))
+		hand.pos = hand.pos.lerp(_prone * spot, 0.15 if reach else 0.06)
+	if t == 66:
+		main.landing(_prone * Vector3(0, -3.2, 8.0), 8.0, "")
+		main.hazards.spray("dust_ring", _prone * Vector3(0, -3.2, 8.0), 7.0)
 
 
 func _start_kneel() -> void:
@@ -1221,11 +1242,13 @@ func _pose() -> void:
 		foot.stand = Transform3D(Basis(Vector3.UP, foot.yaw) * Basis(Vector3.RIGHT, clampf(foot.lift * 0.06, 0.0, 0.4)), foot.pos + Vector3(0, foot.lift, 0))
 		if mix > 0.0:
 			foot.stand = foot.stand.interpolate_with(_wall_stand(foot), mix)
+		if _slump > 0.0:
+			foot.stand = foot.stand.interpolate_with(Transform3D(_prone.basis * Basis(Vector3.RIGHT, 2.9), _prone * Vector3(2.6 * foot.side, 0.0, -12.4)), _slump)
 	if mix > 0.0:
 		torso = torso.interpolate_with(_wall_torso(), mix)
 	_torso.transform = _balance(torso)
 	var gaze: Vector3 = _torso.transform.affine_inverse() * (main.player.position + Vector3(0, 1.5, 0)) - NECK
-	_head.rotation = Vector3(clampf(atan2(-gaze.y, maxf(gaze.z, 1.0)), -0.5, 0.45), clampf(atan2(gaze.x, maxf(gaze.z, 1.0)), -0.8, 0.8), 0)
+	_head.rotation = _head.rotation.lerp(Vector3(0.25, 0.7, 0), 0.06) if _slump > 0.0 else Vector3(clampf(atan2(-gaze.y, maxf(gaze.z, 1.0)), -0.5, 0.45), clampf(atan2(gaze.x, maxf(gaze.z, 1.0)), -0.8, 0.8), 0)
 	_furnace.scale = Vector3.ONE * (1.0 + 0.2 * _heat + 0.03 * sin(_clock * 0.25))
 	var strong := _enraged and bleed == 0 and _cold == 0 and health > 0.0
 	_power = move_toward(_power, 1.0 if strong or health <= 0.0 else 0.0 if _cold > 0 else 0.3 if _enraged else 0.0, 0.03)
@@ -1267,7 +1290,7 @@ func _pose() -> void:
 		hand.smoke.emitting = hand.numb > 0 and hand.health > 0.0
 		_shine(hand.fist, _lit.has(hand.title()), _char if hand.numb > 0 else hand.blaze if hand.heat > 0.02 else null)
 	for foot in feet:
-		foot.leg.pose(_torso.position + _hip(foot, _torso.transform), _shin(foot), (foot.stand.basis * Vector3(0.3 * foot.side, 0.25, 1.0)).lerp(_torso.basis * Vector3(foot.side, 0.5, 0.5), mix), KNEE_FLOOR)
+		foot.leg.pose(_torso.position + _hip(foot, _torso.transform), _shin(foot), (foot.stand.basis * Vector3(0.3 * foot.side, 0.25, 1.0)).lerp(_torso.basis * Vector3(foot.side, 0.5, 0.5), mix).lerp(_prone.basis * Vector3(0.3 * foot.side, -1.0, 0.2), _slump), KNEE_FLOOR)
 		foot.sole.transform = foot.stand
 		_shine(foot.sole, _lit.has("foot"), _foot_blaze if _foot_heat > 0.02 and (foot.side < 0 or _last == "leap") else null)
 	_foot_blaze.albedo_color.a = 0.72 * _foot_heat * _foot_heat

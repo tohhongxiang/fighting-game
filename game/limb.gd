@@ -34,10 +34,10 @@ func pose(from: Vector3, to: Vector3, pole: Vector3, floor_height := -INF) -> vo
 	var along := clampf((a * a + far * far - b * b) / (2.0 * far), -a, a)
 	var bulge := sqrt(maxf(a * a - along * along, 0.0))
 	var joint := from + way * along + _bend * bulge
-	for i in 8:
+	for i in 60:
 		if joint.y >= floor_height:
 			break
-		_bend = (_bend + (Vector3.UP - way * way.y) * 0.3).normalized()
+		_bend = (_bend + (Vector3.UP - way * way.y) * 0.04).normalized()
 		joint = from + way * along + _bend * bulge
 	_lay(upper, from, joint, sizes[0])
 	_lay(lower, joint, to, sizes[1])

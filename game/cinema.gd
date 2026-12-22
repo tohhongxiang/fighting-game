@@ -38,8 +38,11 @@ func drain() -> Dictionary:
 func topple() -> Dictionary:
 	var u := clampf((main.titan.fallen - main.titan.TOPPLE) / 200.0, 0.0, 1.0)
 	var hero: Vector3 = main.player.position
-	var side := _back().cross(Vector3.UP)
-	return {from = hero + _back() * lerpf(9.0, 12.5, u) + side * 5.0 + Vector3.UP * lerpf(2.4, 4.2, u), to = main.titan.center() + Vector3.UP * lerpf(9.0, 4.5, smoothstep(0.0, 0.5, u)), fov = 52.0}
+	var back := Build.flat(hero - main.titan.center()).normalized()
+	var side := back.cross(Vector3.UP)
+	var fall: Vector3 = main.titan._prone.basis.z
+	var away := -signf(side.dot(fall))
+	return {from = hero + back * lerpf(12.0, 15.0, u) + side * away * 9.0 + Vector3.UP * lerpf(5.0, 7.5, u), to = main.titan.center() + fall * 5.0 + Vector3.UP * lerpf(9.0, 3.0, smoothstep(0.0, 0.5, u)), fov = 56.0}
 
 
 func death() -> Dictionary:
