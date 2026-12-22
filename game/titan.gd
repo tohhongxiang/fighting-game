@@ -26,6 +26,11 @@ const PLAZA_Z := -10.0
 const PERCH := Vector3(11.0, 7.0, 0)
 const WALL_HEIGHT := 14.0
 const KNEE_FLOOR := 1.9
+const KNEE_SPREAD := 1.2
+const FROG_SPREAD := 1.6
+const ANKLE_UP := 0.8
+const TOE_PIVOT := Vector3(0, 0, 2.6)
+const ELBOW_SPREAD := 1.75
 const GRIP_HITS := 3
 const NUMB_FRAMES := 480
 const COLD_FRAMES := 420
@@ -100,6 +105,7 @@ class Foot:
 	var yaw := 0.0
 	var stand := Transform3D.IDENTITY
 	var sole: Node3D
+	var heel := 0.0
 
 var main: Node3D
 var rng := RandomNumberGenerator.new()
@@ -472,7 +478,7 @@ func tick() -> void:
 
 
 func _settle() -> void:
-	_lean_speed = _lean_speed * 0.8 + (_lean_to - _lean) * 0.045
+	_lean_speed = (_lean_speed * 0.8 + (_lean_to - _lean) * 0.045).limit_length(0.2)
 	_lean += _lean_speed
 	_shift = _shift.lerp(_shift_to, 0.12)
 	_sink = lerpf(_sink, _sink_to, 0.13)
@@ -771,11 +777,11 @@ func _stomp(t: int) -> bool:
 		main.hazards.warn_circle(foot.to, STOMP_RADIUS, tell)
 		main.sfx.play("groan")
 	for hand in hands:
-		hand.pos = hand.pos.lerp(_torso.transform * Vector3(11.0 * hand.side, 4.0 if t < tell else 1.0, 2.0), 0.12)
+		hand.pos = hand.pos.lerp(_torso.transform * Vector3(13.0 * hand.side, 2.0 if t < tell else 0.0, 3.0), 0.12)
 	if t < strike:
 		var hold := clampf((t - tell * 0.45) / (strike - tell * 0.45), 0.0, 1.0)
 		_foot_heat = maxf(_foot_heat, float(t) / strike)
-		foot.lift = lerpf(foot.lift, 8.4 + 0.8 * hold, 0.11)
+		foot.lift = lerpf(foot.lift, 5.0 + 0.6 * hold, 0.11)
 		foot.pos = foot.pos.lerp(foot.to, 0.08) + _tremble(0.12 * hold) * Vector3(1, 0, 1)
 		_lean_to = Vector3(0.12, 0.3, -0.34)
 		_shift_to = Vector3(2.8, -0.4, -2.2)
@@ -785,7 +791,7 @@ func _stomp(t: int) -> bool:
 		if t == strike:
 			main.sfx.play("swing_heavy")
 		foot.pos = foot.pos.lerp(foot.to, 0.5)
-		foot.lift = 9.0 * (1.0 - pow((t - strike + 1.0) / (STRIKE_FRAMES + 1.0), 2))
+		foot.lift = 5.6 * (1.0 - pow((t - strike + 1.0) / (STRIKE_FRAMES + 1.0), 2))
 	elif t == tell:
 		foot.pos = foot.to
 		foot.lift = 0.0
@@ -845,7 +851,6 @@ func _leap(t: int) -> bool:
 func _crash_down(t: int) -> bool:
 	if t == 0:
 		_rise = 0.0
-		_sink = 5.5
 		_lean_speed += Vector3(0.12, 0, 0)
 		plug_open = PLUG_FRAMES
 		for foot in feet:
@@ -976,7 +981,7 @@ func _wall_stand(foot: Foot) -> Transform3D:
 	var out := _off_wall()
 	var near := -signf(foot.side * _wall.x)
 	var toes := Vector3(0, -1.0, 0.45 * near).normalized()
-	return Transform3D(Basis(out.cross(toes), out, toes), _wall + Vector3(0, -4.8 - 1.7 * near, 3.4 * near))
+	return Transform3D(Basis(out.cross(toes), out, toes), _wall + Vector3(0, -6.5 - 1.2 * near, 3.4 * near))
 
 
 func _rake(t: int) -> bool:
@@ -1034,9 +1039,9 @@ func _tick_drop() -> void:
 
 func _carry_feet() -> void:
 	for foot in feet:
-		foot.pos = _stance(foot, _body)
-		foot.yaw = _yaw
-		foot.lift = _rise + 1.5
+		foot.pos = foot.pos.lerp(_stance(foot, _body), 0.3)
+		foot.yaw = lerp_angle(foot.yaw, _yaw, 0.2)
+		foot.lift = lerpf(foot.lift, _rise + 1.5, 0.3)
 		foot.step = -1
 
 
@@ -1060,6 +1065,8 @@ func _tick_feet() -> void:
 	var moving := false
 	for foot in feet:
 		if foot.step < 0:
+			if not _attack.is_valid():
+				foot.lift = move_toward(foot.lift, 0.0, 2.5)
 			continue
 		moving = true
 		foot.step += 1
@@ -1095,7 +1102,7 @@ func _tick_kneel() -> void:
 	kneel -= 1
 	var down := kneel > RISE_FRAMES
 	_stand = true
-	_sink_to = 4.6 if down else 0.0
+	_sink_to = 4.6 if down and _rise <= 0.0 else 0.0
 	_lean_to = Vector3(0.85 + 0.03 * sin(_clock * 0.15), 0.1, 0.08) if down else Vector3(0.3, 0, 0)
 	for hand in hands:
 		hand.resting = down
@@ -1207,7 +1214,6 @@ func _stop() -> void:
 		hand.scrape = false
 	if _rise <= 0.0:
 		for foot in feet:
-			foot.lift = 0.0
 			foot.step = -1
 
 
@@ -1263,6 +1269,8 @@ func _pose() -> void:
 		foot.stand = Transform3D(Basis(Vector3.UP, foot.yaw) * Basis(Vector3.RIGHT, clampf(foot.lift * 0.06, 0.0, 0.4)), foot.pos + Vector3(0, foot.lift, 0))
 		if mix > 0.0:
 			foot.stand = foot.stand.interpolate_with(_wall_stand(foot), mix)
+		var lift := Basis(Vector3.RIGHT, foot.heel)
+		foot.stand = foot.stand * Transform3D(lift, TOE_PIVOT - lift * TOE_PIVOT)
 		if _slump > 0.0:
 			var flipped := Transform3D(_prone.basis * Basis(Vector3.RIGHT, 2.9), _prone * (PRONE_FOOT * Vector3(foot.side, 1, 1)))
 			foot.stand = foot.stand.interpolate_with(flipped, _slump)
@@ -1301,12 +1309,10 @@ func _pose() -> void:
 		smoke.amount_ratio = 1.0 if strong or _heat > 0.5 else 0.4
 	for hand in hands:
 		var shoulder := _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1))
-		var back := (shoulder - hand.pos).normalized()
 		var wrist := _wrist(hand, shoulder)
 		shoulder += hand.arm.missing(shoulder, wrist).limit_length(SHOULDER_SLIDE)
-		hand.arm.pose(shoulder, wrist, _elbow(hand, (wrist - shoulder).normalized()))
-		var knuckles := hand.arm.lower.basis.y.normalized() if _hangs(hand) else -back
-		hand.fist.transform = Transform3D(_aim_basis(knuckles, Vector3.UP + Vector3.BACK * 0.3), hand.pos)
+		hand.arm.pose(shoulder, wrist, _elbow(hand, (wrist - shoulder).normalized()), -_torso.basis.x, ELBOW_SPREAD)
+		hand.fist.transform = Transform3D(_aim_basis(hand.arm.lower.basis.y.normalized(), -hand.arm._bend), hand.pos)
 		hand.blaze.albedo_color.a = 0.72 * hand.heat * hand.heat
 		hand.glow.light_energy = 7.0 * hand.heat * hand.heat
 		hand.embers.emitting = hand.heat > 0.25 and not hand.scrape
@@ -1315,9 +1321,14 @@ func _pose() -> void:
 		hand.smoke.emitting = hand.numb > 0 and hand.health > 0.0
 		_shine(hand.fist, _lit.has(hand.title()), _char if hand.numb > 0 else hand.blaze if hand.heat > 0.02 else null)
 	for foot in feet:
-		var knee := (foot.stand.basis * Vector3(0.3 * foot.side, 0.25, 1.0)).lerp(_torso.basis * Vector3(foot.side, 0.5, 0.5), mix)
+		var knee := foot.stand.basis * Vector3(0.3 * foot.side, 0.25, 1.0) + Vector3.UP
+		if mix > 0.0:
+			knee = knee.lerp((_torso.basis.x * foot.side + _torso.basis.z * 0.6).slide(_off_wall()).normalized() + _off_wall() * 0.3 + Vector3.DOWN * 0.2, mix)
 		knee = knee.lerp(_prone.basis * Vector3(0.3 * foot.side, -1.0, 0.2), _slump)
-		foot.leg.pose(_torso.position + _hip(foot, _torso.transform), _shin(foot), knee, KNEE_FLOOR)
+		foot.leg.pose(_torso.position + _hip(foot, _torso.transform), _shin(foot), knee, _pelvis().x, lerpf(KNEE_SPREAD, FROG_SPREAD, mix), KNEE_FLOOR)
+		var shin := foot.stand.basis.orthonormalized().inverse() * (foot.leg.lower.transform.origin - _shin(foot))
+		var lean := atan2(shin.z, shin.y) - ANKLE_UP if mix == 0.0 and _slump == 0.0 else -1.0
+		foot.heel = clampf(foot.heel + lean * 0.3, 0.0, 1.2)
 		foot.sole.transform = foot.stand
 		_shine(foot.sole, _lit.has("foot"), _foot_blaze if _foot_heat > 0.02 and (foot.side < 0 or _last == "leap") else null)
 	_foot_blaze.albedo_color.a = 0.72 * _foot_heat * _foot_heat
@@ -1348,8 +1359,14 @@ func _wrist(hand: Hand, shoulder: Vector3) -> Vector3:
 
 
 func _hip(foot: Foot, torso: Transform3D) -> Vector3:
-	var turn := torso.basis if _on_wall > 0.5 else Basis(Vector3.UP, lerp_angle(_yaw, _lean.y, 0.4))
-	return turn * (HIP_JOINT * Vector3(foot.side, 1, 1))
+	return _pelvis() * (HIP_JOINT * Vector3(foot.side, 1, 1))
+
+
+func _pelvis() -> Basis:
+	var ground := Basis(Vector3.UP, lerp_angle(_yaw, _lean.y, 0.4))
+	if _on_wall <= 0.0:
+		return ground
+	return ground.slerp(Basis.looking_at(_off_wall(), Vector3.UP + _off_wall() * 0.3), smoothstep(0.0, 1.0, _on_wall))
 
 
 func _shin(foot: Foot) -> Vector3:

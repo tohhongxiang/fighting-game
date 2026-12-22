@@ -1071,9 +1071,9 @@ func _wall_pose_touches_the_wall() -> void:
 				_check(absf(sole.origin.x - wall.x) < 0.3 and absf(sole.basis.y.normalized().x) > 0.99, "a sole lies flat on the wall, %s" % sole.origin)
 				_check(foot.leg.lower.transform.basis.y.length() < 1.05, "the leg does not stretch")
 				var knee: Vector3 = foot.leg.lower.transform.origin
-				var facing: Vector3 = main.titan._torso.transform.basis.z
+				var hip: Vector3 = foot.leg.upper.transform.origin
 				_check(absf(knee.x) < absf(wall.x) - 1.0, "a knee stays out of the wall, %s, wall %.1f" % [knee, wall.x])
-				_check((knee - main.titan._torso.position).dot(facing) > 0.0, "a knee points the way that his chest faces, %s" % knee)
+				_check(i < 8 or (knee - hip).dot(main.titan._pelvis().z) > 0.0 and knee.y < hip.y, "a knee points the way that his hips face, below the hip, %s" % knee)
 			var fist: Vector3 = main.titan.hands[side].pos
 			_check(absf(fist.y - main.street.LEDGE.y) < 1.5 and absf(fist.z - wall.z) < main.street.LEDGE.z / 2.0 and absf(fist.x - wall.x) < main.street.LEDGE.x + 0.5, "the fist holds the ledge, %s" % fist)
 			var arm: RefCounted = main.titan.hands[side].arm

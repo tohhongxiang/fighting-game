@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FOLLOW := 0.2
+const MAX_TURN := 0.12
 
 var upper: Node3D
 var lower: Node3D
@@ -20,17 +21,21 @@ func missing(from: Vector3, to: Vector3) -> Vector3:
 	return gap.normalized() * maxf(gap.length() - (sizes[0] + sizes[1]) * 0.985, 0.0)
 
 
-func pose(from: Vector3, to: Vector3, pole: Vector3, floor_height := -INF) -> void:
+func pose(from: Vector3, to: Vector3, pole: Vector3, hinge: Vector3, spread: float, floor_height := -INF) -> void:
 	var span := to - from
 	var far := maxf(span.length(), 0.5)
 	var slack := maxf(1.0, far / (sizes[0] + sizes[1]) * 1.001)
 	var a: float = sizes[0] * slack
 	var b: float = sizes[1] * slack
 	var way := span / far
-	var want := (pole - way * pole.dot(way)).normalized()
-	var turned := _bend.lerp(want, FOLLOW)
-	turned -= way * turned.dot(way)
-	_bend = turned.normalized() if _bend != Vector3.ZERO and turned.length() > 0.15 else want
+	var axis := way.normalized()
+	var want := _inside((pole - axis * pole.dot(axis)).normalized(), axis.cross(hinge), axis, spread)
+	var bend := _bend - axis * _bend.dot(axis)
+	if bend.length() < 0.1:
+		_bend = want
+	elif want != Vector3.ZERO:
+		bend = bend.normalized()
+		_bend = bend.rotated(axis, clampf(bend.signed_angle_to(want, axis) * FOLLOW, -MAX_TURN, MAX_TURN))
 	var along := clampf((a * a + far * far - b * b) / (2.0 * far), -a, a)
 	var bulge := sqrt(maxf(a * a - along * along, 0.0))
 	var joint := from + way * along + _bend * bulge
@@ -48,3 +53,10 @@ func _lay(part: Node3D, from: Vector3, to: Vector3, size: float) -> void:
 	var y := up.normalized()
 	var x := y.cross(_bend).normalized()
 	part.transform = Transform3D(Basis(x, y * up.length() / size, x.cross(y)), from)
+
+
+static func _inside(dir: Vector3, ideal: Vector3, axis: Vector3, spread: float) -> Vector3:
+	if ideal.length() < 0.3 or dir == Vector3.ZERO:
+		return dir
+	ideal = ideal.normalized()
+	return ideal.rotated(axis, clampf(ideal.signed_angle_to(dir, axis), -spread, spread))
