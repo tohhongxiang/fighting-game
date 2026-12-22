@@ -101,7 +101,7 @@ func _heads_never_exceed_nine() -> void:
 		for head: Node3D in hydra.whole():
 			if head.kind != "crown":
 				_cut(head)
-		hydra.health = Hydra.MAX_HEALTH
+				hydra.health = Hydra.MAX_HEALTH
 		_play(Hydra.STUMP_FRAMES + Hydra.GROW_FRAMES + 60)
 	_check(hydra.whole().size() == 9, "nine heads at most, got %d" % hydra.whole().size())
 
