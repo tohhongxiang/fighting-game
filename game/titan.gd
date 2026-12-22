@@ -26,7 +26,9 @@ const PLAZA_Z := -10.0
 const CORNER := Vector2(-5.5, -3.0)
 const CHEST_ROOM := 7.0
 const FIST_ROOM := 1.0
-const FOLD_REACH := 4.0
+const ELBOW_ROOM := 1.5
+const FOLD_REACH := 6.0
+const AWAY_START := 4.0
 const PERCH := Vector3(11.0, 7.0, 0)
 const WALL_HEIGHT := 14.0
 const KNEE_FLOOR := 1.9
@@ -753,7 +755,12 @@ func _throw(hand: Hand, t: int, tell: int) -> void:
 	if t < grab:
 		_lean_to = Vector3(0.2, 0.55 * hand.side, -0.3 * hand.side)
 		_shift_to = Vector3(4.5 * hand.side, -0.6, 0)
-		hand.pos = hand.pos.lerp(hand.prey.pos + Vector3.UP * 1.6 if not hand.prey.is_empty() else Vector3((main.street.FRONT - FIST_ROOM) * hand.side, 11.5, _body.z + 5.0) if _body.z < PLAZA_Z else _body + Vector3(10.0 * hand.side, 1.2, 7.0), 0.17)
+		var target := _body + Vector3(10.0 * hand.side, 1.2, 7.0)
+		if not hand.prey.is_empty():
+			target = hand.prey.pos + Vector3.UP * 1.6
+		elif _body.z < PLAZA_Z:
+			target = Vector3((main.street.FRONT - FIST_ROOM) * hand.side, 11.5, _body.z + 5.0)
+		hand.pos = hand.pos.lerp(target, 0.17)
 		if t == 1:
 			main.sfx.play("groan")
 	elif t == grab:
@@ -1328,15 +1335,22 @@ func _pose() -> void:
 	for hand in hands:
 		var shoulder := _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1))
 		_shoulder_room(hand, shoulder)
-		var room: float = main.street.front(hand.pos.z) - FIST_ROOM
-		hand.pos.x = clampf(hand.pos.x, -room, room)
 		var near := hand.pos - shoulder
 		if near.length() < FOLD_REACH:
 			hand.pos = shoulder + (near if near.length() > 0.1 else _torso.basis.z).normalized() * FOLD_REACH
+		var room: float = main.street.front(hand.pos.z) - FIST_ROOM
+		hand.pos.x = clampf(hand.pos.x, -room, room)
 		var wrist := _wrist(hand, shoulder)
 		shoulder += hand.arm.missing(shoulder, wrist).limit_length(SHOULDER_SLIDE)
 		var elbow := _elbow(hand, (wrist - shoulder).normalized()) + _away(hand.arm.lower.transform.origin)
 		hand.arm.pose(shoulder, wrist, elbow, -_torso.basis.x, ELBOW_SPREAD)
+		for i in 3:
+			var push := _escape(hand.arm.lower.transform.origin, ELBOW_ROOM)
+			if push == Vector3.ZERO:
+				break
+			hand.pos += push
+			wrist = _wrist(hand, shoulder)
+			hand.arm.pose(shoulder, wrist, elbow, -_torso.basis.x, ELBOW_SPREAD)
 		var way := hand.arm.lower.basis.y.normalized()
 		var like := FIST_UP - way * way.dot(FIST_UP)
 		hand.roll = ((hand.roll - way * hand.roll.dot(way)).normalized() + like * 0.25).normalized()
@@ -1381,8 +1395,19 @@ func _balance(torso: Transform3D) -> Transform3D:
 	return torso
 
 
+func _escape(p: Vector3, room: float) -> Vector3:
+	var out: float = absf(p.x) + room - main.street.front(0.0)
+	if out > 0.0:
+		return Vector3(-signf(p.x) * out, 0, 0)
+	var deep: float = absf(p.x) + room - main.street.FRONT
+	var back: float = main.street.CORNER_Z + room - p.z
+	if deep <= 0.0 or back <= 0.0:
+		return Vector3.ZERO
+	return Vector3(-signf(p.x) * deep, 0, 0) if deep < back else Vector3(0, 0, back)
+
+
 func _away(joint: Vector3) -> Vector3:
-	return Vector3(-signf(joint.x), 0, 0) * clampf((absf(joint.x) + 4.0 - main.street.front(joint.z)) * 1.5, 0.0, 6.0)
+	return Vector3(-signf(joint.x), 0, 0) * clampf((absf(joint.x) + AWAY_START - main.street.front(joint.z)) * 1.5, 0.0, 6.0)
 
 
 func _windup(chest: Transform3D) -> float:

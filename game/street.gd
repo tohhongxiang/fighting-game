@@ -7,6 +7,7 @@ const CITY := "res://assets/city/"
 const HAZE := Color("8d94ab")
 const FRONT := 17.4
 const BLOCK := 6.6
+const CORNER_Z := -9.0
 const LEDGE := Vector3(2.6, 32.5, 13.0)
 const CAMERA_WAY := Vector3(0, -0.35, -0.94)
 const BEAMS := [Vector3(-12, -30, 5), Vector3(-3, -36, 9), Vector3(9, -28, 4), Vector3(16, -40, 8), Vector3(-20, -48, 7), Vector3(4, -58, 12)]
@@ -42,14 +43,14 @@ func _ready() -> void:
 	town.seed = 7
 	for side: float in [-1.0, 1.0]:
 		Build.add(self, Build.box(Vector3(0.35, 0.34, 190)), Build.paint(Color("aab0c0")), Vector3(12.9 * side, 0.02, -45))
-		for row: Array in [[FRONT, BLOCK, -9.0, -95.0], [FRONT + 11.0, BLOCK * 1.55, -9.0, -95.0], [main.PLAZA.end.x + 1.6, BLOCK * 1.15, 30.0, -9.0], [main.PLAZA.end.x + 13.0, BLOCK * 1.6, 34.0, -9.0]]:
+		for row: Array in [[FRONT, BLOCK, CORNER_Z, -95.0], [FRONT + 11.0, BLOCK * 1.55, CORNER_Z, -95.0], [front(0.0), BLOCK * 1.15, 30.0, CORNER_Z], [main.PLAZA.end.x + 13.0, BLOCK * 1.6, 34.0, CORNER_Z]]:
 			var z: float = row[2]
 			var count := 0
 			while z > row[3]:
 				var tall: float = [1.0, 1.2, 2.6, 3.8][town.randi() % 4]
 				if row[0] == FRONT:
 					tall = 2.5 if count == 1 else 1.0
-				elif row[0] < FRONT + 11.0 or row[0] == main.PLAZA.end.x + 1.6:
+				elif row[0] < FRONT + 11.0 or row[0] == front(0.0):
 					tall = 1.0
 				var house := _house(HOUSES[town.randi() % HOUSES.size()], side, row[0], z, row[1] * town.randf_range(0.94, 1.12), tall)
 				if row[0] == FRONT and count == 1:
@@ -136,7 +137,7 @@ func _house(kind: String, side: float, front: float, z: float, size: float, tall
 
 
 func front(z: float) -> float:
-	return FRONT if z < -9.0 else main.PLAZA.end.x + 1.6
+	return FRONT if z < CORNER_Z else main.PLAZA.end.x + 1.6
 
 
 func _ledge(foot: Vector3, side: float) -> void:

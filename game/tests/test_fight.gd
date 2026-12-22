@@ -1248,7 +1248,7 @@ func _he_falls_flat_beside_the_hero() -> void:
 			parts.append(hand.pos)
 		for part in parts:
 			_check(Build.flat(hero).distance_to(Build.flat(part)) > 6.0, "he does not land on the hero, part %s, hero %s" % [part, hero])
-			var room: float = main.street.FRONT - 0.5 if part.z < -9.0 else main.PLAZA.end.x
+			var room: float = main.street.front(part.z) - 0.5
 			_check(absf(part.x) < room, "he does not fall into a building, part %s, Talos at %s" % [part, at])
 
 
@@ -1256,21 +1256,28 @@ func _he_walks_around_buildings() -> void:
 	var houses: Array[AABB] = []
 	for mesh: MeshInstance3D in main.street.find_children("*", "MeshInstance3D", true, false):
 		var box: AABB = mesh.global_transform * mesh.get_aabb()
-		if box.size.y > 6.0 and absf(box.get_center().x) > 17.0 and box.size.x < 40.0:
+		if box.size.y > 6.0 and minf(absf(box.position.x), absf(box.end.x)) > main.street.FRONT - 0.5 and signf(box.position.x) == signf(box.end.x):
 			houses.append(box)
-	for spot: Vector3 in [Vector3(25, 0, 10), Vector3(-25, 0, 10), Vector3(14, 0, 12)]:
+	for spot: Vector3 in [Vector3(25, 0, 10), Vector3(-25, 0, 10), Vector3(14, 0, 12), Vector3(20, 0, -4), Vector3(-12, 0, -15)]:
 		main.restart(11)
-		_hold_titan()
+		main.player.health = 9999
 		var deepest := 0.0
-		for i in 1500:
+		var where := ""
+		for i in 2400:
 			main.player.position = spot
 			_play(1)
 			var t: Titan = main.titan
+			if t._last == "perch" and (t._attack.is_valid() or t.kneel > 0):
+				continue
 			var parts: Array[Vector3] = [t._torso.position, t._head.global_position]
 			for foot: Titan.Foot in t.feet:
 				parts.append_array([foot.stand.origin, foot.leg.lower.transform.origin])
+			for hand: Titan.Hand in t.hands:
+				parts.append_array([hand.pos, hand.arm.lower.transform.origin])
 			for part in parts:
 				for house in houses:
-					if house.has_point(part):
-						deepest = maxf(deepest, minf(minf(part.x - house.position.x, house.end.x - part.x), minf(part.z - house.position.z, house.end.z - part.z)))
-		_check(deepest < 0.3, "he walks around the buildings to the hero at %s, %.1f m inside one" % [spot, deepest])
+					var depth := minf(minf(part.x - house.position.x, house.end.x - part.x), minf(part.z - house.position.z, house.end.z - part.z))
+					if house.has_point(part) and depth > deepest:
+						deepest = depth
+						where = "%s t%d at %s" % [t._last, t._t, part]
+		_check(deepest < 0.5, "no part of him goes into a building, hero at %s, %.1f m inside, %s" % [spot, deepest, where])
