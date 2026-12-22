@@ -231,6 +231,7 @@ func _step_finale(input: Dictionary) -> void:
 	player.take_aim(titan.ankle(), clamp_to_street(Build.flat(titan.ankle()) + MARK), titan.fallen < Titan.TOPPLE)
 	if titan.doomed() and arrow == null:
 		if cinema.clock == DRAW_FRAMES:
+			arena.clear_path(Build.flat(titan.ankle()), player.position)
 			hazards.sight()
 		if cinema.clock >= DRAW_FRAMES and cinema.clock % 52 == 0:
 			sfx.play("heart")
