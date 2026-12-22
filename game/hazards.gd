@@ -191,7 +191,7 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 func trench(pos: Vector3, wait: int) -> void:
 	crater(pos, 1.9, Build.MOLTEN)
 	var node := Node3D.new()
-	node.set_meta("spot", pos)
+	node.position = pos
 	_track("trench", node, func(t: int, _node: Node3D) -> bool:
 		if t < wait:
 			return false

@@ -115,6 +115,9 @@ func restart(rng_seed := 0) -> void:
 	player.main = self
 	player.position = Vector3(0, 0, 8)
 	_round.add_child(player)
+	arena = Arena.new()
+	arena.main = self
+	_round.add_child(arena)
 	titan = Titan.new()
 	titan.main = self
 	if rng_seed:
@@ -124,9 +127,6 @@ func restart(rng_seed := 0) -> void:
 		for mesh: MeshInstance3D in actor.find_children("*", "MeshInstance3D", true, false):
 			mesh.layers = 3
 	street.furnish()
-	arena = Arena.new()
-	arena.main = self
-	_round.add_child(arena)
 	frame = 0
 	freeze = 0
 	broken = 0
@@ -228,21 +228,26 @@ func _step_fight(input: Dictionary) -> void:
 
 func _step_finale(input: Dictionary) -> void:
 	cinema.clock += 1
-	var mark := clamp_to_street(Build.flat(titan.ankle()) + MARK) if titan.fallen < Titan.TOPPLE else player.position
+	var mark := last_mark() if titan.fallen < Titan.TOPPLE else player.position
 	player.take_aim(titan.ankle(), mark, titan.fallen < Titan.TOPPLE)
 	if titan.doomed() and arrow == null:
-		if cinema.clock == DRAW_FRAMES:
+		var armed := cinema.clock >= DRAW_FRAMES and player.position.distance_to(mark) < 1.0
+		if armed and hazards.count("sight") == 0:
 			arena.clear_path(Build.flat(titan.ankle()), player.position)
 			hazards.sight()
 		if cinema.clock >= DRAW_FRAMES and cinema.clock % 52 == 0:
 			sfx.play("heart")
 			_camera.zoom = -1.2
-		if cinema.clock >= DRAW_FRAMES and (input.shoot or input.melee):
+		if armed and (input.shoot or input.melee):
 			_loose()
 	elif titan.fallen == Titan.TOPPLE:
 		_camera.shot = cinema.topple
 	elif titan.fallen > 60 and input.roll:
 		titan.fallen = Titan.FALL_FRAMES
+
+
+func last_mark() -> Vector3:
+	return clamp_to_street(Build.flat(titan.ankle()) + MARK)
 
 
 func stalled() -> bool:

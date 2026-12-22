@@ -2,6 +2,8 @@ extends RefCounted
 
 const FOLLOW := 0.2
 const MAX_TURN := 0.12
+const MAX_SNAP := 0.45
+const FLOOR_STEPS := 12
 
 var upper: Node3D
 var lower: Node3D
@@ -37,24 +39,25 @@ func pose(from: Vector3, to: Vector3, pole: Vector3, hinge: Vector3, spread: flo
 	elif want != Vector3.ZERO:
 		bend = bend.normalized()
 		var turn := clampf(bend.signed_angle_to(want, axis) * FOLLOW, -MAX_TURN, MAX_TURN)
-		_bend = _inside(bend.rotated(axis, turn), ideal, axis, spread, bend)
+		var kept := _inside(bend.rotated(axis, turn), ideal, axis, spread, bend)
+		_bend = bend.rotated(axis, clampf(bend.signed_angle_to(kept, axis), -MAX_SNAP, MAX_SNAP))
 	var along := clampf((a * a + far * far - b * b) / (2.0 * far), -a, a)
 	var bulge := sqrt(maxf(a * a - along * along, 0.0))
 	var joint := from + way * along + _bend * bulge
-	for i in 60:
+	for i in FLOOR_STEPS:
 		if joint.y >= floor_height:
 			break
 		_bend = (_bend + (Vector3.UP - way * way.y) * 0.04).normalized()
 		joint = from + way * along + _bend * bulge
-	_lay(upper, from, joint, sizes[0])
-	_lay(lower, joint, to, sizes[1])
+	var side := way.cross(_bend).normalized()
+	_lay(upper, from, joint, sizes[0], side)
+	_lay(lower, joint, to, sizes[1], side)
 
 
-func _lay(part: Node3D, from: Vector3, to: Vector3, size: float) -> void:
+func _lay(part: Node3D, from: Vector3, to: Vector3, size: float, side: Vector3) -> void:
 	var up := to - from
 	var y := up.normalized()
-	var x := y.cross(_bend).normalized()
-	part.transform = Transform3D(Basis(x, y * up.length() / size, x.cross(y)), from)
+	part.transform = Transform3D(Basis(side, y * up.length() / size, side.cross(y)), from)
 
 
 static func opening(spread: float, sideways: float) -> float:

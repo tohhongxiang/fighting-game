@@ -15,11 +15,12 @@ func _back() -> Vector3:
 
 
 func aim() -> Dictionary:
-	var hero: Vector3 = main.player.position
 	var ankle: Vector3 = main.titan.ankle()
+	var hero: Vector3 = main.last_mark()
+	var back := Build.flat(hero - ankle).normalized()
 	var u := smoothstep(0.0, 1.0, clampf(clock / 260.0, 0.0, 1.0))
-	var side := _back().cross(Vector3.UP)
-	return {from = hero + _back() * lerpf(8.0, 5.6, u) - side * lerpf(3.4, 2.5, u) + Vector3.UP * lerpf(3.0, 1.7, u), to = ankle + Vector3.UP * lerpf(5.0, 3.4, u), fov = lerpf(60.0, 50.0, u)}
+	var side := back.cross(Vector3.UP)
+	return {from = hero + back * lerpf(8.0, 5.6, u) - side * lerpf(3.4, 2.5, u) + Vector3.UP * lerpf(3.0, 1.7, u), to = ankle + Vector3.UP * lerpf(5.0, 3.4, u), fov = lerpf(60.0, 50.0, u)}
 
 
 func flight() -> Dictionary:

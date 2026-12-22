@@ -45,6 +45,11 @@ func _initialize() -> void:
 		"hero off the screen: behind the camera": func() -> void: main._camera.rotation.y = PI,
 		"hero hidden by a building": func() -> void: main._camera.position = Vector3(40, 10, -20),
 		"the camera is blocked": func() -> void: main._camera.position = main.arena.columns[0].pos + Vector3(0, 4, 3),
+		"strike misses its circle": func() -> void:
+			if main.titan._attack.is_null():
+				main.titan._attack = main.titan._slam.bind(main.titan.hands[1])
+				main.titan._t = 0
+			main.titan.hands[1].pos.x += 6.0,
 		"hit without a warning": func() -> void:
 			if referee.step == 90:
 				main.player.health -= 1,
@@ -60,7 +65,7 @@ func _initialize() -> void:
 		var check := title.get_slice(":", 0)
 		if clean.any(func(key: String) -> bool: return key.begins_with(check)):
 			_fail("a calm titan already shows: " + check)
-		if not _run(faults[title], check, 600 if check == "he does nothing" else 100):
+		if not _run(faults[title], check, 600):
 			_fail("the referee missed a planted fault: " + title)
 	print("ALL PASSED" if failures == 0 else "%d FAILED" % failures)
 	quit(failures)

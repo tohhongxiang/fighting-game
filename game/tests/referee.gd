@@ -10,7 +10,7 @@ const LIMITS := {
 	"neck twists": 85.0, "waist twists": 80.0,
 	"hero in his body": 0.5, "hero in a wall": 0.3, "hero in an object": 0.4, "hero leaves the arena": 0.05,
 	"hero off the screen": 0.97, "hero hidden by a building": 30.0,
-	"the camera is blocked": 0.5, "hit without a warning": 0.5, "he does nothing": 480.0, "not a number": 0.5,
+	"the camera is blocked": 0.5, "strike misses its circle": 1.5, "hit without a warning": 0.5, "he does nothing": 480.0, "not a number": 0.5,
 }
 const WORLD := 1
 const PARTS := 2
@@ -39,6 +39,7 @@ var _weight := 1
 var _health := 0
 var _hidden := 0
 var _bored := 0
+var _resting := {}
 var _awake := 0
 var _lens := SphereShape3D.new()
 var _capsule := CapsuleShape3D.new()
@@ -68,6 +69,7 @@ func start() -> void:
 	_hidden = 0
 	_bored = 0
 	_awake = 0
+	_resting = {}
 
 
 func watch() -> void:
@@ -85,9 +87,10 @@ func watch() -> void:
 		_weight = SPACE_EVERY
 		_check_space(body)
 		if step > SETTLE:
-			_check_camera()
+			_check_camera(body)
 		_weight = 1
 	_check_motion(body)
+	_check_strikes()
 	if main.titan.fallen == 0:
 		_check_angles()
 	if main.phase == main.Phase.FIGHT and main.titan.health > 0.0:
@@ -177,6 +180,17 @@ func _check_motion(body: Array[Dictionary]) -> void:
 			_note("foot slides", part.limb, _slide[part.title], here, part.title)
 
 
+func _check_strikes() -> void:
+	for hand: RefCounted in main.titan.hands:
+		var lands: bool = hand.resting and not _resting.get(hand.side, false)
+		_resting[hand.side] = hand.resting
+		if not lands or not action() in ["slam", "barrage", "double"]:
+			continue
+		var fresh: Array = main.hazards._items.filter(func(i: Dictionary) -> bool: return i.kind == "bit" and i.t < WARNING_MIN and i.node.has_meta("half"))
+		var gaps := fresh.map(func(i: Dictionary) -> float: return Build.flat(i.node.position - hand.pos).length())
+		_note("strike misses its circle", "arm", 0.0 if gaps.is_empty() else gaps.min(), hand.pos, hand.title())
+
+
 func _check_angles() -> void:
 	var t: Node3D = main.titan
 	var chest: Basis = t._torso.global_basis.orthonormalized()
@@ -217,12 +231,12 @@ func _check_angles() -> void:
 		_note("waist twists", "torso", rad_to_deg(Build.flat(chest.z).angle_to(Build.flat(ahead))), t._torso.global_position)
 
 
-func _check_camera() -> void:
+func _check_camera(body: Array[Dictionary]) -> void:
 	var eye: Transform3D = main._camera.transform
 	var at := eye * Vector3(0, 0, -2.0 * LENS)
 	var lens := {solid = {shapes = [_lens], reach = LENS, middle = Vector3.ZERO}, pose = Transform3D(Basis.IDENTITY, at)}
 	var depth: float = _overlap(lens.solid, lens.pose, WORLD).depth
-	for thing: Dictionary in _things():
+	for thing: Dictionary in _things() + body:
 		depth = maxf(depth, _between(lens, thing).depth)
 	_note("the camera is blocked", "camera", depth, at)
 
@@ -262,7 +276,7 @@ func _covers(item: Dictionary, at: Vector3) -> bool:
 	if item.kind == "ring":
 		return item.node.visible and Build.flat(at - item.node.position).length() < item.node.get_meta("radius") + 4.0
 	if item.kind == "trench":
-		return Build.flat(at - item.node.get_meta("spot")).length() < TRENCH + DASH
+		return Build.flat(at - item.node.position).length() < TRENCH + DASH
 	if item.kind == "bit" or not item.node.has_meta("half"):
 		return false
 	var half: Vector2 = item.node.get_meta("half") + Vector2.ONE * DASH
