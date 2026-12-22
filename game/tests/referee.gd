@@ -28,6 +28,7 @@ const DASH := 3.0
 const TRENCH := 1.7
 
 var main: Node3D
+var limits := LIMITS
 var found := {}
 var seen := {}
 var step := 0
@@ -135,8 +136,12 @@ func anatomy() -> Array[Dictionary]:
 	return body
 
 
+func _held(thing: Dictionary) -> bool:
+	return main.titan.hands.any(func(h: RefCounted) -> bool: return h.prey == thing)
+
+
 func _things() -> Array:
-	var loose: Array = (main.arena.cars + main.arena.columns).filter(func(thing: Dictionary) -> bool: return not main.titan.hands.any(func(h: RefCounted) -> bool: return h.prey == thing))
+	var loose: Array = (main.arena.cars + main.arena.columns).filter(func(thing: Dictionary) -> bool: return thing.node.visible and not _held(thing))
 	return loose.map(func(thing: Dictionary) -> Dictionary:
 		return {solid = _solid(thing.kind, thing.node), pose = _rigid(thing.node.global_transform)})
 
@@ -156,10 +161,14 @@ func _check_space(body: Array[Dictionary]) -> void:
 		for k in range(i + 1, body.size()):
 			var a: Dictionary = body[i]
 			var b: Dictionary = body[k]
-			if a.parent == b.title or b.parent == a.title or (a.parent == b.parent and a.parent != ""):
+			if _joined(a, b):
 				continue
 			var hit := _between(b, a)
 			_note("in his own body", b.limb + " in " + a.limb, hit.depth, hit.at, b.title + " in " + a.title)
+
+
+func _joined(a: Dictionary, b: Dictionary) -> bool:
+	return a.parent == b.title or b.parent == a.title or a.parent == b.parent and a.parent != ""
 
 
 func _check_motion(body: Array[Dictionary]) -> void:
@@ -194,9 +203,13 @@ func _check_strikes() -> void:
 		_resting[hand.side] = hand.resting
 		if not lands or not action() in ["slam", "barrage", "double"]:
 			continue
-		var fresh: Array = main.hazards._items.filter(func(i: Dictionary) -> bool: return i.kind == "bit" and i.t < WARNING_MIN and i.node.has_meta("half"))
-		var gaps := fresh.map(func(i: Dictionary) -> float: return Build.flat(i.node.position - hand.fist.position).length() + maxf(hand.fist.position.y - FIST_ON_ROAD, 0.0))
-		_note("strike misses its circle", "arm", 0.0 if gaps.is_empty() else gaps.min(), hand.pos, hand.title())
+		_measure_strike("arm", hand.fist.position, FIST_ON_ROAD, hand.title())
+
+
+func _measure_strike(limb: String, at: Vector3, low: float, title: String) -> void:
+	var fresh: Array = main.hazards._items.filter(func(i: Dictionary) -> bool: return i.kind == "bit" and i.t < WARNING_MIN and i.node.has_meta("half"))
+	var gaps := fresh.map(func(i: Dictionary) -> float: return Build.flat(i.node.position - at).length() + maxf(at.y - low, 0.0))
+	_note("strike misses its circle", limb, 0.0 if gaps.is_empty() else gaps.min(), at, title)
 
 
 func _check_angles() -> void:
@@ -303,7 +316,7 @@ func _check_flow() -> void:
 
 
 func _note(check: String, limb: String, value: float, at: Vector3, part := "") -> void:
-	if value <= LIMITS[check]:
+	if value <= limits[check]:
 		return
 	var key := "%s | %s | %s" % [check, limb, action()]
 	if not found.has(key):

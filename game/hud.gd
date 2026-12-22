@@ -2,7 +2,6 @@ extends Control
 
 const Build = preload("res://build.gd")
 const Player = preload("res://player.gd")
-const Titan = preload("res://titan.gd")
 const TITLE = preload("res://assets/fonts/Cinzel.ttf")
 const TEXT = preload("res://assets/fonts/BarlowCondensed-Medium.ttf")
 const STRONG = preload("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
@@ -18,11 +17,11 @@ const PALE := Color("f3f0e6")
 const SOFT := Color("c3c8d8")
 const DARK := Color("0e0b1a")
 const BRONZE := Color("cfa552")
-const MOVES := [["WASD", "Move"], ["Mouse", "Aim"], ["Left click", "Sword"], ["Hold left click", "Charge a heavy strike"], ["Right click", "Pistol"], ["Space", "Roll"]]
-const PAD_MOVES := [["L stick", "Move"], ["R stick", "Aim"], ["RB", "Sword"], ["Hold RB", "Charge a heavy strike"], ["RT", "Pistol"], ["LB", "Roll"]]
+const MOVES := [["A D", "Choose titan"], ["WASD", "Move"], ["Mouse", "Aim"], ["Left click", "Sword"], ["Hold left click", "Charge a heavy strike"], ["Right click", "Pistol"], ["Space", "Roll"]]
+const PAD_MOVES := [["L stick", "Choose titan, move"], ["R stick", "Aim"], ["RB", "Sword"], ["Hold RB", "Charge a heavy strike"], ["RT", "Pistol"], ["LB", "Roll"]]
 
 var main: Node3D
-var _shown := Titan.MAX_HEALTH
+var _shown := 0.0
 var _bump := 0.0
 var _hurt := 0.0
 var _last_health := Player.MAX_HEALTH
@@ -97,7 +96,7 @@ func _draw() -> void:
 			_draw_ending("Fallen", main.cause, "Retry", Color("ff5a6e"))
 		main.Phase.WON:
 			var time := "%s%s" % [clock(main.frame), ", your best time" if main.new_best else ", best %s" % clock(main.best)]
-			_draw_ending("Talos has fallen", time, "Fight again", BRONZE)
+			_draw_ending(main.stage.won, time, "Fight again" if main.next_stage() == 0 else "Face the " + main.STAGES[main.next_stage()].title, BRONZE)
 
 
 func _draw_ending(title: String, note: String, action: String, tint: Color) -> void:
@@ -115,8 +114,8 @@ static func clock(frames: int) -> String:
 func _draw_start() -> void:
 	draw_texture_rect(_floor, Rect2(0, size.y - 400, size.x, 400), false, Color(DARK, 0.85))
 	var left := size.x * 0.06
-	_write(_title, "Talos", Vector2(left, size.y - 178), 124, PALE)
-	_write(TEXT, "Bronze guardian of Crete", Vector2(left + 6, size.y - 132), 30, BRONZE)
+	_write(_title, main.stage.title, Vector2(left, size.y - 178), 124, PALE)
+	_write(TEXT, main.stage.note, Vector2(left + 6, size.y - 132), 30, BRONZE)
 	var x := left + 6
 	for move: Array in PAD_MOVES if main.on_gamepad else MOVES:
 		x += _key(move[0], move[1], Vector2(x, size.y - 72)) + 26
@@ -126,23 +125,24 @@ func _draw_start() -> void:
 
 
 func _draw_boss() -> void:
-	var titan: Titan = main.titan
+	var titan: Node3D = main.titan
 	var kick := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _bump * (6.0 if main.full_effects else 0.0)
 	var at := Vector2(size.x / 2.0 - 450.0, 46) + kick
-	_write(_title, "Talos", Vector2(size.x / 2.0, 44) + kick, 32, PALE, 0.5)
+	_write(_title, main.stage.title, Vector2(size.x / 2.0, 44) + kick, 32, PALE, 0.5)
 	draw_texture_rect(BOSS_FRAME, Rect2(at, Vector2(900, 58)), false)
 	var bar := Rect2(at + Vector2(46, 20), Vector2(808, 16))
-	_fill(bar, _shown / Titan.MAX_HEALTH, PALE, PALE)
-	var strong := titan.furious()
-	_fill(bar, titan.health / Titan.MAX_HEALTH, Color("fff3b8") if strong else Color("f2b56b"), Color("ffae1a") if strong else Color("8a4a1c"))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * titan.health / Titan.MAX_HEALTH, 4)), Color(1, 1, 1, 0.35))
+	_fill(bar, _shown / titan.MAX_HEALTH, PALE, PALE)
+	var strong: bool = titan.furious()
+	var shades: Array = titan.BAR[int(strong)]
+	_fill(bar, titan.health / titan.MAX_HEALTH, shades[0], shades[1])
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * titan.health / titan.MAX_HEALTH, 4)), Color(1, 1, 1, 0.35))
 	draw_rect(Rect2(bar.get_center().x - 1.5, bar.position.y - 3, 3, 22), BRONZE)
-	var down := titan.kneel > 0
-	var part := float(titan.kneel) / Titan.KNEEL_FRAMES if down else titan.stagger / Titan.MAX_STAGGER
+	var down: bool = titan.kneel > 0
+	var part: float = float(titan.kneel) / titan.KNEEL_FRAMES if down else titan.stagger / titan.MAX_STAGGER
 	_small_bar("Down" if down else "Stagger", Rect2(at.x + 290, at.y + 58, 320, 8), part, Build.ACT if down else PALE, 0.5)
 	for i in 2:
-		var hand := titan.hands[i]
-		_small_bar(["Left fist", "Right fist"][i], Rect2(at.x + 50 + i * 650, at.y + 58, 150, 8), hand.health / Titan.FIST_HEALTH, BRONZE, float(i))
+		var gauge: Array = titan.gauges()[i]
+		_small_bar(gauge[0], Rect2(at.x + 50 + i * 650, at.y + 58, 150, 8), gauge[1], titan.TINT.lightened(0.35), float(i))
 	_write(STRONG, clock(main.frame), Vector2(size.x - 40, 54), 32, PALE, 1.0)
 
 
@@ -214,9 +214,9 @@ func _draw_marks() -> void:
 
 
 func _draw_prompt() -> void:
-	var spot := get_viewport().get_camera_3d().unproject_position(main.titan.ankle())
+	var spot := get_viewport().get_camera_3d().unproject_position(main.titan.weak_spot())
 	_brackets(spot, 54.0)
-	_key("RT" if main.on_gamepad else "Right click", "Shoot", spot + Vector2(78, 0), 1.2)
+	_key("RT" if main.on_gamepad else "Right click", main.titan.LAST_WORD, spot + Vector2(78, 0), 1.2)
 
 
 func _brackets(spot: Vector2, wide: float) -> void:

@@ -35,17 +35,23 @@ func think(main: Node3D) -> Dictionary:
 		way = escape
 		if main.player.state == Player.State.SWING:
 			input.roll = true
+		var next := me + way * 1.5
+		if main.clamp_to_street(next).distance_to(next) > 0.8:
+			way = -way if main.clamp_to_street(me - way * 1.5).distance_to(me - way * 1.5) < 0.8 else Vector3.BACK
 	input.move = Vector2(way.x, way.z)
 	return input
 
 
 func _goal(main: Node3D) -> Dictionary:
 	var best := {}
+	var stump: Variant = _bait(main)
+	if stump != null:
+		return {pos = stump, part = "bait", reach = 1.0, sword = false}
 	var worth := {"grip": 9, "plug": 5, "left fist": 3, "right fist": 3, "foot": 1, "body": 0}
 	for target in main.titan.targets():
 		var low: bool = target.pos.y - target.radius < 2.6
 		var fist: bool = target.part.ends_with("fist")
-		var value: float = worth[target.part] if low or target.part == "grip" else 0
+		var value: float = worth.get(target.part, 3) if low or target.part == "grip" else 0
 		if fist or target.part == "foot":
 			value -= Build.flat(target.pos - main.player.position).length() * 0.12
 		if fist and not low:
@@ -53,6 +59,16 @@ func _goal(main: Node3D) -> Dictionary:
 		if best.is_empty() or value > best.value:
 			best = {pos = target.pos, part = target.part, value = value, sword = low, reach = target.radius + 4.0 if low else 30.0}
 	return best
+
+
+func _bait(main: Node3D) -> Variant:
+	if not "heads" in main.titan or main.titan.stumps().is_empty() or main.titan._attack.is_null() or main.titan._attack.get_method() != "_breath":
+		return null
+	var from: Vector3 = main.titan._team[0].pos if not main.titan._team.is_empty() else main.titan.center()
+	var stump: Vector3 = main.titan.stumps()[0].pos
+	if main.hazards.count("beam") > 0 or main.hazards.count("warning") > 0:
+		return main.player.position
+	return main.clamp_to_street(stump + Build.flat(stump - Vector3(from.x, 0, -5.0)).normalized() * 4.0)
 
 
 func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
@@ -70,13 +86,13 @@ func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 			var off := gap - along * gap.dot(along)
 			if off.length() < 2.9 and rng.randf() < skill:
 				return off.normalized() if off.length() > 0.1 else along.cross(Vector3.UP)
-		elif item.kind in ["warning", "step", "rock", "blast", "topple"]:
+		elif item.kind in ["warning", "step", "rock", "blast", "topple", "stray", "fire"]:
 			if rng.randf() > skill:
 				continue
 			var half: Vector2 = item.node.get_meta("half")
 			if item.node.get_meta("lane"):
 				if absf(gap.z) < half.y + 0.8:
-					input.roll = main.titan.hands.any(func(h) -> bool: return h.pos.y < 3.0 and h.pos.distance_to(me) < 5.0)
+					input.roll = main.titan.get("hands" if "hands" in main.titan else "heads").any(func(h) -> bool: return h.pos.y < 3.4 and h.pos.distance_to(me) < 5.0)
 					return Vector3(0, 0, 1.0 if gap.z > 0.0 and me.z < 12.0 or me.z < -20.0 else -1.0)
 			elif gap.length() < half.x + 0.9:
 				input.roll = gap.length() < half.x - 2.5

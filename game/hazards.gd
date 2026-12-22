@@ -8,11 +8,16 @@ const RING_SPEED := 18.0 / 60.0
 const RING_END := 27.0
 const SLABS := 56
 const BULLET_SPEED := 1.1
+const FLAME = preload("res://shaders/flame.gdshader")
 const ARROW_FRAMES := 78
+
+var _tongue := _make_tongue()
+var _fire_paint := Build.paint(Color(2.3, 0.72, 0.05), true, Color(1.5, 0.25, 0.02), 0.07)
+var _core_paint := Build.paint(Color(2.8, 1.9, 0.5), true, Color(2.3, 0.72, 0.05), 0.1)
 
 
 func clear_all() -> void:
-	clear(["warning", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "bullet", "sight"])
+	clear(["warning", "stray", "fire", "pool", "glob", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "bullet", "sight"])
 
 
 func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning") -> void:
@@ -21,8 +26,8 @@ func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning") -> v
 		return t >= tell)
 
 
-func warn_lane(center: Vector3, half: float, way: float, tell: int) -> void:
-	var node := _zone(center, Vector2(18.2, half), true)
+func warn_lane(center: Vector3, half: float, way: float, tell: int, long := 18.2) -> void:
+	var node := _zone(center, Vector2(long, half), true)
 	node.get_meta("paint").set_shader_parameter("way", way)
 	_track("warning", node, func(t: int, lane: Node3D) -> bool:
 		_heat(lane, t, tell)
@@ -143,14 +148,14 @@ func track_prop(kind: String, node: Node3D, step: Callable) -> void:
 	_track(kind, node, step)
 
 
-func warn_rake(from: Vector3, to: Vector3, half: float, tell: int, kind := "warning") -> void:
+func warn_rake(from: Vector3, to: Vector3, half: float, tell: int, kind := "warning", stay := 0) -> void:
 	var gap := to - from
 	var node := _zone((from + to) * 0.5, Vector2(gap.length() * 0.5, half), true)
 	node.rotation.y = atan2(-gap.z, gap.x)
 	node.set_meta("rake", gap.normalized())
 	_track(kind, node, func(t: int, lane: Node3D) -> bool:
 		_heat(lane, t, tell)
-		return t >= tell)
+		return t >= tell + stay)
 
 
 func beam(from: Vector3, to: Vector3, time: int) -> void:
@@ -188,6 +193,126 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 		return false)
 
 
+func flames(from: Vector3, to: Vector3, time: int, mouth: Callable) -> void:
+	var node := Node3D.new()
+	var skins: Array[MeshInstance3D] = []
+	for layer: Array in [[0.35, 0.95, 1.0], [0.7, 2.1, 0.0]]:
+		var paint := ShaderMaterial.new()
+		paint.shader = FLAME
+		paint.set_shader_parameter("core", layer[2])
+		var cone := _pipe(layer[0])
+		cone.bottom_radius = layer[1]
+		cone.radial_segments = 20
+		cone.cap_top = false
+		cone.cap_bottom = false
+		skins.append(Build.add(node, cone, paint))
+	var tongue := Particles.make("meteor", 1.5)
+	node.add_child(tongue)
+	var glow := OmniLight3D.new()
+	glow.light_color = Build.DANGER
+	glow.light_energy = 14.0
+	glow.omni_range = 16.0
+	node.add_child(glow)
+	main.sfx.play("beam")
+	main.ignite(mouth.call())
+	var state := {last = -9.0}
+	_track("beam", node, func(t: int, _node: Node3D) -> bool:
+		var spot := from.lerp(to, minf(float(t) / time, 1.0))
+		var start: Vector3 = mouth.call()
+		var gap := spot - start
+		var fade := clampf((time + 8.0 - t) / 8.0, 0.0, 1.0)
+		for skin in skins:
+			var thick := (0.4 + 0.6 * fade) * randf_range(0.9, 1.1)
+			skin.material_override.set_shader_parameter("power", fade)
+			skin.material_override.set_shader_parameter("long", gap.length())
+			skin.transform = Transform3D(_along(gap).scaled_local(Vector3(thick, gap.length(), thick)), start + gap * 0.5)
+		glow.position = spot + Vector3.UP * 1.5
+		tongue.position = spot + Vector3.UP * 0.6
+		if t > time:
+			return fade <= 0.0
+		main.scorch(spot, "Flame breath")
+		main.burn(spot, 1.7)
+		if spot.distance_to(from) - state.last > 2.3:
+			state.last = spot.distance_to(from)
+			fire(spot, 1.5, 150)
+		return false)
+
+
+func fire(pos: Vector3, radius: float, life: int) -> void:
+	for pool: Dictionary in _items.filter(func(i: Dictionary) -> bool: return i.kind == "pool" and is_instance_valid(i.node) and Build.flat(i.node.position - pos).length() < i.node.get_meta("wide")):
+		pool.node.set_meta("dry", true)
+		spray("steam", pos, 1.6)
+		main.sfx.play("steam")
+		return
+	var node := _zone(pos, Vector2(radius, radius), false)
+	node.get_meta("paint").set_shader_parameter("cooled", 0.05)
+	var blaze := Particles.make("embers", 0.5)
+	node.add_child(blaze)
+	var tongues: Array[MeshInstance3D] = []
+	for i in 9:
+		var a := i * 2.4
+		var tongue := Build.add(node, _tongue, _fire_paint if i % 3 else _core_paint, Vector3(cos(a), 0, sin(a)) * radius * 0.28 * sqrt(i), Vector3(0, a, 0))
+		tongue.set_meta("tall", radius * randf_range(0.75, 1.25) * (1.25 - 0.09 * i))
+		tongues.append(tongue)
+	var glow := OmniLight3D.new()
+	glow.light_color = Build.DANGER
+	glow.omni_range = 7.0
+	glow.position = Vector3.UP
+	node.add_child(glow)
+	_track("fire", node, func(t: int, _node: Node3D) -> bool:
+		var left := clampf((life - t) / 30.0, 0.0, 1.0)
+		glow.light_energy = 2.6 * left * randf_range(0.8, 1.2)
+		blaze.emitting = left > 0.6
+		node.get_meta("paint").set_shader_parameter("cooled", lerpf(0.9, 0.05, left))
+		var grown := minf(t / 8.0, 1.0) * left
+		for i in tongues.size():
+			var lick := grown * (1.0 + 0.32 * sin(t * 0.55 + i * 2.1) + 0.2 * sin(t * 0.93 + i))
+			tongues[i].scale = Vector3(0.62, 1.0, 0.62) * maxf(tongues[i].get_meta("tall") * lick, 0.01)
+			tongues[i].rotation.x = 0.16 * sin(t * 0.3 + i)
+		if t % 6 == 0 and left > 0.5:
+			main.burn(pos, radius)
+		if t > 14 and left > 0.5:
+			main.hit_point(pos, radius * 0.8, "Burning ground")
+		return t >= life)
+
+
+func glob(from: Vector3, to: Vector3, tell: int) -> void:
+	var sac := Build.paint(Color(0.75, 1.5, 0.55), true, Color("1d3b2c"), 0.1)
+	var ball := Build.add(self, Build.ball(0.85), sac, from)
+	ball.add_child(Particles.make("drops", 1.0))
+	warn_circle(to, 3.0, tell)
+	_track("glob", ball, func(t: int, drop: Node3D) -> bool:
+		var u := float(t) / tell
+		drop.position = from.lerp(to, u) + Vector3.UP * 13.0 * u * (1.0 - u)
+		drop.scale = Vector3(1.0, 1.0 + 0.25 * sin(t * 0.7), 1.0)
+		if t < tell:
+			return false
+		main.splat(to)
+		return true)
+
+
+func pool(pos: Vector3, wide: float, life: int) -> void:
+	var node := Node3D.new()
+	node.position = Build.flat(pos) + Vector3(0, 0.05 + randf() * 0.02, 0)
+	node.set_meta("wide", wide)
+	node.set_meta("dry", false)
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/slime.gdshader")
+	paint.set_shader_parameter("seed", randf() * 40.0)
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(wide, wide) * 2.2
+	Build.add(node, sheet, paint)
+	var state := {left = life}
+	_track("pool", node, func(t: int, _node: Node3D) -> bool:
+		state.left = mini(state.left - 1, 24 if node.get_meta("dry") else life)
+		paint.set_shader_parameter("spread", minf(smoothstep(0.0, 16.0, t), clampf(state.left / 24.0, 0.0, 1.0)))
+		return state.left <= 0)
+
+
+func in_pool(at: Vector3) -> bool:
+	return _items.any(func(i: Dictionary) -> bool: return i.kind == "pool" and is_instance_valid(i.node) and Build.flat(i.node.position - at).length() < i.node.get_meta("wide"))
+
+
 func trench(pos: Vector3, wait: int) -> void:
 	crater(pos, 1.9, Build.MOLTEN)
 	var node := Node3D.new()
@@ -197,6 +322,16 @@ func trench(pos: Vector3, wait: int) -> void:
 			return false
 		main.erupt(pos)
 		return true)
+
+
+func _make_tongue() -> CylinderMesh:
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.42
+	cone.height = 2.0
+	cone.radial_segments = 6
+	cone.rings = 1
+	return cone
 
 
 func _pipe(radius: float) -> CylinderMesh:
@@ -258,11 +393,11 @@ func sight() -> void:
 	var paint := Build.paint(Color(2.4, 0.25, 0.45, 0.5), true)
 	_track("sight", Build.add(self, Build.box(Vector3(0.035, 0.035, 1.0)), paint), func(t: int, line: Node3D) -> bool:
 		var from: Vector3 = main.player.position + Vector3.UP * 1.7 + main.player.facing * 1.4
-		var gap: Vector3 = main.titan.ankle() - from
+		var gap: Vector3 = main.titan.weak_spot() - from
 		line.look_at_from_position(from + gap * 0.5, from + gap)
 		line.scale = Vector3(1, 1, gap.length() * minf(t / 20.0, 1.0))
 		paint.albedo_color.a = 0.4 + 0.25 * sin(t * 0.12)
-		return main.arrow != null)
+		return main.struck)
 
 
 func arrow(from: Vector3, to: Vector3) -> Node3D:
@@ -285,7 +420,7 @@ func arrow(from: Vector3, to: Vector3) -> Node3D:
 	node.position = from
 	_track("arrow", node, func(t: int, shaft: Node3D) -> bool:
 		var u := t / float(ARROW_FRAMES)
-		var goal: Vector3 = main.titan.ankle()
+		var goal: Vector3 = main.titan.weak_spot()
 		shaft.position = from.lerp(goal, lerpf(u, pow(u, 3.0), 0.7))
 		shaft.look_at(goal + (goal - from).normalized())
 		shaft.rotate_object_local(Vector3.BACK, t * 0.12)
@@ -294,6 +429,20 @@ func arrow(from: Vector3, to: Vector3) -> Node3D:
 		main.titan.shot_down()
 		return true)
 	return node
+
+
+func bury(from: Vector3, to: Vector3, time: int) -> void:
+	var stone := Build.add(self, _rocks[0], Build.stone(Color("9aa09a")), from)
+	stone.scale = Vector3(9.4, 8.6, 8.4)
+	_track("rock", stone, func(t: int, rock: Node3D) -> bool:
+		var u := minf(float(t) / time, 1.0)
+		if t <= time:
+			rock.position = from.lerp(to + Vector3.UP * 3.0, u) + Vector3.UP * 11.0 * u * (1.0 - u)
+			rock.rotation = Vector3(2.2, 0.8, 1.4) * u
+		if t == time:
+			main.landing(to, 4.5, "")
+			rocks(to, 14, 0.4, 1.4)
+		return false)
 
 
 func _heat(node: Node3D, t: int, tell: int) -> void:

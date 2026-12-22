@@ -1,6 +1,7 @@
 import { THREE, V, rng, lam, glow, add, box, cyl, blob, limb, plate, group } from './kit.js';
 import { wedge } from './titans.js';
 import { gunblade } from './cast.js';
+import { hydra } from './hydra.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 const A = 0xb36a2c, A2 = 0xd08a3f, B = 0x85481f, D = 0x35201a, Au = 0xdfa54c, Au2 = 0x9a7232, EYE = 0xffd21f, HOT = 0xffa114;
@@ -45,7 +46,8 @@ P.Blade = (g) => { const w = gunblade(); w.scale.setScalar(1); g.add(w); };
 for (let i = 0; i < 3; i++) P['Rock' + i] = (g) => blob(g, 0.5, 0x8a90a0, [0, 0, 0], [1, 0.75, 0.9], 1, 0.55, i * 5 + 2);
 P.Column = (g) => { const c = 0xd9d4c8, d = 0xb9b2a4; box(g, [2.6, 0.5, 2.6], d, [0, 0.25, 0]); cyl(g, 1.15, 1.25, 0.45, 16, c, [0, 0.7, 0]); cyl(g, 0.82, 1.0, 8.2, 16, c, [0, 5.0, 0]); for (let i = 0; i < 12; i++) { const a = i * 0.5236; limb(g, [Math.cos(a) * 1.0, 0.95, Math.sin(a) * 1.0], [Math.cos(a) * 0.83, 9.0, Math.sin(a) * 0.83], 0.12, 0.1, d, 4); } cyl(g, 1.25, 0.86, 0.55, 16, c, [0, 9.35, 0]); box(g, [2.7, 0.5, 2.7], d, [0, 9.85, 0]); };
 P.Barrier = (g) => { const c = 0xd3d6de, t = new THREE.Shape([[-0.85, 0], [0.85, 0], [0.85, 0.3], [0.38, 0.75], [0.28, 1.75], [-0.28, 1.75], [-0.38, 0.75], [-0.85, 0.3]].map((q) => new THREE.Vector2(...q))); add(g, new THREE.ExtrudeGeometry(t, { depth: 3.8, bevelEnabled: false }).translate(0, 0, -1.9), c, [0, 0, 0], [0, Math.PI / 2, 0]); for (let i = 0; i < 4; i++) for (const k of [-1, 1]) box(g, [0.42, 0.62, 0.05], 0x4a5068, [-1.35 + i * 0.9, 1.25, 0.34 * k], [0, 0, 0.45]); };
-const LINE = { Rock0: 0, Rock1: 0, Rock2: 0, Barrier: 0, Column: 0.05, Furnace: 0, Grate: 0, Blade: 0.028, Wing: 0.02, Plug: 0.05 };
+hydra(P);
+const LINE = { Tank: 0.05, Tree: 0.05, Lily: 0, Reeds: 0, HydraLinkA: 0.07, HydraLinkB: 0.07, HydraSkull: 0.055, HydraJaw: 0.055, FangCrest: 0.05, MarshCrest: 0.05, FlameCrest: 0.05, CrownCrest: 0.05, HydraStump: 0.06, HydraBody: 0.16, Rock0: 0, Rock1: 0, Rock2: 0, Barrier: 0, Column: 0.05, Furnace: 0, Grate: 0, Blade: 0.028, Wing: 0.02, Plug: 0.05 };
 function bake(name) {
   const g = new THREE.Group(); P[name](g); g.updateMatrixWorld(true); const r = rng(name.length * 31 + 5), S = { Skin: [[], [], []], Glow: [[], [], []], Vein: [[], [], []] };
   g.traverse((o) => { if (!o.isMesh) return; const isGlow = o.material.isMeshBasicMaterial, geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld); geo.computeVertexNormals(); const p = geo.attributes.position, n = geo.attributes.normal, [vp, vn, vc] = S[o.material.name || (isGlow ? 'Glow' : 'Skin')];

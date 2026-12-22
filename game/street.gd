@@ -34,6 +34,10 @@ func _ready() -> void:
 	_wall.shader = preload("res://shaders/masonry.gdshader")
 	_wall.set_shader_parameter("palette", _paint.albedo_texture)
 	_light()
+	_build()
+
+
+func _build() -> void:
 	var sheet := PlaneMesh.new()
 	sheet.size = Vector2(150, 190)
 	var ground := ShaderMaterial.new()
@@ -65,10 +69,10 @@ func _ready() -> void:
 		add_child(tower)
 
 
-func _fence() -> void:
+func _fence(rows: Array, wide := 8) -> void:
 	var bits := Build.parts(CITY + "street_bits.glb")
-	for z: float in [main.STREET.end.y + 1.5, main.STREET.position.y - 1.5]:
-		var half := 8 if z > 0.0 else 4
+	for z: float in rows:
+		var half := wide if z > 0.0 else 4
 		for i in range(-half, half + 1):
 			var wall: Node3D = bits.Barrier.duplicate()
 			wall.position = Vector3(i * 3.9, 0, z)
@@ -101,7 +105,7 @@ func furnish() -> void:
 			node.rotation.y = side * spot[3]
 			_furniture.add_child(node)
 			props.append({pos = at, node = node})
-	_fence()
+	_fence([main.STREET.end.y + 1.5, main.STREET.position.y - 1.5])
 
 
 func mood(fury: float) -> void:

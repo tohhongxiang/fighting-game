@@ -129,7 +129,7 @@ func tick(input: Dictionary) -> void:
 	var aim: Vector3 = Build.flat(input.aim - position)
 	match state:
 		State.MOVE:
-			_speed = _speed.lerp(move * RUN, GRIP)
+			_speed = _speed.lerp(move * RUN * main.footing(position), GRIP)
 			position += _speed
 			if _aiming > 0 and aim.length() > 0.3:
 				_turn(aim)
@@ -211,6 +211,18 @@ func take_aim(at: Vector3, mark: Vector3, armed: bool) -> void:
 	_aiming = AIM_FRAMES if armed and velocity.length() <= 0.02 else 0
 	if _aiming > 0 and _anim.assigned_animation != "1H_Ranged_Aiming":
 		_play("1H_Ranged_Aiming", 0.2)
+	_pose()
+
+
+func vault(from: Vector3, to: Vector3, u: float) -> void:
+	if state != State.SWING:
+		_swing = HEAVY
+		_power = 1.0
+		_enter(State.SWING)
+		_play("2H_Melee_Attack_Chop", 0.05, 0.75)
+	position = from.lerp(to, u) + Vector3.UP * 11.0 * u * (1.0 - u)
+	facing = Build.flat(to - from).normalized()
+	_t = 1 if u < 1.0 else 6
 	_pose()
 
 

@@ -11,11 +11,11 @@ func _init(owner: Node3D) -> void:
 
 
 func _back() -> Vector3:
-	return Build.flat(main.player.position - main.titan.ankle()).normalized()
+	return Build.flat(main.player.position - main.titan.weak_spot()).normalized()
 
 
 func aim() -> Dictionary:
-	var ankle: Vector3 = main.titan.ankle()
+	var ankle: Vector3 = main.titan.weak_spot()
 	var hero: Vector3 = main.last_mark()
 	var back := Build.flat(hero - ankle).normalized()
 	var u := smoothstep(0.0, 1.0, clampf(clock / 260.0, 0.0, 1.0))
@@ -26,7 +26,7 @@ func aim() -> Dictionary:
 func flight() -> Dictionary:
 	var arrow: Vector3 = main.arrow.position
 	var side := _back().cross(Vector3.UP)
-	return {from = arrow + _back() * 4.2 + side * 2.6 + Vector3.UP * 0.8, to = main.titan.ankle() + Vector3.UP * 0.9, fov = 50.0}
+	return {from = arrow + _back() * 4.2 + side * 2.6 + Vector3.UP * 0.8, to = main.titan.weak_spot() + Vector3.UP * 0.9, fov = 50.0}
 
 
 func defeat(ankle: Vector3) -> Dictionary:

@@ -3,6 +3,7 @@ extends SceneTree
 const WildBot = preload("res://tests/wild_bot.gd")
 const Build = preload("res://build.gd")
 const Referee = preload("res://tests/referee.gd")
+const HydraReferee = preload("res://tests/referee_hydra.gd")
 
 const LONGEST := 60 * 75
 const AFTERMATH := 200
@@ -23,7 +24,10 @@ func _initialize() -> void:
 	physics_interpolation = false
 	root.add_child(main)
 	await process_frame
-	referee = Referee.new(main)
+	if OS.get_environment("BOSS") == "hydra":
+		main.travel(1)
+		await process_frame
+	referee = HydraReferee.new(main) if main.stage.title == "Hydra" else Referee.new(main)
 	await physics_frame
 	await physics_frame
 	var asked := OS.get_cmdline_user_args()

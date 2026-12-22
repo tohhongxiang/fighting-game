@@ -8,6 +8,8 @@ func _initialize() -> void:
 	await process_frame
 	var rid := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid, true)
+	if OS.get_environment("HYDRA"):
+		main.travel(1)
 	main.restart(1)
 	main.titan.health = 900.0
 	var bot := Bot.new()

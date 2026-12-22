@@ -23,6 +23,7 @@ The referee does not read the limits in `titan.gd`. Keep it independent: a limit
 
 | Need | Command |
 |---|---|
+| The Hydra | `BOSS=hydra` before the command |
 | Fast loop during a fix | `PICTURES=0 bash tools/audit.sh 40` |
 | Pictures of one fault in each attack | `ONLY="spins \| arm" bash tools/audit.sh` |
 | Films of one attack | `bash tools/film.sh <scene>` |

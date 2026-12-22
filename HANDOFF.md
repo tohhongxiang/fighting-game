@@ -1,32 +1,48 @@
 # Handoff
 
-Date: 22 December 2026. Read this file first, then [PLAN.md](PLAN.md).
+Date: 23 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
 ## State in one minute
 
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
-- **Stage 0 is playable:** one full fight against Talos, a bronze giant. Double-click [play.cmd](play.cmd).
-- All tests pass. All work is committed on the branch `main`. There is no remote.
-- The last review scores were 9/10 for correctness and 9/10 for code quality and visuals. All work up to commit 33941c3 is reviewed.
-- The last two threads changed the rig, the poses, the climb, the defeat fall, the fists and how Talos avoids the buildings. The newest thread built the audit and fixed the worst faults that it found. On 23 December the user played the game and said that it looks good. Then the defeat scene and the fight music changed, and both are reviewed.
+- **Stage 0, Talos, is done.** The user said on 23 December: "We are done with talos."
+- **Stage 1 is in progress.** The Hydra fight is complete and playable. The other parts of stage 1 do not exist yet (see [Next work](#next-work)).
+- Double-click [play.cmd](play.cmd). On the start screen, A and D select the titan. After a win over Talos, Space opens the Hydra.
+- The Hydra work is on the branch `hydra`. There is no remote.
 
 ## First action in the new thread
 
-Ask the user to play once and to look at these points:
+Ask the user to play the Hydra once and to answer these questions:
 
-1. The new defeat scene of Talos (23 December), and the new hang on the wall (toes up, like a climber).
-2. The wind-ups of the slam and the hurl. The chest must turn like a boxer.
-3. Talos near the buildings when the hero stands in a bottom corner.
-4. Any joint that still twists or snaps.
+1. Is the rule clear without text: a cut head grows back as two, and fire stops it?
+2. Does the difficulty feel right after Talos?
+3. Does a neck cross another neck in an ugly way?
+4. Does the death scene feel heavy enough?
 
-The user answered one old question: the fight is a little easy, and that is correct for stage 0. Later stages must be harder (PLAN section 10). These old questions have no answer yet:
+These old questions about Talos have no answer yet:
 
 - Which tricks did you find without help: cars, columns, water towers, or the ring on his gripping hand?
 - Does the sword sound heavy enough? No agent can hear it.
 
-Stage 1 starts only when the user says that the Talos fight feels good.
+## The Hydra in short
 
-## The fight in short
+| Moment | What happens |
+|---|---|
+| Start | Five heads: two fangs, one marsh, one flame, and the gold crown in the middle. She lies in a flooded pond and swims sideways after the hero. |
+| A head loses its health | It flies off. The stump lies on the bank for 4 seconds, and a cyan ring closes around it. |
+| Fire touches the stump | The neck is sealed, and she loses much health |
+| No fire in 4 seconds | Two smaller heads grow. A small head grows back as one. The most is nine heads. |
+| Full stagger | All necks drop. The crown lies on the bank, and a heavy hit on it is a finisher. |
+| Half health | The light turns warm. Most attacks get a second part, and a free head bites between attacks. |
+| Zero health | The crown lies on the bank. One press: the hero jumps and cuts it off. The necks fall one by one. The last neck breaks a rock from a house, and the rock buries the crown, as in the myth. |
+
+**Attacks:** bite, snap chain (one bite for each head), neck slam, flame breath, marsh spit, neck sweep, dive, roar.
+
+**Sources of fire:** her own breath (stand behind the stump), a fuel tank, and a burning tree. When no flame head is left, the crown breathes fire, so a stump can always burn.
+
+**More rules:** A head that bites a fuel tank is stunned. Mud from the marsh head slows the hero, and fire dries it.
+
+## The Talos fight in short
 
 | Moment | What happens |
 |---|---|
@@ -89,7 +105,9 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 | All test suites | `bash tools/test.sh` |
 | Audit: 100 random games, then pictures of the worst frame of each fault | `bash tools/audit.sh` |
 | Pictures of one scene | `bash tools/film.sh <scene> [columns] [width]` |
-| Export Talos, the wing and the column after a change in `parts.js` | `bash tools/export.sh` |
+| Audit of the Hydra | `BOSS=hydra bash tools/audit.sh` |
+| Pictures of the Hydra | `HYDRA=1 bash tools/film.sh <scene>`, with `FURY=1` for the second phase |
+| Export all models after a change in `parts.js` or `hydra.js` | `bash tools/export.sh` |
 
 **Scenes for `film.sh`**
 
@@ -98,6 +116,11 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 - Endings: `finale death`
 - Close views of the body: `climb legs angles`
 - The defeat in 29 steps: `fall` (camera of the game), `fallside` (camera at the side), `fallleft` (death at the left edge)
+
+**Scenes for the Hydra**
+
+- Attacks: `bite chain slam breath spit sweep dive roar`
+- Other: `stand close title cut kneel finale`
 
 The script prints the path of one sheet with all pictures. All output goes to `.work`, which git ignores. The first run installs `three` and `puppeteer-core` there. The scripts need `bun`, `node` and Chrome.
 
@@ -113,6 +136,7 @@ cd game
 | Import new assets | `"$G" --headless --path . --import` |
 | Find script errors | `"$G" --headless --path . --quit-after 40` |
 | Balance over eight bot fights | `"$G" --headless --path . -s tests/balance.gd` |
+| Balance of the Hydra, three fights from seed 1 | `"$G" --headless --path . -s tests/balance_hydra.gd -- 1` |
 | GPU time for each frame | `"$G" --path . --resolution 1920x1080 -s tests/perf.gd` |
 
 The user may play while you work. Never stop a Godot process that you did not start. For risky changes, use a git worktree.
@@ -120,6 +144,20 @@ The user may play while you work. Never stop a Godot process that you did not st
 ## The audit
 
 The audit plays random games, measures faults and takes pictures of them. Follow [the audit-game skill](.claude/skills/audit-game/SKILL.md) after each change to a boss, an arena or the camera, and before you ask the user to play. It also tells how to add a new boss, terrain or check.
+
+The Hydra has her own referee ([referee_hydra.gd](game/tests/referee_hydra.gd)) and her own list (`tools/audit_known_hydra.json`). It measures each neck as a row of tubes.
+
+### Faults of the Hydra that are still open
+
+These values are the mean frames in a minute of play, over 230 games.
+
+| Fault | Frames a minute | What you see |
+|---|---|---|
+| A neck or head in another one | 270 for all necks together | Mostly necks that pass each other during an attack, or two heads that bite the same place |
+| A head or neck in a tree or tank | 38 | A neck goes through a tree top during a sweep or a bite at the side |
+| A neck bends too far | 21 | A tight curve when the head is near the body |
+| A neck jumps or spins | 20 | Mostly when she comes out of the water |
+| A head or neck in a house | 6 | A bite or slam in a corner of the arena |
 
 ### Faults of Talos that are still open
 
@@ -154,10 +192,15 @@ Two test limits are looser than before, because the old values needed fists and 
 
 | File in `game/` | Job |
 |---|---|
-| `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input |
+| `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input. `STAGES` lists each titan with its place, objects and camera scenes. `travel()` changes the stage. |
+| `boss.gd` | The parts that each titan shares: health, stagger, attack state, flash on a hit |
+| `hydra.gd` | The Hydra: heads, stumps, attacks, death. `Head` holds one neck. |
+| `neck.gd` | One neck. `lay()` calculates the whole curve from the root and the head in each frame. It has no memory. |
+| `suburb.gd`, `yard.gd` | The place of the Hydra (extends `street.gd`) and its fuel tanks and trees (extends `arena.gd`) |
+| `beheading.gd` | Camera of the Hydra scenes (extends `cinema.gd`) |
 | `player.gd` | Hero states: MOVE, ROLL, SWING, CHARGE, DEAD |
 | `titan.gd` | Talos: walking, body springs, poses, attacks, joint limits, building keep-outs. It has about 1640 lines. |
-| `hazards.gd` | Warnings, boulders, furnace beam, trench, shock ring, bullets, the last arrow. Extends `effects.gd`. |
+| `hazards.gd` | Warnings, boulders, flames, ground fire, mud, furnace beam, trench, shock ring, bullets, the last arrow. Extends `effects.gd`. |
 | `effects.gd` | Sprays, flashes, craters, flying objects |
 | `particles.gd` | One table of 19 particle looks with cached materials |
 | `limb.gd` | One arm or leg with two bones. The bend stays inside a hinge cone and turns at most 7° in a frame, so a joint cannot snap over. |
@@ -169,9 +212,18 @@ Two test limits are looser than before, because the old values needed fists and 
 | `hud.gd`, `sfx.gd`, `build.gd` | Screen drawing, sounds and music, mesh and material helpers |
 | `tests/audit.gd`, `tests/referee.gd`, `tests/wild_bot.gd` | The audit: games and pictures, measurements, random players |
 | `tests/test_referee.gd` | Plants a fault for each check and makes sure that the referee sees it |
+| `tests/test_hydra.gd`, `tests/test_referee_hydra.gd` | The rules of the Hydra, and planted faults for her referee |
 | `tests/bot.gd` | A simple player for the full fights. It never uses the water towers. |
 
-**How it works**
+**How the Hydra works**
+
+- A head has one owner for its position in each frame. `_rest()` sets the idle goal, the attack replaces it, and `_settle()` moves the head. A strike sets `driven` and writes `pos` directly, so the head is exactly on its circle.
+- `_give_way()` moves an idle head away from a neck that attacks. It reads goals, not positions of the last frame, so it cannot shake.
+- `_low()` gives the height at which a snout touches the ground for its pitch.
+- `main.burn(at, radius)` is the only entry for fire. It seals stumps and lights tanks and trees.
+- Each titan needs these functions: `weak_spot()`, `execute()`, `targets()`, `solids()`, `gauges()`, `take()`, `flinch()`, `doomed()`, `tick()`, `idle()`, `loom()`, and the constants that `main.gd` and `hud.gd` read (`MAX_HEALTH`, `KNEEL_FRAMES`, `MAX_STAGGER`, `FALL_FRAMES`, `TOPPLE`, `BLOCK`, `TINT`, `BLOOD`, `BAR`, `LAST_WORD`).
+
+**How Talos works**
 
 - `main.step(input)` advances the whole game by one frame. Tests set `main.manual = true` and call it directly.
 - Hits use simple circles and spheres. There is no physics engine.
@@ -198,6 +250,7 @@ The lessons are in [the build-boss skill](.claude/skills/build-boss/SKILL.md). U
 
 ## Not checked
 
+- The Hydra uses the sounds and the music of Talos at another pitch. She has no own music.
 - Sounds by ear. Only levels and bass content were measured.
 - A real gamepad, and a weak graphics card. One 1080p frame takes about 2.3 ms of GPU time on an RTX 5070 Ti.
 - A browser build. The desktop game uses Forward+, and the web uses Compatibility, so it will look simpler.
@@ -208,10 +261,9 @@ The lessons are in [the build-boss skill](.claude/skills/build-boss/SKILL.md). U
 
 ## Next work
 
-1. Fix an open fault from the audit when it is visible in play. Run the audit after each fix.
-2. Fix what the user finds when they play. Use `tests/balance.gd` before and after each change to the fight.
-3. Start the Hydra with the `build-boss` skill. Before the Hydra, move the parts of `titan.gd` that both bosses need into shared code. `limb.gd` and `arena.gd` are already separate.
-4. Stage 1 in PLAN section 13: the climb on Talos's arm, the Hydra, part powers, inheritance, and the scythe and rifle. The hero's climb on the arm does not exist yet. The current wall climb is an attack of Talos.
+1. Fix what the user finds when they play the Hydra.
+2. Build the rest of stage 1 (PLAN section 13), in this order: part powers and inheritance (the hook of the game), six powers, the furnace link, then the scythe and rifle.
+3. The hero's climb on the arm of Talos does not exist. Ask the user if they still want it, because they closed Talos.
 
 Open question from PLAN section 15: mythical creatures only, or half machine?
 
@@ -221,9 +273,10 @@ Open question from PLAN section 15: mythical creatures only, or half machine?
 - [concept-art](concept-art) holds the titan designs. Its `source` folder has a model for all six titans.
 - [tools/assets](tools/assets) holds the scripts that made Talos, the sounds and the interface art:
   - `parts.js` defines the Talos parts, the gunblade, the wing of the Keres, the column, the rocks and the barriers.
+  - `hydra.js` defines the Hydra parts, the fuel tank, the trees and the water plants. `parts.js` loads it.
   - `ui.mjs` draws the health and ammo pictures.
   - `prep.mjs`, `prep2.mjs` and `prep3.mjs` recolor textures and mix sounds. Run them in this order. `prep3.mjs` also uses finished sounds from the game folder.
-  - `fxfix.mjs` makes the particle pictures transparent and exports Talos, the wing and the column.
+  - `fxfix.mjs` makes the particle pictures transparent and exports all models.
 - `tools/export.sh` runs the model export. It gives the same files as the ones in the game folder.
 - The `prep` scripts also need the original downloads in a `dl` folder beside the script folder. They are not in the project.
   - `prep3.mjs` makes the newest sounds. Run `node prep3.mjs <dl folder> <audio folder>` in `.work/tool`.

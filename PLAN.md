@@ -1,6 +1,6 @@
 # Game plan
 
-Status: proposal, 22 December 2026, fifth version. Stage 0 exists in the [game](game) folder. Double-click [play.cmd](play.cmd) to start it.
+Status: 23 December 2026, sixth version. Stage 0 (Talos) and the Hydra of stage 1 exist in the [game](game) folder. Double-click [play.cmd](play.cmd) to start it.
 Items marked **(test)** are design guesses that only a prototype can prove.
 
 ## 1. The game in one page
@@ -437,7 +437,7 @@ In order of value for effort:
 - The user found Talos a little easy. This is correct for the first stage.
 - Each later stage must be harder than the stage before it.
 - Make a boss harder with shorter wind-ups, more attacks with a second part, smaller safe gaps and more attacks at the same time. Do not only add health, because more health only makes a fight longer.
-- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 22 December 2026: 3 to 6 hits in 84 to 97 seconds.
+- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 23 December 2026: 2.6 hits a minute and 61 to 104 seconds. Hydra: 4.5 to 10.7 hits a minute and 100 to 148 seconds.
 
 **Endless mode**
 

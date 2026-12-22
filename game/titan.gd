@@ -1,7 +1,5 @@
-extends Node3D
+extends "res://boss.gd"
 
-const Build = preload("res://build.gd")
-const Particles = preload("res://particles.gd")
 const Keres = preload("res://keres.gd")
 const Limb = preload("res://limb.gd")
 
@@ -99,7 +97,10 @@ const DRAIN := 0.2
 const RAKE_HALF := 1.6
 const RAKE_TIME := 13
 const WALL := 15.5
-const BRONZE := Color("a8622a")
+const LAST_WORD := "Shoot"
+const BLOOD := Build.ICHOR
+const TINT := Color("a8622a")
+const BAR := [[Color("f2b56b"), Color("8a4a1c")], [Color("fff3b8"), Color("ffae1a")]]
 
 class Hand:
 	var side: float
@@ -144,23 +145,11 @@ class Foot:
 	var sole: Node3D
 	var heel := 0.0
 
-var main: Node3D
-var rng := RandomNumberGenerator.new()
-var health := MAX_HEALTH
-var stagger := 0.0
 var hands: Array[Hand] = []
 var feet: Array[Foot] = []
 var plug_open := 0
-var kneel := 0
-var fallen := 0
 var bleed := 0
 
-var _attack := Callable()
-var _t := 0
-var _pause := 20
-var _fury := false
-var _enraged := false
-var _last := ""
 var _aim := Vector3.ZERO
 var _aims: Array[Vector3] = []
 var _shot := false
@@ -168,7 +157,6 @@ var _reach_out := 60.0
 var _power := 0.0
 var _weak := 0.0
 var _vapor: GPUParticles3D
-var _clock := 0
 var _body := Vector3(0, 0, -14)
 var _leap_from := Vector3.ZERO
 var _stand := false
@@ -186,8 +174,6 @@ var _drop := 0.0
 var _foot_blaze: StandardMaterial3D
 var _gather: GPUParticles3D
 var _smoke: Array[GPUParticles3D] = []
-var _lit := {}
-var _glare: StandardMaterial3D
 var _torso: Node3D
 var _head: Node3D
 var _furnace: Node3D
@@ -217,6 +203,10 @@ var _grip_halo: MeshInstance3D
 var _char := Build.paint(Color(0.03, 0.02, 0.03, 0.72), true)
 
 
+func _init() -> void:
+	health = MAX_HEALTH
+
+
 func _ready() -> void:
 	var parts := Build.parts("res://assets/talos/talos.glb")
 	_bronze.shader = preload("res://shaders/bronze.gdshader")
@@ -226,7 +216,6 @@ func _ready() -> void:
 			parts[title].get_node(title + "Vein").material_override = _ichor
 		if parts[title].has_node(title + "Skin"):
 			parts[title].get_node(title + "Skin").material_override = _bronze
-	_glare = Build.paint(Color(1.0, 0.95, 0.8, 0.42), true)
 	_torso = parts.Torso
 	_head = parts.Head
 	_furnace = parts.Furnace
@@ -294,6 +283,10 @@ func _ready() -> void:
 
 func furious() -> bool:
 	return health <= MAX_HEALTH * 0.5
+
+
+func gauges() -> Array:
+	return [["Left fist", hands[0].health / FIST_HEALTH], ["Right fist", hands[1].health / FIST_HEALTH]]
 
 
 func doomed() -> bool:
@@ -489,10 +482,7 @@ func tick() -> void:
 	if bleed > 0:
 		bleed -= 1
 		take("ichor", DRAIN, 0.0, false)
-	for part: String in _lit.keys():
-		_lit[part] -= 1
-		if _lit[part] <= 0:
-			_lit.erase(part)
+	_tick_lit()
 	plug_open = maxi(plug_open - 1, 0)
 	_cold = maxi(_cold - 1, 0)
 	_heat = move_toward(_heat, 0.0, 0.03)
@@ -1114,10 +1104,6 @@ func _carry_feet() -> void:
 		foot.step = -1
 
 
-func _tremble(size: float) -> Vector3:
-	return Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * size
-
-
 func _tick_feet() -> void:
 	var goal := _body
 	if not _stand and kneel == 0 and health > 0.0:
@@ -1372,6 +1358,14 @@ func _stance(foot: Foot, body: Vector3) -> Vector3:
 	return body + Basis(Vector3.UP, _yaw) * Vector3(4.3 * foot.side, 0, 2.0 if foot.side < 0 else -1.8)
 
 
+func weak_spot() -> Vector3:
+	return ankle()
+
+
+func execute() -> void:
+	main.loose()
+
+
 func ankle() -> Vector3:
 	return feet[0].stand * Vector3(0.95, 2.35, 1.15)
 
@@ -1603,24 +1597,6 @@ func _elbow(hand: Hand, way: Vector3) -> Vector3:
 	var crossed := smoothstep(-0.1, 0.7, -way.dot(out))
 	var raised := smoothstep(0.1, 0.8, way.y)
 	return out * lerpf(1.0, 0.45, crossed) + turn * Vector3(0, 0, -0.55 + 0.5 * raised) + Vector3.UP * (0.45 + 0.5 * crossed - 0.9 * raised)
-
-
-func _make_blaze() -> StandardMaterial3D:
-	return Build.paint(Color(2.4, 0.9, 0.15, 0.99), true)
-
-
-func _stream(title: String, parent: Node3D, spot: Vector3, size: float, tint := Color.WHITE) -> GPUParticles3D:
-	var node := Particles.make(title, size, tint)
-	node.emitting = false
-	node.position = spot
-	parent.add_child(node)
-	return node
-
-
-func _shine(part: Node3D, lit: bool, blaze: Material = null) -> void:
-	for mesh in part.get_children():
-		if mesh is MeshInstance3D:
-			mesh.material_overlay = null if mesh.name.ends_with("Line") else (_glare if lit else blaze)
 
 
 func _aim_basis(way: Vector3, up: Vector3) -> Basis:

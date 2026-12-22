@@ -1,0 +1,48 @@
+extends "res://cinema.gd"
+
+const ROOM := 3.5
+
+var _turn := 0.0
+
+
+func flight() -> Dictionary:
+	var hero: Vector3 = main.player.position
+	var head: Vector3 = main.titan.weak_spot()
+	var side := _back().cross(Vector3.UP)
+	return {from = head + _back() * 7.0 + side * 8.0 + Vector3.UP * 2.4, to = hero.lerp(head, 0.5) + Vector3.UP * 1.6, fov = 54.0}
+
+
+func defeat(at: Vector3) -> Dictionary:
+	var u := smoothstep(0.0, 170.0, main.titan.fallen)
+	var away := lerpf(11.0, 26.0, u)
+	return {from = Vector3(at.x * 0.6 + lerpf(6.0, 3.0, u), lerpf(1.6, 7.5, u), at.z + away), to = Vector3(at.x * 0.6, lerpf(4.0, 5.5, u), -7.0), fov = lerpf(62.0, 56.0, u)}
+
+
+func death() -> Dictionary:
+	var scene := super()
+	if clock == 1:
+		_turn = _free_turn(scene.from)
+	scene.from = _swing(scene.from, _turn)
+	return scene
+
+
+func _swing(from: Vector3, turn: float) -> Vector3:
+	var hero: Vector3 = main.player.position
+	return hero + (from - hero).rotated(Vector3.UP, turn)
+
+
+func _free_turn(from: Vector3) -> float:
+	var best := 0.0
+	var most := -INF
+	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5]:
+		var at := _swing(from, turn)
+		var room: float = main.street.SIDE - absf(at.x)
+		for head: RefCounted in main.titan.heads:
+			for spot: Vector3 in head.neck.joints + [head.pos, head.pos + head.look * 2.0 * head.size]:
+				room = minf(room, spot.distance_to(at) - head.size)
+		if room > ROOM:
+			return turn
+		if room > most:
+			most = room
+			best = turn
+	return best

@@ -9,6 +9,11 @@ suite() {
 suite bots tests/test_fight.gd -- bots
 suite input tests/test_input.gd
 suite referee tests/test_referee.gd
+suite hydra_referee tests/test_referee_hydra.gd
+suite hydra_bots tests/test_hydra.gd -- bots
+for part in 0 1; do
+	suite "hydra$part" tests/test_hydra.gd -- $part 2
+done
 for part in 0 1 2 3; do
 	suite "rules$part" tests/test_fight.gd -- $part 4
 done

@@ -159,7 +159,7 @@ func _topple(column: Dictionary, way: Vector3) -> void:
 		node.basis = Basis(axis, PI / 2.0 * pow(t / float(TOPPLE_FRAMES), 2.2))
 		if t < TOPPLE_FRAMES:
 			return false
-		main.column_falls(column.pos, way, COLUMN_TALL)
+		main.column_falls(column.pos, way, COLUMN_TALL, "Falling " + column.kind, column.has("lit"))
 		return true)
 
 

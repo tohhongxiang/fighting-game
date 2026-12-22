@@ -11,10 +11,10 @@ Talos needed many rounds because each fault got one more rule on top of the old 
 
 1. **Write the fight as a table:** attack, warning, hit shape, counter. Read PLAN sections 5, 6 and 10. Done when each attack has all four, and the boss has one counter that no other boss has.
 2. **Collect references** for each big motion (see [Motion](#motion)). Done when you have a strip of real poses with times for the walk, the heaviest attack, the fall to the ground and the death.
-3. **Make room for a second boss.** Most files know Talos: `main.gd`, `hud.gd`, `cinema.gd`, `camera.gd`, `hazards.gd`, `arena.gd`, `street.gd` and each test. Search for `Titan`, `titan.` and `talos`. Move the parts of `titan.gd` that both bosses need into shared code. Done when Talos passes `tools/test.sh` and the audit on the shared code.
-4. **Make the model.** Start from its function in `tools/assets/titans.js` (`hydra()`), and add the parts to `parts.js`. In `fxfix.mjs`, keep the new parts out of `talos.glb` and write a new `.glb`. In `export.sh`, make its output folder and add a copy line. Decide how the body bends: arms and legs use `Limb`, necks need a [chain](#necks-and-tails). Done when the new `.glb` loads in the game, and `talos.glb` did not change.
+3. **Make the stage.** Extend `boss.gd`, `street.gd`, `arena.gd` and `cinema.gd`, and add a row to `STAGES` in `main.gd`. HANDOFF.md lists the functions that each boss needs. Done when A and D select an empty boss on the start screen, and the other bosses pass `tools/test.sh`.
+4. **Make the model.** Start from its function in `tools/assets/titans.js` (`hydra()`), and add the parts to `parts.js`. Write the parts in their own file, as `hydra.js` does. In `fxfix.mjs`, add a row to `FILES`. In `export.sh`, make its output folder and add a copy line. Decide how the body bends: arms and legs use `Limb`, necks need a [chain](#necks-and-tails). Done when the new `.glb` loads in the game, and `talos.glb` did not change.
 5. **Build the arena and the counter** from the PLAN table, before the attacks. Follow "New arena or terrain" in the `audit-game` skill. Done when the hero can use the counter on a boss that stands still.
-6. **Add the body to the referee** ("New boss" in the `audit-game` skill). Give the boss its own list beside `audit_known.json`, and select it in `tools/audit.sh`. Save its first list only after you looked at each picture. Done when `test_referee.gd` passes for the new boss. For a boss with necks, plant a neck that goes through another neck.
+6. **Add the body to the referee** ("New boss" in the `audit-game` skill). Extend `referee.gd`, as `referee_hydra.gd` does. Give the boss its own list, and select it in `tools/audit.sh`. Save its first list only after you looked at each picture. Done when `test_referee.gd` passes for the new boss. For a boss with necks, plant a neck that goes through another neck.
 7. **Hold each pose still:** stand, crouch, down on the ground, landing, each wind-up. Write a probe like `_run()` in `test_referee.gd`: give the boss an attack that sets the pose targets in each frame and returns `false`, so that it never ends. Wait until the body is still. Then call `referee.start()`, step the game with `referee.watch()` 100 times, and print `referee.found`. Film the pose from the front and the side with a new scene in `shots.gd`. Change the pose as far as the look permits. Done when the probe reports no row, or you wrote down each row that stays.
 8. **Add one attack at a time.** After each attack, run the tests, a short audit and its film. Done when each new row in the audit is fixed, or you looked at its picture and a player cannot see it.
 9. **Repeat each attack in each state:** wounded, slowed, furious, one part lost. Most late faults of Talos were in the slowed state.
@@ -41,12 +41,15 @@ Find the cause in this table before you write code. Measure first: print the joi
 
 ## Necks and tails
 
-Talos taught nothing about these. `Limb` has two bones and one hinge, so a neck needs its own code. Decide these points in step 4:
+The Hydra gave these rules. The code is `game/neck.gd`.
 
-- One function owns the whole curve. It takes the base, the head and a bend direction, and it places every bone in the same frame.
-- Limit the bend between two neighbor bones. Calculate the curve from the wanted head position, not from the last frame.
-- Give each neck its own lane around the body, so that necks do not need to push each other. A crossing is a pose fault.
-- The referee does not compare parts with the same parent. Change that rule for necks first, or it reports nothing.
+- **One function lays the whole neck in each frame**, from the root and the head. It keeps no memory, so it cannot shake. The Hydra shook in 0.2 frames a minute on the first audit.
+- **Bones have a fixed length.** The spare length continues below the root, down into the water. If it continues along the neck, it sticks out behind the back.
+- **Walk along one curve that includes the spare part.** Two separate parts make the neck jump when a joint passes the root.
+- **Smooth the curve, not the motion.** A Bezier curve bends sharply when the head is near the root. Fourteen passes of averaging took the sharp bends from 2600 to 100 frames a minute.
+- **The neck does not arrive exactly behind the head.** Half of the turn belongs to the joint at the skull.
+- **Give each neck its own lane.** An idle head gives way to a neck that attacks, and it reads goals, not positions of the last frame.
+- **A head on the ground needs a height for its pitch** (`_low()`). Else the snout goes into the road.
 
 ## Motion
 

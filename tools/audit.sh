@@ -1,6 +1,9 @@
 source "$(dirname "$0")/env.sh"
-out=$(cygpath -m "$WORK/audit")
-node "$ROOT/tools/audit.mjs" "$GODOT" "$ROOT/game" "$out" "$(cygpath -m "$ROOT/tools/audit_known.json")" "$@"
+export BOSS=${BOSS:-talos}
+list="$ROOT/tools/audit_known.json"
+[ "$BOSS" = hydra ] && list="$ROOT/tools/audit_known_hydra.json"
+out=$(cygpath -m "$WORK/audit_$BOSS")
+node "$ROOT/tools/audit.mjs" "$GODOT" "$ROOT/game" "$out" "$(cygpath -m "$list")" "$@"
 bad=$?
 cp "$ROOT/tools/pages.mjs" "$WORK/tool/"
 (cd "$WORK/tool" && node pages.mjs "$out") || bad=1
