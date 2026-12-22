@@ -63,6 +63,9 @@ func _ready() -> void:
 		var tower := _piece(HOUSES[i % HOUSES.size()] + "_withoutBase", Vector3(-52 + i * 13, -1, -112), BLOCK * (1.5 + 0.35 * (i % 3)), _wall)
 		tower.scale.y *= 2.2
 		add_child(tower)
+
+
+func _fence() -> void:
 	var bits := Build.parts(CITY + "street_bits.glb")
 	for z: float in [main.STREET.end.y + 1.5, main.STREET.position.y - 1.5]:
 		var half := 8 if z > 0.0 else 4
@@ -71,7 +74,8 @@ func _ready() -> void:
 			wall.position = Vector3(i * 3.9, 0, z)
 			wall.rotation.y = 0.05 * sin(i * 4.0 + z)
 			wall.scale.y = 0.62 if z > 0.0 else 1.0
-			add_child(wall)
+			_furniture.add_child(wall)
+			props.append({pos = wall.position, node = wall, barrier = true})
 	for title: String in bits:
 		bits[title].free()
 
@@ -97,6 +101,7 @@ func furnish() -> void:
 			node.rotation.y = side * spot[3]
 			_furniture.add_child(node)
 			props.append({pos = at, node = node})
+	_fence()
 
 
 func mood(fury: float) -> void:
@@ -109,7 +114,7 @@ func mood(fury: float) -> void:
 func crush(center: Vector3, radius: float) -> void:
 	for prop: Dictionary in props.duplicate():
 		var away: Vector3 = Build.flat(prop.pos - center)
-		if away.length() > radius + 1.0:
+		if away.length() > radius + 1.0 or prop.has("barrier") and main.titan.fallen == 0:
 			continue
 		props.erase(prop)
 		var way: Vector3 = away.normalized() * randf_range(0.12, 0.3) + Vector3.UP * randf_range(0.3, 0.55)

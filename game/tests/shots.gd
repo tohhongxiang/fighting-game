@@ -71,7 +71,7 @@ func _initialize() -> void:
 				shot += 1
 	if asked.size() == 1:
 		await _states(asked[0])
-	for title: String in ["finale", "death", "combo", "angles", "climb", "legs"]:
+	for title: String in ["finale", "death", "combo", "angles", "climb", "legs", "fall", "fallside", "fallleft"]:
 		if title in asked:
 			await call("_" + title, asked[0])
 	quit()
@@ -126,6 +126,40 @@ func _finale(folder: String) -> void:
 	main.step(input)
 	for i in 14:
 		await _hold([20, 30, 22, 9, 24, 30, 40, 50, 50, 30, 14, 14, 30, 60][i], "%s/finale_%d.png" % [folder, i + 6])
+
+
+func _fallside(folder: String) -> void:
+	await _fall(folder, "fallside")
+
+
+func _fallleft(folder: String) -> void:
+	await _fall(folder, "fallleft", Vector3(-17, 0, -3))
+
+
+func _fall(folder: String, title := "fall", at := Vector3(0, 0, -14)) -> void:
+	main.restart(11)
+	main._camera.title = 0.0
+	await _hold(120, "")
+	main.titan._body = at
+	for foot: RefCounted in main.titan.feet:
+		foot.pos = main.titan._stance(foot, at)
+	main.player.position = at + Vector3(6, 0, 16)
+	await _hold(1, "")
+	main.titan._enraged = true
+	main.titan.health = 1.0
+	main.titan.take("body", 50.0, 0.0, false)
+	await _hold(250, "")
+	var input := Bot.idle()
+	input.shoot = true
+	main.step(input)
+	while main.titan.fallen == 0:
+		await _hold(1, "")
+	if title == "fallside":
+		main._camera.shot = func() -> Dictionary: return {from = Vector3(16.5, 9, main.titan._torso.position.z + 24), to = main.titan._torso.position, fov = 62.0}
+	for i in 29:
+		while main.titan.fallen < i * 17:
+			await _hold(1, "")
+		await _snap("%s/%s_%d.png" % [folder, title, i])
 
 
 func _death(folder: String) -> void:

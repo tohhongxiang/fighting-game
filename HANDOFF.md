@@ -8,13 +8,13 @@ Date: 22 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 - **Stage 0 is playable:** one full fight against Talos, a bronze giant. Double-click [play.cmd](play.cmd).
 - All tests pass. All work is committed on the branch `main`. There is no remote.
 - The last review scores were 9/10 for correctness and 9/10 for code quality and visuals. All work up to commit 33941c3 is reviewed.
-- The last two threads changed the rig, the poses, the climb, the defeat fall, the fists and how Talos avoids the buildings. The newest thread built the audit and fixed the worst faults that it found. The user has not played these changes yet.
+- The last two threads changed the rig, the poses, the climb, the defeat fall, the fists and how Talos avoids the buildings. The newest thread built the audit and fixed the worst faults that it found. On 23 December the user played the game and said that it looks good. Then the defeat scene and the fight music changed, and both are reviewed.
 
 ## First action in the new thread
 
 Ask the user to play once and to look at these points:
 
-1. The new hang on the wall (toes up, like a climber), the defeat fall and the fingers.
+1. The new defeat scene of Talos (23 December), and the new hang on the wall (toes up, like a climber).
 2. The wind-ups of the slam and the hurl. The chest must turn like a boxer.
 3. Talos near the buildings when the hero stands in a bottom corner.
 4. Any joint that still twists or snaps.
@@ -33,7 +33,7 @@ Stage 1 starts only when the user says that the Talos fight feels good.
 | First half | Slam, barrage, sweep, stomp, leap, furnace beam, thrown boulder or car, wall climb |
 | Ankle wound | A returned boulder, his own step or stomp on a boulder, or a heavy hit on the open plug. He holds his ankle, the Keres come, and he turns grey. All attacks are one third slower for 5.5 seconds. |
 | Half health | Ichor glows, the light turns orange, wind-ups are shorter, and more attacks have a second part |
-| Zero health | He kneels. The hero walks to a mark. One press fires the arrow. He sags, then falls forward onto his face, turned 1.4 rad away from the hero. |
+| Zero health | He kneels. The hero walks to a mark. One press fires the arrow. The shot throws him back, and he reels away from the hero. He stands tall, his knees give way, he reaches for the hero, his eyes go out, and he falls forward. His fist lands in front of the hero. |
 | Fatal hit on the hero | Slow motion, the color drains, and the blade lands beside the hero. Space retries at once. |
 
 PLAN section 6 has the full table of objects: car, column, water tower and tall building.
@@ -61,7 +61,7 @@ PLAN section 6 has the full table of objects: car, column, water tower and tall 
 | A wind-up pulled the shoulder far back | The chest turns toward a hand that goes behind it (`_windup()`), as a boxer winds up. The slam and hurl twists had the wrong sign and are fixed. |
 | Talos walked through the corner buildings to reach a hero in a bottom corner | The allowed width ramps from the street to the plaza between z -5.5 and -3 (`CORNER`). Each step aims inside that area, so he walks around the corner. Fists stay 2 m inside a building front, the chest stays 9.5 m inside, and elbows and knees turn away from a front (`_away()`). Feet keep 5 m from a front (`_escape()`). A test lets him fight with the hero at 5 spots and checks hips, head, knees, feet, fists and elbows against every building box. |
 | The fingers were plain blocks | Each finger has three round bronze segments with gold joint balls and a domed knuckle. Bronze straps cross the palm. The left fist is a mirror image, so both thumbs are on the inner side. |
-| The defeat collapse flopped, then a kneel looked like a squat, and a knee jumped | `_collapse()` makes him fall forward flat on his face. `limb.gd` lifts a knee from the road in small steps. A test checks the knee turn in each frame, face down, the distance to the hero and the building fronts. |
+| The defeat collapse flopped, then a kneel looked like a squat, and a knee jumped. Then he turned to the right to fall, looked like he took a nap, and his legs moved on the end screen. | The fall follows motion capture of real falls and the clip `Death_B` of the hero pack: stagger, knees, hold, face. He never turns. `_lying_spot()` finds a spot where he can fall toward the hero with no building in the way. A dead titan does not breathe. Tests check the direction, the knee turn, face down, the distance to the hero, the fronts, and that no joint moves at the end. |
 | The legs looked awkward | Hips 1.6 m higher, a smaller knee with a flat plate, and no knee below the road |
 | The arena was a plain square | A street and a square, with cars, columns, water towers and a wall climb |
 | Only "Space to retry" | Space starts, rolls and retries. No other retry prompt exists. |
@@ -97,6 +97,7 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 - Objects and the wound: `carslam tower column graze`
 - Endings: `finale death`
 - Close views of the body: `climb legs angles`
+- The defeat in 29 steps: `fall` (camera of the game), `fallside` (camera at the side), `fallleft` (death at the left edge)
 
 The script prints the path of one sheet with all pictures. All output goes to `.work`, which git ignores. The first run installs `three` and `puppeteer-core` there. The scripts need `bun`, `node` and Chrome.
 
@@ -140,7 +141,8 @@ Open and visible:
 
 - An arm goes through a car or a column when the fist rests on the road.
 - A barrage at the edge of the square can stretch an arm to 1.5 times its length, and a sweep to 1.4 times.
-- When he lies dead, his chest is up to 1.3 m in the road. The camera does not show it.
+- Near a building an elbow can shake during the fight: `_away()` pushes it off the wall, and the limit of the joint pushes it back. The defeat scene does not use this push. Find a cure in `limb.gd`. An eased push was not enough.
+- When he lies dead, his chest is up to 0.5 m in the road. The camera does not show it.
 
 Two test limits are looser than before, because the old values needed fists and elbows that jumped:
 
@@ -153,7 +155,7 @@ Two test limits are looser than before, because the old values needed fists and 
 |---|---|
 | `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input |
 | `player.gd` | Hero states: MOVE, ROLL, SWING, CHARGE, DEAD |
-| `titan.gd` | Talos: walking, body springs, poses, attacks, joint limits, building keep-outs. It has about 1570 lines. |
+| `titan.gd` | Talos: walking, body springs, poses, attacks, joint limits, building keep-outs. It has about 1640 lines. |
 | `hazards.gd` | Warnings, boulders, furnace beam, trench, shock ring, bullets, the last arrow. Extends `effects.gd`. |
 | `effects.gd` | Sprays, flashes, craters, flying objects |
 | `particles.gd` | One table of 19 particle looks with cached materials |
@@ -183,13 +185,18 @@ Two test limits are looser than before, because the old values needed fists and 
 - `_windup()` turns the chest toward a hand that is behind it. `_shove` spreads a hit push over a few frames.
 - `street.front(z)` gives the x of the building front at a z. `street.CORNER_Z` (-9) is where the street houses start.
 - A blast that Talos causes, or a car that the hero strikes, does not hurt the hero. An empty title turns the damage off.
-- At zero health `doomed()` is true and `_step_finale()` takes control. `shot_down()` starts the fall.
+- At zero health `doomed()` is true and `_step_finale()` takes control. `shot_down()` starts the fall. `fallen` counts its frames: `_tick_fall()` moves him back to `_grave`, and from `BUCKLE` on `_collapse()` places hips, feet and hands in the space of `_grave`. `KNEES`, `TOPPLE` and `THUD` are the moments of the hits. `cinema.defeat()` films it in one take.
+- Space during the fall shows the result at once. He continues to fall behind it.
+- The street barriers are in `street.props` with the key `barrier`. Only the dying titan breaks them (`crush()` checks `fallen`).
 - The hero and Talos also use render layer 2. One light affects only that layer, so they stay clear of the background.
 - Health share by part: plug 1.2, fists and body 0.5, feet 0.3. A finisher on the plug gives 3.0.
 
 ## Lessons so far
 
+- For a body motion, look at real references first. Large bodies need more time: scale the time of a person by the square root of the size, about 3.6 for Talos.
+- When a hand does not reach its target, look for a second function that moves it in the same frame.
 - Read `furious()` once for each attack. A change in the middle of an attack broke its timing.
+- The music was silent in the fight, because the ducking in `sfx.gd` reacted to each small sound. Measure the bus level in a bot fight after a change to the sound mix.
 - Hitstop freezes `hazards.tick()`. A flash that starts on a hit stays at full brightness and can hide the hero.
 - Keep raised limbs inside the screen. A test checks this.
 - In headless mode the window is square. Do not use `unproject_position` in tests.

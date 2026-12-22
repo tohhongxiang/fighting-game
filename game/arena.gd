@@ -117,6 +117,12 @@ func clear_path(from: Vector3, to: Vector3) -> void:
 			main.hazards.toss(car.node, Vector3(0.25 * signf(car.pos.x - to.x), 0.4, -0.1), Vector3(0.1, 0.03, 0.12))
 
 
+func drop_columns(from: Vector3, to: Vector3) -> void:
+	for column in columns.duplicate():
+		if main.near_line(column.pos, from, to, 4.0):
+			_topple(column, Build.flat(column.pos - Geometry3D.get_closest_point_to_segment(column.pos, from, to)).normalized())
+
+
 func tick() -> void:
 	for car in cars.duplicate():
 		if car.fuse < 0:

@@ -33,6 +33,7 @@ const RAISE_ROOM := 10.0
 const ELBOW_ROOM := 2.2
 const FOLD_REACH := 6.0
 const HAND_START := 0.8
+const LIMP_START := 0.25
 const ARM_THICK := 1.7
 const LEG_THICK := 1.7
 const CHEST_THICK := 3.6
@@ -79,16 +80,20 @@ const FOOT_SPOTS: Array[Vector3] = [Vector3(0, 0, -0.6), Vector3(0, 0, 1.9)]
 const KNEEL_FRAMES := 230
 const RISE_FRAMES := 20
 const PLUG_FRAMES := 120
-const TOPPLE := 190
-const THUD := 66
-const PRONE_SINK := 8.0
-const PRONE_PITCH := 1.42
-const FLIP_ARC := 2.0
-const LIE_ROOM := 2.0
-const PRONE_FOOT := Vector3(2.6, -0.7, -12.4)
-const PRONE_HAND := Vector3(8.5, -2.1, -4.0)
-const PRONE_REACH := Vector3(6.5, -2.1, 12.0)
-const FALL_FRAMES := 400
+const BUCKLE := 170
+const KNEES := 212
+const TOPPLE := 300
+const THUD := 368
+const FALL_FRAMES := 480
+const REEL_STEP := 9.0
+const TOE_ROLL := 2.1
+const KNEE_Z := 9.5
+const KNEE_SLIDE := 3.0
+const SHIN_BACK := 12.5
+const HERO_GAP := 33.0
+const LIE_ROOM := 1.5
+const LIE_LINES := [[Vector3.ZERO, Vector3(0, 0, 24)], [Vector3(12, 0, 8), Vector3(8.5, 0, 28)], [Vector3(-10, 0, 8), Vector3(-14, 0, 17)]]
+const LIE_SPOTS: Array[Vector3] = [Vector3(3.5, 0, -6), Vector3(10.0, 0, 13), Vector3(7.5, 0, 19), Vector3(9.0, 0, 29)]
 const BLEED_FRAMES := 330
 const REEL_FRAMES := 74
 const DRAIN := 0.2
@@ -200,10 +205,11 @@ var _grip := 0
 var _on_wall := 0.0
 var _wind := 0.0
 var _shove := Vector3.ZERO
-var _slump := 0.0
 var _strain := Vector3.ZERO
 var _strain_speed := Vector3.ZERO
-var _prone := Transform3D.IDENTITY
+var _grave := Transform3D.IDENTITY
+var _hips := Vector3.ZERO
+var _tilt := Vector3.ZERO
 var _wall := Vector3.ZERO
 var _crouch := 0.0
 var _grip_hand: Hand
@@ -477,6 +483,8 @@ func _bearing(at: Vector3) -> float:
 
 
 func tick() -> void:
+	if fallen >= FALL_FRAMES:
+		return
 	_clock += 1
 	if bleed > 0:
 		bleed -= 1
@@ -511,7 +519,8 @@ func tick() -> void:
 		stagger = maxf(stagger - 0.04, 0.0)
 		_tick_attack()
 	if _rise <= 0.0:
-		_tick_feet()
+		if fallen < BUCKLE:
+			_tick_feet()
 	elif not _attack.is_valid():
 		_tick_drop()
 	_settle()
@@ -1121,7 +1130,7 @@ func _tick_feet() -> void:
 		if absf(main.player.position.x) > main.STREET.end.x:
 			z = maxf(z, CORNER.y)
 		goal = _within(Vector3(x, 0, z))
-	var aim := _within(_body + (goal - _body).limit_length(6.0))
+	var aim := _within(_body + (goal - _body).limit_length(6.0)) if fallen == 0 else _grave.origin
 	var moving := false
 	for foot in feet:
 		if foot.step < 0:
@@ -1141,8 +1150,11 @@ func _tick_feet() -> void:
 			foot.lift = 0.0
 			_lean_speed += Vector3(0.012, 0, -0.02 * foot.side)
 			main.footfall(foot.pos, foot.side < 0)
+			if fallen > 0:
+				main.street.crush(foot.pos, 3.0)
+				main.arena.clear_path(foot.pos, foot.pos)
 	if not _stand:
-		_yaw = lerpf(_yaw, clampf(_bearing(main.player.position), -0.85, 0.85), 0.04)
+		_yaw = lerpf(_yaw, clampf(_bearing(main.player.position), -0.85, 0.85) if fallen == 0 else _heading(), 0.04)
 	if not moving and not _stand:
 		var worst: Foot = feet[0]
 		for foot in feet:
@@ -1151,11 +1163,12 @@ func _tick_feet() -> void:
 		var gap := _stance(worst, aim) - worst.pos
 		if gap.length() > 2.0 or absf(worst.yaw - _yaw) > 0.45:
 			worst.from = worst.pos
-			worst.to = worst.pos + gap.limit_length(7.5)
+			worst.to = worst.pos + gap.limit_length(7.5 if fallen == 0 else REEL_STEP)
 			worst.to += _escape(worst.to, 5.0)
 			worst.step = 0
 			worst.stride = FURY_STRIDE if _fury else LIMP_STRIDE if bleed > 0 else STRIDE_FRAMES
-			main.hazards.warn_circle(worst.to, 2.4, worst.stride, "step")
+			if fallen == 0:
+				main.hazards.warn_circle(worst.to, 2.4, worst.stride, "step")
 	_body = _body.lerp((feet[0].pos + feet[1].pos) * 0.5, 0.09)
 
 
@@ -1184,62 +1197,107 @@ func _tick_doomed() -> void:
 
 func _tick_fall() -> void:
 	fallen += 1
-	_stand = true
-	var u := clampf(fallen / float(TOPPLE), 0.0, 1.0)
-	_reach_out = lerpf(34.0, 0.0, u)
-	if fallen < TOPPLE:
-		_sink_to = lerpf(5.0, 2.0, u)
-		_shift_to = Vector3(0, 0, -2.0)
-		_lean_to = Vector3(lerpf(0.3, -0.18, u) + 0.02 * sin(fallen * 0.5), 0.1, 0.04)
-		hands[0].pos = hands[0].pos.lerp(_body + Vector3(-8.0, lerpf(3.0, 9.0, u), 5.0), 0.05)
-		hands[1].pos = hands[1].pos.lerp(_body + Vector3(5.5, 25.0, 4.0), 0.022) + _tremble(0.05 * (1.0 - u))
-	else:
-		_collapse(fallen - TOPPLE)
-	if fallen == TOPPLE:
-		main.sfx.play("last")
+	if fallen == 1:
+		_grave = _lying_spot()
+		for line: Array in LIE_LINES:
+			main.arena.drop_columns(_grave * line[0], _grave * line[1])
+	_reach_out = lerpf(34.0, 0.0, minf(fallen / float(TOPPLE - 30), 1.0))
+	if fallen >= BUCKLE:
+		_collapse()
+		return
+	_stand = fallen < 12 or fallen > BUCKLE - 24
+	var tall := smoothstep(90.0, BUCKLE - 10.0, fallen)
+	var sway := sin(fallen * 0.085)
+	_sink_to = lerpf(1.5, -2.0, tall)
+	_shift_to = _grave.basis * Vector3(0, 0, lerpf(-2.0, 0.0, tall))
+	_lean_to = Vector3(lerpf(-0.3, -0.12, tall), _heading() + 0.12 * sway, 0.14 * sway * (1.0 - 0.6 * tall))
+	for hand in hands:
+		var flail := Vector3(10.0 * hand.side, 5.5 + 3.0 * hand.side + 3.0 * sin(fallen * 0.1 + hand.side * 1.3), 4.5)
+		hand.pos = hand.pos.lerp(_torso.transform * flail.lerp(Vector3(9.0 * hand.side, -3.0, 5.0), tall), 0.09)
 
 
-func _collapse(t: int) -> void:
-	if t == 0:
-		_prone = _lying_spot()
-	var buckle := minf(t / 18.0, 1.0)
-	var drop := pow(clampf((t - 12) / float(THUD - 12), 0.0, 1.0), 2.0)
-	var rest := maxf(t - THUD, 0)
-	var heading := _prone.basis.get_euler().y
-	var wobble := 0.07 * exp(-rest / 10.0) * sin(rest * 0.6)
-	var pitch := lerpf(lerpf(_lean.x, 0.4, buckle * buckle), PRONE_PITCH, drop) - wobble
-	_slump = drop
-	_yaw = lerp_angle(_yaw, heading, 0.2)
-	_sink = lerpf(lerpf(_sink, 3.0, buckle * buckle), PRONE_SINK, drop)
-	_shift = _shift.lerp(_prone.basis * Vector3(0, 0, 1.5), buckle * buckle * 0.3).lerp(Build.flat(_prone.origin - _body), drop)
-	_lean = Vector3(pitch, lerp_angle(_lean.y, heading, 0.15), lerpf(_lean.z, 0.0, 0.1))
+func _collapse() -> void:
+	if fallen == BUCKLE:
+		_hips = _grave.affine_inverse() * (_body + _shift + Vector3(0, HIP - _sink, 0))
+		_tilt = _lean
+		for foot in feet:
+			foot.from = foot.pos
+		main.sfx.play("groan")
+	var fold := pow(clampf((fallen - BUCKLE) / float(KNEES - BUCKLE), 0.0, 1.0), 2.0)
+	var held := maxf(fallen - KNEES, 0.0)
+	var tip := pow(clampf((fallen - TOPPLE) / float(THUD - TOPPLE), 0.0, 1.0), 2.4)
+	var bounce := maxf(fallen - THUD, 0.0)
+	var jolted := held / 11.0 * exp(1.0 - held / 11.0)
+	var heave := smoothstep(26.0, 66.0, held) * (1.0 - tip)
+	var knee := KNEE_Z - KNEE_SLIDE * tip
+	var thigh := lerpf(-0.5 - 0.16 * jolted + 0.14 * heave, 1.31, tip)
+	var kneeling := Vector3(0, KNEE_FLOOR - HIP_JOINT.y + LEG[0] * cos(thigh), knee + LEG[0] * sin(thigh))
+	var hips := _hips.lerp(kneeling, fold)
+	var pitch := lerpf(0.22 + 0.5 * jolted - 0.16 * heave, 1.47, pow(tip, 0.8)) - 0.06 * exp(-bounce / 8.0) * sin(bounce * 0.45)
+	_yaw = lerp_angle(_yaw, _heading(), 0.1)
+	_sink = HIP - hips.y
+	_shift = _grave * Vector3(hips.x, 0, hips.z) - _body
+	_lean = Vector3(lerpf(_tilt.x, pitch, fold), lerp_angle(_tilt.y, _heading(), fold), lerpf(_tilt.z, 0.05 - 0.1 * heave + 0.1 * tip, fold))
 	_lean_to = _lean
 	_lean_speed = Vector3.ZERO
 	_sink_to = _sink
 	_shift_to = _shift
-	for hand in hands:
-		var reach := hand == hands[1] and t > 36
-		var spot := PRONE_REACH if reach else Vector3(8.5 * hand.side, 0.8, -2.0).lerp(PRONE_HAND * Vector3(hand.side, 1, 1), drop)
-		hand.pos = hand.pos.lerp(_prone * spot, 0.15 if reach else 0.06)
-	if t == THUD:
-		var chest := Build.flat(_prone * Vector3(0, 0, 8.0))
-		main.landing(chest, 8.0, "")
-		main.hazards.spray("dust_ring", chest, 7.0)
+	for foot in feet:
+		foot.pos = foot.from.lerp(_grave * Vector3((3.0 + 0.8 * tip) * foot.side, 0, knee - SHIN_BACK), fold)
+		foot.yaw = lerp_angle(foot.yaw, _heading(), 0.1)
+		foot.heel = TOE_ROLL * fold
+		foot.lift = 1.1 * fold
+	var limp := Vector3(-8.2, FIST_LOW, knee + 1.5).lerp(Vector3(-10.0, FIST_LOW, 10.5), tip)
+	var plea := Vector3(8.2, FIST_LOW, knee + 1.5).lerp(Vector3(4.5, 11.0, knee + 11.0), heave).lerp(Vector3(8.5, FIST_LOW, 28.0), tip)
+	hands[0].pos = hands[0].pos.lerp(_grave * limp, 0.02 + 0.16 * fold)
+	hands[1].pos = hands[1].pos.lerp(_grave * plea, 0.02 + 0.16 * fold) + _tremble(0.04 * heave)
+	if fallen == KNEES:
+		main.arena.clear_path(_grave * Vector3(-9, 0, knee), _grave * Vector3(9, 0, knee))
+		_strike_road(knee, 6.0, 0.9)
+		main.sfx.play("land")
+	elif fallen == TOPPLE:
+		main.sfx.play("last")
+	elif fallen == THUD:
+		for line: Array in LIE_LINES:
+			main.arena.clear_path(_grave * line[0], _grave * line[1])
+		main.landing(_grave * Vector3(0, 0, 17), 8.0, "")
+		main.street.crush(_grave * Vector3(0, 0, 14), 13.0)
+	elif fallen == THUD + 7:
+		_strike_road(24.0, 4.0, 0.5)
+
+
+func _strike_road(ahead: float, radius: float, power: float) -> void:
+	var at := _grave * Vector3(0, 0, ahead)
+	main.crash(at, radius, "", power, false)
+	main.street.crush(at, radius + 3.0)
+	main.hazards.spray("dust_ring", at, radius)
+
+
+func _heading() -> float:
+	return _grave.basis.get_euler().y
 
 
 func _lying_spot() -> Transform3D:
-	var way := Basis(Vector3.UP, _bearing(main.player.position) + (1.4 if _body.x <= 0.0 else -1.4))
-	var spot := _body + way * Vector3(0, 0, 6.0) + Vector3.UP * (HIP - PRONE_SINK)
-	var low := -INF
-	var high := INF
-	var mirror := Vector3(-1, 1, 1)
-	for part: Vector3 in [PRONE_FOOT, PRONE_FOOT * mirror, PRONE_HAND, PRONE_HAND * mirror, PRONE_REACH]:
-		var off := way * Build.flat(part)
-		var room: float = main.street.FRONT - LIE_ROOM if spot.z + off.z < main.street.CORNER_Z else main.PLAZA.end.x
-		low = maxf(low, -room - off.x)
-		high = minf(high, room - off.x)
-	spot.x = clampf(spot.x, low, high)
-	return Transform3D(way, spot)
+	var hero: Vector3 = main.player.position
+	var best := INF
+	var spot := Transform3D(Basis(Vector3.UP, _yaw), _body)
+	for x in range(-6, 7, 2):
+		for z in range(-3, -61, -2):
+			var at := Vector3(x, 0, z)
+			var gap := hero - at
+			var way := Basis(Vector3.UP, atan2(gap.x, gap.z))
+			var cost := at.distance_to(_body)
+			if gap.z > 0.0 and gap.length() > HERO_GAP and cost < best and _lies_free(Transform3D(way, at)):
+				best = cost
+				spot = Transform3D(way, at)
+	return spot
+
+
+func _lies_free(lying: Transform3D) -> bool:
+	return LIE_SPOTS.all(func(part: Vector3) -> bool:
+		return [-1.0, 1.0].all(func(side: float) -> bool:
+			var at := lying * (part * Vector3(side, 1, 1))
+			return absf(at.x) < main.street.front(at.z) - LIE_ROOM))
 
 
 func _start_kneel() -> void:
@@ -1308,6 +1366,8 @@ func _send_home(hand: Hand) -> void:
 
 
 func _stance(foot: Foot, body: Vector3) -> Vector3:
+	if fallen > 0:
+		return body + _grave.basis * Vector3(3.4 * foot.side, 0, -0.6 * foot.side)
 	return body + Basis(Vector3.UP, _yaw) * Vector3(4.3 * foot.side, 0, 2.0 if foot.side < 0 else -1.8)
 
 
@@ -1322,7 +1382,8 @@ func _copy(part: Node3D) -> Node3D:
 
 
 func _pose() -> void:
-	var breath := sin(_clock * 0.05) * 0.16
+	var life := 1.0 - smoothstep(TOPPLE - 50.0, TOPPLE - 12.0, fallen)
+	var breath := sin(_clock * 0.05) * 0.16 * (1.0 - smoothstep(0.0, 60.0, fallen))
 	var hips := _body + _shift + Vector3(0, HIP + breath - _sink + _rise, 0)
 	hips.x += (feet[1].lift - feet[0].lift) * 0.25 if _rise <= 0.0 else 0.0
 	var mix := smoothstep(0.0, 1.0, _on_wall)
@@ -1333,18 +1394,18 @@ func _pose() -> void:
 			foot.stand = foot.stand.interpolate_with(_wall_stand(foot), mix)
 		var lift := Basis(Vector3.RIGHT, foot.heel)
 		foot.stand = foot.stand * Transform3D(lift, TOE_PIVOT - lift * TOE_PIVOT)
-		if _slump > 0.0:
-			var flipped := Transform3D(_prone.basis * Basis(Vector3.RIGHT, 2.9), _prone * (PRONE_FOOT * Vector3(foot.side, 1, 1)))
-			foot.stand = foot.stand.interpolate_with(flipped, _slump)
-			foot.stand.origin.y += FLIP_ARC * sin(PI * _slump)
 	if mix > 0.0:
 		torso = torso.interpolate_with(_wall_torso(), mix)
-	_wind = lerpf(_wind, _windup(torso), 0.12)
+	_wind = lerpf(_wind, _windup(torso) if fallen < BUCKLE else 0.0, 0.12)
 	torso.basis = Basis(Vector3.UP, _wind) * torso.basis
 	_torso.transform = _balance(torso)
 	var gaze: Vector3 = _torso.transform.affine_inverse() * (main.player.position + Vector3(0, 1.5, 0)) - NECK
-	if _slump > 0.0:
-		_head.rotation = _head.rotation.lerp(Vector3(0.25, 0.7, 0), 0.06)
+	if fallen >= THUD:
+		_head.rotation = _head.rotation.lerp(Vector3(0.5, 0.75, 0.1), 0.16)
+	elif fallen > 0 and fallen < 70:
+		_head.rotation = _head.rotation.lerp(Vector3(0.25, 0.15, 0.25), 0.12)
+	elif life < 1.0 or fallen > BUCKLE and fallen < KNEES + 24:
+		_head.rotation = _head.rotation.lerp(Vector3(0.5, 0.1, 0.1), 0.09)
 	else:
 		_head.rotation = _head.rotation.lerp(Vector3(clampf(atan2(-gaze.y, maxf(gaze.z, 1.0)), -0.5, 0.45), clampf(atan2(gaze.x, maxf(gaze.z, 1.0)), -0.8, 0.8), 0), HEAD_TURN)
 	_furnace.scale = Vector3.ONE * (1.0 + 0.2 * _heat + 0.03 * sin(_clock * 0.25))
@@ -1358,11 +1419,10 @@ func _pose() -> void:
 	main.street.mood(_power)
 	_ichor.set_shader_parameter("reach", _reach_out)
 	_ichor.set_shader_parameter("heart", ankle() if health <= 0.0 else _torso.transform * FURNACE)
-	var life := 1.0 - smoothstep(0.55, 1.0, fallen / float(TOPPLE))
 	_head.get_node("HeadGlow").material_override.albedo_color = Color.WHITE * 1.7 * life
 	_furnace.get_node("FurnaceGlow").material_override.albedo_color = Color.WHITE * 1.7 * life
 	_aura.emitting = strong
-	_gush.emitting = bleed > 0 or doomed() or fallen > 0 and fallen < TOPPLE
+	_gush.emitting = bleed > 0 or doomed() or fallen > 0 and fallen < KNEES
 	_keres.swarm(ankle(), bleed > 0, doomed())
 	_grip_halo.visible = clinging()
 	if clinging():
@@ -1377,8 +1437,8 @@ func _pose() -> void:
 		_place_hand(hand, shoulder)
 		var wrist := _wrist(hand, shoulder)
 		shoulder += hand.arm.missing(shoulder, wrist).limit_length(SHOULDER_SLIDE)
-		var elbow := _elbow(hand, (wrist - shoulder).normalized()) + _away(hand.arm.lower.transform.origin)
-		hand.arm.pose(shoulder, wrist, elbow, -_torso.basis.x, ELBOW_SPREAD)
+		var elbow := _elbow(hand, (wrist - shoulder).normalized()) + (_away(hand.arm.lower.transform.origin) if health > 0.0 else Vector3.ZERO)
+		hand.arm.pose(shoulder, wrist, elbow, -_torso.basis.x, ELBOW_SPREAD, KNEE_FLOOR if fallen > TOPPLE else -INF)
 		var way := hand.arm.lower.basis.y.normalized()
 		var like := FIST_UP - way * way.dot(FIST_UP)
 		hand.roll = ((hand.roll - way * hand.roll.dot(way)).normalized() + like * 0.25).normalized()
@@ -1396,12 +1456,14 @@ func _pose() -> void:
 			var along := (_torso.basis.x * foot.side + _torso.basis.z * 0.6).slide(_off_wall()).normalized()
 			var frog := along * 0.7 + Vector3.UP
 			knee = knee.lerp(frog, mix)
-		knee = knee.lerp(_prone.basis * Vector3(0.3 * foot.side, -1.0, 0.2), _slump)
+		if fallen >= BUCKLE:
+			knee = _grave.basis * Vector3(0.1 * foot.side, -1.0, 1.0)
 		knee += _away(foot.leg.lower.transform.origin)
 		foot.leg.pose(_torso.position + _hip(foot), _shin(foot), knee, _pelvis().x, lerpf(KNEE_SPREAD, FROG_SPREAD, mix), KNEE_FLOOR)
 		var shin := foot.stand.basis.orthonormalized().inverse() * (foot.leg.lower.transform.origin - _shin(foot))
-		var tilt := atan2(shin.z, shin.y) - ANKLE_UP if mix == 0.0 and _slump == 0.0 else -HEEL_MAX
-		foot.heel = clampf(foot.heel + tilt * 0.3, 0.0, HEEL_MAX)
+		var tilt := atan2(shin.z, shin.y) - ANKLE_UP if mix == 0.0 else -HEEL_MAX
+		if fallen < BUCKLE:
+			foot.heel = clampf(foot.heel + tilt * 0.3, 0.0, HEEL_MAX)
 		foot.sole.transform = foot.stand
 		_shine(foot.sole, _lit.has("foot"), _foot_blaze if _foot_heat > 0.02 and (foot.side < 0 or _last == "leap") else null)
 	_foot_blaze.albedo_color.a = 0.72 * _foot_heat * _foot_heat
@@ -1421,11 +1483,10 @@ func _place_hand(hand: Hand, shoulder: Vector3) -> void:
 		hand.pos += blocked + _off_body(hand)
 		var short := hand.arm.missing(shoulder, _wrist(hand, shoulder))
 		hand.pos -= short - short.limit_length(SHOULDER_SLIDE)
-		if fallen == 0:
-			hand.pos.y = maxf(hand.pos.y, FIST_LOW)
+		hand.pos.y = maxf(hand.pos.y, FIST_LOW)
 	var room: float = main.street.front(hand.pos.z) - FIST_ROOM
 	hand.pos.x = clampf(hand.pos.x, -room, room)
-	hand.speed = hand.pos - hand.was if driven else _start_slowly(hand.pos - hand.was, hand.speed, HAND_START)
+	hand.speed = hand.pos - hand.was if driven else _start_slowly(hand.pos - hand.was, hand.speed, HAND_START if fallen == 0 else LIMP_START)
 	hand.pos = hand.was + hand.speed
 	var near := hand.pos - shoulder
 	if near.length() < FOLD_REACH:
@@ -1440,6 +1501,10 @@ func _start_slowly(step: Vector3, speed: Vector3, gain: float) -> Vector3:
 
 
 func _balance(torso: Transform3D) -> Transform3D:
+	if fallen >= BUCKLE:
+		_strain *= 0.9
+		torso.origin += _strain
+		return torso
 	var rest := torso.origin
 	for i in 4:
 		for hand in hands:
@@ -1453,7 +1518,7 @@ func _balance(torso: Transform3D) -> Transform3D:
 	torso.origin.x = clampf(torso.origin.x, -chest, chest)
 	var pull := (torso.origin - rest).limit_length(LEAN_FAR)
 	pull.y = maxf(pull.y, minf(HIP_LOW - rest.y, 0.0))
-	_strain_speed = _start_slowly(pull - _strain, _strain_speed, LEAN_START)
+	_strain_speed = _start_slowly((pull - _strain) * (1.0 if fallen == 0 else 0.15), _strain_speed, LEAN_START)
 	_strain += _strain_speed
 	torso.origin = rest + _strain
 	return torso
@@ -1543,6 +1608,8 @@ func _elbow(hand: Hand, way: Vector3) -> Vector3:
 		return _torso.basis * Vector3(hand.side, 0.3, -0.7)
 	var turn := Basis(Vector3.UP, _lean.y)
 	var out := turn * Vector3(hand.side, 0, 0)
+	if fallen > TOPPLE:
+		return out + Vector3.UP * lerpf(0.2, -1.5, smoothstep(THUD - 20.0, THUD, fallen))
 	var crossed := smoothstep(-0.1, 0.7, -way.dot(out))
 	var raised := smoothstep(0.1, 0.8, way.y)
 	return out * lerpf(1.0, 0.45, crossed) + turn * Vector3(0, 0, -0.55 + 0.5 * raised) + Vector3.UP * (0.45 + 0.5 * crossed - 0.9 * raised)

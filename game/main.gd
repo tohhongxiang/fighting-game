@@ -228,7 +228,7 @@ func _step_fight(input: Dictionary) -> void:
 
 func _step_finale(input: Dictionary) -> void:
 	cinema.clock += 1
-	var mark := last_mark() if titan.fallen < Titan.TOPPLE else player.position
+	var mark := last_mark() if titan.doomed() else player.position
 	player.take_aim(titan.ankle(), mark, titan.fallen < Titan.TOPPLE)
 	if titan.doomed() and arrow == null:
 		var armed := cinema.clock >= DRAW_FRAMES and player.position.distance_to(mark) < 1.0
@@ -240,10 +240,8 @@ func _step_finale(input: Dictionary) -> void:
 			_camera.zoom = -1.2
 		if armed and (input.shoot or input.melee):
 			_loose()
-	elif titan.fallen == Titan.TOPPLE:
-		_camera.shot = cinema.topple
 	elif titan.fallen > 60 and input.roll:
-		titan.fallen = Titan.FALL_FRAMES
+		_win()
 
 
 func last_mark() -> Vector3:
@@ -624,6 +622,7 @@ func last_stand(at: Vector3) -> void:
 	_camera.shot = cinema.aim
 	var mark := Build.flat(at) + MARK
 	arena.clear_path(Build.flat(at), mark + MARK * 0.7)
+	arena.drop_columns(Build.flat(at), mark + MARK)
 	sfx.play("shatter")
 	sfx.play("last")
 	sfx.music(false)
@@ -632,7 +631,7 @@ func last_stand(at: Vector3) -> void:
 func slain(at: Vector3) -> void:
 	freeze = 30
 	hit_shake = 0.5
-	_camera.cut(cinema.drain)
+	_camera.cut(cinema.defeat.bind(at))
 	jolt(1.0)
 	ink(at, 9)
 	hazards.spray("bloom", at, 2.0, Build.ICHOR)

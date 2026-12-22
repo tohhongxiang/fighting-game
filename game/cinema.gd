@@ -29,21 +29,17 @@ func flight() -> Dictionary:
 	return {from = arrow + _back() * 4.2 + side * 2.6 + Vector3.UP * 0.8, to = main.titan.ankle() + Vector3.UP * 0.9, fov = 50.0}
 
 
-func drain() -> Dictionary:
-	var u := clampf(main.titan.fallen / float(main.titan.TOPPLE), 0.0, 1.0)
-	var ankle: Vector3 = main.titan.ankle()
-	var side := _back().cross(Vector3.UP)
-	return {from = ankle + _back() * lerpf(8.0, 15.0, u) + side * lerpf(4.5, 7.0, u) + Vector3.UP * lerpf(0.9, 2.2, u), to = main.titan.center() + Vector3.UP * lerpf(5.0, 13.0, smoothstep(0.0, 0.6, u)), fov = 58.0}
-
-
-func topple() -> Dictionary:
-	var u := clampf((main.titan.fallen - main.titan.TOPPLE) / 200.0, 0.0, 1.0)
-	var hero: Vector3 = main.player.position
-	var back := Build.flat(hero - main.titan.center()).normalized()
-	var side := back.cross(Vector3.UP)
-	var fall: Vector3 = main.titan._prone.basis.z
-	var away := -signf(side.dot(fall))
-	return {from = hero + back * lerpf(12.0, 15.0, u) + side * away * 9.0 + Vector3.UP * lerpf(5.0, 7.5, u), to = main.titan.center() + fall * 5.0 + Vector3.UP * lerpf(9.0, 3.0, smoothstep(0.0, 0.5, u)), fov = 56.0}
+func defeat(ankle: Vector3) -> Dictionary:
+	var titan: Node3D = main.titan
+	var u := smoothstep(0.0, 150.0, titan.fallen)
+	var rise := smoothstep(titan.THUD - 20.0, titan.FALL_FRAMES, titan.fallen)
+	var back := Build.flat(main.player.position - ankle).normalized()
+	var side := back.cross(Vector3.UP) * (0.5 if ankle.x < -6.0 else 1.0)
+	var away := lerpf(lerpf(10.0, 17.0, u), 33.0, rise)
+	var height := lerpf(lerpf(0.9, 2.2, u), 7.5, rise)
+	var chest: Vector3 = titan._torso.position + titan._torso.basis.y * 5.0
+	var high: Vector3 = titan.center() + Vector3.UP * 12.0
+	return {from = ankle + back * away + side * lerpf(4.5, 7.0, u) + Vector3.UP * height, to = chest.lerp(high, 0.3 * (1.0 - rise)), fov = lerpf(66.0, 58.0, u)}
 
 
 func death() -> Dictionary:

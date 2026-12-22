@@ -15,7 +15,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _rake_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge, _car_numbs_the_fist_that_hits_it, _struck_car_slides_into_him, _car_can_be_hurled, _column_falls_on_him, _tower_quenches_him, _perch_lands_on_its_circle, _shots_break_his_grip, _wound_slows_every_attack, _beam_stops_at_cover, _plaza_is_open, _returned_car_hits_once, _two_cars_burst_safely, _wound_drops_the_boulder, _broken_grip_stops_the_climb, _aim_and_victory_stay_still, _wall_pose_touches_the_wall, _wounded_attacks_land_on_their_circle, _fist_lost_in_the_air_drops_him, _knees_stay_above_the_road, _no_car_blocks_the_last_shot, _he_falls_flat_beside_the_hero, _he_walks_around_buildings, _he_lets_go_when_the_hero_dies]
+	var tests: Array[Callable] = [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _rake_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge, _car_numbs_the_fist_that_hits_it, _struck_car_slides_into_him, _car_can_be_hurled, _column_falls_on_him, _tower_quenches_him, _perch_lands_on_its_circle, _shots_break_his_grip, _wound_slows_every_attack, _beam_stops_at_cover, _plaza_is_open, _returned_car_hits_once, _two_cars_burst_safely, _wound_drops_the_boulder, _broken_grip_stops_the_climb, _aim_and_victory_stay_still, _wall_pose_touches_the_wall, _wounded_attacks_land_on_their_circle, _fist_lost_in_the_air_drops_him, _knees_stay_above_the_road, _no_car_blocks_the_last_shot, _he_falls_toward_the_hero, _a_skipped_fall_ends_in_the_same_place, _he_walks_around_buildings, _he_lets_go_when_the_hero_dies]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -594,7 +594,7 @@ func _titan_holds_his_ground() -> void:
 
 
 func _edges_are_visible() -> void:
-	var walls: Array = main.street.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Barrier") or n.has_node("BarrierSkin"))
+	var walls: Array = main.street.props.filter(func(prop: Dictionary) -> bool: return prop.has("barrier")).map(func(prop: Dictionary) -> Node3D: return prop.node)
 	_hold_titan()
 	for way: Vector2 in [Vector2(0, 1), Vector2(0, -1)]:
 		_play(400, {move = way})
@@ -1217,53 +1217,98 @@ func _joints(worst: Dictionary, bends: Dictionary) -> void:
 		bends[limb] = bend
 
 
-func _he_falls_flat_beside_the_hero() -> void:
-	for at: Vector3 in [Vector3(0, 0, -20), Vector3(-7.5, 0, -20), Vector3(7.5, 0, -20), Vector3(-17, 0, -3), Vector3(17, 0, -3)]:
-		main.restart(11)
-		main.arena.cars.clear()
-		main.player.health = 9999
-		_hold_titan()
-		main.titan._body = at
-		for foot: Titan.Foot in main.titan.feet:
-			foot.pos = main.titan._stance(foot, at)
-		main.player.position = at + Vector3(0, 0, 14)
-		main.titan.take("body", 99999.0, 0.0, false)
-		_play(250)
-		_tap({shoot = true})
+func _he_falls_toward_the_hero() -> void:
+	for at: Vector3 in [Vector3(0, 0, -20), Vector3(-7.5, 0, -20), Vector3(5, 0, -36), Vector3(-17, 0, -3), Vector3(17, 0, -3)]:
+		_defeat(at)
 		var turn := 0.0
 		var lowest := INF
-		var hero := Vector3.ZERO
-		var start := Vector3.ZERO
-		var last: Array[Vector3] = [main.titan.feet[0].leg.lower.transform.origin, main.titan.feet[1].leg.lower.transform.origin]
+		var hero: Vector3 = main.player.position
 		var bends: Array[Vector3] = [main.titan.feet[0].leg._bend, main.titan.feet[1].leg._bend]
+		var facing := Vector3.ZERO
+		var arms: Array[Vector3] = _places().slice(6)
+		var moves: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		var shakes := 0
+		var hidden := 0
 		while main.titan.fallen < Titan.FALL_FRAMES - 1:
 			_play(1)
-			if main.titan.fallen == Titan.TOPPLE:
-				hero = main.player.position
-				start = main.titan._torso.position
+			if main.titan.fallen == Titan.KNEES:
+				facing = Build.flat(main.titan._torso.transform.basis.z).normalized()
 			for k in 2:
-				var knee: Vector3 = main.titan.feet[k].leg.lower.transform.origin
-				var bend: Vector3 = main.titan.feet[k].leg._bend
 				var leg: RefCounted = main.titan.feet[k].leg
 				var axis: Vector3 = (leg.upper.transform.basis.y.normalized() * leg.sizes[0] + leg.lower.transform.basis.y.normalized() * leg.sizes[1]).normalized()
-				if main.titan.fallen > Titan.TOPPLE:
-					turn = maxf(turn, rad_to_deg(bend.angle_to(bends[k] - axis * axis.dot(bends[k]))))
-					lowest = minf(lowest, knee.y)
-				last[k] = knee
-				bends[k] = bend
+				if main.titan.fallen > Titan.BUCKLE:
+					turn = maxf(turn, rad_to_deg(leg._bend.angle_to(bends[k] - axis * axis.dot(bends[k]))))
+					lowest = minf(lowest, leg.lower.transform.origin.y)
+				bends[k] = leg._bend
+			var now: Array[Vector3] = _places().slice(6)
+			for k in now.size():
+				var move: Vector3 = now[k] - arms[k]
+				shakes += int(move.distance_to(moves[k]) > 1.0)
+				moves[k] = move
+			arms = now
+			hidden += int(main.arena.columns.any(func(c: Dictionary) -> bool: return main.near_line(c.pos, Build.flat(main._camera.position), Build.flat(main.titan._head.global_position), 2.5)))
+		_check(shakes < 8, "the arms do not shake, %d frames, Talos at %s" % [shakes, at])
+		_check(hidden == 0, "no column hides him, %d frames, Talos at %s" % [hidden, at])
+		_check(main.arena.columns.all(func(c: Dictionary) -> bool: return arms.all(func(arm: Vector3) -> bool: return Build.flat(arm).distance_to(c.pos) > 2.5)), "no column stands in his arm, Talos at %s" % at)
 		_check(turn < 15.0 and lowest > 1.6, "the knees turn smoothly and stay above the road, %.1f degrees in one frame, lowest %.2f" % [turn, lowest])
 		_check(main.player.position.distance_to(hero) < 0.5, "the hero stands still while he falls")
 		var torso: Transform3D = main.titan._torso.transform
+		var fall := Build.flat(torso.basis.y).normalized()
 		_check(absf(torso.basis.y.normalized().y) < 0.3 and torso.origin.y < 4.5, "he lies flat, %s" % torso.origin)
 		_check(torso.basis.z.normalized().y < -0.8, "he lies face down")
-		_check(Build.flat(torso.origin - start).length() < 9.0, "he falls where he stands, not %.1f m away, Talos at %s" % [Build.flat(torso.origin - start).length(), at])
-		var parts: Array[Vector3] = [torso.origin, main.titan._head.global_position, last[0], last[1], main.titan.feet[0].stand.origin, main.titan.feet[1].stand.origin]
-		for hand: Titan.Hand in main.titan.hands:
-			parts.append(hand.pos)
+		_check(rad_to_deg(fall.angle_to(facing)) < 15.0, "he falls the way he faces, %.0f degrees off, Talos at %s" % [rad_to_deg(fall.angle_to(facing)), at])
+		_check(rad_to_deg(fall.angle_to(Build.flat(hero - torso.origin))) < 20.0, "he falls toward the hero, Talos at %s" % at)
+		var parts: Array[Vector3] = [torso.origin, main.titan._head.global_position]
+		for limb: RefCounted in main.titan.feet + main.titan.hands:
+			parts.append(limb.pos)
 		for part in parts:
-			_check(Build.flat(hero).distance_to(Build.flat(part)) > 6.0, "he does not land on the hero, part %s, hero %s" % [part, hero])
-			var room: float = main.street.front(part.z) - 0.5
-			_check(absf(part.x) < room, "he does not fall into a building, part %s, Talos at %s" % [part, at])
+			_check(Build.flat(hero).distance_to(Build.flat(part)) > 4.0, "he does not land on the hero, part %s, hero %s" % [part, hero])
+			_check(absf(part.x) < main.street.front(part.z) - 0.5, "he does not fall into a building, part %s, Talos at %s" % [part, at])
+		_play(5)
+		var still := _places()
+		for i in 120:
+			_play(1)
+			_check(_places() == still, "a dead titan does not move")
+
+
+func _a_skipped_fall_ends_in_the_same_place() -> void:
+	var ends: Array = []
+	for skip in 2:
+		_defeat(Vector3(4, 0, -20))
+		_play(70)
+		if skip:
+			_tap({roll = true})
+			_check(main.phase == main.Phase.WON and main.titan.fallen < Titan.BUCKLE, "Space shows the result at once, and he still falls")
+		_play(Titan.FALL_FRAMES)
+		ends.append(_places())
+	_check(range(ends[0].size()).all(func(i: int) -> bool: return ends[0][i].distance_to(ends[1][i]) < 1.0), "a skipped fall ends in the same place")
+
+
+func _defeat(at: Vector3) -> void:
+	main.restart(11)
+	main.arena.cars.clear()
+	main.player.health = 9999
+	_hold_titan()
+	main.titan._body = at
+	for foot: Titan.Foot in main.titan.feet:
+		foot.pos = main.titan._stance(foot, at)
+	main.player.position = at + Vector3(0, 0, 14)
+	_play(1)
+	main.titan.take("body", 99999.0, 0.0, false)
+	_play(250)
+	_tap({shoot = true})
+	while main.titan.fallen == 0:
+		_play(1)
+
+
+func _places() -> Array[Vector3]:
+	var t: Titan = main.titan
+	var list: Array[Vector3] = [t._torso.position, t._head.global_position]
+	for foot in t.feet:
+		list.append_array([foot.leg.lower.position, foot.sole.position])
+	for hand in t.hands:
+		list.append_array([hand.arm.lower.position, hand.fist.position])
+	return list
 
 
 func _he_walks_around_buildings() -> void:
