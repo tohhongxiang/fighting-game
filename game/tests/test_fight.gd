@@ -15,7 +15,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	var bots_only := "bots" in OS.get_cmdline_user_args()
-	for test: Callable in [_fight_can_be_finished] if bots_only else [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _rake_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge, _car_numbs_the_fist_that_hits_it, _struck_car_slides_into_him, _car_can_be_hurled, _column_falls_on_him, _tower_quenches_him, _perch_lands_on_its_circle, _shots_break_his_grip, _wound_slows_every_attack, _beam_stops_at_cover, _plaza_is_open, _returned_car_hits_once, _two_cars_burst_safely, _wound_drops_the_boulder, _broken_grip_stops_the_climb, _aim_and_victory_stay_still, _wall_pose_touches_the_wall, _wounded_attacks_land_on_their_circle, _fist_lost_in_the_air_drops_him, _knees_stay_above_the_road, _no_car_blocks_the_last_shot, _he_falls_flat_beside_the_hero]:
+	for test: Callable in [_fight_can_be_finished] if bots_only else [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _rake_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge, _car_numbs_the_fist_that_hits_it, _struck_car_slides_into_him, _car_can_be_hurled, _column_falls_on_him, _tower_quenches_him, _perch_lands_on_its_circle, _shots_break_his_grip, _wound_slows_every_attack, _beam_stops_at_cover, _plaza_is_open, _returned_car_hits_once, _two_cars_burst_safely, _wound_drops_the_boulder, _broken_grip_stops_the_climb, _aim_and_victory_stay_still, _wall_pose_touches_the_wall, _wounded_attacks_land_on_their_circle, _fist_lost_in_the_air_drops_him, _knees_stay_above_the_road, _no_car_blocks_the_last_shot, _he_falls_flat_beside_the_hero, _he_walks_around_buildings]:
 		main.restart(11)
 		main.best = 0
 		main.full_effects = true
@@ -1198,7 +1198,7 @@ func _joints(worst: Dictionary, bends: Dictionary) -> void:
 		var bend: Vector3 = limb._bend
 		var bent := top.angle_to(low) > deg_to_rad(30.0)
 		var resting: bool = limb.lower.transform.origin.y < Titan.KNEE_FLOOR + 0.2
-		if bent and hinge.length() > 0.3 and not resting:
+		if bent and hinge.length() > 0.4 and not resting:
 			worst[joint] = maxf(worst.get(joint, 0.0), rad_to_deg(top.cross(low).angle_to(hinge) - spread))
 		if bent and bends.has(limb):
 			worst[joint + " turn"] = maxf(worst.get(joint + " turn", 0.0), rad_to_deg(bend.angle_to(bends[limb])))
@@ -1250,3 +1250,27 @@ func _he_falls_flat_beside_the_hero() -> void:
 			_check(Build.flat(hero).distance_to(Build.flat(part)) > 6.0, "he does not land on the hero, part %s, hero %s" % [part, hero])
 			var room: float = main.street.FRONT - 0.5 if part.z < -9.0 else main.PLAZA.end.x
 			_check(absf(part.x) < room, "he does not fall into a building, part %s, Talos at %s" % [part, at])
+
+
+func _he_walks_around_buildings() -> void:
+	var houses: Array[AABB] = []
+	for mesh: MeshInstance3D in main.street.find_children("*", "MeshInstance3D", true, false):
+		var box: AABB = mesh.global_transform * mesh.get_aabb()
+		if box.size.y > 6.0 and absf(box.get_center().x) > 17.0 and box.size.x < 40.0:
+			houses.append(box)
+	for spot: Vector3 in [Vector3(25, 0, 10), Vector3(-25, 0, 10), Vector3(14, 0, 12)]:
+		main.restart(11)
+		_hold_titan()
+		var deepest := 0.0
+		for i in 1500:
+			main.player.position = spot
+			_play(1)
+			var t: Titan = main.titan
+			var parts: Array[Vector3] = [t._torso.position, t._head.global_position]
+			for foot: Titan.Foot in t.feet:
+				parts.append_array([foot.stand.origin, foot.leg.lower.transform.origin])
+			for part in parts:
+				for house in houses:
+					if house.has_point(part):
+						deepest = maxf(deepest, minf(minf(part.x - house.position.x, house.end.x - part.x), minf(part.z - house.position.z, house.end.z - part.z)))
+		_check(deepest < 0.3, "he walks around the buildings to the hero at %s, %.1f m inside one" % [spot, deepest])

@@ -135,6 +135,10 @@ func _house(kind: String, side: float, front: float, z: float, size: float, tall
 	return Vector2(box.size.x * size + 0.35, (box.end.y * tall - 0.1) * size)
 
 
+func front(z: float) -> float:
+	return FRONT if z < -9.0 else main.PLAZA.end.x + 1.6
+
+
 func _ledge(foot: Vector3, side: float) -> void:
 	walls[side] = foot
 	for part: Array in [[0.55, 1.0], [-0.35, 0.72]]:

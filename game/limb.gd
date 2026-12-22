@@ -58,7 +58,8 @@ func _lay(part: Node3D, from: Vector3, to: Vector3, size: float) -> void:
 
 
 static func _inside(dir: Vector3, ideal: Vector3, axis: Vector3, spread: float) -> Vector3:
-	if ideal.length() < 0.3 or dir == Vector3.ZERO:
+	if ideal.length() < 0.2 or dir == Vector3.ZERO:
 		return dir
+	var wide := lerpf(PI, spread, smoothstep(0.2, 0.4, ideal.length()))
 	ideal = ideal.normalized()
-	return ideal.rotated(axis, clampf(ideal.signed_angle_to(dir, axis), -spread, spread))
+	return ideal.rotated(axis, clampf(ideal.signed_angle_to(dir, axis), -wide, wide))
