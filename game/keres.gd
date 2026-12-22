@@ -22,7 +22,7 @@ func _ready() -> void:
 		body.scale = Vector3.ONE * 1.55
 		body.position.y = -1.7
 		spirit.add_child(body)
-		var cloth := Build.paint(Color(0.8, 0.55, 0.68), false, Color("ff2a55"), 0.022)
+		var cloth := Build.paint(Color(0.26, 0.3, 0.62), false, Color("ff2a55"), 0.022)
 		for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 			if mesh.name.contains("Leg"):
 				mesh.visible = false

@@ -9,21 +9,20 @@ const Sfx = preload("res://sfx.gd")
 const Street = preload("res://street.gd")
 const Eye = preload("res://camera.gd")
 const Cinema = preload("res://cinema.gd")
+const Arena = preload("res://arena.gd")
 const IMPACT = preload("res://shaders/impact.gdshader")
 const GRADE = preload("res://shaders/grade.gdshader")
 
 const STREET := Rect2(-16, -22, 32, 35)
+const PLAZA := Rect2(-30, -7, 60, 20)
 const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 6.0
 const BULLET_PUSH := 4.0
 const SWORD_PUSH := 0.18
-const BLAST_RADIUS := 5.5
-const BLAST_FUSE := 24
 const INK_GAP := 26
 const BOULDER_REACH := 2.0
 const MARK := Vector3(3.0, 0, 13.0)
 const DRAW_FRAMES := 70
-const CARS := [["car_sedan", Vector3(-10.6, 0, 7.5), 0.35], ["car_taxi", Vector3(10.8, 0, 3.0), -0.25], ["car_hatchback", Vector3(-10.4, 0, -8.5), -0.3], ["car_police", Vector3(10.4, 0, -14.0), 2.9]]
 const KEYS := {
 	left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], up = [KEY_W, KEY_UP], down = [KEY_S, KEY_DOWN],
 	roll = [KEY_SPACE], pause = [KEY_ESCAPE], effects = [KEY_V], melee = [], shoot = [],
@@ -51,7 +50,7 @@ var titan: Titan
 var hazards: Hazards
 var sfx: Sfx
 var street: Street
-var cars: Array[Dictionary] = []
+var arena: Arena
 
 var arrow: Node3D
 var cinema: Cinema
@@ -124,11 +123,9 @@ func restart(rng_seed := 0) -> void:
 		for mesh: MeshInstance3D in actor.find_children("*", "MeshInstance3D", true, false):
 			mesh.layers = 3
 	street.furnish()
-	cars.clear()
-	for car: Array in CARS:
-		var node: Node3D = street.car(car[0], car[1], car[2])
-		_round.add_child(node)
-		cars.append({pos = car[1], node = node, fuse = -1})
+	arena = Arena.new()
+	arena.main = self
+	_round.add_child(arena)
 	frame = 0
 	freeze = 0
 	broken = 0
@@ -193,7 +190,7 @@ func step(input: Dictionary) -> void:
 			else:
 				titan.tick()
 			hazards.tick()
-			_tick_cars()
+			arena.tick()
 			player.idle()
 			if _wait <= 0 and input.roll:
 				restart()
@@ -220,7 +217,7 @@ func _step_fight(input: Dictionary) -> void:
 		player.tick(input)
 	titan.tick()
 	hazards.tick()
-	_tick_cars()
+	arena.tick()
 	if player.state == Player.State.DEAD:
 		phase = Phase.LOST
 		_wait = 12
@@ -270,8 +267,7 @@ func _win() -> void:
 
 func keep_inside(pos: Vector3) -> Vector3:
 	var blocks: Array = titan.solids().map(func(p: Vector3) -> Array: return [p, Titan.BLOCK])
-	for car in cars:
-		blocks.append([car.pos, 1.9])
+	blocks.append_array(arena.blocks())
 	for stone: Node3D in hazards.boulders():
 		blocks.append([Build.flat(stone.position), BOULDER_REACH])
 	for block: Array in blocks:
@@ -282,8 +278,13 @@ func keep_inside(pos: Vector3) -> Vector3:
 
 
 func clamp_to_street(pos: Vector3, inset := 0.0) -> Vector3:
-	var area := STREET.grow(-inset)
-	return Vector3(clampf(pos.x, area.position.x, area.end.x), 0, clampf(pos.z, area.position.y, area.end.y))
+	var best := Vector3.INF
+	for part: Rect2 in [STREET, PLAZA]:
+		var area := part.grow(-inset)
+		var spot := Vector3(clampf(pos.x, area.position.x, area.end.x), 0, clampf(pos.z, area.position.y, area.end.y))
+		if best == Vector3.INF or spot.distance_to(Build.flat(pos)) < best.distance_to(Build.flat(pos)):
+			best = spot
+	return best
 
 
 func lock(from: Vector3, way: Vector3) -> Dictionary:
@@ -309,9 +310,8 @@ func hit_circle(center: Vector3, radius: float, title: String) -> void:
 	hit_point(center, radius + Player.RADIUS, title)
 	street.crush(center, radius)
 	hazards.crush(center, radius)
-	for car in cars:
-		if car.fuse < 0 and Build.flat(car.pos - center).length() < radius + 1.0:
-			_light(car)
+	arena.light_near(center, radius)
+	arena.shake(center, radius)
 
 
 func hit_point(center: Vector3, radius: float, title: String) -> bool:
@@ -332,18 +332,16 @@ func hit_ring(center: Vector3, radius: float, half: float, title: String) -> voi
 func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int, heavy: bool, power := 0.0, tilt := 0.0) -> bool:
 	var contact := Vector3.ZERO
 	for target in titan.targets():
-		if target.pos.y - target.radius > 2.6 or not _in_reach(from, way, reach, target.pos, target.radius):
+		if target.pos.y - target.radius > 2.6 or not _in_reach(target.pos, target.radius, from, way, reach):
 			continue
 		titan.take(target.part, damage, damage * SWORD_PUSH * (1.6 if heavy else 1.0), heavy)
 		titan.flinch(target.part, way, 1.0 + power if heavy else damage / 24.0)
 		player.load_bullet()
 		contact = target.pos.move_toward(from + Vector3.UP * 1.5, target.radius)
-	for car in cars:
-		if car.fuse < 0 and _in_reach(from, way, reach, car.pos, 1.5):
-			contact = car.pos + Vector3.UP
-			_light(car)
+	var moved := arena.strike(_in_reach.bind(from, way, reach), way, 1.0 + power if heavy else 0.0)
+	contact = moved if moved != Vector3.ZERO else contact
 	for stone: Node3D in hazards.stones():
-		if stone.position.y < 10.0 and _in_reach(from, way, reach, stone.position, BOULDER_REACH):
+		if stone.position.y < 10.0 and _in_reach(stone.position, BOULDER_REACH, from, way, reach):
 			contact = stone.position
 			hazards.return_boulder(stone, power if heavy else 0.0)
 	if contact == Vector3.ZERO:
@@ -421,13 +419,11 @@ func shoot(from: Vector3, to: Vector3) -> void:
 
 
 func bullet_hit(from: Vector3, to: Vector3) -> bool:
-	for car in cars:
-		if _near_line(car.pos + Vector3.UP * 0.8, from, to, 1.4):
-			if car.fuse < 0:
-				_light(car)
-			return true
+	if arena.shot(from, to):
+		hazards.spray("sparks", to, 0.6, Color("ffd9a0"), from - to)
+		return true
 	for target in titan.targets():
-		if _near_line(target.pos, from, to, target.radius):
+		if near_line(target.pos, from, to, target.radius):
 			titan.take(target.part, BULLET_DAMAGE, BULLET_PUSH, false)
 			hazards.spray("sparks", to, 0.6, Color("ffd9a0"), from - to)
 			hazards.flash(to, 2.6)
@@ -520,10 +516,8 @@ func footfall(at: Vector3, ankle: bool) -> void:
 		titan.graze(0.0)
 	hit_point(at, 2.3 + Player.RADIUS, "Trampled")
 	street.crush(at, 2.2)
-	for car: Dictionary in cars.duplicate():
-		if Build.flat(car.pos - at).length() < 3.2:
-			cars.erase(car)
-			hazards.toss(car.node, Vector3(0.12 * signf(car.pos.x), 0.4, 0.1), Vector3(0.1, 0.03, 0.12))
+	arena.shake(at, 1.2)
+	arena.burst(at, 1.4)
 
 
 func ignite(at: Vector3) -> void:
@@ -542,10 +536,8 @@ func scorch(at: Vector3) -> void:
 
 
 func beam_blocked(at: Vector3) -> bool:
-	for car in cars:
-		if Build.flat(car.pos - at).length() < 2.4 and car.fuse < 0:
-			_light(car)
-			return true
+	if arena.shake(at, 1.2) or arena.light_near(at, 1.2):
+		return true
 	return hazards.crush(at, 1.4)
 
 
@@ -617,10 +609,7 @@ func last_stand(at: Vector3) -> void:
 	_burst(at, Build.ACT)
 	_camera.shot = cinema.aim
 	var mark := Build.flat(at) + MARK
-	for car: Dictionary in cars.duplicate():
-		if _near_line(car.pos, Build.flat(at), mark + MARK * 0.7, 4.0):
-			cars.erase(car)
-			hazards.toss(car.node, Vector3(0.25 * signf(car.pos.x - mark.x), 0.4, -0.1), Vector3(0.1, 0.03, 0.12))
+	arena.clear_path(Build.flat(at), mark + MARK * 0.7)
 	sfx.play("shatter")
 	sfx.play("last")
 	sfx.music(false)
@@ -688,38 +677,66 @@ func _die() -> void:
 	_slow_down(70)
 
 
-func _in_reach(from: Vector3, way: Vector3, reach: float, at: Vector3, radius: float) -> bool:
+func _in_reach(at: Vector3, radius: float, from: Vector3, way: Vector3, reach: float) -> bool:
 	var gap := Build.flat(at - from)
 	return gap.length() < reach + radius and (gap.length() < radius or gap.normalized().dot(way) > -0.1)
 
 
-func _near_line(at: Vector3, from: Vector3, to: Vector3, radius: float) -> bool:
+func near_line(at: Vector3, from: Vector3, to: Vector3, radius: float) -> bool:
 	return Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) < radius
 
 
-func _light(car: Dictionary) -> void:
-	car.fuse = BLAST_FUSE
-	hazards.warn_circle(car.pos, BLAST_RADIUS, BLAST_FUSE, "blast")
+func wreck(at: Vector3, node: Node3D, radius: float, title: String) -> void:
+	hazards.toss(node, Vector3(randf_range(-0.1, 0.1), 0.62, -0.1), Vector3(0.16, 0.05, 0.11))
+	crash(at, radius, title, 0.9)
+	hazards.spray("bloom", at + Vector3.UP, 1.4, Build.DANGER)
+	hazards.spray("meteor", at + Vector3.UP, 2.6)
+	hazards.spray("embers", at + Vector3.UP, 2.0)
+	hazards.flash(at + Vector3.UP * 1.5, 19.0, Build.DANGER, Hazards.FLARE, 12)
+	sfx.play("wreck")
+	for target in titan.targets():
+		if target.part != "body" and target.pos.distance_to(at) < radius + target.radius:
+			titan.take(target.part, 60.0, 35.0, false)
+			titan.numb(target.part)
 
 
-func _tick_cars() -> void:
-	for car: Dictionary in cars.duplicate():
-		if car.fuse < 0:
-			continue
-		car.fuse -= 1
-		if car.fuse > 0:
-			car.node.position.y = 0.12 * absf(sin(car.fuse * 1.3))
-			continue
-		cars.erase(car)
-		hazards.toss(car.node, Vector3(randf_range(-0.1, 0.1), 0.62, -0.1), Vector3(0.16, 0.05, 0.11))
-		crash(car.pos, BLAST_RADIUS, "Exploding car", 0.9)
-		hazards.spray("bloom", car.pos + Vector3.UP, 1.4, Build.DANGER)
-		hazards.spray("meteor", car.pos + Vector3.UP, 2.2)
-		hazards.flash(car.pos + Vector3.UP * 1.5, 17.0, Build.DANGER, Hazards.FLARE, 12)
-		sfx.play("land")
-		for target in titan.targets():
-			if target.part != "body" and target.pos.distance_to(car.pos) < BLAST_RADIUS + target.radius:
-				titan.take(target.part, 70.0, 40.0, false)
+func column_falls(from: Vector3, way: Vector3, tall: float) -> void:
+	for i in 3:
+		crash(from + way * (2.4 + 3.4 * i), 2.0, "Falling column", 0.6)
+		hazards.rocks(from + way * (2.4 + 3.4 * i), 5, 0.3, 1.1)
+	sfx.play("erupt")
+	for target in titan.targets():
+		if target.part != "body" and target.pos.y < 6.0 and near_line(Build.flat(target.pos), from, from + way * tall, target.radius + 1.6):
+			titan.take(target.part, 70.0, 55.0, false)
+			freeze = maxi(freeze, 12)
+			ink(target.pos, 4)
+
+
+func splash(at: Vector3, radius: float) -> void:
+	crash(at, radius, "Water tower", 0.9)
+	hazards.spray("water", at + Vector3.UP, 2.6)
+	hazards.wave(at + Vector3.UP * 0.3, 13.0, Color("bfeaff"))
+	sfx.play("steam")
+	if Build.flat(titan.center() - at).length() < radius + 6.0:
+		titan.quench()
+
+
+func drenched(at: Vector3) -> void:
+	freeze = maxi(freeze, 14)
+	_camera.zoom = -6.0
+	ink(at, 5)
+	hazards.spray("steam", at, 3.0)
+	hazards.spray("steam", at + Vector3.UP * 6.0, 2.4)
+	sfx.play("steam")
+
+
+func cling(at: Vector3) -> void:
+	tear(at)
+	jolt(0.8)
+	hazards.rocks(at + Vector3.DOWN * 8.0, 14, 0.35, 1.4)
+	hazards.spray("dust_ring", at + Vector3.DOWN * 6.0, 2.4)
+	sfx.play("land")
+	sfx.play("scrape")
 
 
 func _shake_struck() -> void:
@@ -757,7 +774,7 @@ func _mouse_aim() -> Vector3:
 	var ground: Variant = Plane(Vector3.UP, 1.2).intersects_ray(from, way)
 	if ground != null:
 		aim = ground
-	for target in titan.targets():
+	for target: Dictionary in titan.targets() + arena.towers.map(func(t: Dictionary) -> Dictionary: return {pos = t.pos, radius = Arena.TOWER_SIZE}):
 		var hit := Geometry3D.segment_intersects_sphere(from, from + way * 140.0, target.pos, target.radius)
 		if hit.size() > 0 and from.distance_to(hit[0]) < nearest:
 			nearest = from.distance_to(hit[0])

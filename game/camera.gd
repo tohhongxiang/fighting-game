@@ -15,6 +15,7 @@ var title := 1.0
 var _clock := 0
 var _view := START
 var _shake := 0.0
+var _vista := 0.0
 var _kick := Vector3.ZERO
 var _noise := FastNoiseLite.new()
 
@@ -51,8 +52,10 @@ func tick() -> void:
 	var hero: Vector3 = main.player.position
 	_view = _view.lerp(Vector3(hero.x * 0.5 + main.titan.center().x * 0.15, 0, hero.z + main.player.velocity.z * 6.0), 0.09)
 	var blend := smoothstep(0.0, 1.0, title)
-	var place := Transform3D(Basis.from_euler(Vector3(TILT, 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
-	var wide := lerpf(FOV + zoom - 5.0 * main.player.charge(), 52.0, blend)
+	_vista = move_toward(_vista, 1.0 if main.titan.clinging() else 0.0, 0.022)
+	var high := smoothstep(0.0, 1.0, _vista)
+	var place := Transform3D(Basis.from_euler(Vector3(lerpf(TILT, -0.2, high), 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
+	var wide := lerpf(FOV + 15.0 * high + zoom - 5.0 * main.player.charge(), 52.0, blend)
 	var calm := 1.0
 	if shot.is_valid():
 		cine = move_toward(cine, 1.0, 1.0 / BLEND_FRAMES)

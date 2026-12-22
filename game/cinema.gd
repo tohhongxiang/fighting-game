@@ -47,4 +47,4 @@ func death() -> Dictionary:
 	var u := 1.0 - pow(1.0 - clampf(clock / 150.0, 0.0, 1.0), 2)
 	var hero: Vector3 = main.player.position
 	var away := Build.flat(hero - main.titan.center()).normalized()
-	return {from = hero + away * lerpf(5.6, 7.6, u) + away.cross(Vector3.UP) * lerpf(2.8, 1.8, u) + Vector3.UP * lerpf(1.1, 2.3, u), to = hero.lerp(main.titan.center(), 0.3) + Vector3.UP * lerpf(4.0, 3.4, u), fov = lerpf(60.0, 58.0, u)}
+	return {from = hero + away * lerpf(5.6, 7.6, u) + away.cross(Vector3.UP) * lerpf(2.8, 1.8, u) + Vector3.UP * lerpf(1.1, 3.3, u), to = hero.lerp(main.titan.center(), 0.3) + Vector3.UP * lerpf(4.0, 2.2, u), fov = lerpf(60.0, 58.0, u)}

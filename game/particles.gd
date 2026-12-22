@@ -29,6 +29,8 @@ const LOOKS := {
 	step_dust = {amount = 6, life = 0.6, picture = SMOKE, colors = PALE, size = [0.5, 1.0], grow = [0.3, 1.0, 1.4], speed = [0.6, 2.0], spread = 80.0, drag = [2.0, 3.0], spin = 50.0},
 	scarves = {amount = 14, life = 0.7, leaf = true, colors = [Color(1.5, 0.12, 0.3), Color(1.1, 0.06, 0.2), Color(0.7, 0.02, 0.1, 0.0)], size = [0.16, 0.36], grow = [1.0, 1.0, 0.0], speed = [1.0, 5.0], spread = 80.0, drag = [2.0, 4.0], ball = 0.6, churn = 4.0, spin = 500.0},
 	ichor = {amount = 60, life = 0.8, picture = GLOW, colors = [Color(3.0, 2.3, 1.0), Color(2.6, 1.5, 0.3), Color(1.2, 0.4, 0.05, 0.0)], glow = true, size = [0.3, 0.75], grow = [1.0, 0.9, 0.3], speed = [4.0, 11.0], spread = 38.0, pull = -24.0},
+	water = {amount = 90, life = 1.3, picture = GLOW, colors = [Color(0.85, 0.96, 1.1, 0.95), Color(0.6, 0.82, 1.0, 0.8), Color(0.6, 0.8, 1.0, 0.0)], size = [0.25, 0.8], grow = [1.0, 1.0, 0.5], speed = [5.0, 15.0], spread = 62.0, pull = -26.0},
+	steam = {amount = 40, life = 2.6, picture = SMOKE, colors = [Color(1, 1, 1, 0.0), Color(0.95, 0.97, 1.0, 0.75), Color(0.9, 0.93, 1.0, 0.0)], size = [1.4, 2.8], grow = [0.4, 1.0, 1.9], speed = [1.5, 4.5], spread = 50.0, pull = 3.0, ball = 1.2, spin = 40.0, churn = 1.5},
 	casing = {amount = 1, life = 0.9, shell = true, colors = [Color("e6b24c"), Color("e6b24c")], size = [1.0, 1.0], speed = [6.0, 8.0], spread = 12.0, pull = -22.0, spin = 1100.0},
 }
 

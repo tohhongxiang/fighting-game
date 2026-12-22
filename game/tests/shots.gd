@@ -19,6 +19,10 @@ func _initialize() -> void:
 		back = [[10, 40, 58, 86, 100, 114], func() -> Callable: return main.titan._sweep.bind(main.titan.hands[1])],
 		hurl = [[20, 32, 56, 72, 90, 110], func() -> Callable: return main.titan._hurl.bind(main.titan.hands[1])],
 		rage = [[10, 28, 38, 60, 92, 110], func() -> Callable: return main.titan._roar],
+		perch = [[14, 44, 60, 80, 120, 160, 184, 192, 200, 212, 214, 226], func() -> Callable: return main.titan._perch.bind(main.titan.hands[1])],
+		tower = [[4, 20, 34, 41, 48, 70], func() -> Callable: return Callable()],
+		column = [[2, 14, 24, 31, 36, 60], func() -> Callable: return Callable()],
+		carslam = [[30, 50, 59, 61, 70, 100], func() -> Callable: return main.titan._slam.bind(main.titan.hands[0])],
 		graze = [[4, 14, 24, 50, 80, 120], func() -> Callable: return Callable()],
 		heavy = [[70, 81, 86, 106, 112, 120], func() -> Callable: return Callable()],
 	}
@@ -44,7 +48,16 @@ func _initialize() -> void:
 		var shot := 0
 		if title == "heavy":
 			main.player.position = main.titan.feet[0].pos + Vector3(1.5, 0, 7.0)
-		for i in range(1, 125):
+		if title == "tower":
+			main.titan.health = 600.0
+			main.titan._enraged = true
+			main.arena.shot(main.arena.towers[0].pos + Vector3.ONE, main.arena.towers[0].pos)
+		if title == "column":
+			main.player.position = main.arena.columns[0].pos + Vector3(-3, 0, 3)
+			main.arena.strike(main._in_reach.bind(main.player.position, Vector3(1, 0, -0.4).normalized(), 4.0), Vector3(1, 0, -0.4).normalized(), 2.0)
+		if title == "carslam":
+			main.player.position = main.arena.cars[0].pos + Vector3(2.4, 0, 0)
+		for i in range(1, 235 if title == "perch" else 125):
 			var input := Bot.idle()
 			input.aim = main.titan.feet[0].pos
 			if title == "heavy":
@@ -60,7 +73,7 @@ func _initialize() -> void:
 				shot += 1
 	if asked.size() == 1:
 		await _states(asked[0])
-	for title: String in ["finale", "death", "combo"]:
+	for title: String in ["finale", "death", "combo", "angles"]:
 		if title in asked:
 			await call("_" + title, asked[0])
 	quit()
@@ -148,3 +161,19 @@ func _combo(folder: String) -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().get_region(Rect2i(450, 330, 700, 480)).save_png("%s/combo_%d.png" % [folder, shot])
 			shot += 1
+
+
+func _angles(folder: String) -> void:
+	var shot := 0
+	for spot: Vector3 in [Vector3(27, 0, 5), Vector3(-27, 0, 10), Vector3(14, 0, -18), Vector3(-14, 0, 12), Vector3(3, 0, -4), Vector3(26, 0, -5)]:
+		main.restart(11)
+		main._camera.title = 0.0
+		main.arena.cars.clear()
+		main.titan._last = "rake"
+		main.player.position = spot
+		await _hold(260, "%s/angles_%d.png" % [folder, shot])
+		main.titan._attack = main.titan._slam.bind(main.titan.hands[1 if spot.x > 0 else 0])
+		main.titan._t = 0
+		await _hold(40, "%s/angles_%d.png" % [folder, shot + 1])
+		await _hold(26, "%s/angles_%d.png" % [folder, shot + 2])
+		shot += 3

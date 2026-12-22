@@ -1,6 +1,7 @@
 extends "res://effects.gd"
 
 const BOULDER_RADIUS := 2.6
+const CAR_RADIUS := 4.4
 const MAX_BOULDERS := 3
 const FLIGHT := 26
 const RING_SPEED := 18.0 / 60.0
@@ -11,7 +12,7 @@ const ARROW_FRAMES := 78
 
 
 func clear_all() -> void:
-	clear(["warning", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "ring", "bullet", "sight"])
+	clear(["warning", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "bullet", "sight"])
 
 
 func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning") -> void:
@@ -20,25 +21,31 @@ func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning") -> v
 		return t >= tell)
 
 
-func warn_lane(z: float, half: float, way: float, tell: int) -> void:
-	var node := _zone(Vector3(0, 0, z), Vector2(17, half), true)
+func warn_lane(center: Vector3, half: float, way: float, tell: int) -> void:
+	var node := _zone(center, Vector2(17, half), true)
 	node.get_meta("paint").set_shader_parameter("way", way)
 	_track("warning", node, func(t: int, lane: Node3D) -> bool:
 		_heat(lane, t, tell)
 		return t >= tell + 26)
 
 
-func boulder(pos: Vector3, tell: int, hand: RefCounted) -> void:
-	var state := {aimed = true, rest = false}
+func boulder(pos: Vector3, tell: int, hand: RefCounted, car: Node3D = null) -> void:
+	var state := {aimed = true, rest = false, car = car != null}
+	var radius := CAR_RADIUS if car else BOULDER_RADIUS
 	var paint := Build.stone(Color("a89f94"))
 	paint.next_pass = Build.paint(Color.WHITE, false, Build.INK, 0.03).next_pass
 	var stone := Build.add(self, _rocks[0], paint, hand.pos)
 	stone.scale = Vector3(4.0, 3.6, 4.0)
+	if car:
+		stone.scale = Vector3.ONE
+		stone.mesh = null
+		car.reparent(stone, false)
+		car.position = Vector3.ZERO
 	stone.set_meta("state", state)
 	var trail := Particles.make("meteor", 1.0)
 	trail.emitting = false
 	stone.add_child(trail)
-	_track("rock", _zone(pos, Vector2(BOULDER_RADIUS, BOULDER_RADIUS), false), func(t: int, spot: Node3D) -> bool:
+	_track("rock", _zone(pos, Vector2(radius, radius), false), func(t: int, spot: Node3D) -> bool:
 		_heat(spot, t, tell)
 		return t >= tell or not state.aimed)
 	var from := [Vector3.ZERO]
@@ -46,7 +53,7 @@ func boulder(pos: Vector3, tell: int, hand: RefCounted) -> void:
 		if state.rest:
 			return false
 		if t < tell - FLIGHT:
-			if hand.health <= 0.0 or main.titan.kneel > 0:
+			if hand.out() or main.titan.kneel > 0:
 				shatter(stone)
 				return false
 			stone.position = hand.pos + Vector3(0, 2.6, 0.4)
@@ -64,7 +71,11 @@ func boulder(pos: Vector3, tell: int, hand: RefCounted) -> void:
 		if t < tell:
 			return false
 		trail.emitting = false
-		main.crash(pos, BOULDER_RADIUS, "Hurled boulder", 0.6)
+		if car:
+			_release(stone)
+			main.wreck(pos, stone, radius, "Hurled car")
+			return false
+		main.crash(pos, radius, "Hurled boulder", 0.6)
 		state.rest = true
 		paint.next_pass.albedo_color = Build.ACT
 		paint.set_shader_parameter("tint", Color("8fd8ea"))
@@ -113,15 +124,30 @@ func return_boulder(stone: Node3D, power: float) -> void:
 		if t < 13:
 			return false
 		main.ankle_struck(stone.position, power)
+		if stone.get_meta("state").car:
+			main.wreck(Build.flat(stone.position), stone, CAR_RADIUS, "Hurled car")
+			return false
 		return true)
 
 
-func warn_rake(from: Vector3, to: Vector3, half: float, tell: int) -> void:
+func warn_blast(car: Dictionary, radius: float, tell: int) -> void:
+	_track("blast", _zone(car.pos, Vector2(radius, radius), false), func(t: int, node: Node3D) -> bool:
+		node.position = Vector3(car.pos.x, node.position.y, car.pos.z)
+		_heat(node, t, tell)
+		return t >= tell or car.fuse == 0)
+
+
+func track_prop(kind: String, node: Node3D, step: Callable) -> void:
+	node.reparent(self)
+	_track(kind, node, step)
+
+
+func warn_rake(from: Vector3, to: Vector3, half: float, tell: int, kind := "warning") -> void:
 	var gap := to - from
 	var node := _zone((from + to) * 0.5, Vector2(gap.length() * 0.5, half), true)
 	node.rotation.y = atan2(-gap.z, gap.x)
 	node.set_meta("rake", gap.normalized())
-	_track("warning", node, func(t: int, lane: Node3D) -> bool:
+	_track(kind, node, func(t: int, lane: Node3D) -> bool:
 		_heat(lane, t, tell)
 		return t >= tell)
 

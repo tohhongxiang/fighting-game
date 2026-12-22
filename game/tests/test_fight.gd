@@ -15,7 +15,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	var bots_only := "bots" in OS.get_cmdline_user_args()
-	for test: Callable in [_fight_can_be_finished] if bots_only else [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _rake_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge]:
+	for test: Callable in [_fight_can_be_finished] if bots_only else [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _rake_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge, _car_numbs_the_fist_that_hits_it, _struck_car_slides_into_him, _car_can_be_hurled, _column_falls_on_him, _tower_quenches_him, _perch_lands_on_its_circle, _shots_break_his_grip, _wound_slows_every_attack, _beam_stops_at_cover, _plaza_is_open]:
 		main.restart(11)
 		main.best = 0
 		main.full_effects = true
@@ -72,7 +72,7 @@ func _space_starts_and_retries() -> void:
 	_check(main.phase == main.Phase.LOST, "five hits end the fight")
 	_play(31)
 	_tap({roll = true})
-	_check(main.phase == main.Phase.FIGHT and main.player.health == 5 and main.titan.health == Titan.MAX_HEALTH and main.cars.size() == main.CARS.size(), "Space restarts a fresh fight")
+	_check(main.phase == main.Phase.FIGHT and main.player.health == 5 and main.titan.health == Titan.MAX_HEALTH and main.arena.cars.size() == main.arena.CARS.size(), "Space restarts a fresh fight")
 
 
 func _pause_stops_clock() -> void:
@@ -288,15 +288,15 @@ func _finisher_heals() -> void:
 
 func _car_hurts_fist_and_player() -> void:
 	_hold_titan()
-	var car: Dictionary = main.cars[0]
+	var car: Dictionary = main.arena.cars[0]
 	main.player.position = car.pos + Vector3(0, 0, 3)
-	main._light(car)
+	main.arena.light(car)
 	for i in 40:
 		main.titan.hands[0].pos = car.pos + Vector3(3, 1.7, 0)
 		_play(1)
 	_check(main.titan.hands[0].health < Titan.FIST_HEALTH, "a car blast hurts a fist")
 	_check(main.player.health == 4, "a car blast hurts the player")
-	_check(not car in main.cars, "the car is gone")
+	_check(not car in main.arena.cars, "the car is gone")
 
 
 func _half_health_keeps_attack() -> void:
@@ -314,8 +314,8 @@ func _half_health_keeps_attack() -> void:
 func _no_defeat_after_victory() -> void:
 	_hold_titan()
 	main.player.health = 1
-	main.player.position = main.cars[0].pos + Vector3(0, 0, 3)
-	main._light(main.cars[0])
+	main.player.position = main.arena.cars[0].pos + Vector3(0, 0, 3)
+	main.arena.light(main.arena.cars[0])
 	main.titan.take("body", 99999.0, 0.0, false)
 	_play(60)
 	main.titan.shot_down()
@@ -325,7 +325,7 @@ func _no_defeat_after_victory() -> void:
 
 func _kneel_keeps_blast_warning() -> void:
 	_hold_titan()
-	main._light(main.cars[0])
+	main.arena.light(main.arena.cars[0])
 	main.titan.take("foot", 0.0, 100.0, false)
 	_check(main.hazards.count("blast") == 1, "a lit car keeps its warning")
 
@@ -387,6 +387,7 @@ func _count_clean(attack: Callable, spot: Vector3, starts: Array, way: Vector2) 
 	var clean := 0
 	for start: int in starts:
 		main.restart(11)
+		main.arena.cars.clear()
 		main.player.position = spot
 		_force(attack.call())
 		_play(start, {aim = Vector3(0, 0, 40)})
@@ -451,6 +452,7 @@ func _windups_stay_on_screen() -> void:
 	for title: String in attacks:
 		for side in 2:
 			main.restart(11)
+			main.arena.cars.clear()
 			main.player.health = 9999
 			main.player.position = Vector3([-9.0, 9.0][side], 0, 5)
 			_play(150)
@@ -488,6 +490,8 @@ func _unwarned_slams(frames: int, cut := -1) -> int:
 				known[id] = true
 				var warned := circles.any(func(c: Array) -> bool: return tick - c[1] <= 3 and (absf(c[0].z - item.node.position.z) if c[2] else c[0].distance_to(item.node.position)) < 0.7)
 				missed += 0 if warned else 1
+				if not warned:
+					print("    no warning at ", item.node.position, " size ", item.node.get_meta("half"), " frame ", i)
 	_check(not known.is_empty(), "the attack lands at least once")
 	return missed
 
@@ -592,6 +596,7 @@ func _edges_are_visible() -> void:
 		_play(400, {move = way})
 		var close: Array = walls.filter(func(n: Node3D) -> bool: return n.position.distance_to(main.player.position) < 3.0)
 		_check(not close.is_empty(), "a barrier stands where the player stops, z %.1f" % main.player.position.z)
+	main.player.position = Vector3(0, 0, -15)
 	_play(300, {move = Vector2(1, 0)})
 	_check(main.street.FRONT - main.player.position.x < 1.6, "the player reaches the buildings, x %.1f" % main.player.position.x)
 
@@ -621,6 +626,7 @@ func _flashes_are_limited() -> void:
 
 
 func _throw_boulder() -> Node3D:
+	main.arena.cars.clear()
 	main.player.health = 9999
 	_force(main.titan._hurl.bind(main.titan.hands[1]))
 	_play(100)
@@ -735,6 +741,7 @@ func _fury_is_faster() -> void:
 func _fury_sweep_returns() -> void:
 	for side in 2:
 		main.restart(11)
+		main.arena.cars.clear()
 		main.titan._fury = true
 		main.player.position = Vector3(0, 0, 5)
 		_force(main.titan._sweep.bind(main.titan.hands[side]))
@@ -814,6 +821,156 @@ func _early_knockdown_keeps_surge() -> void:
 	main.titan.take("foot", 0.0, 100.0, false)
 	main.titan._choose()
 	_check(main.titan._last == "roar" and not main.titan._enraged, "a roar that was cut short starts again")
+
+
+func _car_numbs_the_fist_that_hits_it() -> void:
+	main.player.health = 9999
+	for car: Dictionary in main.arena.cars.slice(1):
+		main.arena.cars.erase(car)
+	main.player.position = main.arena.cars[0].pos + Vector3(2.2, 0, 0)
+	var hand: Titan.Hand = main.titan.hands[0]
+	_force(main.titan._slam.bind(hand))
+	_play(80)
+	_check(hand.numb > 0 and main.arena.cars.is_empty(), "a slam on a car disables the fist")
+	for i in 200:
+		main.titan._choose()
+		_check(not hand in main.titan._attack.get_bound_arguments(), "a numb fist does not attack: %s" % main.titan._last)
+	main.titan._attack = Callable()
+	_hold_titan()
+	_play(Titan.NUMB_FRAMES + 40)
+	_check(hand.numb == 0, "the fist recovers")
+
+
+func _struck_car_slides_into_him() -> void:
+	_hold_titan()
+	_play(200)
+	main.player.health = 9999
+	var foot: Titan.Foot = main.titan.feet[0]
+	var car: Dictionary = main.arena.cars[0]
+	main.arena.cars.assign([car])
+	car.pos = foot.pos + Vector3(0, 0, 11)
+	main.player.position = car.pos + Vector3(0, 0, 3)
+	var health: float = main.titan.health
+	_tap({melee = true, aim = foot.pos})
+	_play(60, {aim = foot.pos})
+	_check(main.arena.cars.is_empty() and main.titan.health < health - 10.0, "a struck car hits him, damage %.0f" % (health - main.titan.health))
+
+
+func _car_can_be_hurled() -> void:
+	main.player.health = 9999
+	_hold_titan()
+	_play(100)
+	var car: Dictionary = main.arena.cars[0]
+	main.arena.cars.assign([car])
+	car.pos = main.titan._body + Vector3(9, 0, 6)
+	main.player.position = Vector3(0, 0, 11)
+	_force(main.titan._hurl.bind(main.titan.hands[1]))
+	_play(40)
+	_check(main.arena.cars.is_empty() and main.hazards.count("boulder") == 1, "he picks up the car")
+	_play(70)
+	_check(main.cause == "Hurled car" and main.hazards.count("boulder") == 0, "the car explodes on the player, last hit: %s" % main.cause)
+
+
+func _column_falls_on_him() -> void:
+	_hold_titan()
+	_play(200)
+	main.player.health = 9999
+	var foot: Vector3 = main.titan.feet[1].pos
+	main.arena.columns[0].pos = foot + Vector3(0, 0, 8)
+	var health: float = main.titan.health
+	_check(main.arena.strike(main._in_reach.bind(foot + Vector3(0, 0, 10), Vector3.FORWARD, 3.0), Vector3.FORWARD, 0.0) != Vector3.ZERO and main.arena.columns.size() == 4, "a light strike does not move a column")
+	main.arena.strike(main._in_reach.bind(foot + Vector3(0, 0, 10), Vector3.FORWARD, 3.0), Vector3.FORWARD, 1.0)
+	_play(60)
+	_check(main.arena.columns.size() == 3 and main.titan.health < health - 15.0 and main.titan.stagger > 30.0, "a heavy strike drops it on him, damage %.0f" % (health - main.titan.health))
+
+
+func _tower_quenches_him() -> void:
+	_hold_titan()
+	main.titan.health = 700.0
+	main.titan._enraged = true
+	_play(200)
+	main.player.health = 9999
+	var tower: Dictionary = main.arena.towers[0]
+	main.bullet_hit(tower.pos + Vector3(4, -1, 6), tower.pos)
+	_check(main.arena.towers.size() == 1, "one shot brings the tower down")
+	_play(70)
+	_check(main.titan._cold > 0, "the water reaches him")
+	main.titan._choose()
+	_check(not main.titan._fury, "cold bronze has no fury")
+	_play(60)
+	_check(main.titan._power == 0.0, "his veins go dark")
+
+
+func _perch_lands_on_its_circle() -> void:
+	for side in 2:
+		main.restart(11)
+		main.player.health = 9999
+		main.player.position = Vector3(3, 0, 6)
+		_play(30)
+		main.hazards.clear(["warning", "step", "bit"])
+		_force(main.titan._perch.bind(main.titan.hands[side]))
+		var missed := _unwarned_slams(130)
+		_check(main.titan.clinging() and absf(main.titan.center().x) > 10.0 and main.titan._rise > 6.0, "he hangs on the wall")
+		main.hazards.clear(["bit"])
+		missed += _unwarned_slams(130)
+		_check(missed == 0 and main.titan._rise == 0.0, "he lands on his circle, %d hits without one" % missed)
+
+
+func _shots_break_his_grip() -> void:
+	main.player.health = 9999
+	_force(main.titan._perch.bind(main.titan.hands[1]))
+	_play(90)
+	var grip: Dictionary = main.titan.targets()[0]
+	_check(grip.part == "grip", "his grip is the target")
+	for i in Titan.GRIP_HITS:
+		main.bullet_hit(grip.pos + Vector3(0, -2, 6), grip.pos)
+	_check(main.titan.kneel > 0 and not main.titan.clinging(), "three shots break it")
+	_play(90)
+	_check(main.titan._rise == 0.0 and main.titan.kneel > 0, "he falls and stays down")
+
+
+func _wound_slows_every_attack() -> void:
+	var lengths := []
+	for wound: int in [0, 9999]:
+		main.restart(11)
+		main.player.position = Vector3(12, 0, 12)
+		_force(main.titan._stomp)
+		main.titan.bleed = wound
+		var t := 0
+		while main.titan.plug_open == 0 and t < 300:
+			main.titan.health = 1500.0
+			_play(1)
+			t += 1
+		lengths.append(t)
+		_check(main.hazards.count("warning") == 0, "the warning ends with the stomp")
+	_check(lengths[1] > lengths[0] * 1.35, "a wounded titan is slower: %s" % [lengths])
+
+
+func _beam_stops_at_cover() -> void:
+	for cover: bool in [false, true]:
+		main.restart(11)
+		main.arena.cars.clear()
+		_hold_titan()
+		_play(200)
+		main.player.health = 5
+		main.player.position = main.titan._body + Vector3(0, 0, 18)
+		if cover:
+			main.arena.columns[0].pos = main.titan._body + Vector3(0, 0, 11)
+		main.hazards.beam(main.titan._body + Vector3(0, 0, 6.5), main.titan._body + Vector3(0, 0, 24), Titan.RAKE_TIME)
+		_play(20)
+		_check((main.player.health == 5) == cover, "a column blocks the beam: %s, health %d" % [cover, main.player.health])
+
+
+func _plaza_is_open() -> void:
+	_hold_titan()
+	main.arena.cars.clear()
+	main.player.position = Vector3(0, 0, 4)
+	_play(200, {move = Vector2(1, 0)})
+	_check(main.player.position.x > 29.0, "the hero can walk into the plaza, x %.1f" % main.player.position.x)
+	_play(200, {move = Vector2(0, -1)})
+	_check(main.player.position.z > -7.1, "the buildings close it in the north, z %.1f" % main.player.position.z)
+	_play(500)
+	_check(main.titan.center().x > 8.0, "he follows into the plaza, x %.1f" % main.titan.center().x)
 
 
 func _fight_can_be_finished() -> void:

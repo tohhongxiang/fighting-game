@@ -41,11 +41,11 @@ func think(main: Node3D) -> Dictionary:
 
 func _goal(main: Node3D) -> Dictionary:
 	var best := {}
-	var worth := {"plug": 5, "left fist": 3, "right fist": 3, "foot": 1, "body": 0}
+	var worth := {"grip": 9, "plug": 5, "left fist": 3, "right fist": 3, "foot": 1, "body": 0}
 	for target in main.titan.targets():
 		var low: bool = target.pos.y - target.radius < 2.6
 		var fist: bool = target.part.ends_with("fist")
-		var value: float = worth[target.part] if low else 0
+		var value: float = worth[target.part] if low or target.part == "grip" else 0
 		if fist or target.part == "foot":
 			value -= Build.flat(target.pos - main.player.position).length() * 0.12
 		if fist and not low:
@@ -70,7 +70,7 @@ func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 			var off := gap - along * gap.dot(along)
 			if off.length() < 2.9 and rng.randf() < skill:
 				return off.normalized() if off.length() > 0.1 else along.cross(Vector3.UP)
-		elif item.kind in ["warning", "step", "rock", "blast"]:
+		elif item.kind in ["warning", "step", "rock", "blast", "topple"]:
 			if rng.randf() > skill:
 				continue
 			var half: Vector2 = item.node.get_meta("half")

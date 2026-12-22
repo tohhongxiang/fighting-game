@@ -7,14 +7,14 @@ Date: 22 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
 - **Stage 0 is playable:** one full fight against Talos, a bronze giant. Double-click [play.cmd](play.cmd).
 - All tests pass. The last review scores were 9/10 for correctness, code quality and visuals.
-- The project is **not** a git repository. There is no undo. Offer to create one before large changes.
+- The project is a git repository on the branch `main`. Commit after each finished stage.
 
 ## First action in the new thread
 
 The user has not answered two questions yet. Ask them, then tune:
 
-1. Is the second phase hard enough, or too hard?
-2. Is it clear that a boulder can be struck back into the ankle?
+1. Which of these did you find without help: cars, columns, water towers, the glowing grip on the wall?
+2. Is the fight too easy, too hard or right?
 
 Stage 1 starts only when the user says that the Talos fight feels good.
 
@@ -33,6 +33,10 @@ Stage 1 starts only when the user says that the Talos fight feels good.
 |---|---|
 | The hero feels clunky near a target | A sword swing lunges up to 7.5 m to the marked target |
 | The boss stands still | He stalks, lunges and leaps. He holds his ground when the hero is close. |
+| Too much text | No hint text during the fight. Cyan marks what reacts. The start screen still lists the keys. |
+| Sword hits felt gentle | Body whip, bright cut line, 7 to 12 frames of hitstop, new low impact sounds |
+| The bullet attack felt weak | A furnace beam rakes the street, and the trench explodes after it |
+| The arena was a plain square | A street and a square, with cars, columns, water towers and a wall climb |
 | Only "Space to retry" | Space starts, rolls and retries. No other retry prompt exists. |
 | No impact | Hitstop, impact frames, camera kick, layered low sounds |
 | The heavy attack is a light tap | A held charge, a leap, 14 to 23 frames of hitstop, double damage at full charge |
@@ -73,13 +77,17 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 
 | File in `game/` | Job |
 |---|---|
-| `main.gd` | Rules, phases, hits, hitstop, camera, impact frames, input |
+| `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input |
 | `player.gd` | Hero states: MOVE, ROLL, SWING, CHARGE, DEAD |
 | `titan.gd` | Talos: walking, body springs, arm and leg bending, attacks |
 | `hazards.gd` | Warnings, boulders, shots, shock ring, bullets. Extends `effects.gd`. |
 | `effects.gd` | Sprays, flashes, craters, flying objects |
 | `particles.gd` | One table of 17 particle looks with cached materials |
-| `keres.gd` | The six spirits at the wounded ankle |
+| `limb.gd` | One arm or leg with two bones. The bend direction follows slowly, so a joint cannot snap over. |
+| `arena.gd` | Cars, columns and water towers |
+| `camera.gd` | Fight camera, shake, wide view for the climb, change to a scene |
+| `cinema.gd` | Camera positions for the last shot and for the death of the hero |
+| `keres.gd` | The five spirits at the wounded ankle |
 | `street.gd` | City, barriers, light, objects that break. `mood()` turns the light orange in the second phase. |
 | `hud.gd`, `sfx.gd`, `build.gd` | Screen drawing, sounds and music, mesh and material helpers |
 
@@ -90,7 +98,9 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 - An attack is one function that receives its frame number and returns true at the end. `_choose()` selects it.
 - A hit must have a warning. Two tests match barrage and leap craters to their warnings.
 - A wound (`bleed`) drains health, dims the ichor and removes `_fury` from the next attacks.
-- At zero health `doomed()` is true. `shot_down()` ends the fight.
+- `lagging()` skips every third frame of an attack and of its warnings, so both stay together.
+- `_balance()` moves the hips until each hand and foot is in reach. Then `limb.gd` bends the joints.
+- At zero health `doomed()` is true and `_step_finale()` takes control. `shot_down()` starts the fall.
 - The hero and Talos also use render layer 2. One light affects only that layer, so they stay clear of the background.
 - Health share by part: plug 1.2, fists and body 0.5, feet 0.3. A finisher on the plug gives 3.0.
 
@@ -108,7 +118,7 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 - Sounds by ear. Only levels and bass content were measured.
 - A real gamepad, and a weak graphics card. The new light costs 2.2 ms for each 1080p frame on an RTX 5070 Ti. It cost 1.0 ms before.
 - A browser build. The desktop game uses Forward+, and the web uses Compatibility, so it will look simpler.
-- Difficulty for a person. The bot cannot die. It wins in 55 to 75 seconds and takes 2 to 6 hits.
+- Difficulty for a person. The bot cannot die. It wins in 70 to 95 seconds and takes 2 to 9 hits.
 
 ## Next work
 
@@ -125,7 +135,7 @@ Open question from PLAN section 15: mythical creatures only, or half machine?
 - [tools/assets](tools/assets) holds the scripts that made Talos, the sounds and the interface art:
   - `parts.js` defines the Talos parts, the gunblade, the rocks and the barriers.
   - `ui.mjs` draws the health and ammo pictures.
-  - `prep.mjs` and `prep2.mjs` recolor textures and mix sounds. `prep2.mjs` holds the newer sounds, so run it second.
+  - `prep.mjs`, `prep2.mjs` and `prep3.mjs` recolor textures and mix sounds. Run them in this order. `prep3.mjs` also uses finished sounds from the game folder.
   - `fxfix.mjs` makes the particle pictures transparent and exports Talos again.
 - These scripts need `three`, `puppeteer-core`, Chrome and `bun`. The two `prep` scripts also need the original downloads in a `dl` folder beside the script folder. That folder is not in the project, so download the packs again from the links in CREDITS.
 - To export Talos: copy `tools/assets` to an empty folder, install `three` and `puppeteer-core`, run `bun build parts.js --outfile bundle/parts.js`, then `node fxfix.mjs <assets folder>`.

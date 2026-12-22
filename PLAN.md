@@ -124,7 +124,7 @@ These numbers are at 60 frames per second, and the prototype uses them. Expect t
 | Perfect dodge window | First 6 frames |
 | Input buffer | 9 frames |
 | Boss tell | 32 to 38 frames in a barrage, 40 to 62 for one large attack, 74 to 86 for a boulder |
-| Freeze on hit | 4 frames light, 14 to 23 heavy, 7 to 13 for a heavy that misses, 18 finisher |
+| Freeze on hit | 7 frames light, 12 for the third swing, 14 to 23 heavy, 7 to 13 for a heavy that misses, 18 finisher |
 | Heavy charge | Ready after 16 frames, full after 46. A full charge deals double damage |
 | Lunge | A sword swing carries you up to 7.5 m to a target |
 
@@ -239,13 +239,24 @@ In [Apollonius](https://www.theoi.com/Gigante/GiganteTalos.html), Talos throws b
 
 | Myth | Rule in the game |
 |---|---|
-| He throws boulders | He tears one from a building. It stays on the road with a cyan edge. |
-| A rock cuts his ankle | Strike the boulder back, or bait a stomp onto it. The plug opens. |
-| The Keres | They circle the wound for 3.5 seconds and drain health |
-| Ichor is his life | At half health it glows in his veins. A wound dims the glow and slows his next attacks. |
-| The arrow of Poeas | At zero health he kneels. Only a pistol shot into the ankle ends the fight. |
+| He throws boulders | He tears one from a building, or he picks up a car. A boulder stays on the road with a cyan edge. |
+| A rock cuts his ankle | Strike the boulder back, or bait a step or a stomp onto it |
+| The Keres | They come for each ankle wound. He drops and holds the wound, then he limps. All his attacks are one third slower for 5.5 seconds. |
+| Ichor is his life | At half health it glows in his veins. A wound dims the glow and takes his fury away. |
+| The arrow of Poeas | At zero health the hero raises the pistol. One press fires the arrow, and the light runs out of his body through the ankle. |
 
 **Second phase:** each wind-up is shorter. A slam adds a shock ring, a sweep comes back, and he throws two boulders.
+
+**The square and the street.** The arena is a narrow street that opens into a wide square.
+
+| Object | Helps you | Hurts you |
+|---|---|---|
+| Car | Strike it, and it slides into him and explodes. A fist that hits a car is dead for 8 seconds. | He throws cars. The blast hurts you too. |
+| Column | A heavy strike drops it on him. It blocks the furnace beam. | His blows drop it on you |
+| Water tower | One shot drops it. The water takes his fury away and slows him for 7 seconds. | It falls on you if you stand below |
+| Tall building | He climbs it. Three shots at the glowing grip pull him down. | He jumps from it with a large slam |
+
+**No text explains these rules.** Cyan marks each thing that reacts. The player finds the rest.
 
 ### How to keep the action constant
 

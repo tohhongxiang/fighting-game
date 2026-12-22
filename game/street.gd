@@ -10,10 +10,12 @@ const BLOCK := 6.6
 const CAMERA_WAY := Vector3(0, -0.35, -0.94)
 const BEAMS := [Vector3(-12, -30, 5), Vector3(-3, -36, 9), Vector3(9, -28, 4), Vector3(16, -40, 8), Vector3(-20, -48, 7), Vector3(4, -58, 12)]
 const HOUSES := ["building_D", "building_F", "building_H", "building_G", "building_C", "building_E", "building_B"]
+const SQUARE := [["bush", Vector3(21.5, 0, 0.5), 9.0, 0.0], ["bench", Vector3(23.5, 0, 0.5), 5.2, 1.57], ["streetlight", Vector3(28.0, 0, -5.0), 5.4, 1.57], ["bush", Vector3(28.0, 0, 9.5), 9.0, 0.6], ["streetlight", Vector3(28.0, 0, 11.5), 5.4, 1.57], ["bench", Vector3(21.5, 0, 11.6), 5.2, 3.14], ["bush", Vector3(26.5, 0, -5.5), 8.0, 1.1]]
 const FURNITURE := [["streetlight", 5.4, 13.6], ["bush", 5.0, 16.3], ["firehydrant", 4.6, 13.8], ["bench", 5.2, 15.8], ["trash_A", 5.0, 14.6], ["streetlight", 5.4, 13.6], ["trafficlight_A", 6.0, 13.5], ["dumpster", 4.4, 15.9], ["box_A", 5.4, 14.9]]
 
 var main: Node3D
 var props: Array[Dictionary] = []
+var roofs: Array[Vector3] = []
 
 var _paint: StandardMaterial3D
 var _furniture: Node3D
@@ -38,19 +40,30 @@ func _ready() -> void:
 	town.seed = 7
 	for side: float in [-1.0, 1.0]:
 		Build.add(self, Build.box(Vector3(0.35, 0.34, 190)), Build.paint(Color("aab0c0")), Vector3(12.9 * side, 0.02, -45))
-		for row: Array in [[FRONT, BLOCK, 24.0], [FRONT + 11.0, BLOCK * 1.55, 30.0]]:
+		for row: Array in [[FRONT, BLOCK, -9.0, -95.0], [FRONT + 11.0, BLOCK * 1.55, -9.0, -95.0], [main.PLAZA.end.x + 1.6, BLOCK * 1.15, 30.0, -9.0], [main.PLAZA.end.x + 13.0, BLOCK * 1.6, 34.0, -9.0]]:
 			var z: float = row[2]
-			while z > -95.0:
-				z -= _house(HOUSES[town.randi() % HOUSES.size()], side, row[0], z, row[1] * town.randf_range(0.94, 1.12), 1.0 if row[0] == FRONT else [1.0, 1.2, 2.6, 3.8][town.randi() % 4])
+			var count := 0
+			while z > row[3]:
+				var tall: float = [1.0, 1.2, 2.6, 3.8][town.randi() % 4]
+				if row[0] == FRONT:
+					tall = 2.5 if count == 1 else 1.0
+				elif row[0] < FRONT + 11.0 or row[0] == main.PLAZA.end.x + 1.6:
+					tall = 1.0
+				var house := _house(HOUSES[town.randi() % HOUSES.size()], side, row[0], z, row[1] * town.randf_range(0.94, 1.12), tall)
+				if row[0] == FRONT and count == 0:
+					roofs.append(Vector3(side * (FRONT + 2.6), house.y, z - house.x / 2.0))
+				z -= house.x
+				count += 1
 	for i in 9:
 		var tower := _piece(HOUSES[i % HOUSES.size()] + "_withoutBase", Vector3(-52 + i * 13, -1, -112), BLOCK * (1.5 + 0.35 * (i % 3)), _wall)
 		tower.scale.y *= 2.2
 		add_child(tower)
 	var bits := Build.parts(CITY + "street_bits.glb")
 	for z: float in [main.STREET.end.y + 1.5, main.STREET.position.y - 1.5]:
-		for i in 9:
+		var half := 8 if z > 0.0 else 4
+		for i in range(-half, half + 1):
 			var wall: Node3D = bits.Barrier.duplicate()
-			wall.position = Vector3((i - 4) * 3.9, 0, z)
+			wall.position = Vector3(i * 3.9, 0, z)
 			wall.rotation.y = 0.05 * sin(i * 4.0 + z)
 			wall.scale.y = 0.62 if z > 0.0 else 1.0
 			add_child(wall)
@@ -65,13 +78,20 @@ func furnish() -> void:
 	add_child(_furniture)
 	props.clear()
 	for side: float in [-1.0, 1.0]:
-		for i in 16:
+		for i in 12:
 			var kind: Array = FURNITURE[(i * 2 + int(side > 0) * 3) % FURNITURE.size()]
-			var spot := Vector3(kind[2] * side, 0.05, 15.0 - i * 3.9)
+			var spot := Vector3(kind[2] * side, 0.05, -9.0 - i * 3.9)
 			var node := _piece(kind[0], spot, kind[1])
 			node.rotation.y = -side * PI / 2.0
 			_furniture.add_child(node)
 			props.append({pos = spot, node = node})
+	for spot: Array in SQUARE:
+		for side: float in [-1.0, 1.0]:
+			var at := Vector3(spot[1].x * side, 0.05, spot[1].z)
+			var node := _piece(spot[0], at, spot[2])
+			node.rotation.y = side * spot[3]
+			_furniture.add_child(node)
+			props.append({pos = at, node = node})
 
 
 func mood(fury: float) -> void:
@@ -92,9 +112,8 @@ func crush(center: Vector3, radius: float) -> void:
 		main.hazards.toss(prop.node, way, spin)
 
 
-func car(kind: String, spot: Vector3, turn: float) -> Node3D:
-	var node := _piece(kind, spot, 5.2)
-	node.rotation.y = turn
+func useful(kind: String, spot: Vector3, size: float) -> Node3D:
+	var node := _piece(kind, spot, size)
 	var skin := Build.paint(Color("b9e6f2"), false, Color("00a3bd"), 0.012)
 	skin.albedo_texture = _paint.albedo_texture
 	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
@@ -102,14 +121,14 @@ func car(kind: String, spot: Vector3, turn: float) -> Node3D:
 	return node
 
 
-func _house(kind: String, side: float, front: float, z: float, size: float, tall: float) -> float:
+func _house(kind: String, side: float, front: float, z: float, size: float, tall: float) -> Vector2:
 	var node := _piece(kind + "_withoutBase", Vector3.ZERO, size, _wall)
 	var box: AABB = node.find_children("*", "MeshInstance3D", true, false)[0].get_aabb()
 	node.scale.y *= tall
 	node.rotation.y = -side * PI / 2.0
 	node.position = Vector3(side * (front + box.end.z * size), -0.1 * size, z - box.size.x * size / 2.0)
 	add_child(node)
-	return box.size.x * size + 0.35
+	return Vector2(box.size.x * size + 0.35, (box.end.y * tall - 0.1) * size)
 
 
 func _piece(kind: String, spot: Vector3, size: float, paint: Material = _paint) -> Node3D:
@@ -157,7 +176,7 @@ func _light() -> void:
 	_sun.rotation_degrees = Vector3(-43, -150, 0)
 	_sun.light_energy = 2.6
 	_sun.light_angular_distance = 0.7
-	_sun.light_volumetric_fog_energy = 3.0
+	_sun.light_volumetric_fog_energy = 2.2
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.0
 	_sun.directional_shadow_max_distance = 120.0
