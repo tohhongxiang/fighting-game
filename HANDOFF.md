@@ -7,17 +7,22 @@ Date: 22 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
 - **Stage 0 is playable:** one full fight against Talos, a bronze giant. Double-click [play.cmd](play.cmd).
 - All tests pass. All work is committed on the branch `main`. There is no remote.
-- The last review scores were 9/10 for correctness, code quality and visuals.
-- **Not reviewed yet:** the last pose work. It is the commit "Talos: hanging pose with planted soles, taller stance, new knees". The tests cover it, and I checked pictures of it.
+- The last review scores were 9/10 for correctness and 9/10 for code quality and visuals. All work up to commit 33941c3 is reviewed.
+- This thread changed the rig, the poses, the defeat fall, the fists, the wind-ups and how Talos avoids the buildings. The user has not played these changes yet.
 
 ## First action in the new thread
 
-The user has not answered these questions yet. Ask them, then tune:
+Ask the user to play once and to look at these points:
 
-1. Which tricks did you find without help: cars, columns, water towers, or the ring on his gripping hand?
-2. Is the fight too easy, too hard or right?
-3. Does the sword sound heavy enough? No agent can hear it.
-4. Do the wall climb and the legs look right now?
+1. The hang on the wall, the defeat fall and the new fingers.
+2. The wind-ups of the slam and the hurl. The chest must turn like a boxer.
+3. Talos near the buildings when the hero stands in a bottom corner.
+4. Any joint that still twists or snaps.
+
+The user answered one old question: the fight is a little easy, and that is correct for stage 0. Later stages must be harder (PLAN section 10). These old questions have no answer yet:
+
+- Which tricks did you find without help: cars, columns, water towers, or the ring on his gripping hand?
+- Does the sword sound heavy enough? No agent can hear it.
 
 Stage 1 starts only when the user says that the Talos fight feels good.
 
@@ -54,7 +59,7 @@ PLAN section 6 has the full table of objects: car, column, water tower and tall 
 | The wall climb looked awkward, the shoulder bent backward, and the hips turned against the legs | He hangs from a high ledge by one almost straight arm. He faces the wall and leans back, so the arm reaches up in front of his chest. Both soles are flat on the wall, and the knees point out to the sides. Tests check each contact, the elbow, the arm direction and the knees. |
 | Joints rotated in strange ways (a knee during the stomp) | `limb.gd` keeps each knee and elbow inside a hinge cone and turns a bend at most 7° in a frame. The heel lifts when the shin leans more than 45° over the foot. The hips (`_pelvis()`) blend smoothly between the road and the wall. A shoulder cone stops a hand more than 60° behind the chest. The bot fights in the test check every joint in every frame. |
 | A wind-up pulled the shoulder far back | The chest turns toward a hand that goes behind it (`_windup()`), as a boxer winds up. The slam and hurl twists had the wrong sign and are fixed. |
-| Talos walked through the corner buildings to reach a hero in a bottom corner | The allowed width ramps from the street to the plaza between z -5.5 and -3 (`CORNER`). Each step aims inside that area, so he walks around the corner. Fists stay 1 m inside a building front, the chest stays 7 m inside, and elbows and knees turn away from a front (`_away()`). A test walks him to both corners and checks hips, head, knees and feet against every building box. |
+| Talos walked through the corner buildings to reach a hero in a bottom corner | The allowed width ramps from the street to the plaza between z -5.5 and -3 (`CORNER`). Each step aims inside that area, so he walks around the corner. Fists stay 1 m inside a building front, the chest stays 7 m inside, and elbows and knees turn away from a front (`_away()`). Feet keep 5 m from a front (`_escape()`). A test lets him fight with the hero at 5 spots and checks hips, head, knees, feet, fists and elbows against every building box. |
 | The fingers were plain blocks | Each finger has three round bronze segments with gold joint balls and a domed knuckle. Bronze straps cross the palm. The left fist is a mirror image, so both thumbs are on the inner side. |
 | The defeat collapse flopped, then a kneel looked like a squat, and a knee jumped | `_collapse()` makes him fall forward flat on his face. `limb.gd` lifts a knee from the road in small steps. A test checks the knee turn in each frame, face down, the distance to the hero and the building fronts. |
 | The legs looked awkward | Hips 1.6 m higher, a smaller knee with a flat plate, and no knee below the road |
@@ -116,7 +121,7 @@ The user may play while you work. Never stop a Godot process that you did not st
 |---|---|
 | `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input |
 | `player.gd` | Hero states: MOVE, ROLL, SWING, CHARGE, DEAD |
-| `titan.gd` | Talos: walking, body springs, poses, attacks. It has 1341 lines. |
+| `titan.gd` | Talos: walking, body springs, poses, attacks, joint limits, building keep-outs. It has about 1460 lines. |
 | `hazards.gd` | Warnings, boulders, furnace beam, trench, shock ring, bullets, the last arrow. Extends `effects.gd`. |
 | `effects.gd` | Sprays, flashes, craters, flying objects |
 | `particles.gd` | One table of 19 particle looks with cached materials |
@@ -139,6 +144,10 @@ The user may play while you work. Never stop a Godot process that you did not st
 - `lagging()` skips every third frame of an attack and of its warnings, so both stay together.
 - On the wall, `_wall_stand()` places both soles flat and `_wall_torso()` turns the chest toward the wall and opens it a little toward the hero. The gripping fist stays on the ledge from `street.gd`. `_on_wall` blends between the road and the wall.
 - `_balance()` moves the hips until each hand and foot is in reach. Then `limb.gd` bends the joints.
+- `limb.pose()` takes a hinge axis and a spread. The bend stays inside a cone around `axis × hinge`. `Limb.opening()` opens the cone when a limb points almost along the hinge axis. Knees use `_pelvis().x`, elbows use the negative chest x.
+- Before the arms are posed, `_pose()` applies these limits to each hand: `_shoulder_room()` (not more than 60° behind the chest), `FOLD_REACH` (at least 6 m from the shoulder), and the building front. After the pose, `_escape()` moves a hand until its elbow is out of a building.
+- `_windup()` turns the chest toward a hand that is behind it. `_shove` spreads a hit push over a few frames.
+- `street.front(z)` gives the x of the building front at a z. `street.CORNER_Z` (-9) is where the street houses start.
 - A blast that Talos causes, or a car that the hero strikes, does not hurt the hero. An empty title turns the damage off.
 - At zero health `doomed()` is true and `_step_finale()` takes control. `shot_down()` starts the fall.
 - The hero and Talos also use render layer 2. One light affects only that layer, so they stay clear of the background.
@@ -158,20 +167,28 @@ The user may play while you work. Never stop a Godot process that you did not st
 - When a pose looks wrong, measure it: elbow angle, sole against the wall, knee height. Then add that number to a test.
 - Do not loop an animation clip that starts at the hip. Play it once and hold it.
 - Check a new object from the play camera. The haze and the boss bar can hide it.
+- Trust only `bash tools/test.sh`. It also looks for `SCRIPT ERROR`. When `titan.gd` fails to compile, a direct test run can print `ALL PASSED` because no test ran.
+- `cmd | grep ... && git commit` commits even when tests fail, because grep succeeds. Check the exit code of `tools/test.sh` first.
+- Use only seeded random numbers in game logic. `_tremble()` once used the global generator, and the bot fights gave different results on each run.
+- To find a joint problem, measure each joint in every frame of the bot fights, then print the attack and frame of the worst values. A pose that looks fine in a picture can still snap for one frame.
+- Measure a joint flip as the twist about the limb axis. A change in world space includes the swing of the whole limb.
+- A wrong turn sign in `_lean_to.y` looks like a bad joint. A positive value times `side` turns the chest toward that hand.
 
 ## Not checked
 
 - Sounds by ear. Only levels and bass content were measured.
 - A real gamepad, and a weak graphics card. One 1080p frame takes about 2.3 ms of GPU time on an RTX 5070 Ti.
 - A browser build. The desktop game uses Forward+, and the web uses Compatibility, so it will look simpler.
-- Difficulty for a person. The bot cannot die. In the last eight fights it won in 73 to 103 seconds and took 0 to 9 hits.
+- Difficulty for a person. The bot cannot die. In the last test fights it won in 74 to 106 seconds and took 1 to 14 hits.
+- The new poses during play by a person. I checked films and numbers only.
+- During fast strikes an elbow can twist up to 60° in one frame, because the elbow cone turns with the arm. The test allows 70°.
+- During the wall climb Talos touches the wall on purpose. The building test skips those frames.
 
 ## Next work
 
-1. Tune Talos with the answers from the user. Use `tests/balance.gd` before and after each change.
-2. Let the two reviewers check the last pose commit together with that tuning.
-3. Before the Hydra, move the parts of `titan.gd` that both bosses need into shared code. `limb.gd` and `arena.gd` are already separate.
-4. Stage 1 in PLAN section 13: the climb on Talos's arm, the Hydra, part powers, inheritance, and the scythe and rifle. The hero's climb on the arm does not exist yet. The current wall climb is an attack of Talos.
+1. Fix what the user finds when they play. Use `tests/balance.gd` before and after each change to the fight.
+2. Before the Hydra, move the parts of `titan.gd` that both bosses need into shared code. `limb.gd` and `arena.gd` are already separate.
+3. Stage 1 in PLAN section 13: the climb on Talos's arm, the Hydra, part powers, inheritance, and the scythe and rifle. The hero's climb on the arm does not exist yet. The current wall climb is an attack of Talos.
 
 Open question from PLAN section 15: mythical creatures only, or half machine?
 
