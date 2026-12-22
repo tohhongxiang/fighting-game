@@ -1185,31 +1185,35 @@ func _he_falls_flat_beside_the_hero() -> void:
 		main.titan.take("body", 99999.0, 0.0, false)
 		_play(250)
 		_tap({shoot = true})
-		var jump := 0.0
+		var turn := 0.0
 		var lowest := INF
 		var hero := Vector3.ZERO
+		var start := Vector3.ZERO
 		var last: Array[Vector3] = [main.titan.feet[0].leg.lower.transform.origin, main.titan.feet[1].leg.lower.transform.origin]
 		var bends: Array[Vector3] = [main.titan.feet[0].leg._bend, main.titan.feet[1].leg._bend]
 		while main.titan.fallen < Titan.FALL_FRAMES - 1:
 			_play(1)
 			if main.titan.fallen == Titan.TOPPLE:
 				hero = main.player.position
+				start = main.titan._torso.position
 			for k in 2:
 				var knee: Vector3 = main.titan.feet[k].leg.lower.transform.origin
 				var bend: Vector3 = main.titan.feet[k].leg._bend
 				if main.titan.fallen > Titan.TOPPLE:
-					jump = maxf(jump, rad_to_deg(bend.angle_to(bends[k])))
+					turn = maxf(turn, rad_to_deg(bend.angle_to(bends[k])))
 					lowest = minf(lowest, knee.y)
 				last[k] = knee
 				bends[k] = bend
-		_check(jump < 11.0 and lowest > 1.6, "the knees turn smoothly and stay above the road, %.1f degrees in one frame, lowest %.2f" % [jump, lowest])
+		_check(turn < 11.0 and lowest > 1.6, "the knees turn smoothly and stay above the road, %.1f degrees in one frame, lowest %.2f" % [turn, lowest])
 		_check(main.player.position.distance_to(hero) < 0.5, "the hero stands still while he falls")
 		var torso: Transform3D = main.titan._torso.transform
 		_check(absf(torso.basis.y.normalized().y) < 0.3 and torso.origin.y < 4.5, "he lies flat, %s" % torso.origin)
 		_check(torso.basis.z.normalized().y < -0.8, "he lies face down")
+		_check(Build.flat(torso.origin - start).length() < 9.0, "he falls where he stands, not %.1f m away, Talos at %s" % [Build.flat(torso.origin - start).length(), at])
 		var parts: Array[Vector3] = [torso.origin, main.titan._head.global_position, last[0], last[1], main.titan.feet[0].stand.origin, main.titan.feet[1].stand.origin]
 		for hand: Titan.Hand in main.titan.hands:
 			parts.append(hand.pos)
 		for part in parts:
 			_check(Build.flat(hero).distance_to(Build.flat(part)) > 6.0, "he does not land on the hero, part %s, hero %s" % [part, hero])
-			_check(absf(part.x) < main.street.FRONT - 0.5, "he does not fall into a building, part %s, Talos at %s" % [part, at])
+			var room: float = main.street.FRONT - 0.5 if part.z < -9.0 else main.PLAZA.end.x
+			_check(absf(part.x) < room, "he does not fall into a building, part %s, Talos at %s" % [part, at])

@@ -52,6 +52,9 @@ const PLUG_FRAMES := 120
 const TOPPLE := 190
 const THUD := 66
 const PRONE_SINK := 8.4
+const PRONE_FOOT := Vector3(2.6, 0.0, -12.4)
+const PRONE_HAND := Vector3(8.5, -1.9, -4.0)
+const PRONE_REACH := Vector3(6.5, -1.9, 12.0)
 const FALL_FRAMES := 400
 const BLEED_FRAMES := 330
 const REEL_FRAMES := 74
@@ -1148,7 +1151,7 @@ func _collapse(t: int) -> void:
 	_shift_to = _shift
 	for hand in hands:
 		var reach := hand == hands[1] and t > 36
-		var spot := Vector3(6.5, -1.9, 12.0) if reach else Vector3(8.5 * hand.side, lerpf(0.8, -1.9, drop), lerpf(-2.0, -4.0, drop))
+		var spot := PRONE_REACH if reach else Vector3(8.5 * hand.side, 0.8, -2.0).lerp(PRONE_HAND * Vector3(hand.side, 1, 1), drop)
 		hand.pos = hand.pos.lerp(_prone * spot, 0.15 if reach else 0.06)
 	if t == THUD:
 		var chest := Build.flat(_prone * Vector3(0, 0, 8.0))
@@ -1159,13 +1162,15 @@ func _collapse(t: int) -> void:
 func _lying_spot() -> Transform3D:
 	var way := Basis(Vector3.UP, _bearing(main.player.position) + (1.4 if _body.x <= 0.0 else -1.4))
 	var spot := _body + way * Vector3(0, 0, 6.0) + Vector3.UP * (HIP - PRONE_SINK)
-	var room: float = main.street.FRONT - 1.0
-	var low := INF
-	var high := -INF
-	for corner: Vector3 in [Vector3(-8.5, 0, -12.4), Vector3(8.5, 0, -12.4), Vector3(-8.5, 0, 12.0), Vector3(8.5, 0, 12.0)]:
-		low = minf(low, (way * corner).x)
-		high = maxf(high, (way * corner).x)
-	spot.x = clampf(spot.x, -room - low, room - high)
+	var low := -INF
+	var high := INF
+	var mirror := Vector3(-1, 1, 1)
+	for part: Vector3 in [PRONE_FOOT, PRONE_FOOT * mirror, PRONE_HAND, PRONE_HAND * mirror, PRONE_REACH]:
+		var off := way * Build.flat(part)
+		var room: float = main.street.FRONT - 1.0 if spot.z + off.z < -9.0 else main.PLAZA.end.x
+		low = maxf(low, -room - off.x)
+		high = minf(high, room - off.x)
+	spot.x = clampf(spot.x, low, high)
 	return Transform3D(way, spot)
 
 
@@ -1259,7 +1264,7 @@ func _pose() -> void:
 		if mix > 0.0:
 			foot.stand = foot.stand.interpolate_with(_wall_stand(foot), mix)
 		if _slump > 0.0:
-			var flipped := Transform3D(_prone.basis * Basis(Vector3.RIGHT, 2.9), _prone * Vector3(2.6 * foot.side, 0.0, -12.4))
+			var flipped := Transform3D(_prone.basis * Basis(Vector3.RIGHT, 2.9), _prone * (PRONE_FOOT * Vector3(foot.side, 1, 1)))
 			foot.stand = foot.stand.interpolate_with(flipped, _slump)
 	if mix > 0.0:
 		torso = torso.interpolate_with(_wall_torso(), mix)

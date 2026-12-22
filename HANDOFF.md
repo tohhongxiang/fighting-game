@@ -51,8 +51,7 @@ PLAN section 6 has the full table of objects: car, column, water tower and tall 
 | Too much text | No hint text during the fight. One prompt appears after 5 seconds without the last shot. Cyan marks what reacts. The start screen still lists the keys. |
 | Sword hits felt gentle | Body whip, bright cut line, 7 to 12 frames of hitstop, new low impact sounds |
 | The bullet attack felt weak | A furnace beam rakes the street, and the trench explodes after it |
-| The wall climb looked awkward | He hangs from a high ledge by one almost straight arm. He faces the wall and leans back, so the arm reaches up in front of his chest. Both soles are flat on the wall, and the knees point out to the sides. Tests check each contact, the elbow, the arm direction and the knees. |
-| The hanging shoulder bent backward, and the hips turned against the legs | Same row as above. A test checks that the gripping arm points in front of the chest and that the knees point the way that the chest faces. |
+| The wall climb looked awkward, the shoulder bent backward, and the hips turned against the legs | He hangs from a high ledge by one almost straight arm. He faces the wall and leans back, so the arm reaches up in front of his chest. Both soles are flat on the wall, and the knees point out to the sides. Tests check each contact, the elbow, the arm direction and the knees. |
 | The defeat collapse flopped, then a kneel looked like a squat, and a knee jumped | `_collapse()` makes him fall forward flat on his face. `limb.gd` lifts a knee from the road in small steps. A test checks the knee turn in each frame, face down, the distance to the hero and the building fronts. |
 | The legs looked awkward | Hips 1.6 m higher, a smaller knee with a flat plate, and no knee below the road |
 | The arena was a plain square | A street and a square, with cars, columns, water towers and a wall climb |
