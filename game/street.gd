@@ -43,14 +43,14 @@ func _ready() -> void:
 	town.seed = 7
 	for side: float in [-1.0, 1.0]:
 		Build.add(self, Build.box(Vector3(0.35, 0.34, 190)), Build.paint(Color("aab0c0")), Vector3(12.9 * side, 0.02, -45))
-		for row: Array in [[FRONT, BLOCK, CORNER_Z, -95.0], [FRONT + 11.0, BLOCK * 1.55, CORNER_Z, -95.0], [front(0.0), BLOCK * 1.15, 30.0, CORNER_Z], [main.PLAZA.end.x + 13.0, BLOCK * 1.6, 34.0, CORNER_Z]]:
+		for row: Array in [[FRONT, BLOCK, CORNER_Z, -95.0], [FRONT + 11.0, BLOCK * 1.55, CORNER_Z, -95.0], [plaza_front(), BLOCK * 1.15, 30.0, CORNER_Z], [main.PLAZA.end.x + 13.0, BLOCK * 1.6, 34.0, CORNER_Z]]:
 			var z: float = row[2]
 			var count := 0
 			while z > row[3]:
 				var tall: float = [1.0, 1.2, 2.6, 3.8][town.randi() % 4]
 				if row[0] == FRONT:
 					tall = 2.5 if count == 1 else 1.0
-				elif row[0] < FRONT + 11.0 or row[0] == front(0.0):
+				elif row[0] < FRONT + 11.0 or row[0] == plaza_front():
 					tall = 1.0
 				var house := _house(HOUSES[town.randi() % HOUSES.size()], side, row[0], z, row[1] * town.randf_range(0.94, 1.12), tall)
 				if row[0] == FRONT and count == 1:
@@ -137,7 +137,11 @@ func _house(kind: String, side: float, front: float, z: float, size: float, tall
 
 
 func front(z: float) -> float:
-	return FRONT if z < CORNER_Z else main.PLAZA.end.x + 1.6
+	return FRONT if z < CORNER_Z else plaza_front()
+
+
+func plaza_front() -> float:
+	return main.PLAZA.end.x + 1.6
 
 
 func _ledge(foot: Vector3, side: float) -> void:

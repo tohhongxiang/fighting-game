@@ -1065,7 +1065,7 @@ func _carry_feet() -> void:
 
 
 func _tremble(size: float) -> Vector3:
-	return Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * size
+	return Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * size
 
 
 func _tick_feet() -> void:
@@ -1343,13 +1343,15 @@ func _pose() -> void:
 		var wrist := _wrist(hand, shoulder)
 		shoulder += hand.arm.missing(shoulder, wrist).limit_length(SHOULDER_SLIDE)
 		var elbow := _elbow(hand, (wrist - shoulder).normalized()) + _away(hand.arm.lower.transform.origin)
+		var bend: Vector3 = hand.arm._bend
 		hand.arm.pose(shoulder, wrist, elbow, -_torso.basis.x, ELBOW_SPREAD)
-		for i in 3:
+		for i in 5:
 			var push := _escape(hand.arm.lower.transform.origin, ELBOW_ROOM)
 			if push == Vector3.ZERO:
 				break
 			hand.pos += push
 			wrist = _wrist(hand, shoulder)
+			hand.arm._bend = bend
 			hand.arm.pose(shoulder, wrist, elbow, -_torso.basis.x, ELBOW_SPREAD)
 		var way := hand.arm.lower.basis.y.normalized()
 		var like := FIST_UP - way * way.dot(FIST_UP)
@@ -1396,7 +1398,7 @@ func _balance(torso: Transform3D) -> Transform3D:
 
 
 func _escape(p: Vector3, room: float) -> Vector3:
-	var out: float = absf(p.x) + room - main.street.front(0.0)
+	var out: float = absf(p.x) + room - main.street.plaza_front()
 	if out > 0.0:
 		return Vector3(-signf(p.x) * out, 0, 0)
 	var deep: float = absf(p.x) + room - main.street.FRONT
