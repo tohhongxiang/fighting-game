@@ -60,6 +60,9 @@ func _initialize() -> void:
 				shot += 1
 	if asked.size() == 1:
 		await _states(asked[0])
+	for title: String in ["finale", "death", "combo"]:
+		if title in asked:
+			await call("_" + title, asked[0])
 	quit()
 
 
@@ -67,10 +70,10 @@ func _states(folder: String) -> void:
 	main.restart(11)
 	main.phase = main.Phase.START
 	main.player.visible = false
-	main._title = 1.0
+	main._camera.title = 1.0
 	await _hold(40, folder + "/start.png")
 	main.restart(11)
-	main._title = 0.0
+	main._camera.title = 0.0
 	await _hold(100, "")
 	main.titan.take("foot", 0.0, 100.0, false)
 	main.player.position = main.titan.feet[0].pos + Vector3(2, 0, 4)
@@ -82,9 +85,6 @@ func _states(folder: String) -> void:
 	main.titan.health = 1.0
 	main.titan.take("body", 50.0, 0.0, false)
 	await _hold(90, folder + "/doomed.png")
-	main.titan.shot_down()
-	await _hold(70, folder + "/slain.png")
-	await _hold(100, folder + "/won.png")
 	main.restart(11)
 	main.phase = main.Phase.LOST
 	main.cause = "Sweep of the right fist"
@@ -100,3 +100,51 @@ func _hold(frames: int, path: String) -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(path)
+
+
+func _finale(folder: String) -> void:
+	main.restart(11)
+	main._camera.title = 0.0
+	await _hold(120, "")
+	main.player.position = Vector3(6, 0, 4)
+	main.titan._enraged = true
+	main.titan.health = 1.0
+	main.titan.take("body", 50.0, 0.0, false)
+	for i in 6:
+		await _hold([40, 40, 100, 60, 40, 40][i], "%s/finale_%d.png" % [folder, i])
+	var input := Bot.idle()
+	input.shoot = true
+	main.step(input)
+	for i in 14:
+		await _hold([20, 30, 22, 9, 24, 30, 40, 50, 50, 30, 14, 14, 30, 60][i], "%s/finale_%d.png" % [folder, i + 6])
+
+
+func _death(folder: String) -> void:
+	main.restart(11)
+	main._camera.title = 0.0
+	await _hold(150, "")
+	main.player.position = Vector3(3, 0, 5)
+	await _hold(40, "")
+	main.player.health = 1
+	main.hit_point(main.player.position + Vector3(0, 0, -1), 3.0, "Sweep of the right fist")
+	for i in 6:
+		await _hold([3, 9, 20, 30, 40, 80][i], "%s/death_%d.png" % [folder, i])
+
+
+func _combo(folder: String) -> void:
+	main.restart(11)
+	main._camera.title = 0.0
+	await _hold(150, "")
+	main.player.position = main.titan.feet[0].pos + Vector3(1.5, 0, 5.0)
+	var shot := 0
+	for i in range(1, 80):
+		var input := Bot.idle()
+		input.aim = main.titan.feet[0].pos
+		input.melee = i % 5 == 1
+		main.step(input)
+		await physics_frame
+		if i % 4 == 0 and shot < 18:
+			await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().get_region(Rect2i(450, 330, 700, 480)).save_png("%s/combo_%d.png" % [folder, shot])
+			shot += 1

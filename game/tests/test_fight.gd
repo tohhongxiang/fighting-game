@@ -15,7 +15,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	var bots_only := "bots" in OS.get_cmdline_user_args()
-	for test: Callable in [_fight_can_be_finished] if bots_only else [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _volley_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _held_fire_keeps_last_shot, _early_knockdown_keeps_surge]:
+	for test: Callable in [_fight_can_be_finished] if bots_only else [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _volley_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge]:
 		main.restart(11)
 		main.best = 0
 		main.full_effects = true
@@ -319,7 +319,7 @@ func _no_defeat_after_victory() -> void:
 	main.titan.take("body", 99999.0, 0.0, false)
 	_play(60)
 	main.titan.shot_down()
-	_play(200)
+	_play(Titan.FALL_FRAMES + 60)
 	_check(main.phase == main.Phase.WON, "a late blast cannot undo a win")
 
 
@@ -674,18 +674,30 @@ func _broken_fist_drops_boulder() -> void:
 
 func _last_shot_ends_the_fight() -> void:
 	_hold_titan()
-	main.player.ammo = 0
+	main.player.position = Vector3(-12, 0, 11)
 	main.titan.take("body", 99999.0, 0.0, false)
-	_play(200)
-	_check(main.phase == main.Phase.FIGHT and main.titan.doomed(), "he waits for the last shot")
-	_check(main.player.ammo == 6, "the last stand loads the pistol")
-	var before: int = main.frame
-	_play(20, {shoot_held = true, aim = Vector3(12, 1, 12)})
-	_check(main.titan.doomed() and main.frame > before, "a shot at the road does not end it")
-	_play(60, {shoot_held = true, aim = main.titan.ankle()})
-	_check(not main.titan.doomed(), "a shot into the ankle ends it")
-	_play(150)
+	_play(250, {shoot_held = true, melee_held = true})
+	_check(main.phase == main.Phase.FIGHT and main.titan.doomed() and main.arrow == null, "he waits for the last shot, and a held button does not fire it")
+	_check(main._camera.cine == 1.0, "the camera leaves the fight")
+	var gap: Vector3 = Build.flat(main.player.position - main.titan.ankle())
+	_check(gap.length() > 7.0 and gap.length() < 12.0 and gap.z > 0.0, "the hero takes the mark in front of the ankle, %s" % gap)
+	_tap({melee = true})
+	_check(main.arrow != null, "any attack button fires the pistol")
+	_play(120)
+	_check(not main.titan.doomed(), "the arrow reaches the ankle")
+	_play(Titan.FALL_FRAMES + 40)
 	_check(main.phase == main.Phase.WON, "then he falls")
+
+
+func _death_scene_allows_a_fast_retry() -> void:
+	_hold_titan()
+	main.player.health = 1
+	main.hit_point(main.player.position, 1.0, "test")
+	_play(2)
+	_check(main.phase == main.Phase.LOST and main._camera.cine == 1.0, "a fatal hit starts the death scene")
+	_play(12)
+	_tap({roll = true})
+	_check(main.phase == main.Phase.FIGHT and main._camera.cine == 0.0 and main.player.health == 5, "Space skips it")
 
 
 func _wound_calms_fury() -> void:
@@ -792,13 +804,6 @@ func _fury_slam_adds_ring() -> void:
 		_force(main.titan._slam.bind(main.titan.hands[1]))
 		_play(48)
 		_check(main.hazards.count("ring") == int(fury), "a slam ring only in the second phase, fury %s" % fury)
-
-
-func _held_fire_keeps_last_shot() -> void:
-	_hold_titan()
-	main.titan.take("body", 99999.0, 0.0, false)
-	_play(300, {shoot_held = true, aim = Vector3(0, 12, -12)})
-	_check(main.titan.doomed() and main.player.ammo > 0, "missed shots cannot use up the last one")
 
 
 func _early_knockdown_keeps_surge() -> void:

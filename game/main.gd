@@ -7,12 +7,12 @@ const Hazards = preload("res://hazards.gd")
 const Hud = preload("res://hud.gd")
 const Sfx = preload("res://sfx.gd")
 const Street = preload("res://street.gd")
+const Eye = preload("res://camera.gd")
+const Cinema = preload("res://cinema.gd")
 const IMPACT = preload("res://shaders/impact.gdshader")
+const GRADE = preload("res://shaders/grade.gdshader")
 
 const STREET := Rect2(-16, -22, 32, 35)
-const CAMERA := Vector3(0, 22.0, 28.5)
-const CAMERA_TILT := -0.355
-const CAMERA_FOV := 45.0
 const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 6.0
 const BULLET_PUSH := 4.0
@@ -21,6 +21,8 @@ const BLAST_RADIUS := 5.5
 const BLAST_FUSE := 24
 const INK_GAP := 26
 const BOULDER_REACH := 2.0
+const MARK := Vector3(3.0, 0, 13.0)
+const DRAW_FRAMES := 70
 const CARS := [["car_sedan", Vector3(-10.6, 0, 7.5), 0.35], ["car_taxi", Vector3(10.8, 0, 3.0), -0.25], ["car_hatchback", Vector3(-10.4, 0, -8.5), -0.3], ["car_police", Vector3(10.4, 0, -14.0), 2.9]]
 const KEYS := {
 	left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], up = [KEY_W, KEY_UP], down = [KEY_S, KEY_DOWN],
@@ -51,12 +53,12 @@ var sfx: Sfx
 var street: Street
 var cars: Array[Dictionary] = []
 
-var _camera: Camera3D
-var _view := Vector3(0, 0, 8)
-var _title := 1.0
-var _shake := 0.0
-var _kick := Vector3.ZERO
-var _zoom := 0.0
+var arrow: Node3D
+var cinema: Cinema
+
+var _camera: Eye
+var _grade: ColorRect
+var _drain := 0.0
 var _clock := 0
 var _ink: ColorRect
 var _ink_left := 0
@@ -64,19 +66,16 @@ var _ink_last := -100
 var _slow := 0
 var _wait := 0
 var _round: Node3D
-var _noise := FastNoiseLite.new()
 
 
 func _ready() -> void:
 	_bind_keys()
 	get_window().min_size = Vector2i(1280, 720)
-	_noise.frequency = 0.09
 	street = Street.new()
 	street.main = self
 	add_child(street)
-	_camera = Camera3D.new()
-	_camera.fov = CAMERA_FOV
-	_camera.far = 400.0
+	_camera = Eye.new()
+	_camera.main = self
 	add_child(_camera)
 	sfx = Sfx.new()
 	add_child(sfx)
@@ -86,16 +85,22 @@ func _ready() -> void:
 	restart()
 	player.visible = false
 	phase = Phase.START
-	_ink = ColorRect.new()
-	_ink.material = ShaderMaterial.new()
-	_ink.material.shader = IMPACT
-	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ink.visible = false
-	add_child(_ink)
-	_ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_grade = _screen(GRADE)
+	_ink = _screen(IMPACT)
 	var hud := Hud.new()
 	hud.main = self
 	add_child(hud)
+
+
+func _screen(shader: Shader) -> ColorRect:
+	var sheet := ColorRect.new()
+	sheet.material = ShaderMaterial.new()
+	sheet.material.shader = shader
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.visible = false
+	add_child(sheet)
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return sheet
 
 
 func restart(rng_seed := 0) -> void:
@@ -131,7 +136,9 @@ func restart(rng_seed := 0) -> void:
 	new_best = false
 	marked = {}
 	hit_shake = 0.0
-	_view = Vector3(0, 0, 8)
+	cinema = Cinema.new(self)
+	arrow = null
+	_camera.reset()
 	_slow = 0
 	Engine.time_scale = 1.0
 	phase = Phase.FIGHT
@@ -181,7 +188,10 @@ func step(input: Dictionary) -> void:
 				_step_fight(input)
 		Phase.LOST, Phase.WON:
 			_wait -= 1
-			titan.tick()
+			if phase == Phase.LOST:
+				titan.loom()
+			else:
+				titan.tick()
 			hazards.tick()
 			_tick_cars()
 			player.idle()
@@ -189,7 +199,10 @@ func step(input: Dictionary) -> void:
 				restart()
 				sfx.play("select")
 				sfx.music(true)
-	_move_camera()
+	_drain = move_toward(_drain, 1.0 if phase == Phase.LOST else 0.0, 0.03 if phase == Phase.LOST else 1.0)
+	_grade.visible = _drain > 0.0
+	_grade.material.set_shader_parameter("drain", _drain)
+	_camera.tick()
 
 
 func _step_fight(input: Dictionary) -> void:
@@ -201,16 +214,46 @@ func _step_fight(input: Dictionary) -> void:
 		_shake_struck()
 		return
 	marked = lock(player.position, Build.flat(input.aim - player.position))
-	player.tick(input)
+	if titan.health <= 0.0:
+		_step_finale(input)
+	else:
+		player.tick(input)
 	titan.tick()
 	hazards.tick()
 	_tick_cars()
 	if player.state == Player.State.DEAD:
 		phase = Phase.LOST
-		_wait = 30
-		sfx.music(false)
+		_wait = 12
 	elif titan.fallen >= Titan.FALL_FRAMES:
 		_win()
+
+
+func _step_finale(input: Dictionary) -> void:
+	cinema.clock += 1
+	player.take_aim(titan.ankle(), clamp_to_street(Build.flat(titan.ankle()) + MARK))
+	if titan.doomed() and arrow == null:
+		if cinema.clock == DRAW_FRAMES:
+			hazards.sight()
+		if cinema.clock >= DRAW_FRAMES and cinema.clock % 52 == 0:
+			sfx.play("heart")
+			_camera.zoom = -2.5
+		if cinema.clock >= DRAW_FRAMES and (input.shoot or input.melee):
+			_loose()
+	elif titan.fallen == Titan.TOPPLE:
+		_camera.shot = cinema.topple
+	elif titan.fallen > 60 and input.roll:
+		titan.fallen = Titan.FALL_FRAMES
+
+
+func _loose() -> void:
+	var from := player.position + Vector3.UP * 1.7 + player.facing * 1.4
+	arrow = hazards.arrow(from, titan.ankle())
+	hazards.flash(from, 6.0, Color("ffd9a0"), Hazards.FLARE, 6)
+	hazards.wave(from, 3.0, Build.ICHOR)
+	jolt(0.5)
+	sfx.play("shot")
+	sfx.play("arrow")
+	_camera.shot = cinema.flight
 
 
 func _win() -> void:
@@ -286,14 +329,13 @@ func hit_ring(center: Vector3, radius: float, half: float, title: String) -> voi
 		_hurt(center, title)
 
 
-func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int, heavy: bool, power := 0.0) -> bool:
+func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int, heavy: bool, power := 0.0, tilt := 0.0) -> bool:
 	var contact := Vector3.ZERO
 	for target in titan.targets():
 		if target.pos.y - target.radius > 2.6 or not _in_reach(from, way, reach, target.pos, target.radius):
 			continue
 		titan.take(target.part, damage, damage * SWORD_PUSH * (1.6 if heavy else 1.0), heavy)
-		if heavy:
-			titan.flinch(target.part, way, power)
+		titan.flinch(target.part, way, 1.0 + power if heavy else damage / 24.0)
 		player.load_bullet()
 		contact = target.pos.move_toward(from + Vector3.UP * 1.5, target.radius)
 	for car in cars:
@@ -310,19 +352,26 @@ func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int
 	if heavy:
 		_heavy_hit(contact + way * 1.4 + Vector3.UP * 1.2, way, power)
 		return true
-	hit_shake = 0.1
-	jolt(0.22, way * 0.35)
-	hazards.spray("sparks", contact, 0.9, Color("ffd9a0"), -way + Vector3.UP * 0.6)
-	hazards.spray("chips", contact, 0.7, Titan.BRONZE, -way + Vector3.UP)
-	hazards.flash(contact, 4.2)
-	sfx.play("hit")
+	var last := damage > 12.0
+	hit_shake = 0.45 if last else 0.26
+	jolt(0.55 if last else 0.36, way * (1.3 if last else 0.8) + Vector3.DOWN * (0.6 if last else 0.0))
+	_camera.zoom = -4.0 if last else -2.0
+	hazards.cut(contact, tilt, 10.0 if last else 7.0)
+	hazards.spray("sparks", contact, 1.7 if last else 1.2, Color("ffd9a0"), way + Vector3.UP * 0.5)
+	hazards.spray("chips", contact, 1.3 if last else 0.9, Titan.BRONZE, -way + Vector3.UP)
+	hazards.flash(contact, 6.0 if last else 3.6)
+	if last:
+		hazards.wave(contact, 5.0, Color("ff8a9a"))
+		hazards.spray("dust_ring", from, 0.7)
+		ink(contact, 3)
+	sfx.play("smash" if last else "cut")
 	return true
 
 
 func _heavy_hit(contact: Vector3, way: Vector3, power: float) -> void:
 	hit_shake = 0.3 + 0.35 * power
 	jolt(0.75 + 0.25 * power, way * (1.3 + power))
-	_zoom = -5.0 - 4.0 * power
+	_camera.zoom = -5.0 - 4.0 * power
 	hazards.spray("bloom", contact, 0.8 + 0.5 * power, Color("ffd9a0"))
 	hazards.spray("bloom", contact, 0.6 + 0.4 * power, Color("ff3a58"))
 	hazards.spray("chips", contact, 1.4 + 0.6 * power, Titan.BRONZE, -way + Vector3.UP)
@@ -335,7 +384,7 @@ func _heavy_hit(contact: Vector3, way: Vector3, power: float) -> void:
 func ground_slam(at: Vector3, way: Vector3, power: float) -> void:
 	freeze = maxi(freeze, 7 + int(6.0 * power))
 	ink(at, 5 + int(3.0 * power))
-	_zoom = minf(_zoom, -3.0 - 3.0 * power)
+	_camera.zoom = minf(_camera.zoom, -3.0 - 3.0 * power)
 	for turn: float in [-0.9, 0.0, 0.9]:
 		hazards.fissure(at, way.rotated(Vector3.UP, turn), power)
 	jolt(0.35 + 0.3 * power, Vector3.DOWN * (0.5 + power))
@@ -379,8 +428,6 @@ func bullet_hit(from: Vector3, to: Vector3) -> bool:
 			return true
 	for target in titan.targets():
 		if _near_line(target.pos, from, to, target.radius):
-			if titan.doomed():
-				titan.shot_down()
 			titan.take(target.part, BULLET_DAMAGE, BULLET_PUSH, false)
 			hazards.spray("sparks", to, 0.6, Color("ffd9a0"), from - to)
 			hazards.flash(to, 2.6)
@@ -389,8 +436,7 @@ func bullet_hit(from: Vector3, to: Vector3) -> bool:
 
 
 func jolt(power: float, way := Vector3.ZERO) -> void:
-	_shake = minf(maxf(_shake, power) + power * 0.25, 1.0)
-	_kick += way
+	_camera.jolt(power, way)
 
 
 func ink(at: Vector3, frames: int) -> void:
@@ -425,7 +471,7 @@ func landing(at: Vector3, radius: float, title: String) -> void:
 	hazards.spray("dust_ring", at, radius * 0.75)
 	hazards.rocks(at, 12, 0.45, 1.5)
 	sfx.play("land")
-	_zoom = 3.5
+	_camera.zoom = 3.5
 	freeze = maxi(freeze, 5)
 	ink(at, 3)
 	if title != "":
@@ -445,7 +491,7 @@ func ankle_struck(at: Vector3, power: float) -> void:
 	freeze = maxi(freeze, 12)
 	hit_shake = 0.5
 	jolt(0.9)
-	_zoom = -6.0
+	_camera.zoom = -6.0
 	hazards.rocks(at, 14, 0.4, 1.2)
 	hazards.spray("chips", at, 1.8, Titan.BRONZE)
 	hazards.flash(at, 8.0)
@@ -479,7 +525,7 @@ func footfall(at: Vector3, ankle: bool) -> void:
 func roar(at: Vector3) -> void:
 	sfx.play("roar")
 	jolt(0.8)
-	_zoom = -5.0
+	_camera.zoom = -5.0
 	for size: float in [14.0, 24.0]:
 		hazards.wave(at, size)
 	hazards.spray("dust_ring", titan.center(), 3.2)
@@ -488,7 +534,7 @@ func roar(at: Vector3) -> void:
 func felled(at: Vector3) -> void:
 	freeze = maxi(freeze, 10)
 	jolt(0.9, Vector3.DOWN)
-	_zoom = -5.0
+	_camera.zoom = -5.0
 	hazards.spray("dust_ring", at, 2.6)
 	hazards.spray("plume", at, 1.4)
 	sfx.play("land")
@@ -497,7 +543,7 @@ func felled(at: Vector3) -> void:
 
 func perfect_dodge() -> void:
 	freeze = maxi(freeze, 7)
-	_zoom = -3.0
+	_camera.zoom = -3.0
 	hazards.spray("bloom", player.position + Vector3.UP, 0.4, Build.ACT)
 	hazards.wave(player.position + Vector3.UP * 0.6, 4.5, Build.ACT)
 	sfx.play("perfect")
@@ -530,26 +576,35 @@ func surge(at: Vector3) -> void:
 
 
 func last_stand(at: Vector3) -> void:
-	player.ammo = Player.MAX_AMMO
 	_burst(at, Build.ACT)
+	_camera.shot = cinema.aim
+	var mark := Build.flat(at) + MARK
+	for car: Dictionary in cars.duplicate():
+		if _near_line(car.pos, Build.flat(at), mark + MARK * 0.7, 4.0):
+			cars.erase(car)
+			hazards.toss(car.node, Vector3(0.25 * signf(car.pos.x - mark.x), 0.4, -0.1), Vector3(0.1, 0.03, 0.12))
 	sfx.play("shatter")
-	sfx.music(true, 0.8)
+	sfx.play("last")
+	sfx.music(false)
 
 
 func slain(at: Vector3) -> void:
-	_burst(at, Build.ICHOR)
-	hazards.crater(at, 7.0, Build.MOLTEN)
-	_slow_down(26)
-	sfx.play("finisher")
-	sfx.play("roar")
-	sfx.music(false)
+	freeze = 30
+	hit_shake = 0.5
+	_camera.cut(cinema.drain)
+	jolt(1.0)
+	ink(at, 9)
+	hazards.spray("bloom", at, 2.0, Build.ICHOR)
+	hazards.flash(at, 14.0, Build.ICHOR, Hazards.FLARE, 20)
+	hazards.crater(at, 8.0, Build.MOLTEN)
+	sfx.play("toll")
 
 
 func _burst(at: Vector3, color: Color) -> void:
 	freeze = maxi(freeze, 18)
 	hit_shake = 0.6
 	jolt(1.0, Vector3.BACK * 1.4)
-	_zoom = -7.0
+	_camera.zoom = -7.0
 	hazards.spray("bloom", at, 1.6, color)
 	hazards.flash(at, 9.0, color.lightened(0.5), Hazards.STAR, 10)
 	hazards.wave(at, 10.0, color)
@@ -567,6 +622,9 @@ func _hurt(from: Vector3, title: String) -> bool:
 	if titan.health <= 0.0 or not player.hurt(from):
 		return false
 	cause = title
+	if player.state == Player.State.DEAD:
+		_die()
+		return true
 	freeze = maxi(freeze, 11)
 	jolt(0.85, Build.flat(player.position - from).normalized() * 1.4)
 	hazards.spray("bloom", player.position + Vector3.UP * 1.4, 0.45, Color("ff3a58"))
@@ -574,6 +632,22 @@ func _hurt(from: Vector3, title: String) -> bool:
 	sfx.play("hurt")
 	ink(player.position + Vector3.UP * 1.4, 3)
 	return true
+
+
+func _die() -> void:
+	freeze = 0
+	hazards.clear_all()
+	_camera.cut(cinema.death)
+	jolt(1.0)
+	ink(player.position + Vector3.UP * 1.5, 9)
+	hazards.spray("bloom", player.position + Vector3.UP * 1.4, 1.0, Color("ff3a58"))
+	hazards.spray("scarves", player.position + Vector3.UP, 2.6)
+	hazards.spray("dust_ring", player.position, 1.2)
+	player.drop_blade()
+	sfx.music(false)
+	sfx.play("hurt")
+	sfx.play("fallen")
+	_slow_down(70)
 
 
 func _in_reach(from: Vector3, way: Vector3, reach: float, at: Vector3, radius: float) -> bool:
@@ -668,26 +742,6 @@ func _pad_aim(move: Vector2) -> Vector3:
 			closest = fit
 			aim = target.pos
 	return aim
-
-
-func _move_camera() -> void:
-	_shake = maxf(_shake - 0.026, 0.0)
-	_kick *= 0.78
-	_zoom *= 0.86
-	_title = move_toward(_title, 1.0 if phase == Phase.START else 0.0, 0.022)
-	var focus := Vector3(player.position.x * 0.5 + titan.center().x * 0.15, 0, player.position.z + player.velocity.z * 6.0)
-	_view = _view.lerp(focus, 0.09)
-	var blend := smoothstep(0.0, 1.0, _title)
-	var spin := Vector3(CAMERA_TILT, 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)
-	var spot := (_view + CAMERA).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend)
-	if full_effects:
-		var power := _shake * _shake
-		var sway := Vector3(_noise.get_noise_2d(_clock * 9.0, 0), _noise.get_noise_2d(_clock * 9.0, 90), _noise.get_noise_2d(_clock * 9.0, 180))
-		spin += sway * power * Vector3(0.05, 0.05, 0.075)
-		spot += sway * power * 2.6 + _kick
-	_camera.position = spot
-	_camera.rotation = spin
-	_camera.fov = lerpf(CAMERA_FOV + _zoom - 5.0 * player.charge(), 52.0, blend)
 
 
 func _bind_keys() -> void:

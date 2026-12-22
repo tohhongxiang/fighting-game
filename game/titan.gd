@@ -36,7 +36,8 @@ const TOES := Vector3(0, 0, 1.3)
 const KNEEL_FRAMES := 230
 const RISE_FRAMES := 20
 const PLUG_FRAMES := 120
-const FALL_FRAMES := 110
+const TOPPLE := 190
+const FALL_FRAMES := 400
 const BLEED_FRAMES := 210
 const DRAIN := 0.2
 const WALL := 15.5
@@ -227,12 +228,29 @@ func solids() -> Array[Vector3]:
 	return list
 
 
-func flinch(part: String, way: Vector3, power: float) -> void:
-	_lean_speed += Vector3(-0.09 - 0.08 * power, 0.05 * signf(way.x), 0.03)
-	_shift += way * (0.6 + 0.8 * power)
+func flinch(part: String, way: Vector3, force: float) -> void:
+	_lean_speed += Vector3(-0.085, 0.05 * signf(way.x), 0.03) * force
+	_shift += way * 0.7 * force
 	for hand in hands:
 		if hand.title() == part:
-			hand.pos += way * (1.2 + 1.4 * power) + Vector3(0, 0.6 + power, 0)
+			hand.pos += (way * 1.3 + Vector3(0, 0.8, 0)) * force
+
+
+func loom() -> void:
+	_clock += 1
+	_stand = true
+	_heat = 1.0
+	_sink_to = 0.0
+	_lean_to = Vector3(0.5 + 0.03 * sin(_clock * 0.04), 0.0, 0.0)
+	_shift_to = Vector3.ZERO
+	if _rise > 0.0:
+		_tick_drop()
+	for foot in feet:
+		foot.lift = move_toward(foot.lift, 0.0, 0.2) if _rise <= 0.0 else foot.lift
+	for hand in hands:
+		hand.heat = move_toward(hand.heat, 0.0, 0.02)
+		_send_home(hand)
+	_settle()
 
 
 func idle() -> void:
@@ -820,24 +838,35 @@ func _tick_kneel() -> void:
 
 func _tick_doomed() -> void:
 	_stand = true
-	_sink_to = 4.8
-	_lean_to = Vector3(0.8 + 0.05 * sin(_clock * 0.11), 0.12 * sin(_clock * 0.05), 0.12)
-	for hand in hands:
-		hand.pos = hand.pos.lerp(_body + Vector3(9.2 * hand.side, 1.7, 5.0), 0.12) + _tremble(0.05)
+	_sink_to = 5.0
+	_lean_to = Vector3(0.72 + 0.04 * sin(_clock * 0.07), 0.1 * sin(_clock * 0.03), 0.1)
+	var breath := sin(_clock * 0.07)
+	hands[0].pos = hands[0].pos.lerp(ankle() + Vector3(-4.2, 0.2, 1.6), 0.06)
+	hands[1].pos = hands[1].pos.lerp(main.player.position + Vector3(7.5, 5.0 + 0.4 * breath, -8.0), 0.025) + _tremble(0.03)
 
 
 func _tick_fall() -> void:
 	fallen += 1
 	_stand = true
-	_sink_to = 1.5 if fallen < 40 else 8.4
-	_shift_to = Vector3(0, 0, -7.0)
-	_lean_to = Vector3(-0.3 + 0.06 * sin(fallen * 1.1), 0.1, 0.1) if fallen < 40 else Vector3(1.3, 0.12, 0.1)
-	for hand in hands:
-		var spot := _torso.transform * Vector3(9.0 * hand.side, 7.0, 2.0) if fallen < 40 else _body + Vector3(9.0 * hand.side, 1.5, 3.5)
-		hand.pos = hand.pos.lerp(spot, 0.14)
-	if fallen == 62:
+	var u := clampf(fallen / float(TOPPLE), 0.0, 1.0)
+	_reach_out = lerpf(34.0, 0.0, u)
+	if fallen < TOPPLE:
+		_sink_to = lerpf(5.0, 2.0, u)
+		_shift_to = Vector3(0, 0, -2.0)
+		_lean_to = Vector3(lerpf(0.3, -0.18, u) + 0.02 * sin(fallen * 0.5), 0.1, 0.04)
+		hands[0].pos = hands[0].pos.lerp(_body + Vector3(-8.0, lerpf(3.0, 9.0, u), 5.0), 0.05)
+		hands[1].pos = hands[1].pos.lerp(_body + Vector3(5.5, 25.0, 4.0), 0.022) + _tremble(0.05 * (1.0 - u))
+	else:
+		_sink_to = 8.4
+		_shift_to = Vector3(0, 0, -7.0)
+		_lean_to = Vector3(1.3, 0.12, 0.1)
+		for hand in hands:
+			hand.pos = hand.pos.lerp(_body + Vector3(9.0 * hand.side, 1.5, 3.5), 0.07)
+	if fallen == TOPPLE:
+		main.sfx.play("last")
+	if fallen == TOPPLE + 38:
 		main.landing(_body, 8.0, "")
-		main.player.shove(Vector3.BACK)
+		main.hazards.spray("dust_ring", _body + Vector3(0, 0, 6), 7.0)
 
 
 func _start_kneel() -> void:
@@ -922,14 +951,17 @@ func _pose() -> void:
 	_head.rotation = Vector3(clampf(atan2(-gaze.y, maxf(gaze.z, 1.0)), -0.5, 0.45), clampf(atan2(gaze.x, maxf(gaze.z, 1.0)), -0.8, 0.8), 0)
 	_furnace.scale = Vector3.ONE * (1.0 + 0.2 * _heat + 0.03 * sin(_clock * 0.25))
 	var strong := _enraged and bleed == 0 and health > 0.0
-	_power = move_toward(_power, (1.0 if strong else 0.3 if _enraged else 0.0) if fallen == 0 else 0.0, 0.03)
+	_power = move_toward(_power, 1.0 if strong or health <= 0.0 else 0.3 if _enraged else 0.0, 0.03)
 	_ichor.set_shader_parameter("power", _power)
 	_bronze.set_shader_parameter("fury", _power)
 	main.street.mood(_power)
 	_ichor.set_shader_parameter("reach", _reach_out)
-	_ichor.set_shader_parameter("heart", _torso.transform * FURNACE)
+	_ichor.set_shader_parameter("heart", ankle() if health <= 0.0 else _torso.transform * FURNACE)
+	var life := 1.0 - smoothstep(0.55, 1.0, fallen / float(TOPPLE))
+	_head.get_node("HeadGlow").material_override.albedo_color = Color.WHITE * 1.7 * life
+	_furnace.get_node("FurnaceGlow").material_override.albedo_color = Color.WHITE * 1.7 * life
 	_aura.emitting = strong
-	_gush.emitting = bleed > 0 or doomed() or fallen > 0 and fallen < 90
+	_gush.emitting = bleed > 0 or doomed() or fallen > 0 and fallen < TOPPLE
 	_keres.swarm(ankle(), bleed > 0 or doomed())
 	for smoke in _smoke:
 		smoke.amount_ratio = 1.0 if strong or _heat > 0.5 else 0.4

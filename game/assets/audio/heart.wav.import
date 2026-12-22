@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://dtoig2uygeofh"
-path="res://.godot/imported/hit_2.wav-ddfb103aed04daf5cb9e4cfa3dfb4157.sample"
+uid="uid://bxa7hfurmoomv"
+path="res://.godot/imported/heart.wav-e90ba28d2f02916ac3b7438ce1839f32.sample"
 
 [deps]
 
-source_file="res://assets/audio/hit_2.wav"
-dest_files=["res://.godot/imported/hit_2.wav-ddfb103aed04daf5cb9e4cfa3dfb4157.sample"]
+source_file="res://assets/audio/heart.wav"
+dest_files=["res://.godot/imported/heart.wav-e90ba28d2f02916ac3b7438ce1839f32.sample"]
 
 [params]
 

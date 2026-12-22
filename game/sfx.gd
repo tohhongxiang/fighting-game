@@ -2,15 +2,18 @@ extends Node
 
 const SETS := {
 	slam = {files = ["slam_1", "slam_2"], db = 1.0}, step = {files = ["step_1", "step_2"], db = -9.0},
-	land = {files = ["land"], db = 3.0}, hit = {files = ["hit_1", "hit_2", "hit_3"], db = -3.0},
+	land = {files = ["land"], db = 3.0}, cut = {files = ["cut_1", "cut_2"], db = 2.0}, smash = {files = ["smash"], db = 3.0},
 	ground = {files = ["ground"], db = -3.0}, charge = {files = ["charge"], db = -12.0}, stoke = {files = ["charge"], db = -9.0}, charged = {files = ["charged"], db = -5.0},
 	glint = {files = ["glint"], db = -4.0}, whistle = {files = ["whistle"], db = -13.0}, crumble = {files = ["crumble"], db = -2.0}, scrape = {files = ["scrape"], db = -5.0},
 	heavy = {files = ["heavy"], db = 3.0}, shatter = {files = ["break"], db = 1.0}, finisher = {files = ["finisher"], db = 2.0},
 	groan = {files = ["groan"], db = -10.0}, roar = {files = ["roar"], db = -1.0},
-	swing = {files = ["swing_1", "swing_2"], db = -13.0}, swing_heavy = {files = ["swing_heavy"], db = -9.0},
+	swing = {files = ["swing_1", "swing_2"], db = -7.0}, swing_heavy = {files = ["swing_heavy"], db = -9.0},
 	shot = {files = ["shot_1", "shot_2"], db = -7.0}, dash = {files = ["dash"], db = -12.0},
 	run = {files = ["run_1", "run_2", "run_3"], db = -17.0}, hurt = {files = ["hurt"], db = 0.0},
 	rock = {files = ["rock"], db = -7.0}, fire = {files = ["fire"], db = -7.0},
+	beam = {files = ["beam"], db = 0.0}, erupt = {files = ["erupt"], db = 0.0}, heart = {files = ["heart"], db = 4.0}, arrow = {files = ["arrow"], db = 0.0},
+	toll = {files = ["toll"], db = 6.0}, last = {files = ["last"], db = 3.0}, fallen = {files = ["fallen"], db = 5.0}, wail = {files = ["wail"], db = -3.0},
+	steam = {files = ["steam"], db = 2.0}, wreck = {files = ["wreck"], db = 3.0},
 	perfect = {files = ["perfect"], db = -7.0}, select = {files = ["select"], db = -6.0},
 }
 

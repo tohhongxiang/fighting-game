@@ -9,10 +9,11 @@ const RING_SPEED := 18.0 / 60.0
 const RING_END := 27.0
 const SLABS := 56
 const BULLET_SPEED := 1.1
+const ARROW_FRAMES := 78
 
 
 func clear_all() -> void:
-	clear(["warning", "step", "blast", "rock", "boulder", "returned", "orb", "ring", "bullet"])
+	clear(["warning", "step", "blast", "rock", "boulder", "returned", "orb", "ring", "bullet", "sight"])
 
 
 func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning") -> void:
@@ -163,16 +164,55 @@ func ring(center: Vector3, wait := 0) -> void:
 
 func bullet(from: Vector3, to: Vector3) -> void:
 	var way := (to - from).normalized()
-	var last: bool = main.titan.doomed()
-	var node := Build.add(self, Build.box(Vector3(0.16, 0.16, 5.0 if last else 2.4)), Build.paint(Color(3.0, 2.2, 0.8) if last else Color(2.4, 0.5, 0.7), true, Build.CRIMSON, 0.08), from)
-	if last:
-		node.add_child(Particles.make("flame"))
+	var node := Build.add(self, Build.box(Vector3(0.16, 0.16, 2.4)), Build.paint(Color(2.4, 0.5, 0.7), true, Build.CRIMSON, 0.08), from)
 	if absf(way.y) < 0.99:
 		node.look_at_from_position(from, from + way)
 	_track("bullet", node, func(t: int, shot: Node3D) -> bool:
 		var start := shot.position
 		shot.position += way * BULLET_SPEED
 		return main.bullet_hit(start, shot.position) or t > 60 or shot.position.y < 0.0)
+
+
+func sight() -> void:
+	var paint := Build.paint(Color(2.4, 0.25, 0.45, 0.5), true)
+	_track("sight", Build.add(self, Build.box(Vector3(0.035, 0.035, 1.0)), paint), func(t: int, line: Node3D) -> bool:
+		var from: Vector3 = main.player.position + Vector3.UP * 1.7 + main.player.facing * 1.4
+		var gap: Vector3 = main.titan.ankle() - from
+		line.look_at_from_position(from + gap * 0.5, from + gap)
+		line.scale = Vector3(1, 1, gap.length() * minf(t / 20.0, 1.0))
+		paint.albedo_color.a = 0.4 + 0.25 * sin(t * 0.12)
+		return main.arrow != null)
+
+
+func arrow(from: Vector3, to: Vector3) -> Node3D:
+	var gold := Build.paint(Color(3.0, 2.2, 0.8), true)
+	var node := Node3D.new()
+	Build.add(node, Build.box(Vector3(0.07, 0.07, 1.9)), gold)
+	var head := CylinderMesh.new()
+	head.top_radius = 0.0
+	head.bottom_radius = 0.16
+	head.height = 0.5
+	Build.add(node, head, gold, Vector3(0, 0, -1.15), Vector3(-PI / 2.0, 0, 0))
+	for turn: float in [0.0, PI / 2.0]:
+		Build.add(node, Build.box(Vector3(0.02, 0.42, 0.5)), Build.paint(Build.CRIMSON, true), Vector3(0, 0, 0.8), Vector3(0, 0, turn))
+	node.add_child(Particles.make("flame", 0.5))
+	var glow := OmniLight3D.new()
+	glow.light_color = Build.ICHOR
+	glow.light_energy = 5.0
+	glow.omni_range = 9.0
+	node.add_child(glow)
+	node.position = from
+	_track("arrow", node, func(t: int, shaft: Node3D) -> bool:
+		var u := t / float(ARROW_FRAMES)
+		var goal: Vector3 = main.titan.ankle()
+		shaft.position = from.lerp(goal, lerpf(u, pow(u, 3.0), 0.7))
+		shaft.look_at(goal + (goal - from).normalized())
+		shaft.rotate_object_local(Vector3.BACK, t * 0.12)
+		if t < ARROW_FRAMES:
+			return false
+		main.titan.shot_down()
+		return true)
+	return node
 
 
 func _heat(node: Node3D, t: int, tell: int) -> void:

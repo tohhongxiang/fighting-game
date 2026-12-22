@@ -75,16 +75,23 @@ func _draw() -> void:
 	if main.phase == main.Phase.START:
 		_draw_start()
 		return
-	draw_texture_rect(_shade, Rect2(0, 0, size.x, 190), false, Color(DARK, 0.75))
-	_draw_edges()
-	_draw_boss()
-	_draw_player()
+	var cine: float = main._camera.cine
+	if cine > 0.0:
+		var bar := size.y * 0.115 * smoothstep(0.0, 1.0, cine)
+		draw_rect(Rect2(0, 0, size.x, bar), Color.BLACK)
+		draw_rect(Rect2(0, size.y - bar, size.x, bar), Color.BLACK)
+	else:
+		draw_texture_rect(_shade, Rect2(0, 0, size.x, 190), false, Color(DARK, 0.75))
+		_draw_edges()
+		_draw_boss()
+		_draw_player()
 	match main.phase:
 		main.Phase.FIGHT:
-			_draw_marks()
+			if cine == 0.0:
+				_draw_marks()
 		main.Phase.PAUSED:
 			_draw_card("Paused", "", [["Start" if main.on_gamepad else "Esc", "Continue"], ["Y" if main.on_gamepad else "V", "Shake and flashes: " + ("on" if main.full_effects else "off")]], PALE)
-		main.Phase.LOST:
+		main.Phase.LOST when _since > 1.5:
 			_draw_card("Fallen", main.cause, [["LB" if main.on_gamepad else "Space", "Retry"]], Color("ff5a6e"))
 		main.Phase.WON:
 			var time := "%s%s" % [clock(main.frame), ", your best time" if main.new_best else ", best %s" % clock(main.best)]
@@ -201,21 +208,6 @@ func _draw_marks() -> void:
 		draw_arc(mouse, 11, 0, TAU, 32, DARK, 5.0, true)
 		draw_arc(mouse, 11, 0, TAU, 32, PALE if main.player.ammo > 0 else Color(PALE, 0.4), 2.0, true)
 		draw_circle(mouse, 2.5, Build.CRIMSON)
-	var hint := ""
-	if main.titan.doomed():
-		hint = "%s: one last shot into the ankle" % ("RT" if main.on_gamepad else "Right click")
-	elif target.get("part", "") == "boulder":
-		hint = "Strike the boulder into his ankle"
-	elif main.titan.kneel > Titan.RISE_FRAMES:
-		hint = "%s: strike the plug" % ("Hold RB" if main.on_gamepad else "Hold left click")
-	elif main.titan.plug_open > 0:
-		hint = "Strike the plug"
-	elif main.titan.bleed > 0:
-		hint = "The Keres drain his ichor"
-	if hint != "":
-		var fits := STRONG.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-		_slant(Rect2(size.x / 2.0 - fits / 2.0 - 26, size.y - 62, fits + 52, 40), Color(DARK, 0.82))
-		_write(STRONG, hint, Vector2(size.x / 2.0, size.y - 33), 26, Build.ACT, 0.5)
 
 
 func _draw_card(title: String, note: String, keys: Array, tint: Color) -> void:
@@ -249,11 +241,6 @@ func _key(cap: String, label: String, at: Vector2, big := 1.0, glow := 1.0) -> f
 	_write(STRONG, cap, box.position + Vector2(wide / 2.0, 24 * big), font_size, DARK, 0.5)
 	_write(TEXT, label, at + Vector2(wide + 10 * big, 8 * big), int(24 * big), Color(PALE, glow))
 	return _key_width(cap, label, big)
-
-
-func _slant(area: Rect2, color: Color) -> void:
-	var lean := area.size.y * 0.28
-	draw_colored_polygon(PackedVector2Array([area.position + Vector2(lean, 0), Vector2(area.end.x + lean, area.position.y), area.end, Vector2(area.position.x, area.end.y)]), color)
 
 
 func _write(font: Font, text: String, at: Vector2, font_size: int, color: Color, pivot := 0.0) -> void:

@@ -1,0 +1,70 @@
+extends Camera3D
+
+const SPOT := Vector3(0, 22.0, 28.5)
+const TILT := -0.355
+const FOV := 45.0
+const START := Vector3(0, 0, 8)
+const BLEND_FRAMES := 55.0
+
+var main: Node3D
+var shot := Callable()
+var cine := 0.0
+var zoom := 0.0
+var title := 1.0
+
+var _clock := 0
+var _view := START
+var _shake := 0.0
+var _kick := Vector3.ZERO
+var _noise := FastNoiseLite.new()
+
+
+func _ready() -> void:
+	fov = FOV
+	far = 400.0
+	_noise.frequency = 0.09
+
+
+func reset() -> void:
+	_view = START
+	shot = Callable()
+	cine = 0.0
+
+
+func cut(to: Callable) -> void:
+	shot = to
+	cine = 1.0
+	tick()
+
+
+func jolt(power: float, way: Vector3) -> void:
+	_shake = minf(maxf(_shake, power) + power * 0.25, 1.0)
+	_kick += way
+
+
+func tick() -> void:
+	_clock += 1
+	_shake = maxf(_shake - 0.026, 0.0)
+	_kick *= 0.78
+	zoom *= 0.86
+	title = move_toward(title, 1.0 if main.phase == main.Phase.START else 0.0, 0.022)
+	var hero: Vector3 = main.player.position
+	_view = _view.lerp(Vector3(hero.x * 0.5 + main.titan.center().x * 0.15, 0, hero.z + main.player.velocity.z * 6.0), 0.09)
+	var blend := smoothstep(0.0, 1.0, title)
+	var place := Transform3D(Basis.from_euler(Vector3(TILT, 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
+	var wide := lerpf(FOV + zoom - 5.0 * main.player.charge(), 52.0, blend)
+	var calm := 1.0
+	if shot.is_valid():
+		cine = move_toward(cine, 1.0, 1.0 / BLEND_FRAMES)
+		var scene: Dictionary = shot.call()
+		var part := smoothstep(0.0, 1.0, cine)
+		place = place.interpolate_with(Transform3D(Basis.looking_at(scene.to - scene.from), scene.from), part)
+		wide = lerpf(wide, scene.fov + zoom * 0.4, part)
+		calm = 1.0 - 0.72 * part
+	if main.full_effects:
+		var power := _shake * _shake * calm
+		var sway := Vector3(_noise.get_noise_2d(_clock * 9.0, 0), _noise.get_noise_2d(_clock * 9.0, 90), _noise.get_noise_2d(_clock * 9.0, 180))
+		place.basis = place.basis * Basis.from_euler(sway * power * Vector3(0.05, 0.05, 0.075))
+		place.origin += sway * power * 2.6 + _kick * calm
+	transform = place
+	fov = wide

@@ -68,6 +68,38 @@ func flash(pos: Vector3, size: float, color := Color.WHITE, picture: Texture2D =
 		return t >= frames)
 
 
+func cut(pos: Vector3, tilt: float, size: float) -> void:
+	var white := Build.paint(Color(1.7, 1.6, 1.55), true)
+	white.no_depth_test = true
+	var red := Build.paint(Color(2.6, 0.12, 0.35), true)
+	red.no_depth_test = true
+	red.render_priority = -1
+	var blade := PrismMesh.new()
+	blade.size = Vector3(1.0, 0.5, 0.01)
+	var node := Node3D.new()
+	node.transform = Transform3D(main._camera.basis * Basis(Vector3.BACK, tilt), pos)
+	for side: float in [0.0, PI]:
+		Build.add(node, blade, red, Vector3(0, 0.25 if side == 0.0 else -0.25, 0), Vector3(0, 0, side)).scale = Vector3(1.12, 1.0, 1.0)
+		Build.add(node, blade, white, Vector3(0, 0.12 if side == 0.0 else -0.12, 0.02), Vector3(0, 0, side)).scale = Vector3(1.0, 0.5, 1.0)
+	_track("bit", node, func(t: int, line: Node3D) -> bool:
+		var u := t / 11.0
+		var across: Basis = main._camera.basis * Basis(Vector3.BACK, tilt)
+		line.basis = across.scaled_local(Vector3(size * (0.55 + 0.45 * sqrt(u)), maxf(1.0 * (1.0 - u), 0.01), 1.0))
+		return t >= 11)
+
+
+func blade(node: Node3D, from: Transform3D, to: Vector3) -> void:
+	_track("bit", node, func(t: int, sword: Node3D) -> bool:
+		var u := minf(t / 34.0, 1.0)
+		var stuck := Basis(Vector3.RIGHT, PI + 0.35)
+		sword.transform = Transform3D((stuck * Basis(Vector3.RIGHT, (1.0 - u) * 15.0)).scaled_local(from.basis.get_scale()), from.origin.lerp(to, u) + Vector3.UP * 14.0 * u * (1.0 - u))
+		if t == 34:
+			spray("dust_ring", Build.flat(to), 0.6)
+			spray("sparks", to, 0.7)
+			main.sfx.play("cut")
+		return false)
+
+
 func wave(pos: Vector3, radius: float, color := Color.WHITE) -> void:
 	var paint := Build.paint(Color(color, 0.9), true)
 	var node := Build.add(self, Build.hoop(0.9, 1.0), paint, pos)

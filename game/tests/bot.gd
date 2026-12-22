@@ -19,7 +19,7 @@ func think(main: Node3D) -> Dictionary:
 	var goal: Dictionary = _goal(main)
 	input.aim = goal.pos
 	if main.titan.doomed():
-		input.shoot_held = true
+		input.shoot = main.cinema.clock % 10 == 0
 		return input
 	var gap: Vector3 = Build.flat(goal.pos - me)
 	var way := Vector3.ZERO
