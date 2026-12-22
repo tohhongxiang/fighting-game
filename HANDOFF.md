@@ -121,7 +121,7 @@ The user may play while you work. Never stop a Godot process that you did not st
 |---|---|
 | `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input |
 | `player.gd` | Hero states: MOVE, ROLL, SWING, CHARGE, DEAD |
-| `titan.gd` | Talos: walking, body springs, poses, attacks, joint limits, building keep-outs. It has about 1460 lines. |
+| `titan.gd` | Talos: walking, body springs, poses, attacks, joint limits, building keep-outs. It has about 1490 lines. |
 | `hazards.gd` | Warnings, boulders, furnace beam, trench, shock ring, bullets, the last arrow. Extends `effects.gd`. |
 | `effects.gd` | Sprays, flashes, craters, flying objects |
 | `particles.gd` | One table of 19 particle looks with cached materials |
