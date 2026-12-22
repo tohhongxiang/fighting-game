@@ -17,7 +17,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(1)
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _slam_hits_inside_its_lane, _sweep_crosses_the_street_past_tanks, _a_bitten_tank_stuns_the_head, _mud_slows_and_fire_dries_it, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_walked_out_of, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
+	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _sweep_crosses_the_street_past_tanks, _a_bitten_tank_stuns_the_head, _mud_slows_and_fire_dries_it, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_walked_out_of, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -180,6 +180,52 @@ func _a_chain_bites_each_circle_once() -> void:
 				if not hydra._attack.is_valid():
 					break
 			_check(struck.size() == 5 and hydra._aims.size() == 5, "a chain strikes each circle once, %d strikes for %d circles" % [struck.size(), hydra._aims.size()])
+
+
+func _a_cut_early_in_a_long_chain_ends_it() -> void:
+	for kind: String in ["marsh", "flame", "fang"]:
+		_cut(_head(kind))
+		hydra.health = Hydra.MAX_HEALTH
+	_play(Hydra.STUMP_FRAMES + Hydra.GROW_FRAMES + 120)
+	main.player.position = Vector3(12, 0, 6)
+	_force(hydra._chain)
+	_play(8)
+	var large: Array = hydra._team.filter(func(h: Node3D) -> bool: return h.twin == 0.0 and h.kind != "crown")
+	_check(hydra.whole().size() == 8 and large.size() == 1, "a large head bites first, %d heads, %d large" % [hydra.whole().size(), large.size()])
+	for head: Node3D in large:
+		_cut(head)
+	for i in 20:
+		await process_frame
+		_play(20)
+	_check(not hydra._attack.is_valid(), "the chain ends after its head is gone")
+
+
+func _hits_stay_inside_their_warning() -> void:
+	for title: String in ["slam", "sweep"]:
+		for fury: bool in [false, true]:
+			var outside := 0
+			for x in range(-21, 22, 7):
+				for z in range(-5, 14, 3):
+					_fresh()
+					hydra._fury = fury
+					main.arena.cars.clear()
+					main.arena.columns.clear()
+					main.player.position = Vector3(2, 0, 4)
+					_force(_attacks()[title])
+					_play(2)
+					main.player.position = Vector3(x, 0, z)
+					var warned := false
+					for i in 130:
+						for item: Dictionary in main.hazards._items:
+							if item.kind == "warning":
+								var half: Vector2 = item.node.get_meta("half") + Vector2.ONE * 0.4
+								var local: Vector3 = item.node.transform.affine_inverse() * main.player.position
+								warned = warned or absf(local.x) < half.x and absf(local.z) < half.y
+						_play(1, {}, true)
+						if main.player.health < 5 and not warned:
+							outside += 1
+						main.player.health = 5
+			_check(outside == 0, "%s%s hits only where it warns, %d hits outside" % [title, " (fury)" if fury else "", outside])
 
 
 func _slam_hits_inside_its_lane() -> void:

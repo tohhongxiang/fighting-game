@@ -23,7 +23,7 @@ const WANDER := 5.0
 const LANES := [
 	{kind = "fang", root = Vector3(-7.0, 1.6, 1.4), home = Vector3(-13.4, 10.2, 7.2)},
 	{kind = "marsh", root = Vector3(-3.6, 2.6, 2.4), home = Vector3(-7.0, 11.4, 6.0)},
-	{kind = "crown", root = Vector3(0, 3.2, 1.3), home = Vector3(0, 12.0, 4.6)},
+	{kind = "crown", root = Vector3(0, 3.2, 1.3), home = Vector3(0, 12.6, 3.0)},
 	{kind = "flame", root = Vector3(3.6, 2.6, 2.4), home = Vector3(7.0, 11.4, 6.0)},
 	{kind = "fang", root = Vector3(7.0, 1.6, 1.4), home = Vector3(13.4, 10.2, 7.2)},
 ]
@@ -319,13 +319,14 @@ func _fall() -> void:
 	_depth_to = 0.0
 	main.hazards.clear_all()
 	main.last_stand(_mourning_spot())
+	for tank: Dictionary in main.arena.cars:
+		tank.node.visible = false
+	main.arena.cars.clear()
+	for tree: Dictionary in main.arena.columns:
+		tree.node.find_child("*Line", true, false).visible = false
 
 
 func shot_down() -> void:
-	for tank: Dictionary in main.arena.cars:
-		tank.node.visible = false
-	for tree: Dictionary in main.arena.columns:
-		tree.node.find_child("*Line", true, false).visible = false
 	var at := weak_spot()
 	var king := crown()
 	_loose = _severed_copy(king)
@@ -465,6 +466,7 @@ func _settle() -> void:
 		if head.driven:
 			head.speed = head.pos - head.was
 		else:
+			head.goal.x = clampf(head.goal.x, -EDGE, EDGE)
 			head.speed += (head.goal - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
 			head.speed = head.speed.limit_length(1.3)
 			head.pos = head.was + head.speed
@@ -619,7 +621,7 @@ func _choose() -> void:
 		options.spit = _spit.bind(marsh[0])
 	options.sweep = _sweep.bind(edge[-1] if not edge.is_empty() else ready[-1])
 	_dives += 1
-	if stumps().is_empty() and not _hunting() and _dives >= DIVE_EVERY and heads.all(func(h: Head) -> bool: return h.numb == 0):
+	if stumps().is_empty() and not _hunting() and _dives >= DIVE_EVERY and heads.all(func(h: Head) -> bool: return h.numb == 0 and h.life != Life.GROWING):
 		options.dive = _dive
 	var opening := _last == "roar"
 	options.erase(_last)
@@ -709,6 +711,8 @@ func _chain(t: int) -> bool:
 	var busy := false
 	var team := _team.duplicate()
 	for i in team.size():
+		if not is_instance_valid(team[i]):
+			continue
 		var head: Head = team[i]
 		if head.busy and head.able() and team.rfind(head) == i:
 			if _bite(head, t - head.start, tell, 50 if i == hits - 1 else 5, _aims[i], "Snap chain", SNAP_RADIUS):
@@ -783,7 +787,7 @@ func _slam(t: int) -> bool:
 			var reach := minf(root.distance_to(far) + 4.0, 26.0)
 			var end: Vector3 = main.clamp_to_street(root + way * reach, 2.5)
 			_aims.append(end)
-			main.hazards.warn_rake(_shore(root, end), end, SLAM_HALF, tell)
+			main.hazards.warn_rake(_shore(root, end), end + way * SLAM_HALF, SLAM_HALF, tell)
 		main.sfx.play("groan")
 	var team := _team.duplicate()
 	for i in team.size():
@@ -942,7 +946,7 @@ func _sweep(t: int, head: Head) -> bool:
 		head.pos = head.from.lerp(_aims[0] + Vector3(-EDGE * side, low, 0), u)
 		head.look_to = Vector3(-side, -0.1, 0.35).normalized()
 		head.jaw_to = 0.9
-		main.hit_box(head.pos, Vector2(2.4, SWEEP_HALF), "Neck sweep")
+		main.hit_box(Vector3(head.pos.x, 0, _aims[0].z), Vector2(2.4, SWEEP_HALF), "Neck sweep")
 		main.arena.shake(head.pos, 1.6)
 		for tank: Dictionary in main.arena.near(main.arena.cars, head.pos, TANK_REACH):
 			main.arena.light(tank)

@@ -145,7 +145,7 @@ func pose(root: Vector3, side_lean: float, fury: float, alive: bool, lit: bool, 
 	_hide.tell("gleam", gleam)
 	_hide.tell("lit", 1.0 if lit else 0.0)
 	_hide.tell("burnt", 1.0 if life == Life.BURNT and kind != "crown" else 0.0)
-	_glow.light_color = Hide.LOOKS[kind].glow.lerp(Build.DANGER, heat * 0.75)
+	_glow.light_color = Hide.LOOKS[kind].glow.lerp(Build.DANGER, heat * 0.3)
 	_glow.light_energy = (0.9 + 5.0 * heat * heat) * gleam
 	_drool.emitting = life == Life.WHOLE and gleam > 0.5
 	_stump.visible = not has_skull()

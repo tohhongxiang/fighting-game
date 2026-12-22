@@ -42,7 +42,7 @@ void fragment() {
 	METALLIC = gold * (1.0 - merge) * mix(0.35, 0.75, max(mask.g, bone));
 	ROUGHNESS = mix(ROUGHNESS, 0.3, gold * 0.6);
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 3.5);
-	vec3 ember = mix(glow, vec3(1.0, 0.42, 0.03), heat * 0.75);
+	vec3 ember = mix(glow, vec3(1.0, 0.42, 0.03), heat * 0.3);
 	float beat = 0.75 + 0.25 * sin(TIME * 2.1 - along * 0.35);
 	float surge = heat * pow(0.5 + 0.5 * sin(along * 0.7 + TIME * 16.0), 3.0);
 	float power = (0.75 * beat + 1.4 * fury + 2.6 * heat + 3.0 * surge) * gleam * (1.0 - bone);

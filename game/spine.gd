@@ -2,6 +2,7 @@ extends MeshInstance3D
 
 var _now: Array = []
 var _was: Array = []
+var _bent := 0
 
 
 func _init(part: Node3D) -> void:
@@ -14,12 +15,13 @@ func _init(part: Node3D) -> void:
 func bend(neck: RefCounted) -> void:
 	_was = [neck.joints, neck.backs] if _now.is_empty() else _now
 	_now = [neck.joints, neck.backs]
+	_bent = Engine.get_physics_frames()
 
 
 func _process(_delta: float) -> void:
 	if _now.is_empty():
 		return
-	var part := Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() else 1.0
+	var part := Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() and Engine.get_physics_frames() == _bent else 1.0
 	for i in 2:
 		var mixed := PackedVector3Array()
 		for k: int in _now[i].size():
