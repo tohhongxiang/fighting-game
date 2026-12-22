@@ -1,0 +1,3 @@
+import puppeteer from 'puppeteer-core'; import fs from 'node:fs';
+const [, , o, cols, w, ...f] = process.argv; const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true }); const p = await b.newPage(); await p.setViewport({ width: cols * w, height: 100 });
+await p.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${cols},${w}px)">${f.map((x) => `<img width=${w} src="data:image/png;base64,${fs.readFileSync(x).toString('base64')}">`).join('')}`); await p.screenshot({ path: o, fullPage: true }); await b.close();

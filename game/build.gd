@@ -1,0 +1,103 @@
+extends RefCounted
+
+const CRIMSON := Color("d8122f")
+const DANGER := Color("ffa008")
+const CORE := Color("fff7d6")
+const ACT := Color("7ff4ff")
+const INK := Color("0d0a18")
+const ICHOR := Color("ffd36a")
+const MOLTEN := Color(2.6, 1.6, 0.35)
+const GASH := Color(2.4, 0.12, 0.4)
+
+
+static func paint(color: Color, glow := false, outline := Color.TRANSPARENT, width := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 1.0
+	m.disable_fog = glow or width > 0.0
+	if glow:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if color.a < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if width > 0.0:
+		var edge := paint(outline, true)
+		edge.cull_mode = BaseMaterial3D.CULL_FRONT
+		edge.grow = true
+		edge.grow_amount = width
+		m.next_pass = edge
+	return m
+
+
+static func add(parent: Node, mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot := Vector3.ZERO) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = pos
+	node.rotation = rot
+	parent.add_child(node)
+	return node
+
+
+static func stone(tint: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/stone.gdshader")
+	m.set_shader_parameter("tint", tint)
+	return m
+
+
+static func box(size: Vector3) -> BoxMesh:
+	var m := BoxMesh.new()
+	m.size = size
+	return m
+
+
+static func ball(radius: float) -> SphereMesh:
+	var m := SphereMesh.new()
+	m.radius = radius
+	m.height = radius * 2.0
+	m.radial_segments = 12
+	m.rings = 6
+	return m
+
+
+static func hoop(inner: float, outer: float) -> TorusMesh:
+	var m := TorusMesh.new()
+	m.inner_radius = inner
+	m.outer_radius = outer
+	m.rings = 64
+	m.ring_segments = 4
+	return m
+
+
+static func flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0.0, v.z)
+
+
+static func parts(path: String) -> Dictionary:
+	var scene: Node = load(path).instantiate()
+	var found := {}
+	for part in scene.get_children():
+		scene.remove_child(part)
+		part.owner = null
+		found[String(part.name)] = part
+		for mesh: MeshInstance3D in part.get_children():
+			mesh.owner = null
+			mesh.material_override = _part_paint(mesh.mesh.surface_get_material(0).resource_name)
+			if mesh.name.ends_with("Line"):
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scene.free()
+	return found
+
+
+static func _part_paint(kind: String) -> StandardMaterial3D:
+	if kind == "Line":
+		return paint(INK, true)
+	var m := paint(Color.WHITE, kind == "Glow")
+	m.vertex_color_use_as_albedo = true
+	m.disable_fog = true
+	if kind == "Skin":
+		m.roughness = 0.62
+		m.metallic = 0.15
+	else:
+		m.albedo_color = Color(1.7, 1.7, 1.7)
+	return m

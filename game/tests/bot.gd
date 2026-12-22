@@ -1,0 +1,80 @@
+extends RefCounted
+
+const Build = preload("res://build.gd")
+const Player = preload("res://player.gd")
+
+var skill := 1.0
+var rng := RandomNumberGenerator.new()
+
+
+static func idle() -> Dictionary:
+	return {move = Vector2.ZERO, aim = Vector3(0, 0, -10), roll = false, melee = false, melee_held = false, shoot = false, shoot_held = false, pause = false, effects = false}
+
+
+func think(main: Node3D) -> Dictionary:
+	var input := idle()
+	if main.titan.targets().is_empty():
+		return input
+	var me: Vector3 = main.player.position
+	var goal: Dictionary = _goal(main)
+	input.aim = goal.pos
+	if main.titan.doomed():
+		input.shoot_held = true
+		return input
+	var gap: Vector3 = Build.flat(goal.pos - me)
+	var way := Vector3.ZERO
+	if gap.length() > goal.reach:
+		way = gap.normalized()
+	elif goal.sword:
+		input.melee = main.frame % 6 == 0
+		input.melee_held = main.titan.kneel > 0 and goal.part == "plug"
+	if not goal.sword or gap.length() > 8.0:
+		input.shoot_held = true
+	var escape: Vector3 = _escape(main, me, input)
+	if escape != Vector3.ZERO:
+		way = escape
+		if main.player.state == Player.State.SWING:
+			input.roll = true
+	input.move = Vector2(way.x, way.z)
+	return input
+
+
+func _goal(main: Node3D) -> Dictionary:
+	var best := {}
+	var worth := {"plug": 5, "left fist": 3, "right fist": 3, "foot": 1, "body": 0}
+	for target in main.titan.targets():
+		var low: bool = target.pos.y - target.radius < 2.6
+		var fist: bool = target.part.ends_with("fist")
+		var value: float = worth[target.part] if low else 0
+		if fist or target.part == "foot":
+			value -= Build.flat(target.pos - main.player.position).length() * 0.12
+		if fist and not low:
+			value = -1
+		if best.is_empty() or value > best.value:
+			best = {pos = target.pos, part = target.part, value = value, sword = low, reach = target.radius + 4.0 if low else 30.0}
+	return best
+
+
+func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
+	for item: Dictionary in main.hazards._items:
+		var gap: Vector3 = Build.flat(me - item.node.position)
+		if item.kind == "ring" and item.node.visible:
+			var radius: float = item.node.get_meta("radius")
+			if absf(gap.length() - radius) < 1.6 and gap.length() > radius - 0.4:
+				input.roll = rng.randf() < skill
+				return -gap.normalized()
+		elif item.kind == "orb" and item.node.position.y < 3.0 and gap.length() < 2.6:
+			input.roll = rng.randf() < skill
+			return gap.normalized().rotated(Vector3.UP, 1.3)
+		elif item.kind in ["warning", "step", "rock", "blast"]:
+			if rng.randf() > skill:
+				continue
+			var half: Vector2 = item.node.get_meta("half")
+			if item.node.get_meta("lane"):
+				if absf(gap.z) < half.y + 0.8:
+					input.roll = main.titan.hands.any(func(h) -> bool: return h.pos.y < 3.0 and h.pos.distance_to(me) < 5.0)
+					return Vector3(0, 0, 1.0 if gap.z > 0.0 and me.z < 12.0 or me.z < -20.0 else -1.0)
+			elif gap.length() < half.x + 0.9:
+				input.roll = gap.length() < half.x - 2.5
+				return gap.normalized() if gap.length() > 0.1 else Vector3.BACK
+	return Vector3.ZERO

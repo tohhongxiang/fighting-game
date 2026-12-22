@@ -1,0 +1,712 @@
+extends Node3D
+
+const Build = preload("res://build.gd")
+const Player = preload("res://player.gd")
+const Titan = preload("res://titan.gd")
+const Hazards = preload("res://hazards.gd")
+const Hud = preload("res://hud.gd")
+const Sfx = preload("res://sfx.gd")
+const Street = preload("res://street.gd")
+const IMPACT = preload("res://shaders/impact.gdshader")
+
+const STREET := Rect2(-16, -22, 32, 35)
+const CAMERA := Vector3(0, 22.0, 28.5)
+const CAMERA_TILT := -0.355
+const CAMERA_FOV := 45.0
+const BEST_PATH := "user://best.cfg"
+const BULLET_DAMAGE := 6.0
+const BULLET_PUSH := 4.0
+const SWORD_PUSH := 0.18
+const BLAST_RADIUS := 5.5
+const BLAST_FUSE := 24
+const INK_GAP := 26
+const BOULDER_REACH := 2.0
+const CARS := [["car_sedan", Vector3(-10.6, 0, 7.5), 0.35], ["car_taxi", Vector3(10.8, 0, 3.0), -0.25], ["car_hatchback", Vector3(-10.4, 0, -8.5), -0.3], ["car_police", Vector3(10.4, 0, -14.0), 2.9]]
+const KEYS := {
+	left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], up = [KEY_W, KEY_UP], down = [KEY_S, KEY_DOWN],
+	roll = [KEY_SPACE], pause = [KEY_ESCAPE], effects = [KEY_V], melee = [], shoot = [],
+}
+const PADS := {
+	roll = [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_A], melee = [JOY_BUTTON_RIGHT_SHOULDER], pause = [JOY_BUTTON_START], effects = [JOY_BUTTON_Y],
+}
+
+enum Phase { START, FIGHT, PAUSED, LOST, WON }
+
+var phase := Phase.START
+var frame := 0
+var best := 0
+var new_best := false
+var broken := 0
+var cause := ""
+var freeze := 0
+var hit_shake := 0.0
+var full_effects := true
+var on_gamepad := false
+var manual := false
+var marked := {}
+var player: Player
+var titan: Titan
+var hazards: Hazards
+var sfx: Sfx
+var street: Street
+var cars: Array[Dictionary] = []
+
+var _camera: Camera3D
+var _view := Vector3(0, 0, 8)
+var _title := 1.0
+var _shake := 0.0
+var _kick := Vector3.ZERO
+var _zoom := 0.0
+var _clock := 0
+var _ink: ColorRect
+var _ink_left := 0
+var _ink_last := -100
+var _slow := 0
+var _wait := 0
+var _round: Node3D
+var _noise := FastNoiseLite.new()
+
+
+func _ready() -> void:
+	_bind_keys()
+	get_window().min_size = Vector2i(1280, 720)
+	_noise.frequency = 0.09
+	street = Street.new()
+	street.main = self
+	add_child(street)
+	_camera = Camera3D.new()
+	_camera.fov = CAMERA_FOV
+	_camera.far = 400.0
+	add_child(_camera)
+	sfx = Sfx.new()
+	add_child(sfx)
+	var file := ConfigFile.new()
+	if file.load(BEST_PATH) == OK:
+		best = file.get_value("talos_ichor", "best_frames", 0)
+	restart()
+	player.visible = false
+	phase = Phase.START
+	_ink = ColorRect.new()
+	_ink.material = ShaderMaterial.new()
+	_ink.material.shader = IMPACT
+	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ink.visible = false
+	add_child(_ink)
+	_ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var hud := Hud.new()
+	hud.main = self
+	add_child(hud)
+
+
+func restart(rng_seed := 0) -> void:
+	if _round:
+		_round.free()
+	_round = Node3D.new()
+	add_child(_round)
+	hazards = Hazards.new()
+	hazards.main = self
+	_round.add_child(hazards)
+	player = Player.new()
+	player.main = self
+	player.position = Vector3(0, 0, 8)
+	_round.add_child(player)
+	titan = Titan.new()
+	titan.main = self
+	if rng_seed:
+		titan.rng.seed = rng_seed
+	_round.add_child(titan)
+	for actor: Node3D in [player, titan]:
+		for mesh: MeshInstance3D in actor.find_children("*", "MeshInstance3D", true, false):
+			mesh.layers = 3
+	street.furnish()
+	cars.clear()
+	for car: Array in CARS:
+		var node: Node3D = street.car(car[0], car[1], car[2])
+		_round.add_child(node)
+		cars.append({pos = car[1], node = node, fuse = -1})
+	frame = 0
+	freeze = 0
+	broken = 0
+	cause = ""
+	new_best = false
+	marked = {}
+	hit_shake = 0.0
+	_view = Vector3(0, 0, 8)
+	_slow = 0
+	Engine.time_scale = 1.0
+	phase = Phase.FIGHT
+
+
+func _physics_process(_delta: float) -> void:
+	if not manual:
+		step(_read_input())
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if phase == Phase.FIGHT and not manual else Input.MOUSE_MODE_VISIBLE
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and phase == Phase.FIGHT and not manual:
+		phase = Phase.PAUSED
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.4):
+		on_gamepad = true
+	elif event is InputEventMouse or event is InputEventKey:
+		on_gamepad = false
+
+
+func step(input: Dictionary) -> void:
+	_clock += 1
+	if input.effects:
+		full_effects = not full_effects
+	_tick_ink()
+	if _slow > 0:
+		_slow -= 1
+		if _slow == 0:
+			Engine.time_scale = 1.0
+	match phase:
+		Phase.START:
+			titan.idle()
+			if input.roll:
+				phase = Phase.FIGHT
+				sfx.play("select")
+				sfx.music(true)
+		Phase.PAUSED:
+			if input.pause:
+				phase = Phase.FIGHT
+		Phase.FIGHT:
+			if input.pause:
+				phase = Phase.PAUSED
+			else:
+				_step_fight(input)
+		Phase.LOST, Phase.WON:
+			_wait -= 1
+			titan.tick()
+			hazards.tick()
+			_tick_cars()
+			player.idle()
+			if _wait <= 0 and input.roll:
+				restart()
+				sfx.play("select")
+				sfx.music(true)
+	_move_camera()
+
+
+func _step_fight(input: Dictionary) -> void:
+	player.press(input)
+	if titan.fallen == 0:
+		frame += 1
+	if freeze > 0:
+		freeze -= 1
+		_shake_struck()
+		return
+	marked = lock(player.position, Build.flat(input.aim - player.position))
+	player.tick(input)
+	titan.tick()
+	hazards.tick()
+	_tick_cars()
+	if player.state == Player.State.DEAD:
+		phase = Phase.LOST
+		_wait = 30
+		sfx.music(false)
+	elif titan.fallen >= Titan.FALL_FRAMES:
+		_win()
+
+
+func _win() -> void:
+	phase = Phase.WON
+	_wait = 30
+	if best == 0 or frame < best:
+		best = frame
+		new_best = true
+		if not manual:
+			var file := ConfigFile.new()
+			file.set_value("talos_ichor", "best_frames", best)
+			file.save(BEST_PATH)
+
+
+func keep_inside(pos: Vector3) -> Vector3:
+	var blocks: Array = titan.solids().map(func(p: Vector3) -> Array: return [p, Titan.BLOCK])
+	for car in cars:
+		blocks.append([car.pos, 1.9])
+	for stone: Node3D in hazards.boulders():
+		blocks.append([Build.flat(stone.position), BOULDER_REACH])
+	for block: Array in blocks:
+		var away := Build.flat(pos - block[0])
+		if away.length() < block[1]:
+			pos = block[0] + (away.normalized() if away.length() > 0.01 else Vector3.BACK) * block[1]
+	return clamp_to_street(pos)
+
+
+func clamp_to_street(pos: Vector3, inset := 0.0) -> Vector3:
+	var area := STREET.grow(-inset)
+	return Vector3(clampf(pos.x, area.position.x, area.end.x), 0, clampf(pos.z, area.position.y, area.end.y))
+
+
+func lock(from: Vector3, way: Vector3) -> Dictionary:
+	var best_score := INF
+	var found := {}
+	var stones := hazards.boulders().map(func(s: Node3D) -> Dictionary: return {part = "boulder", pos = s.position, radius = BOULDER_REACH})
+	for target: Dictionary in titan.targets() + stones:
+		var gap := Build.flat(target.pos - from)
+		var far: float = gap.length() - target.radius
+		if target.pos.y - target.radius > 2.6 or far > player.lunge():
+			continue
+		var turn := gap.normalized().dot(way.normalized()) if way.length() > 0.2 else 1.0
+		if turn < 0.1 and far > 1.5:
+			continue
+		var score := far - turn * 5.0 - ((12.0 if titan.kneel > 0 else 3.0) if target.part == "plug" else 0.0)
+		if score < best_score:
+			best_score = score
+			found = target
+	return found
+
+
+func hit_circle(center: Vector3, radius: float, title: String) -> void:
+	hit_point(center, radius + Player.RADIUS, title)
+	street.crush(center, radius)
+	hazards.crush(center, radius)
+	for car in cars:
+		if car.fuse < 0 and Build.flat(car.pos - center).length() < radius + 1.0:
+			_light(car)
+
+
+func hit_point(center: Vector3, radius: float, title: String) -> bool:
+	return Build.flat(player.position - center).length() < radius and _hurt(center, title)
+
+
+func hit_box(center: Vector3, half: Vector2, title: String) -> void:
+	var gap := player.position - center
+	if absf(gap.x) < half.x + Player.RADIUS and absf(gap.z) < half.y + Player.RADIUS:
+		_hurt(center, title)
+
+
+func hit_ring(center: Vector3, radius: float, half: float, title: String) -> void:
+	if absf(Build.flat(player.position - center).length() - radius) < half:
+		_hurt(center, title)
+
+
+func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int, heavy: bool, power := 0.0) -> bool:
+	var contact := Vector3.ZERO
+	for target in titan.targets():
+		if target.pos.y - target.radius > 2.6 or not _in_reach(from, way, reach, target.pos, target.radius):
+			continue
+		titan.take(target.part, damage, damage * SWORD_PUSH * (1.6 if heavy else 1.0), heavy)
+		if heavy:
+			titan.flinch(target.part, way, power)
+		player.load_bullet()
+		contact = target.pos.move_toward(from + Vector3.UP * 1.5, target.radius)
+	for car in cars:
+		if car.fuse < 0 and _in_reach(from, way, reach, car.pos, 1.5):
+			contact = car.pos + Vector3.UP
+			_light(car)
+	for stone: Node3D in hazards.stones():
+		if stone.position.y < 10.0 and _in_reach(from, way, reach, stone.position, BOULDER_REACH):
+			contact = stone.position
+			hazards.return_boulder(stone, power if heavy else 0.0)
+	if contact == Vector3.ZERO:
+		return false
+	freeze = maxi(freeze, pause)
+	if heavy:
+		_heavy_hit(contact + way * 1.4 + Vector3.UP * 1.2, way, power)
+		return true
+	hit_shake = 0.1
+	jolt(0.22, way * 0.35)
+	hazards.spray("sparks", contact, 0.9, Color("ffd9a0"), -way + Vector3.UP * 0.6)
+	hazards.spray("chips", contact, 0.7, Titan.BRONZE, -way + Vector3.UP)
+	hazards.flash(contact, 4.2)
+	sfx.play("hit")
+	return true
+
+
+func _heavy_hit(contact: Vector3, way: Vector3, power: float) -> void:
+	hit_shake = 0.3 + 0.35 * power
+	jolt(0.75 + 0.25 * power, way * (1.3 + power))
+	_zoom = -5.0 - 4.0 * power
+	hazards.spray("bloom", contact, 0.8 + 0.5 * power, Color("ffd9a0"))
+	hazards.spray("bloom", contact, 0.6 + 0.4 * power, Color("ff3a58"))
+	hazards.spray("chips", contact, 1.4 + 0.6 * power, Titan.BRONZE, -way + Vector3.UP)
+	hazards.spray("embers", contact, 1.0 + 0.5 * power)
+	hazards.wave(contact, 5.0 + 4.0 * power)
+	sfx.play("heavy")
+	ink(contact, 5 + int(3.0 * power))
+
+
+func ground_slam(at: Vector3, way: Vector3, power: float) -> void:
+	freeze = maxi(freeze, 7 + int(6.0 * power))
+	ink(at, 5 + int(3.0 * power))
+	_zoom = minf(_zoom, -3.0 - 3.0 * power)
+	for turn: float in [-0.9, 0.0, 0.9]:
+		hazards.fissure(at, way.rotated(Vector3.UP, turn), power)
+	jolt(0.35 + 0.3 * power, Vector3.DOWN * (0.5 + power))
+	hazards.crater(at, 2.0 + 2.4 * power, Build.GASH)
+	hazards.spray("dust_ring", at, 0.8 + 0.9 * power)
+	hazards.spray("debris", at, 0.6 + 0.5 * power)
+	hazards.wave(at + Vector3.UP * 0.3, 3.0 + 3.5 * power, Color("ff8a9a"))
+	street.crush(at, 1.6 + power)
+	sfx.play("ground")
+
+
+func charged(at: Vector3) -> void:
+	jolt(0.18)
+	hazards.flash(at, 5.0, Color("ff8a9a"))
+	hazards.wave(player.position + Vector3.UP * 0.4, 3.2, Color("ff5a70"))
+	hazards.spray("embers", at, 0.6, Color("ff6a80"))
+	sfx.play("charged")
+
+
+func glint(at: Vector3) -> void:
+	hazards.flash(at, 11.0, Color("ffe9b0"), Hazards.STAR, 12)
+	hazards.flash(at, 7.0, Build.DANGER, Hazards.FLARE, 14)
+	jolt(0.1)
+	sfx.play("glint")
+
+
+func shoot(from: Vector3, to: Vector3) -> void:
+	hazards.bullet(from, to)
+	hazards.flash(from, 2.6, Color("ffd9a0"), Hazards.FLARE, 4)
+	hazards.spray("step_dust", from, 0.6)
+	hazards.spray("casing", from, 1.0, Color.WHITE, Vector3.UP + player.facing.cross(Vector3.UP))
+	jolt(0.14, Build.flat(from - to).normalized() * 0.3)
+	sfx.play("shot")
+
+
+func bullet_hit(from: Vector3, to: Vector3) -> bool:
+	for car in cars:
+		if _near_line(car.pos + Vector3.UP * 0.8, from, to, 1.4):
+			if car.fuse < 0:
+				_light(car)
+			return true
+	for target in titan.targets():
+		if _near_line(target.pos, from, to, target.radius):
+			if titan.doomed():
+				titan.shot_down()
+			titan.take(target.part, BULLET_DAMAGE, BULLET_PUSH, false)
+			hazards.spray("sparks", to, 0.6, Color("ffd9a0"), from - to)
+			hazards.flash(to, 2.6)
+			return true
+	return false
+
+
+func jolt(power: float, way := Vector3.ZERO) -> void:
+	_shake = minf(maxf(_shake, power) + power * 0.25, 1.0)
+	_kick += way
+
+
+func ink(at: Vector3, frames: int) -> void:
+	if not full_effects or _clock - _ink_last < INK_GAP:
+		return
+	_ink_last = _clock
+	_ink_left = frames
+	var spot := _camera.unproject_position(at) / Vector2(get_viewport().get_visible_rect().size)
+	_ink.material.set_shader_parameter("center", spot)
+	_ink.material.set_shader_parameter("seed", randf())
+	_ink.material.set_shader_parameter("inverted", frames > 3)
+	_ink.material.set_shader_parameter("aspect", get_viewport().get_visible_rect().size.aspect())
+
+
+func crash(at: Vector3, radius: float, title: String, power: float) -> void:
+	jolt(power, Vector3.DOWN * power * 1.6)
+	hazards.crater(at, radius)
+	hazards.spray("dust_ring", at, radius * 0.45)
+	hazards.spray("plume", at, radius * 0.27)
+	hazards.spray("debris", at, radius * 0.26)
+	hazards.spray("embers", at, radius * 0.27)
+	hazards.rocks(at, int(radius * 1.6), 0.3, 1.0)
+	hazards.wave(at + Vector3.UP * 0.4, radius * 1.9)
+	sfx.play("slam")
+	hit_circle(at, radius, title)
+	if player.position.distance_to(at) < radius * 2.2:
+		freeze = maxi(freeze, 3)
+
+
+func landing(at: Vector3, radius: float, title: String) -> void:
+	crash(at, radius, title, 1.0)
+	hazards.spray("dust_ring", at, radius * 0.75)
+	hazards.rocks(at, 12, 0.45, 1.5)
+	sfx.play("land")
+	_zoom = 3.5
+	freeze = maxi(freeze, 5)
+	ink(at, 3)
+	if title != "":
+		hazards.ring(at)
+
+
+func tear(at: Vector3) -> void:
+	jolt(0.45)
+	hazards.rocks(at, 12, 0.3, 1.2)
+	hazards.spray("drag_dust", at, 2.2)
+	hazards.spray("debris", at, 0.7)
+	sfx.play("crumble")
+	sfx.play("rock")
+
+
+func ankle_struck(at: Vector3, power: float) -> void:
+	freeze = maxi(freeze, 12)
+	hit_shake = 0.5
+	jolt(0.9)
+	_zoom = -6.0
+	hazards.rocks(at, 14, 0.4, 1.2)
+	hazards.spray("chips", at, 1.8, Titan.BRONZE)
+	hazards.flash(at, 8.0)
+	ink(at, 5)
+	sfx.play("shatter")
+	titan.graze(power)
+
+
+func bled(at: Vector3) -> void:
+	hazards.spray("ichor", at, 1.6)
+	hazards.crater(at, 2.6, Build.MOLTEN)
+	hazards.wave(at, 6.0, Build.ICHOR)
+	sfx.play("scrape")
+
+
+func footfall(at: Vector3, ankle: bool) -> void:
+	jolt(0.3, Vector3.DOWN * 0.4)
+	hazards.spray("dust_ring", at, 1.1)
+	hazards.spray("debris", at, 0.4)
+	sfx.play("step")
+	if hazards.crush(at, 2.2) and ankle:
+		titan.graze(0.0)
+	hit_point(at, 2.3 + Player.RADIUS, "Trampled")
+	street.crush(at, 2.2)
+	for car: Dictionary in cars.duplicate():
+		if Build.flat(car.pos - at).length() < 3.2:
+			cars.erase(car)
+			hazards.toss(car.node, Vector3(0.12 * signf(car.pos.x), 0.4, 0.1), Vector3(0.1, 0.03, 0.12))
+
+
+func roar(at: Vector3) -> void:
+	sfx.play("roar")
+	jolt(0.8)
+	_zoom = -5.0
+	for size: float in [14.0, 24.0]:
+		hazards.wave(at, size)
+	hazards.spray("dust_ring", titan.center(), 3.2)
+
+
+func felled(at: Vector3) -> void:
+	freeze = maxi(freeze, 10)
+	jolt(0.9, Vector3.DOWN)
+	_zoom = -5.0
+	hazards.spray("dust_ring", at, 2.6)
+	hazards.spray("plume", at, 1.4)
+	sfx.play("land")
+	ink(at, 3)
+
+
+func perfect_dodge() -> void:
+	freeze = maxi(freeze, 7)
+	_zoom = -3.0
+	hazards.spray("bloom", player.position + Vector3.UP, 0.4, Build.ACT)
+	hazards.wave(player.position + Vector3.UP * 0.6, 4.5, Build.ACT)
+	sfx.play("perfect")
+	_slow_down(9)
+
+
+func finisher(at: Vector3) -> void:
+	player.health = mini(player.health + 1, Player.MAX_HEALTH)
+	_burst(at, Build.ACT)
+	sfx.play("finisher")
+
+
+func part_broken(at: Vector3) -> void:
+	broken += 1
+	_burst(at, Titan.BRONZE)
+	hazards.rocks(at, 18, 0.42, 1.3, Titan.BRONZE)
+	hazards.spray("chips", at, 2.4, Titan.BRONZE)
+	hazards.spray("embers", at, 2.2)
+	sfx.play("shatter")
+
+
+func surge(at: Vector3) -> void:
+	hazards.spray("bloom", at, 1.6, Build.ICHOR)
+	hazards.flash(at, 16.0, Build.ICHOR, Hazards.FLARE, 16)
+	hazards.wave(at, 34.0, Build.ICHOR)
+	freeze = maxi(freeze, 8)
+	ink(at, 5)
+	sfx.play("land")
+	sfx.music(true, 1.14)
+
+
+func last_stand(at: Vector3) -> void:
+	player.ammo = Player.MAX_AMMO
+	_burst(at, Build.ACT)
+	sfx.play("shatter")
+	sfx.music(true, 0.8)
+
+
+func slain(at: Vector3) -> void:
+	_burst(at, Build.ICHOR)
+	hazards.crater(at, 7.0, Build.MOLTEN)
+	_slow_down(26)
+	sfx.play("finisher")
+	sfx.play("roar")
+	sfx.music(false)
+
+
+func _burst(at: Vector3, color: Color) -> void:
+	freeze = maxi(freeze, 18)
+	hit_shake = 0.6
+	jolt(1.0, Vector3.BACK * 1.4)
+	_zoom = -7.0
+	hazards.spray("bloom", at, 1.6, color)
+	hazards.flash(at, 9.0, color.lightened(0.5), Hazards.STAR, 10)
+	hazards.wave(at, 10.0, color)
+	ink(at, 6)
+	_slow_down(10)
+
+
+func _slow_down(steps: int) -> void:
+	if not manual:
+		_slow = steps
+		Engine.time_scale = 0.35
+
+
+func _hurt(from: Vector3, title: String) -> bool:
+	if titan.health <= 0.0 or not player.hurt(from):
+		return false
+	cause = title
+	freeze = maxi(freeze, 11)
+	jolt(0.85, Build.flat(player.position - from).normalized() * 1.4)
+	hazards.spray("bloom", player.position + Vector3.UP * 1.4, 0.45, Color("ff3a58"))
+	hazards.spray("scarves", player.position + Vector3.UP, 1.4)
+	sfx.play("hurt")
+	ink(player.position + Vector3.UP * 1.4, 3)
+	return true
+
+
+func _in_reach(from: Vector3, way: Vector3, reach: float, at: Vector3, radius: float) -> bool:
+	var gap := Build.flat(at - from)
+	return gap.length() < reach + radius and (gap.length() < radius or gap.normalized().dot(way) > -0.1)
+
+
+func _near_line(at: Vector3, from: Vector3, to: Vector3, radius: float) -> bool:
+	return Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) < radius
+
+
+func _light(car: Dictionary) -> void:
+	car.fuse = BLAST_FUSE
+	hazards.warn_circle(car.pos, BLAST_RADIUS, BLAST_FUSE, "blast")
+
+
+func _tick_cars() -> void:
+	for car: Dictionary in cars.duplicate():
+		if car.fuse < 0:
+			continue
+		car.fuse -= 1
+		if car.fuse > 0:
+			car.node.position.y = 0.12 * absf(sin(car.fuse * 1.3))
+			continue
+		cars.erase(car)
+		hazards.toss(car.node, Vector3(randf_range(-0.1, 0.1), 0.62, -0.1), Vector3(0.16, 0.05, 0.11))
+		crash(car.pos, BLAST_RADIUS, "Exploding car", 0.9)
+		hazards.spray("bloom", car.pos + Vector3.UP, 1.4, Build.DANGER)
+		hazards.spray("meteor", car.pos + Vector3.UP, 2.2)
+		hazards.flash(car.pos + Vector3.UP * 1.5, 17.0, Build.DANGER, Hazards.FLARE, 12)
+		sfx.play("land")
+		for target in titan.targets():
+			if target.part != "body" and target.pos.distance_to(car.pos) < BLAST_RADIUS + target.radius:
+				titan.take(target.part, 70.0, 40.0, false)
+
+
+func _shake_struck() -> void:
+	hit_shake = hit_shake * 0.9 if freeze > 0 else 0.0
+	titan.position = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)) * hit_shake if full_effects else Vector3.ZERO
+	if full_effects:
+		player.rattle(hit_shake * 0.2)
+
+
+func _tick_ink() -> void:
+	_ink_left = maxi(_ink_left - 1, 0)
+	if _ink:
+		_ink.visible = _ink_left > 0
+		if _ink_left == 3:
+			_ink.material.set_shader_parameter("inverted", false)
+
+
+func _read_input() -> Dictionary:
+	var move := Input.get_vector("left", "right", "up", "down")
+	return {
+		move = move, aim = _pad_aim(move) if on_gamepad else _mouse_aim(),
+		roll = Input.is_action_just_pressed("roll"), melee = Input.is_action_just_pressed("melee"),
+		melee_held = Input.is_action_pressed("melee"), shoot = Input.is_action_just_pressed("shoot"),
+		shoot_held = Input.is_action_pressed("shoot"),
+		pause = Input.is_action_just_pressed("pause"), effects = Input.is_action_just_pressed("effects"),
+	}
+
+
+func _mouse_aim() -> Vector3:
+	var mouse := get_viewport().get_mouse_position()
+	var from := _camera.project_ray_origin(mouse)
+	var way := _camera.project_ray_normal(mouse)
+	var nearest := INF
+	var aim := player.position + player.facing * 6.0
+	var ground: Variant = Plane(Vector3.UP, 1.2).intersects_ray(from, way)
+	if ground != null:
+		aim = ground
+	for target in titan.targets():
+		var hit := Geometry3D.segment_intersects_sphere(from, from + way * 140.0, target.pos, target.radius)
+		if hit.size() > 0 and from.distance_to(hit[0]) < nearest:
+			nearest = from.distance_to(hit[0])
+			aim = target.pos
+	return aim
+
+
+func _pad_aim(move: Vector2) -> Vector3:
+	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	var way := player.facing
+	if stick.length() > 0.35:
+		way = Vector3(stick.x, 0, stick.y).normalized()
+	elif move.length() > 0.35:
+		way = Vector3(move.x, 0, move.y).normalized()
+	var aim := player.position + way * 10.0 + Vector3.UP * 1.2
+	var closest := 0.85
+	for target in titan.targets():
+		var fit := Build.flat(target.pos - player.position).normalized().dot(way)
+		if fit > closest:
+			closest = fit
+			aim = target.pos
+	return aim
+
+
+func _move_camera() -> void:
+	_shake = maxf(_shake - 0.026, 0.0)
+	_kick *= 0.78
+	_zoom *= 0.86
+	_title = move_toward(_title, 1.0 if phase == Phase.START else 0.0, 0.022)
+	var focus := Vector3(player.position.x * 0.5 + titan.center().x * 0.15, 0, player.position.z + player.velocity.z * 6.0)
+	_view = _view.lerp(focus, 0.09)
+	var blend := smoothstep(0.0, 1.0, _title)
+	var spin := Vector3(CAMERA_TILT, 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)
+	var spot := (_view + CAMERA).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend)
+	if full_effects:
+		var power := _shake * _shake
+		var sway := Vector3(_noise.get_noise_2d(_clock * 9.0, 0), _noise.get_noise_2d(_clock * 9.0, 90), _noise.get_noise_2d(_clock * 9.0, 180))
+		spin += sway * power * Vector3(0.05, 0.05, 0.075)
+		spot += sway * power * 2.6 + _kick
+	_camera.position = spot
+	_camera.rotation = spin
+	_camera.fov = lerpf(CAMERA_FOV + _zoom - 5.0 * player.charge(), 52.0, blend)
+
+
+func _bind_keys() -> void:
+	for action: String in KEYS:
+		InputMap.add_action(action, 0.35)
+		for key: Key in KEYS[action]:
+			var event := InputEventKey.new()
+			event.physical_keycode = key
+			InputMap.action_add_event(action, event)
+		for button: JoyButton in PADS.get(action, []):
+			var event := InputEventJoypadButton.new()
+			event.button_index = button
+			InputMap.action_add_event(action, event)
+	for click: Array in [["melee", MOUSE_BUTTON_LEFT], ["shoot", MOUSE_BUTTON_RIGHT]]:
+		var event := InputEventMouseButton.new()
+		event.button_index = click[1]
+		InputMap.action_add_event(click[0], event)
+	for axis: Array in [["left", JOY_AXIS_LEFT_X, -1.0], ["right", JOY_AXIS_LEFT_X, 1.0], ["up", JOY_AXIS_LEFT_Y, -1.0], ["down", JOY_AXIS_LEFT_Y, 1.0], ["shoot", JOY_AXIS_TRIGGER_RIGHT, 1.0]]:
+		var event := InputEventJoypadMotion.new()
+		event.axis = axis[1]
+		event.axis_value = axis[2]
+		InputMap.action_add_event(axis[0], event)

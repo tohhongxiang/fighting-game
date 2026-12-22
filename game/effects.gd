@@ -1,0 +1,163 @@
+extends Node3D
+
+const Build = preload("res://build.gd")
+const Particles = preload("res://particles.gd")
+const ZONE = preload("res://shaders/zone.gdshader")
+const STAR = preload("res://assets/fx/star_08.png")
+const FLARE = preload("res://assets/fx/flare_01.png")
+const FALL := 0.022
+
+var main: Node3D
+var _items: Array[Dictionary] = []
+var _rocks: Array[Mesh] = []
+var _rock_paint: Material
+
+
+func _ready() -> void:
+	_rock_paint = Build.stone(Color("9a948d"))
+	var bits := Build.parts("res://assets/city/street_bits.glb")
+	for title in ["Rock0", "Rock1", "Rock2"]:
+		_rocks.append(bits[title].get_child(0).mesh)
+	for title: String in bits:
+		bits[title].free()
+
+
+func tick() -> void:
+	for item: Dictionary in _items.duplicate():
+		if item.node.is_queued_for_deletion():
+			continue
+		item.t += 1
+		if item.step.call(item.t, item.node):
+			item.node.queue_free()
+			_items.erase(item)
+
+
+func clear(kinds: Array) -> void:
+	for item in _items.filter(func(i: Dictionary) -> bool: return i.kind in kinds):
+		item.node.queue_free()
+		_items.erase(item)
+
+
+func count(kind: String) -> int:
+	return _items.filter(func(i: Dictionary) -> bool: return i.kind == kind).size()
+
+
+func spray(title: String, pos: Vector3, size := 1.0, tint := Color.WHITE, way := Vector3.UP) -> void:
+	var node := Particles.make(title, size, tint)
+	node.one_shot = true
+	node.explosiveness = 0.96
+	node.position = pos
+	node.quaternion = Quaternion(Vector3.UP, way.normalized()) if way.normalized().dot(Vector3.UP) > -0.99 else Quaternion(Vector3.RIGHT, PI)
+	node.emitting = true
+	var frames := int(node.lifetime * 60.0) + 12
+	_track("bit", node, func(t: int, _node: Node3D) -> bool: return t >= frames)
+
+
+func flash(pos: Vector3, size: float, color := Color.WHITE, picture: Texture2D = STAR, frames := 7) -> void:
+	var paint := Build.paint(Color(color * 1.8, 0.99), true)
+	paint.albedo_texture = picture
+	paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	paint.no_depth_test = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	var node := Build.add(self, quad, paint, pos)
+	_track("bit", node, func(t: int, star: Node3D) -> bool:
+		star.scale = Vector3.ONE * (0.6 + 0.55 * t / frames)
+		paint.albedo_color.a = 1.0 - float(t) / frames
+		return t >= frames)
+
+
+func wave(pos: Vector3, radius: float, color := Color.WHITE) -> void:
+	var paint := Build.paint(Color(color, 0.9), true)
+	var node := Build.add(self, Build.hoop(0.9, 1.0), paint, pos)
+	_track("bit", node, func(t: int, ring: Node3D) -> bool:
+		var size := radius * (1.0 - pow(1.0 - t / 16.0, 3))
+		ring.scale = Vector3(size, 0.6, size)
+		paint.albedo_color.a = 0.9 * (1.0 - t / 16.0)
+		return t >= 16)
+
+
+func rocks(pos: Vector3, amount: int, speed: float, size := 0.6, color := Color.WHITE) -> void:
+	var paint := _rock_paint if color == Color.WHITE else Build.paint(color)
+	for i in amount:
+		var way := Vector3(randf_range(-1, 1), randf_range(0.7, 1.9), randf_range(-1, 1)) * speed
+		var spin := Vector3(randf(), randf(), randf()) * 0.4
+		var node := Build.add(self, _rocks.pick_random(), paint, pos + Vector3(way.x, 0.4, way.z) * 2.0, spin * TAU)
+		node.scale = Vector3.ONE * randf_range(0.35, 1.0) * size
+		toss(node, way, spin, 95)
+
+
+func toss(node: Node3D, way: Vector3, spin: Vector3, frames := 70) -> void:
+	if node.get_parent() != self:
+		node.reparent(self)
+	var full := node.scale
+	var state := {way = way}
+	_track("bit", node, func(t: int, prop: Node3D) -> bool:
+		state.way.y -= FALL
+		prop.position += state.way
+		prop.rotation += spin
+		if prop.position.y < 0.15 and state.way.y < 0.0:
+			prop.position.y = 0.15
+			state.way *= Vector3(0.5, -0.35, 0.5)
+		prop.scale = full * clampf((frames - t) / 18.0, 0.05, 1.0)
+		return t >= frames)
+
+
+func crater(pos: Vector3, radius: float, ember := Color(1.0, 0.45, 0.05)) -> void:
+	var node := _zone(pos, Vector2(radius, radius) * 1.15, false)
+	var slabs: Array[MeshInstance3D] = []
+	for i in int(radius * 3.2):
+		var a := TAU * i / int(radius * 3.2) + randf() * 0.3
+		var slab := Build.add(node, _rocks.pick_random(), _rock_paint, Vector3(cos(a), 0, sin(a)) * radius * randf_range(0.62, 0.95), Vector3(randf_range(-0.6, 0.6), -a, 0.5))
+		slab.scale = Vector3(randf_range(0.9, 1.7), 0.6, randf_range(0.7, 1.3)) * clampf(radius / 3.0, 0.45, 1.0)
+		slabs.append(slab)
+	var paint: ShaderMaterial = node.get_meta("paint")
+	paint.set_shader_parameter("cooled", 0.01)
+	paint.set_shader_parameter("ember_color", Vector3(ember.r, ember.g, ember.b))
+	_track("bit", node, func(t: int, _node: Node3D) -> bool:
+		paint.set_shader_parameter("cooled", clampf(t / 260.0, 0.01, 1.0))
+		for slab in slabs:
+			slab.position.y = -0.5 * maxf(t - 200, 0) / 60.0
+		return t >= 260)
+
+
+func fissure(at: Vector3, way: Vector3, power: float) -> void:
+	var steps := 3 + int(5.0 * power)
+	_track("bit", Node3D.new(), func(t: int, _node: Node3D) -> bool:
+		if t % 3 != 1:
+			return false
+		var i := t / 3
+		var spot := at + way * (1.0 + 1.6 * i) + way.cross(Vector3.UP) * randf_range(-0.6, 0.6)
+		crater(spot, 1.0 + 0.7 * power, Build.GASH)
+		spray("plume", spot, 0.25 + 0.25 * power)
+		spray("embers", spot, 0.7, Color("ff5a78"))
+		rocks(spot, 2, 0.24, 0.8)
+		main.jolt(0.12 + 0.12 * power)
+		if i < steps - 1:
+			return false
+		spray("debris", spot, 0.5 + 0.5 * power)
+		main.sfx.play("rock")
+		return true)
+
+
+func _zone(pos: Vector3, half: Vector2, lane: bool) -> Node3D:
+	var node := Node3D.new()
+	node.position = Build.flat(pos) + Vector3(0, 0.06 + randf() * 0.02, 0)
+	var paint := ShaderMaterial.new()
+	paint.shader = ZONE
+	paint.set_shader_parameter("half_size", half)
+	paint.set_shader_parameter("lane", lane)
+	var sheet := PlaneMesh.new()
+	sheet.size = half * 2.0
+	Build.add(node, sheet, paint)
+	node.set_meta("paint", paint)
+	node.set_meta("half", half)
+	node.set_meta("lane", lane)
+	return node
+
+
+func _track(kind: String, node: Node3D, step: Callable) -> void:
+	if not node.is_inside_tree():
+		add_child(node)
+	_items.append({kind = kind, node = node, t = 0, step = step})
