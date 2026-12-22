@@ -793,6 +793,8 @@ func _stomp(t: int) -> bool:
 		var reach: Vector3 = main.player.position - foot.pos
 		foot.to = foot.pos + Vector3(clampf(reach.x, -2.0, 4.0), 0, clampf(reach.z, -2.0, 6.0))
 		foot.to = main.clamp_to_street(foot.to, 1.5)
+		var room: float = main.street.front(foot.to.z) - 4.0
+		foot.to.x = clampf(foot.to.x, -room, room)
 		main.hazards.warn_circle(foot.to, STOMP_RADIUS, tell)
 		main.sfx.play("groan")
 	for hand in hands:
@@ -1112,6 +1114,7 @@ func _tick_feet() -> void:
 		if gap.length() > 2.0 or absf(worst.yaw - _yaw) > 0.45:
 			worst.from = worst.pos
 			worst.to = worst.pos + gap.limit_length(7.5)
+			worst.to += _escape(worst.to, 5.0)
 			worst.step = 0
 			worst.stride = FURY_STRIDE if _fury else LIMP_STRIDE if bleed > 0 else STRIDE_FRAMES
 			main.hazards.warn_circle(worst.to, 2.4, worst.stride, "step")
@@ -1409,7 +1412,7 @@ func _escape(joint: Vector3, room: float) -> Vector3:
 
 
 func _away(joint: Vector3) -> Vector3:
-	return Vector3(-signf(joint.x), 0, 0) * clampf((absf(joint.x) + AWAY_START - main.street.front(joint.z)) * 1.5, 0.0, 6.0)
+	return (_escape(joint, AWAY_START) * 1.5).limit_length(6.0)
 
 
 func _windup(chest: Transform3D) -> float:

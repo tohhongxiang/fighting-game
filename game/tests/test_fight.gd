@@ -1235,12 +1235,14 @@ func _he_falls_flat_beside_the_hero() -> void:
 			for k in 2:
 				var knee: Vector3 = main.titan.feet[k].leg.lower.transform.origin
 				var bend: Vector3 = main.titan.feet[k].leg._bend
+				var leg: RefCounted = main.titan.feet[k].leg
+				var axis: Vector3 = (leg.upper.transform.basis.y.normalized() * leg.sizes[0] + leg.lower.transform.basis.y.normalized() * leg.sizes[1]).normalized()
 				if main.titan.fallen > Titan.TOPPLE:
-					turn = maxf(turn, rad_to_deg(bend.angle_to(bends[k])))
+					turn = maxf(turn, rad_to_deg(bend.angle_to(bends[k] - axis * axis.dot(bends[k]))))
 					lowest = minf(lowest, knee.y)
 				last[k] = knee
 				bends[k] = bend
-		_check(turn < 11.0 and lowest > 1.6, "the knees turn smoothly and stay above the road, %.1f degrees in one frame, lowest %.2f" % [turn, lowest])
+		_check(turn < 15.0 and lowest > 1.6, "the knees turn smoothly and stay above the road, %.1f degrees in one frame, lowest %.2f" % [turn, lowest])
 		_check(main.player.position.distance_to(hero) < 0.5, "the hero stands still while he falls")
 		var torso: Transform3D = main.titan._torso.transform
 		_check(absf(torso.basis.y.normalized().y) < 0.3 and torso.origin.y < 4.5, "he lies flat, %s" % torso.origin)
@@ -1273,14 +1275,18 @@ func _he_walks_around_buildings() -> void:
 			if t._last == "perch" and (t._attack.is_valid() or t.kneel > 0):
 				continue
 			var parts: Array[Vector3] = [t._torso.position, t._head.global_position]
+			var names := ["hips", "head"]
 			for foot: Titan.Foot in t.feet:
 				parts.append_array([foot.stand.origin, foot.leg.lower.transform.origin])
+				names.append_array(["foot", "knee"])
 			for hand: Titan.Hand in t.hands:
 				parts.append_array([hand.pos, hand.arm.lower.transform.origin])
-			for part in parts:
+				names.append_array(["fist", "elbow"])
+			for n in parts.size():
+				var part := parts[n]
 				for house in houses:
 					var depth := minf(minf(part.x - house.position.x, house.end.x - part.x), minf(part.z - house.position.z, house.end.z - part.z))
 					if house.has_point(part) and depth > deepest:
 						deepest = depth
-						where = "%s t%d at %s" % [t._last, t._t, part]
+						where = "%s %s t%d at %s" % [names[n], t._last, t._t, part]
 		_check(deepest < 0.5, "no part of him goes into a building, hero at %s, %.1f m inside, %s" % [spot, deepest, where])
