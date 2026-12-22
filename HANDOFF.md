@@ -52,6 +52,8 @@ PLAN section 6 has the full table of objects: car, column, water tower and tall 
 | Sword hits felt gentle | Body whip, bright cut line, 7 to 12 frames of hitstop, new low impact sounds |
 | The bullet attack felt weak | A furnace beam rakes the street, and the trench explodes after it |
 | The wall climb looked awkward, the shoulder bent backward, and the hips turned against the legs | He hangs from a high ledge by one almost straight arm. He faces the wall and leans back, so the arm reaches up in front of his chest. Both soles are flat on the wall, and the knees point out to the sides. Tests check each contact, the elbow, the arm direction and the knees. |
+| Joints rotated in strange ways (a knee during the stomp) | `limb.gd` keeps each knee and elbow inside a hinge cone and turns a bend at most 7° in a frame. The heel lifts when the shin leans more than 45° over the foot. The hips (`_pelvis()`) blend smoothly between the road and the wall. A shoulder cone stops a hand more than 60° behind the chest. The bot fights in the test check every joint in every frame. |
+| The fingers were plain blocks | Each finger has three round bronze segments with gold joint balls and a domed knuckle. Bronze straps cross the palm. The left fist is a mirror image, so both thumbs are on the inner side. |
 | The defeat collapse flopped, then a kneel looked like a squat, and a knee jumped | `_collapse()` makes him fall forward flat on his face. `limb.gd` lifts a knee from the road in small steps. A test checks the knee turn in each frame, face down, the distance to the hero and the building fronts. |
 | The legs looked awkward | Hips 1.6 m higher, a smaller knee with a flat plate, and no knee below the road |
 | The arena was a plain square | A street and a square, with cars, columns, water towers and a wall climb |
@@ -116,7 +118,7 @@ The user may play while you work. Never stop a Godot process that you did not st
 | `hazards.gd` | Warnings, boulders, furnace beam, trench, shock ring, bullets, the last arrow. Extends `effects.gd`. |
 | `effects.gd` | Sprays, flashes, craters, flying objects |
 | `particles.gd` | One table of 19 particle looks with cached materials |
-| `limb.gd` | One arm or leg with two bones. The bend direction follows slowly, so a joint cannot snap over. |
+| `limb.gd` | One arm or leg with two bones. The bend stays inside a hinge cone and turns at most 7° in a frame, so a joint cannot snap over. |
 | `arena.gd` | Cars, columns and water towers |
 | `camera.gd` | Fight camera, shake, wide view for the climb, change to a scene |
 | `cinema.gd` | Camera positions for the last shot and for the death of the hero |

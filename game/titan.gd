@@ -32,6 +32,7 @@ const ANKLE_UP := 0.8
 const TOE_PIVOT := Vector3(0, 0, 2.6)
 const ELBOW_SPREAD := 1.75
 const SHOULDER_BACK := 1.05
+const FIST_UP := Vector3(0, 1, 0.3)
 const GRIP_HITS := 3
 const NUMB_FRAMES := 480
 const COLD_FRAMES := 420
@@ -80,6 +81,7 @@ class Hand:
 	var prey := {}
 	var smoke: GPUParticles3D
 	var heat := 0.0
+	var roll := Vector3.UP
 	var scrape := false
 	var blaze: StandardMaterial3D
 	var embers: GPUParticles3D
@@ -1314,7 +1316,10 @@ func _pose() -> void:
 		var wrist := _wrist(hand, shoulder)
 		shoulder += hand.arm.missing(shoulder, wrist).limit_length(SHOULDER_SLIDE)
 		hand.arm.pose(shoulder, wrist, _elbow(hand, (wrist - shoulder).normalized()), -_torso.basis.x, ELBOW_SPREAD)
-		hand.fist.transform = Transform3D(_aim_basis(hand.arm.lower.basis.y.normalized(), -hand.arm._bend), hand.pos)
+		var way := hand.arm.lower.basis.y.normalized()
+		var like := FIST_UP - way * way.dot(FIST_UP)
+		hand.roll = ((hand.roll - way * hand.roll.dot(way)).normalized() + like * 0.25).normalized()
+		hand.fist.transform = Transform3D(_aim_basis(way, hand.roll) * Basis.from_scale(Vector3(hand.side, 1, 1)), hand.pos)
 		hand.blaze.albedo_color.a = 0.72 * hand.heat * hand.heat
 		hand.glow.light_energy = 7.0 * hand.heat * hand.heat
 		hand.embers.emitting = hand.heat > 0.25 and not hand.scrape
