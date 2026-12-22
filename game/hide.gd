@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Spine = preload("res://spine.gd")
 const FOLDER := "res://assets/hydra/"
 const HIDE = preload("res://shaders/hide.gdshader")
 const NECK = preload("res://shaders/neck.gdshader")
@@ -55,6 +56,16 @@ func wear(part: Node3D, bends := false) -> void:
 		mesh.material_override = paint
 		mesh.layers = 3
 		paints.append(paint)
+
+
+func string(parent: Node3D, part: Node3D, size: float) -> Spine:
+	var spine := Spine.new(part)
+	var holder := Node3D.new()
+	holder.add_child(spine)
+	parent.add_child(holder)
+	wear(holder, true)
+	spine.material_override.set_shader_parameter("size", size)
+	return spine
 
 
 func tell(title: String, value: Variant) -> void:

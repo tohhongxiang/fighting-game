@@ -5,21 +5,9 @@ const COUNT := 20
 const STEPS := 24
 const EASE := 14
 const SLIM := 0.6
-const THICK := 1.2
-const TAPER := 9.0
 
 var joints := PackedVector3Array()
 var backs := PackedVector3Array()
-var short := 0.0
-
-
-func girth(i: int, size: float) -> float:
-	return size * lerpf(SLIM, THICK, smoothstep(0.0, TAPER, i))
-
-
-func turn(i: int) -> Basis:
-	var y := (joints[i] - joints[i + 1]).normalized()
-	return Basis(y.cross(backs[i]), y, backs[i]).orthonormalized()
 
 
 func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float) -> void:
@@ -34,7 +22,6 @@ func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3,
 		for i in range(1, STEPS):
 			curve[i] = (rough[i - 1] + rough[i] * 2.0 + rough[i + 1]) * 0.25
 	follow(curve, up, way)
-	short = joints[-1].distance_to(root) if _length(curve) > COUNT * LINK else 0.0
 
 
 func follow(path: PackedVector3Array, up: Vector3, way: Vector3) -> void:
@@ -65,10 +52,3 @@ func follow(path: PackedVector3Array, up: Vector3, way: Vector3) -> void:
 		before = y
 		backs.append(back)
 	backs.append(back)
-
-
-func _length(curve: PackedVector3Array) -> float:
-	var far := 0.0
-	for i in range(1, curve.size()):
-		far += curve[i].distance_to(curve[i - 1])
-	return far

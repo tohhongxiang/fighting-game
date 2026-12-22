@@ -14,7 +14,6 @@ uniform float fury = 0.0;
 uniform float gleam = 1.0;
 uniform float lit = 0.0;
 uniform float burnt = 0.0;
-uniform float depth = 1.0;
 uniform float gold = 0.0;
 varying float along;
 varying vec3 at;
@@ -36,9 +35,8 @@ void fragment() {
 	float ash = burnt * (1.0 - smoothstep(1.5, 5.5, along + 2.0 * patch_));
 	color = mix(color, vec3(0.012, 0.01, 0.012), ash * 0.94);
 	float flash = lit * (1.0 - smoothstep(3.0, 8.0, along));
-	ALBEDO = mix(color, vec3(1.0, 0.95, 0.85), flash * 0.22);
+	ALBEDO = mix(color, vec3(1.0, 0.95, 0.85), flash * 0.07);
 	NORMAL_MAP = mix(texture(normal_map, UV).rgb, vec3(0.5, 0.5, 1.0), bone);
-	NORMAL_MAP_DEPTH = depth;
 	ROUGHNESS = mix(mix(0.72, 0.4, shade), 0.18, wet * 0.8);
 	SPECULAR = 0.55;
 	METALLIC = gold * (1.0 - merge) * mix(0.35, 0.75, max(mask.g, bone));
@@ -49,5 +47,5 @@ void fragment() {
 	float surge = heat * pow(0.5 + 0.5 * sin(along * 0.7 + TIME * 16.0), 3.0);
 	float power = (0.75 * beat + 1.4 * fury + 2.6 * heat + 3.0 * surge) * gleam * (1.0 - bone);
 	EMISSION = ember * mask.b * power * (1.0 - ash) + rim * mix(vec3(0.16, 0.2, 0.26), ember, 0.25 + 0.4 * fury) * 0.55 * (0.4 + 0.6 * gleam);
-	EMISSION += vec3(1.0, 0.25, 0.02) * ash * smoothstep(0.62, 0.7, patch_) * 0.5 * gleam + flash * 0.05;
+	EMISSION += vec3(1.0, 0.25, 0.02) * ash * smoothstep(0.62, 0.7, patch_) * 0.5 * gleam;
 }

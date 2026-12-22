@@ -1,5 +1,6 @@
 extends "res://boss.gd"
 
+const Particles = preload("res://particles.gd")
 const Keres = preload("res://keres.gd")
 const Limb = preload("res://limb.gd")
 
@@ -169,6 +170,7 @@ var _lean_speed := Vector3.ZERO
 var _shift := Vector3.ZERO
 var _shift_to := Vector3.ZERO
 var _heat := 0.0
+var _glare := Build.paint(Color(1.0, 0.95, 0.8, 0.42), true)
 var _foot_heat := 0.0
 var _drop := 0.0
 var _foot_blaze: StandardMaterial3D
@@ -1606,3 +1608,21 @@ func _elbow(hand: Hand, way: Vector3) -> Vector3:
 func _aim_basis(way: Vector3, up: Vector3) -> Basis:
 	var x := up.cross(way).normalized()
 	return Basis(x, way.cross(x), way)
+
+
+func _make_blaze() -> StandardMaterial3D:
+	return Build.paint(Color(2.4, 0.9, 0.15, 0.99), true)
+
+
+func _stream(title: String, parent: Node3D, spot: Vector3, size: float, tint := Color.WHITE) -> GPUParticles3D:
+	var node := Particles.make(title, size, tint)
+	node.emitting = false
+	node.position = spot
+	parent.add_child(node)
+	return node
+
+
+func _shine(part: Node3D, lit: bool, blaze: Material = null) -> void:
+	for mesh in part.get_children():
+		if mesh is MeshInstance3D:
+			mesh.material_overlay = null if mesh.name.ends_with("Line") else (_glare if lit else blaze)

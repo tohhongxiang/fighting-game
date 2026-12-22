@@ -40,10 +40,12 @@ hide, bone, flesh, eye = mat(HIDE, 0.45, GLOW, 'mask'), mat((0.6, 0.53, 0.4), 0.
 flesh.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.25
 lower = [low]
 top.data.materials.append(hide); low.data.materials.append(hide)
-for bits, m, under in ((teeth_up(k), bone, 0), (ornaments(kind, k), bone, 0), (teeth_low(k), bone, 1), (beard(kind, k), bone, 1), (mouth(k, False), flesh, 0), (mouth(k, True), flesh, 1), (eyes(k), eye, 0), (web(kind), hide, 0)):
-    if bits:
-        o = bits.mesh('b'); o.data.materials.append(m)
-        if under: lower.append(o)
+SKIN = {'Bone': bone, 'Horn': bone, 'Flesh': flesh, 'Eyes': eye, 'Web': hide}
+for bits, name, under in trimmings(kind, k):
+    o = bits.mesh('b')
+    o.data.materials.append(SKIN[name])
+    if under:
+        lower.append(o)
 import mathutils
 turn = mathutils.Matrix.Translation(Vector(HINGE)) @ mathutils.Matrix.Rotation(0.42, 4, 'X')
 for o in lower:

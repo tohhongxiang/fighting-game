@@ -6,6 +6,7 @@ const Hide = preload("res://hide.gd")
 const Spine = preload("res://spine.gd")
 const Neck = preload("res://neck.gd")
 const MOUTH := "Mouth"
+const DROOL := "Drool"
 const SNOUT := 0.42
 const BIG := 1.18
 const BOW := 2.4
@@ -74,13 +75,7 @@ func build(parts: Dictionary) -> void:
 	_hide.wear(_mouth)
 	_hide.wear(_stump)
 	_mouth.name = MOUTH
-	_spine = Spine.new(parts.Neck)
-	var holder := Node3D.new()
-	holder.name = "Neck"
-	holder.add_child(_spine)
-	add_child(holder)
-	_hide.wear(holder, true)
-	_hide.tell("size", size)
+	_spine = _hide.string(self, parts.Neck, size)
 	_ring = Build.add(self, Build.hoop(0.88, 1.0), Build.paint(Color(Build.ACT, 0.95), true))
 	_ring.layers = 3
 	_ring.material_override.no_depth_test = true
@@ -91,6 +86,7 @@ func build(parts: Dictionary) -> void:
 	_drip = Particles.make("ichor", 0.9, Hide.LOOKS[kind].glow)
 	_stump.add_child(_drip)
 	_drool = Particles.make("drool", size * 0.8, Hide.LOOKS[kind].glow)
+	_drool.name = DROOL
 	_drool.position = Vector3(0, -0.3, 1.6)
 	skull.add_child(_drool)
 

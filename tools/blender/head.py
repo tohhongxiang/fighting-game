@@ -12,6 +12,8 @@ KINDS = {
 }
 EYES = [((0.57, 0.49, 0.66), 0.135), ((0.77, 0.58, 0.04), 0.095), ((0.41, 0.75, 1.0), 0.07)]
 
+RIBS = [[(0.95, 0.5 - i * 0.28, -0.75), (1.5 + 0.12 * math.sin(i * 2), 0.95 - i * 0.5, -1.0), (2.05 - 0.16 * i, 1.3 - i * 0.78, -0.85)] for i in range(4)]
+
 
 def wave(z):
     return 0.1 * np.sin(z * 3.7 + 0.9) * smooth(0.2, 0.9, z)
@@ -124,8 +126,7 @@ def teeth_up(k):
         x = (0.66 * (1 - u) + 0.17 * u) * W ** (1 - u) * (1 - 0.12 * u)
         big = {9: 2.1, 8: 1.25, 5: 1.35, 2: 1.2}.get(i, 0.8 + 0.25 * r.random())
         b.put(tooth((x, -0.12 + 0.07 * math.sin(z * 4.1 + 0.6), z), (0.16 - 0.1 * u, -1, 0.1 * r.uniform(-1, 1.5)), 0.27 * big, 0.052 * big ** 0.55), True)
-    for x, s in ((0.06, 0.7),):
-        b.put(tooth((x, -0.14, L + 0.22), (0.05, -1, 0.15), 0.3 * s, 0.045), True)
+    b.put(tooth((0.06, -0.14, L + 0.22), (0.05, -1, 0.15), 0.21, 0.045), True)
     return b
 
 
@@ -150,7 +151,7 @@ def ornaments(kind, k):
     if kind == 'Marsh':
         b.put(horn([(0.5, 0.45, -0.1), (0.88, 1.12, -0.95), (1.0, 1.08, -1.9)], 0.15), True)
         for i in range(4):
-            b.put(horn([(0.95, 0.5 - i * 0.28, -0.75), (1.5 + 0.12 * math.sin(i * 2), 0.95 - i * 0.5, -1.0), (2.05 - 0.16 * i, 1.3 - i * 0.78, -0.85)], 0.075, 10, 6, 0.0), True)
+            b.put(horn(RIBS[i], 0.075, 10, 6, 0.0), True)
         b.put(horn([(0.3, -0.05, 2.0), (0.7, -0.3, 2.3), (0.95, -0.9, 2.1), (1.0, -1.5, 1.7)], 0.05, 12, 6, 0.0), True)
     if kind == 'Flame':
         for x, y, z, l in ((0.0, 0.95, -0.2, 1.9), (0.42, 0.98, -0.35, 1.7), (0.78, 0.9, -0.5, 1.4), (1.02, 0.55, -0.7, 1.1)):
@@ -178,11 +179,9 @@ def beard(kind, k):
 
 def web(kind):
     """The hood of the marsh head: skin between the four ribs."""
-    if kind != 'Marsh':
-        return None
     ribs = []
     for i in range(4):
-        ribs.append(curve([(0.95, 0.5 - i * 0.28, -0.75), (1.5 + 0.12 * math.sin(i * 2), 0.95 - i * 0.5, -1.0), (2.05 - 0.16 * i, 1.3 - i * 0.78, -0.85)], 9))
+        ribs.append(curve(RIBS[i], 9))
     pts, faces, tone = [], [], []
     for a, c in zip(ribs, ribs[1:]):
         base = len(pts)
@@ -250,3 +249,9 @@ def eyes(k):
                     faces.append((o + j, o + (j + 1) % 16, o + 16 + (j + 1) % 16, o + 16 + j)[::-1])
         b.put((pts, faces, tone), True)
     return b
+
+
+def trimmings(kind, k):
+    """Everything on a head except the hide: mesh, material name, and whether it belongs to the lower jaw."""
+    parts = [(teeth_up(k), 'Bone', False), (ornaments(kind, k), 'Horn', False), (teeth_low(k), 'Bone', True), (beard(kind, k), 'Horn', True), (mouth(k, False), 'Flesh', False), (mouth(k, True), 'Flesh', True), (eyes(k), 'Eyes', False)]
+    return parts + ([(web(kind), 'Web', False)] if kind == 'Marsh' else [])

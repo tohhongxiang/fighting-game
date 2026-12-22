@@ -18,7 +18,7 @@ void fragment() {
 	color = mix(color, vec3(0.78, 0.84, 0.8), glint * 0.4);
 	float shore = 1.0 - smoothstep(0.0, 1.3 + 0.5 * sin(TIME * 0.9 + at.x * 0.4), -5.9 - at.z);
 	float foam = shore * smoothstep(0.35, 0.6, noise3(vec3(at.x * 1.3, TIME * 0.6, at.z * 1.8)));
-	vec2 gap = (at.xz - beast.xz - vec2(0.0, 0.0)) / vec2(10.4, 6.4);
+	vec2 gap = (at.xz - beast.xz) / vec2(10.4, 6.4);
 	float ring = length(gap) - 1.0;
 	for (int i = 0; i < 2; i++) {
 		vec2 paw = at.xz - beast.xz - vec2(i == 0 ? -10.4 : 10.4, 7.2);
@@ -26,7 +26,7 @@ void fragment() {
 	}
 	float froth = noise3(vec3(at.x * 1.6, TIME * 0.9, at.z * 1.6));
 	float ripple = smoothstep(0.55, 0.95, sin(ring * 34.0 - TIME * 3.0 + 2.0 * froth)) * exp(-max(ring, 0.0) * 5.5) * step(0.0, ring);
-	foam = max(foam, beast.y * max(smoothstep(0.07, 0.0, abs(ring) - 0.05 * froth) * smoothstep(0.45, 0.75, froth + 0.12), ripple * 0.55));
+	foam = max(foam, beast.y * max(smoothstep(0.16, 0.0, abs(ring) - 0.05 * froth) * smoothstep(0.3, 0.6, froth + 0.06), ripple * 0.55));
 	color *= 1.0 - 0.45 * beast.y * exp(-max(ring, 0.0) * 3.0);
 	color = mix(color, vec3(0.86, 0.9, 0.87), foam * 0.75);
 	ALBEDO = pow(color, vec3(2.2));

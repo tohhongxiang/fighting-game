@@ -221,11 +221,10 @@ func _light() -> void:
 	fill.light_volumetric_fog_energy = 0.0
 	add_child(fill)
 	_stage = fill.duplicate()
-	var stage := _stage
-	stage.light_color = Color("fff0dc")
-	stage.light_energy = 0.75
-	stage.light_cull_mask = 2
-	add_child(stage)
+	_stage.light_color = Color("fff0dc")
+	_stage.light_energy = 0.75
+	_stage.light_cull_mask = 2
+	add_child(_stage)
 	_beam.shader = preload("res://shaders/beam.gdshader")
 	var up := _sun.basis.z
 	var side := up.cross(CAMERA_WAY).normalized()

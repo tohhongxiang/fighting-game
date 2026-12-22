@@ -12,4 +12,4 @@
 | Boss music | Juhani Junkala (SubspaceAudio) | CC0 | https://opengameart.org/content/boss-battle-music |
 | Cinzel, Barlow Condensed | See the license files in `assets/fonts` | OFL 1.1 | https://github.com/google/fonts |
 
-Talos, the Hydra, the fuel tanks, the trees, the water plants, the gunblade, the wings, the columns, the barriers and the rocks are original models. The health, bullet and frame pictures are original too. The sound files are mixes of the sounds above and generated low tones.
+Talos, the Hydra (sculpted by script in Blender), the fuel tanks, the trees, the water plants, the gunblade, the wings, the columns, the barriers and the rocks are original models. The health, bullet and frame pictures are original too. The sound files are mixes of the sounds above and generated low tones.

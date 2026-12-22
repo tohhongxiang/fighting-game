@@ -12,7 +12,7 @@ Talos needed many rounds because each fault got one more rule on top of the old 
 1. **Write the fight as a table:** attack, warning, hit shape, counter. Read PLAN sections 5, 6 and 10. Done when each attack has all four, and the boss has one counter that no other boss has.
 2. **Collect references** for each big motion (see [Motion](#motion)). Done when you have a strip of real poses with times for the walk, the heaviest attack, the fall to the ground and the death.
 3. **Make the stage.** Extend `boss.gd`, `street.gd`, `arena.gd` and `cinema.gd`, and add a row to `STAGES` in `main.gd`. HANDOFF.md lists the functions that each boss needs. Done when A and D select an empty boss on the start screen, and the other bosses pass `tools/test.sh`.
-4. **Make the model.** Start from its function in `tools/assets/titans.js` (`hydra()`), and add the parts to `parts.js`. Write the parts in their own file, as `hydra.js` does. In `fxfix.mjs`, add a row to `FILES`. In `export.sh`, make its output folder and add a copy line. Decide how the body bends: arms and legs use `Limb`, necks need a [chain](#necks-and-tails). Done when the new `.glb` loads in the game, and `talos.glb` did not change.
+4. **Make the model in Blender** with the scripts in `tools/blender` (see [The model](#the-model)). Decide how the body bends: arms and legs use `Limb`, necks need a [chain](#necks-and-tails). Done when the model is in the game, and two judges cannot give a useful change.
 5. **Build the arena and the counter** from the PLAN table, before the attacks. Follow "New arena or terrain" in the `audit-game` skill. Done when the hero can use the counter on a boss that stands still.
 6. **Add the body to the referee** ("New boss" in the `audit-game` skill). Extend `referee.gd`, as `referee_hydra.gd` does. Give the boss its own list, and select it in `tools/audit.sh`. Save its first list only after you looked at each picture. Done when `test_referee.gd` passes for the new boss. For a boss with necks, plant a neck that goes through another neck.
 7. **Hold each pose still:** stand, crouch, down on the ground, landing, each wind-up. Write a probe like `_run()` in `test_referee.gd`: give the boss an attack that sets the pose targets in each frame and returns `false`, so that it never ends. Wait until the body is still. Then call `referee.start()`, step the game with `referee.watch()` 100 times, and print `referee.found`. Film the pose from the front and the side with a new scene in `shots.gd`. Change the pose as far as the look permits. Done when the probe reports no row, or you wrote down each row that stays.
@@ -39,12 +39,23 @@ Find the cause in this table before you write code. Measure first: print the joi
 
 **Before you add a rule, switch off the old ones.** In a private copy (`git worktree`), let an environment variable (`OS.get_environment()`) disable one rule, and compare the audit with and without it. For Talos, 3 of 19 rules did nothing, so they are gone. Keep a rule only when the numbers show its work.
 
+## The model
+
+The first Hydra came from boxes and cones, and the user called it "a stuffed animal". These points made it a threat:
+
+- **Collect references first.** Ask the user for pictures, and write down what they share. For the Hydra: dark hide, small glowing eyes under a heavy brow, uneven teeth, wet glow in the throat, light along the belly.
+- **Dark body, bright signs.** The hide is almost black. Eyes, throat, belly plates and horn tips carry the colour.
+- **One mesh for a bending part.** Links in a row look like a toy.
+- **Look at the face from the play camera.** A head that looks down at the hero shows only its skull. Keep the chin up at rest and in each wind-up.
+- **A small act every second.** A boss that only sways is a statue.
+- **Judge in rounds.** Two agents judge films: one as a 3D artist, one as a player. Fix their list, and send it back to the same agents. The Hydra went from 7 to 9 in three rounds.
+
 ## Necks and tails
 
 The Hydra gave these rules. The code is `game/neck.gd`.
 
 - **One function lays the whole neck in each frame**, from the root and the head. It keeps no memory, so it cannot shake. The Hydra shook in 0.2 frames a minute on the first audit.
-- **Bones have a fixed length.** The spare length continues below the root, down into the water. If it continues along the neck, it sticks out behind the back.
+- **The neck has a fixed length.** The spare length continues below the root, down into the body. If it continues along the neck, it sticks out behind the back.
 - **Walk along one curve that includes the spare part.** Two separate parts make the neck jump when a joint passes the root.
 - **Smooth the curve, not the motion.** A Bezier curve bends sharply when the head is near the root. Fourteen passes of averaging took the sharp bends from 2600 to 100 frames a minute.
 - **The neck does not arrive exactly behind the head.** Half of the turn belongs to the joint at the skull.

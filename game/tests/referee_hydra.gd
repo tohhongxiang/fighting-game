@@ -3,6 +3,8 @@ extends "res://tests/referee.gd"
 const Neck = preload("res://neck.gd")
 const EVERY := 2
 const JAW := 1.9
+const THICK := 1.2
+const TAPER := 9.0
 
 var _bit := {}
 
@@ -32,12 +34,28 @@ func anatomy() -> Array[Dictionary]:
 		for i in range(0, Neck.COUNT, EVERY):
 			var middle: Vector3 = (head.neck.joints[i] + head.neck.joints[i + 1]) * 0.5
 			if middle.y > -1.0:
-				body.append(_part("%s link %d" % [name, i], "neck", name, head.neck.girth(i, head.size) * 0.92, Neck.LINK, middle, head, head.neck.turn(i)))
+				body.append(_part("%s link %d" % [name, i], "neck", name, _girth(i, head.size) * 0.92, Neck.LINK, middle, head, _turn(head.neck, i)))
 	return body
 
 
 func _part(title: String, limb: String, owner: String, radius: float, long: float, at: Vector3, head: Node3D, turn: Basis) -> Dictionary:
 	return {title = title, limb = limb, parent = owner, lane = head.lane, solid = _tube(radius, long), pose = Transform3D(turn, at), grips = false, sole = false, shore = at.z < main.titan.SHORE - 0.5}
+
+
+func _girth(i: int, size: float) -> float:
+	return size * lerpf(Neck.SLIM, THICK, smoothstep(0.0, TAPER, i))
+
+
+func _turn(neck: RefCounted, i: int) -> Basis:
+	var y: Vector3 = (neck.joints[i] - neck.joints[i + 1]).normalized()
+	return Basis(y.cross(neck.backs[i]), y, neck.backs[i]).orthonormalized()
+
+
+func _gap(joints: PackedVector3Array, root: Vector3) -> float:
+	var near := INF
+	for i in Neck.COUNT:
+		near = minf(near, Geometry3D.get_closest_point_to_segment(root, joints[i], joints[i + 1]).distance_to(root))
+	return near
 
 
 func _tube(radius: float, long: float) -> Dictionary:
@@ -103,5 +121,5 @@ func _check_angles() -> void:
 				worst = bend
 				at = joints[i + 1]
 		_note("neck bends too far", "neck", worst, at, name)
-		_note("neck leaves the body", "neck", head.neck.short, main.titan._root(head), name)
+		_note("neck leaves the body", "neck", _gap(joints, main.titan._root(head)), main.titan._root(head), name)
 		_note("head breaks from the neck", "head", rad_to_deg(head.look.angle_to(joints[0] - joints[1])), joints[0], name)

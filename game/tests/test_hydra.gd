@@ -395,6 +395,7 @@ func _nothing_moves_after_death() -> void:
 		var moved := 0.0
 		for i in still.size():
 			moved = maxf(moved, still[i].distance_to(_limbs()[i]))
+		_check(hydra._loose.find_children("*", "GPUParticles3D", true, false).all(func(p: GPUParticles3D) -> bool: return not p.emitting), "the dead head does not drool")
 		_check(moved < 0.01, "nothing moves after death, %.2f m" % moved)
 		ends.append(still)
 	var gap := 0.0
@@ -404,7 +405,7 @@ func _nothing_moves_after_death() -> void:
 
 
 func _limbs() -> Array:
-	var list := [hydra._loose.position, hydra._body_node.position]
+	var list := [hydra._loose.position, hydra._trunk.body.position]
 	for head: Node3D in hydra.heads:
 		list.append_array(head.neck.joints.slice(0, 12))
 	return list

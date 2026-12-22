@@ -1,12 +1,8 @@
 extends "res://boss.gd"
 
 const Head = preload("res://hydra_head.gd")
-const Hide = preload("res://hide.gd")
-const Spine = preload("res://spine.gd")
-const Neck = preload("res://neck.gd")
+const Trunk = preload("res://hydra_trunk.gd")
 const MODELS := ["trunk", "fang", "marsh", "flame", "crown"]
-const ARM_REACH := 1.7
-const ARM_STEP := 22
 const Life = Head.Life
 const MAX_HEALTH := 1650.0
 const MAX_STAGGER := 100.0
@@ -66,11 +62,7 @@ var _count := 0
 var _body := HOME
 var _depth := 0.0
 var _depth_to := 0.0
-var _body_node: Node3D
-var _hide := Hide.new("trunk")
-var _arms: Array[Dictionary] = []
-var _tail: Spine
-var _tail_line := Neck.new()
+var _trunk := Trunk.new()
 var _aims: Array[Vector3] = []
 var _team: Array[Head] = []
 var _power := 0.0
@@ -90,21 +82,9 @@ func _init() -> void:
 func _ready() -> void:
 	for file: String in MODELS:
 		_parts.merge(Build.parts("res://assets/hydra/%s.glb" % file))
-	_body_node = _parts.Body
-	add_child(_body_node)
-	_hide.wear(_body_node)
-	for side: float in [-1.0, 1.0]:
-		var arm: Node3D = _parts.Arm.duplicate()
-		add_child(arm)
-		_hide.wear(arm)
-		_arms.append({node = arm, side = side, x = 0.0, from = 0.0, to = 0.0, step = ARM_STEP})
-	_tail = Spine.new(_parts.Tail)
-	var holder := Node3D.new()
-	holder.name = "Tail"
-	holder.add_child(_tail)
-	add_child(holder)
-	_hide.wear(holder, true)
-	_hide.tell("size", 1.5)
+	_trunk.main = main
+	add_child(_trunk)
+	_trunk.build(_parts)
 	for i in LANES.size():
 		_grow(i, 0.0, SINGLE if i != 2 else {size = CROWN_SIZE, health = INF, sear = 0.0})
 	_halo = Build.add(self, Build.hoop(0.9, 1.0), Build.paint(Color(Build.ACT, 0.9), true))
@@ -287,10 +267,10 @@ func _sever(head: Head) -> void:
 func _severed_copy(head: Head) -> Node3D:
 	var loose: Node3D = head.skull.duplicate()
 	main.hazards.add_child(loose)
+	loose.get_node(Head.DROOL).emitting = false
 	if head.kind != "crown":
 		for mesh: MeshInstance3D in loose.find_children("*", "MeshInstance3D", true, false):
-			if mesh.material_override:
-				mesh.material_override = mesh.material_override.duplicate()
+			mesh.material_override = mesh.material_override.duplicate()
 	return loose
 
 
@@ -510,15 +490,19 @@ func _give_way() -> void:
 				var apart := (head.goal - other.goal) * Vector3(1, 1, 0.5)
 				var space := 1.75 * (head.size + other.size)
 				if apart.length() < space:
-					head.goal += (apart.normalized() + Vector3(0.6 * signf(LANES[head.lane].home.x - LANES[other.lane].home.x + 0.1 * (head.twin - other.twin) + 0.01), 0, 0)).normalized() * (space - apart.length()) * 0.6
+					head.goal += (apart.normalized() + Vector3(0.6 * _side_of(head, other), 0, 0)).normalized() * (space - apart.length()) * 0.6
 				continue
 			var tip := other.pos if other.driven else other.goal
 			var near := Geometry3D.get_closest_point_to_segment(head.goal, _root(other) + Vector3.UP * 5.0, tip)
 			var gap := (head.goal - near) * Vector3(1, 1, 0.3)
 			var room := 1.7 * (head.size + other.size)
 			if gap.length() < room:
-				var out := Vector3(signf(LANES[head.lane].home.x - LANES[other.lane].home.x + 0.1 * (head.twin - other.twin) + 0.01), 0.4, 0)
+				var out := Vector3(_side_of(head, other), 0.4, 0)
 				head.goal += (gap.normalized() + out).normalized() * (room - gap.length())
+
+
+func _side_of(head: Head, other: Head) -> float:
+	return signf(LANES[head.lane].home.x - LANES[other.lane].home.x + 0.1 * (head.twin - other.twin) + 0.01)
 
 
 func _tick_attack() -> void:
@@ -671,12 +655,12 @@ func _launch(head: Head) -> void:
 
 func _roar(t: int) -> bool:
 	for head in whole():
-		var out := _home(head) + (Vector3(0, -3.0, 1.5) if t < 26 else Vector3(1.5 * sin(t * 0.5 + head.id), 2.5 if head.kind != "crown" else 0.5, 3.5))
+		var out := _home(head) + (Vector3(0, -3.0, 1.5) if t < 26 else Vector3(1.5 * sin(t * 0.5 + head.id), 1.0 if head.kind != "crown" else 0.3, 3.5))
 		head.goal = out
 		head.gain = 1.8
 		head.jaw_to = 0.1 if t < 26 else 0.85
 		if t >= 26:
-			head.look_to = (_toward(head, main.player.position) + Vector3(0.25 * sin(t * 0.7 + head.id), 0.5, 0)).normalized()
+			head.look_to = (_bare(head, main.player.position, 0.2) + Vector3(0.25 * sin(t * 0.7 + head.id), 0, 0)).normalized()
 	if t == 28:
 		_enraged = _fury
 		main.roar(crown().pos)
@@ -884,8 +868,7 @@ func _breath(t: int, head: Head) -> bool:
 	head.jaw_to = 0.3 + 0.75 * smoothstep(0.0, 0.55, float(k) / tell)
 	if k < tell:
 		head.goal += Vector3(0, 1.5, -2.5) * float(k) / tell
-	if k == tell - GLINT_FRAMES:
-		main.glint(head.eye(), 6.0)
+	_heat(head, k, tell)
 	if k == tell:
 		main.hazards.flames(_aims[0], _aims[1], BREATH_HALF, BREATH_TIME, _muzzle.bind(head))
 	return false
@@ -1115,7 +1098,7 @@ func _tumble() -> void:
 	var from: Transform3D = _dying.tumble
 	var lying := Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, 0.35) * Basis(Vector3.RIGHT, 0.12)
 	var spin := Basis(Vector3(0.4, 1.0, 0.3).normalized(), (1.0 - u) * 9.0)
-	_loose.transform = Transform3D((spin * lying).scaled(Vector3.ONE * CROWN_SIZE), from.origin.lerp(_dying.lands, u) + Vector3.UP * 15.0 * u * (1.0 - u))
+	_loose.transform = Transform3D((spin * lying).scaled(from.basis.get_scale()), from.origin.lerp(_dying.lands, u) + Vector3.UP * 15.0 * u * (1.0 - u))
 	if fallen == TUMBLE_FRAMES:
 		main.crash(Build.flat(_dying.lands), 3.0, "", 0.7, false)
 	var buried := WALL_HIT + ROCK_FRAMES
@@ -1135,46 +1118,12 @@ func _root(head: Head) -> Vector3:
 func _pose() -> void:
 	var strong := _enraged or health <= 0.0
 	_power = move_toward(_power, 1.0 if strong else 0.0, 0.03)
-	_hide.tell("fury", _power)
 	main.street.mood(_power)
 	main.street.stir(_body, _depth)
 	var life := 1.0 - smoothstep(60.0, WALL_HIT, fallen)
-	_body_node.position = _body + Vector3(0, 0.55 * life * sin(_clock * 0.03) - _depth, 0)
-	_hide.tell("lit", 1.0 if _lit.has("body") else 0.0)
-	_hide.tell("gleam", life)
-	_hide.tell("heat", 0.5 * crown().heat)
-	_pose_tail(life)
-	for arm in _arms:
-		_pose_arm(arm)
+	_trunk.pose(_body, _depth, _clock, life, {fury = _power, gleam = life, heat = 0.5 * crown().heat, lit = float(_lit.has("body"))})
 	for head in heads:
 		head.pose(_root(head), LANES[head.lane].root.x, _power, health > 0.0, _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug"), _cut and fallen < WALL_HIT)
 	var king := crown()
 	_halo.visible = kneel > RISE_FRAMES or doomed()
 	_halo.transform = Transform3D(Basis(Quaternion(Vector3.UP, king.look)).scaled(Vector3.ONE * king.size * (1.35 + 0.12 * sin(_clock * 0.3))), king.nape())
-
-
-func _pose_tail(life: float) -> void:
-	var side := 1.0 if _body.x < 0.0 else -1.0
-	var line := PackedVector3Array()
-	for i in 41:
-		var u := i / 40.0
-		var wave := sin(u * 9.0 - _clock * 0.035) * life
-		line.append(_body + Vector3(side * (15.5 - 12.0 * u + 1.5 * wave * (1.0 - u)), 5.2 * absf(sin(u * 6.6 + 0.9)) * (1.15 - 0.35 * u) - 1.4 + 0.5 * wave - _depth, -5.0 - 8.0 * sin(u * PI) - 1.2 * wave))
-	_tail_line.follow(line, Vector3.UP, (line[0] - line[1]).normalized())
-	_tail.bend(_tail_line)
-
-
-func _pose_arm(arm: Dictionary) -> void:
-	if arm.step >= ARM_STEP and absf(_body.x - arm.x) > ARM_REACH and _depth < 1.0 and fallen == 0:
-		arm.merge({step = 0, from = arm.x, to = _body.x + signf(_body.x - arm.x) * ARM_REACH * 0.7}, true)
-	if _depth > 2.0:
-		arm.merge({x = _body.x, step = ARM_STEP}, true)
-	if arm.step < ARM_STEP:
-		arm.step += 1
-		arm.x = lerpf(arm.from, arm.to, smoothstep(0.0, 1.0, arm.step / float(ARM_STEP)))
-		if arm.step == ARM_STEP:
-			main.jolt(0.12)
-			main.hazards.spray("step_dust", Vector3(arm.x + 10.7 * arm.side, 0.4, SHORE - 1.0), 2.0)
-	var lift := sin(PI * arm.step / float(ARM_STEP)) if arm.step < ARM_STEP else 0.0
-	var node: Node3D = arm.node
-	node.transform = Transform3D(Basis(Vector3.RIGHT, -0.16 * lift) * Basis.from_scale(Vector3(arm.side, 1, 1)), Vector3(arm.x, 0.9 * lift - _depth, HOME.z))

@@ -11,8 +11,8 @@ func _init(part: Node3D) -> void:
 	custom_aabb = AABB(Vector3(-80, -40, -80), Vector3(160, 100, 160))
 
 
-func bend(neck: RefCounted, jump := false) -> void:
-	_was = [neck.joints, neck.backs] if _now.is_empty() or jump else _now
+func bend(neck: RefCounted) -> void:
+	_was = [neck.joints, neck.backs] if _now.is_empty() else _now
 	_now = [neck.joints, neck.backs]
 
 

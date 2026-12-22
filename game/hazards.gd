@@ -196,7 +196,7 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 func flames(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable) -> void:
 	var node := Node3D.new()
 	var skins: Array[MeshInstance3D] = []
-	for layer: Array in [[0.35, 0.95, 1.0], [0.7, 2.1, 0.0]]:
+	for layer: Array in [[0.2, 0.5, 1.0], [0.6, 2.0, 0.0]]:
 		var paint := ShaderMaterial.new()
 		paint.shader = FLAME
 		paint.set_shader_parameter("core", layer[2])
@@ -205,6 +205,7 @@ func flames(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable)
 		cone.radial_segments = 20
 		cone.cap_top = false
 		cone.cap_bottom = false
+		cone.rings = 14
 		skins.append(Build.add(node, cone, paint))
 	var tongue := Particles.make("meteor", 1.5)
 	node.add_child(tongue)

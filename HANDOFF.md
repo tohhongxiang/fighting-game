@@ -14,10 +14,9 @@ Date: 23 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
 Ask the user to play the Hydra once and to answer these questions:
 
-1. Is the rule clear without text: a cut head grows back as two, and fire stops it?
-2. Does the difficulty feel right after Talos?
-3. Does a neck cross another neck in an ugly way?
-4. Does the death scene feel heavy enough?
+1. Does she look like a threat now? The user called the first model "a stuffed animal", so it was replaced.
+2. Is the rule clear without text: a cut head grows back as two, and fire stops it?
+3. Does the difficulty feel right after Talos?
 
 These old questions about Talos have no answer yet:
 
@@ -31,10 +30,14 @@ These old questions about Talos have no answer yet:
 | Start | Five heads: two fangs, one marsh, one flame, and the gold crown in the middle. She lies in a flooded pond and swims sideways after the hero. |
 | A head loses its health | It flies off. The stump lies on the bank for 4 seconds, and a cyan ring closes around it. |
 | Fire touches the stump | The neck is sealed, and she loses much health |
-| No fire in 4 seconds | Two smaller heads grow. A small head grows back as one. The most is nine heads. |
+| No fire in 4 seconds | The stump swells. Two smaller heads burst out at the hero, and each one bites. A small head grows back as one. The most is nine heads. |
 | Full stagger | All necks drop. The crown lies on the bank, and a heavy hit on it is a finisher. |
 | Half health | The light turns warm. Most attacks get a second part, and a free head bites between attacks. |
 | Zero health | The crown lies on the bank. One press: the hero jumps and cuts it off. The necks fall one by one. The last neck breaks a rock from a house, and the rock buries the crown, as in the myth. |
+
+**Colours:** fang is violet, marsh is green, flame is red and orange, the crown is gold. The neck, eyes, throat and drool of a head have the colour of its power.
+
+**Between attacks:** every 45 to 100 frames a free head acts. It lunges and stops, snaps at its neighbour, or rears. This does no damage.
 
 **Attacks:** bite, snap chain (one bite for each head), neck slam, flame breath, marsh spit, neck sweep, dive, roar.
 
@@ -85,6 +88,7 @@ PLAN section 6 has the full table of objects: car, column, water tower and tall 
 | The heavy attack is a light tap | A held charge, a leap, 14 to 23 frames of hitstop, double damage at full charge |
 | Attacks need better telegraphs | Raise, heat, glint, strike |
 | The sweep arrows pointed the wrong way | The chevrons in `zone.gdshader` point the way that the fist moves. A test checks the direction value. Check the shape in the `sweep` and `back` pictures. |
+| The Hydra looked like a stuffed animal | A new model from Blender: scales, armour, horns, wet mouths, claws, eyes with lids. Each neck has the colour of its power. Two judges scored it in several rounds. |
 | Random boulders | Talos tears each boulder from a building and throws it. The hero can strike it back. |
 | More of the myth | Boulders, ankle wound, Keres, glowing ichor, last pistol shot. See PLAN section 6. |
 | Talos looked like oxidized copper | Bronze colors in `parts.js` and `bronze.gdshader` |
@@ -107,7 +111,8 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 | Pictures of one scene | `bash tools/film.sh <scene> [columns] [width]` |
 | Audit of the Hydra | `BOSS=hydra bash tools/audit.sh` |
 | Pictures of the Hydra | `HYDRA=1 bash tools/film.sh <scene>`, with `FURY=1` for the second phase |
-| Export all models after a change in `parts.js` or `hydra.js` | `bash tools/export.sh` |
+| Export Talos, the plants and the small models after a change in `tools/assets` | `bash tools/export.sh` |
+| Build the Hydra after a change in `tools/blender` | `bash tools/hydra.sh`, or only one part: `Trunk Fang Marsh Flame Crown` |
 
 **Scenes for `film.sh`**
 
@@ -120,7 +125,8 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 **Scenes for the Hydra**
 
 - Attacks: `bite chain slam breath spit sweep dive roar`
-- Other: `stand close title cut kneel finale`
+- Other: `stand motion faces close title cut kneel finale`
+- `play`: 24 pictures of a real bot fight. `SEED=7` selects another fight.
 
 The script prints the path of one sheet with all pictures. All output goes to `.work`, which git ignores. The first run installs `three` and `puppeteer-core` there. The scripts need `bun`, `node` and Chrome.
 
@@ -149,15 +155,7 @@ The Hydra has her own referee ([referee_hydra.gd](game/tests/referee_hydra.gd)) 
 
 ### Faults of the Hydra that are still open
 
-These values are the mean frames in a minute of play, over 230 games.
-
-| Fault | Frames a minute | What you see |
-|---|---|---|
-| A neck or head in another one | 270 for all necks together | Mostly necks that pass each other during an attack, or two heads that bite the same place |
-| A head or neck in a tree or tank | 38 | A neck goes through a tree top during a sweep or a bite at the side |
-| A neck bends too far | 21 | A tight curve when the head is near the body |
-| A neck jumps or spins | 20 | Mostly when she comes out of the water |
-| A head or neck in a house | 6 | A bite or slam in a corner of the arena |
+FAULTS
 
 ### Faults of Talos that are still open
 
@@ -196,6 +194,9 @@ Two test limits are looser than before, because the old values needed fists and 
 | `boss.gd` | The parts that each titan shares: health, stagger, attack state, flash on a hit |
 | `hydra.gd` | The Hydra: stumps, attack choice, attacks, death |
 | `hydra_head.gd` | One head with its neck, stump and lights. `pose()` draws it. |
+| `hydra_trunk.gd` | The body, the two arms that step after the body, and the tail |
+| `hide.gd` | The colours of each head (`LOOKS`) and the materials. `wear()` selects the shader from the end of the mesh name. |
+| `spine.gd` | One mesh that a shader bends along a neck or the tail. It interpolates between physics frames. |
 | `neck.gd` | One neck. `lay()` calculates the whole curve from the root and the head in each frame. It has no memory. |
 | `suburb.gd`, `yard.gd` | The place of the Hydra (extends `street.gd`) and its fuel tanks and trees (extends `arena.gd`) |
 | `beheading.gd` | Camera of the Hydra scenes (extends `cinema.gd`) |
@@ -220,6 +221,9 @@ Two test limits are looser than before, because the old values needed fists and 
 
 - A head has one owner for its position in each frame. `_rest()` sets the idle goal, the attack replaces it, and `_settle()` moves the head. A strike sets `driven` and writes `pos` directly, so the head is exactly on its circle.
 - `_give_way()` moves an idle head away from a neck that attacks. It reads goals, not positions of the last frame, so it cannot shake.
+- The neck is one mesh of 40 m. `neck.gdshader` puts each point on the curve through `spine`. The spare length ends in the body.
+- `_bare()` keeps the face up in each wind-up, so the player sees the open mouth.
+- `Head.hunt` is a bite outside the main attack: the free head in the second phase, and each new twin.
 - `Head.low()` gives the height at which a snout touches the ground for its pitch.
 - `main.burn(at, radius)` is the only entry for fire. It seals stumps and lights tanks and trees.
 - Each titan needs these functions: `weak_spot()`, `execute()`, `targets()`, `solids()`, `gauges()`, `take()`, `flinch()`, `doomed()`, `tick()`, `idle()`, `loom()`, `aims()`, and the constants that `main.gd` and `hud.gd` read (`MAX_HEALTH`, `KNEEL_FRAMES`, `MAX_STAGGER`, `FALL_FRAMES`, `TOPPLE`, `BLOCK`, `TINT`, `BLOOD`, `BAR`, `LAST_WORD`).
@@ -274,7 +278,7 @@ Open question from PLAN section 15: mythical creatures only, or half machine?
 - [concept-art](concept-art) holds the titan designs. Its `source` folder has a model for all six titans.
 - [tools/assets](tools/assets) holds the scripts that made Talos, the sounds and the interface art:
   - `parts.js` defines the Talos parts, the gunblade, the wing of the Keres, the column, the rocks and the barriers.
-  - `hydra.js` defines the Hydra parts, the fuel tank, the trees and the water plants. `parts.js` loads it.
+  - `suburb.js` defines the fuel tank, the trees and the water plants. `parts.js` loads it.
   - `ui.mjs` draws the health and ammo pictures.
   - `prep.mjs`, `prep2.mjs` and `prep3.mjs` recolor textures and mix sounds. Run them in this order. `prep3.mjs` also uses finished sounds from the game folder.
   - `fxfix.mjs` makes the particle pictures transparent and exports all models.
@@ -285,6 +289,14 @@ Open question from PLAN section 15: mythical creatures only, or half machine?
   - `prep.mjs` and `prep2.mjs` also need the Kenney pack. The Kenney site refused a download by script, so get it in a browser.
 - `ui.mjs` runs from `.work/tool` with `node ui.mjs ../out`. Copy the pictures that you want from `.work/out/ui`.
 - `tools/sheet.mjs` combines pictures into one sheet for a quick look.
+
+### The Hydra model
+
+- The scripts in [tools/blender](tools/blender) sculpt the Hydra with Blender 5.3 and no hand work. Install it with `winget install BlenderFoundation.Blender`.
+- `sculpt.py` has the tools: smooth shapes from distance fields, reptile scales, horns, and the bake of normals and masks.
+- `head.py` makes the four heads from `KINDS`. `trunk.py` makes the neck, tail, body, arms and stump. `build.py` makes one part.
+- `look.py` renders one head in 4 views in 12 seconds. Use it before you build.
+- The mask picture has three channels: light, armour and glow. The colours are in `hide.gd`, so a color change needs no new build.
 
 ## Working rules of the user
 

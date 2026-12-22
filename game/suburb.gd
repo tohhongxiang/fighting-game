@@ -14,11 +14,8 @@ var _pond: ShaderMaterial
 
 
 func _build() -> void:
-	_env.background_color = MIST
-	_env.fog_light_color = MIST
 	_env.fog_depth_begin = 46.0
 	_env.fog_depth_end = 118.0
-	_env.ambient_light_color = Color("86b0c4")
 	_sheet(preload("res://shaders/mud.gdshader"), Vector2(150, 60), Vector3(0, 0, 24.0 + WATER_Z + 6.0))
 	_pond = _sheet(preload("res://shaders/pond.gdshader"), Vector2(190, 130), Vector3(0, 0.02, WATER_Z - 65.0))
 	_plants = Build.parts("res://assets/hydra/suburb.glb")
@@ -28,7 +25,6 @@ func _build() -> void:
 				mesh.material_override.disable_fog = false
 				mesh.material_override.roughness = 1.0
 	_sun.light_volumetric_fog_energy = 1.3
-	_sun.light_energy = 2.0
 	_stage.light_energy = 0.5
 	var edge := _stage.duplicate()
 	edge.light_color = Color("9fe6ff")

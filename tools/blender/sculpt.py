@@ -156,7 +156,7 @@ def scales(pts, nrm, size, flow, seed=1, count=26000):
     dome = smooth(0.0, 0.42, edge)
     keel = np.exp(-(across * 7.0) ** 2) * smooth(0.0, 0.5, edge)
     tone = rnd.random(len(seeds)).astype(np.float32)[a]
-    return dict(edge=edge, dome=dome, keel=keel, along=along, r=r, tone=tone, cell=a)
+    return dict(edge=edge, dome=dome, keel=keel, along=along, r=r, tone=tone)
 
 
 def paint(ob, name, rgb):
@@ -252,7 +252,7 @@ def save(a, path):
     bpy.data.images.remove(im)
 
 
-def tube(path, radii, sides=8, rings=0.0, ring_count=9, twist=0.0):
+def tube(path, radii, sides=8, rings=0.0, ring_count=9):
     """A curved spike: horns, teeth and spines. Returns points, faces and a value from 0 at the root to 1 at the tip."""
     path = [Vector(p) for p in path]
     n = len(path)
@@ -265,7 +265,7 @@ def tube(path, radii, sides=8, rings=0.0, ring_count=9, twist=0.0):
         u = i / (n - 1)
         r = radii(u) * (1 + rings * (0.5 + 0.5 * math.cos(u * ring_count * math.tau)) * (1 - u))
         for k in range(sides):
-            w = k / sides * math.tau + twist * u
+            w = k / sides * math.tau
             pts.append(c + (a * math.cos(w) + b * math.sin(w)) * r)
             tone.append(u)
         if i:

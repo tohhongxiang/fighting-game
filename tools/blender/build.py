@@ -41,15 +41,12 @@ if part != 'Trunk':
         high = field(k, STEP).mesh('high')
         dress(high, k, part, lower)
         baked(high, parent, TRIS if not lower else TRIS * 0.6, SIZE, 0.05)
-    bone = teeth_up(k)
-    for bits, parent, name in ((bone, top, 'Bone'), (ornaments(part, k), top, 'Horn'), (teeth_low(k), low, 'Bone'), (beard(part, k), low, 'Horn'), (mouth(k, False), top, 'Flesh'), (mouth(k, True), low, 'Flesh'), (eyes(k), top, 'Eyes'), (web(part), top, 'Web')):
-        if bits:
-            under(parent, bits.mesh('bits'), name)
+    for bits, name, lower in trimmings(part, k):
+        under(low if lower else top, bits.mesh('bits'), name)
 else:
     height, normal, mask = hide_tile(1024)
     save(normal, f'{out}/neck_n.png')
     save(mask, f'{out}/neck_m.png')
-    from numpy import interp
     girth = lambda y: 0.6 + 0.6 * float(smooth(0, 18, np.float32(y)))
     under(empty('Neck'), neck(height, 'neck', girth, 1.0), 'Hide')
     under(empty('Tail'), neck(height, 'tail', lambda y: 0.1 + 1.1 * float(smooth(0, 34, np.float32(y))), 1.3), 'Hide')
