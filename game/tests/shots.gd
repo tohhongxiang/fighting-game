@@ -71,7 +71,7 @@ func _initialize() -> void:
 				shot += 1
 	if asked.size() == 1:
 		await _states(asked[0])
-	for title: String in ["finale", "death", "combo", "angles", "climb"]:
+	for title: String in ["finale", "death", "combo", "angles", "climb", "legs"]:
 		if title in asked:
 			await call("_" + title, asked[0])
 	quit()
@@ -171,6 +171,16 @@ func _angles(folder: String) -> void:
 		await _hold(40, "%s/angles_%d.png" % [folder, shot + 1])
 		await _hold(26, "%s/angles_%d.png" % [folder, shot + 2])
 		shot += 3
+
+
+func _legs(folder: String) -> void:
+	main.restart(11)
+	main._camera.title = 0.0
+	main.titan._last = "rake"
+	main._camera.shot = func() -> Dictionary: return {from = main.titan.center() + Vector3(7, 7, 24), to = main.titan.center() + Vector3(0, 7, 0), fov = 56.0}
+	for i in 9:
+		main.player.position = Vector3([-12.0, 14.0, 0.0][i / 3], 0, [6.0, 8.0, 10.0][i / 3])
+		await _hold([80, 14, 14][i % 3], "%s/legs_%d.png" % [folder, i])
 
 
 func _climb(folder: String) -> void:

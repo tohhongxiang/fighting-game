@@ -36,7 +36,8 @@ Stage 1 starts only when the user says that the Talos fight feels good.
 | Too much text | No hint text during the fight. One prompt appears after 5 seconds without the last shot. Cyan marks what reacts. The start screen still lists the keys. |
 | Sword hits felt gentle | Body whip, bright cut line, 7 to 12 frames of hitstop, new low impact sounds |
 | The bullet attack felt weak | A furnace beam rakes the street, and the trench explodes after it |
-| The wall climb looked awkward | A Spider-Man wall crouch: soles flat, knees wide, one almost straight arm on a high ledge, the other fist raised. Tests check each contact, the elbow and the knees. |
+| The wall climb looked awkward | He hangs from a high ledge by one almost straight arm. His back is to the wall, both soles are flat on it, and both knees point forward. Tests check each contact, the elbow and the knees. |
+| The legs looked awkward | Hips 1.6 m higher, a smaller knee with a flat plate, and no knee below the road |
 | The arena was a plain square | A street and a square, with cars, columns, water towers and a wall climb |
 | Only "Space to retry" | Space starts, rolls and retries. No other retry prompt exists. |
 | No impact | Hitstop, impact frames, camera kick, layered low sounds |

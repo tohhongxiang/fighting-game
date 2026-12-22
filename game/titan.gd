@@ -8,7 +8,8 @@ const Limb = preload("res://limb.gd")
 const MAX_HEALTH := 2400.0
 const FIST_HEALTH := 150.0
 const MAX_STAGGER := 100.0
-const HIP := 10.0
+const HIP := 11.6
+const WALL_GAP := 6.2
 const ARM := [6.6, 7.0]
 const LEG := [6.4, 6.6]
 const SHOULDER := Vector3(5.9, 6.1, 0.1)
@@ -23,7 +24,7 @@ const RANGE_X := 7.5
 const PLAZA_X := 17.0
 const PLAZA_Z := -10.0
 const PERCH := Vector3(11.0, 7.0, 0)
-const WALL_HEIGHT := 12.4
+const WALL_HEIGHT := 14.0
 const KNEE_FLOOR := 1.9
 const GRIP_HITS := 3
 const NUMB_FRAMES := 480
@@ -155,7 +156,7 @@ var _cold := 0
 var _grip := 0
 var _on_wall := 0.0
 var _wall := Vector3.ZERO
-var _crouch := 5.0
+var _crouch := 0.0
 var _grip_hand: Hand
 var _grip_halo: MeshInstance3D
 var _char := Build.paint(Color(0.03, 0.02, 0.03, 0.72), true)
@@ -903,7 +904,7 @@ func _perch(t: int, grip: Hand) -> bool:
 		_lean_to = Vector3(0.1, 0.8 * side, 0)
 		_carry_feet()
 		_on_wall = clampf((u - 0.55) / 0.45, 0.0, 1.0)
-		_crouch = 2.0
+		_crouch = -2.0
 		grip.pos = grip.pos.lerp(ledge, 0.1 + 0.9 * _on_wall * _on_wall)
 		free.pos = free.pos.lerp(_torso.transform * Vector3(9.0 * free.side, 7.0, 5.0), 0.2)
 	elif t < pounce:
@@ -912,20 +913,19 @@ func _perch(t: int, grip: Hand) -> bool:
 				_start_kneel()
 				return false
 			_grip = GRIP_HITS
-			_crouch = 7.4
+			_crouch = 2.2
 			main.cling(ledge, out)
 		var coil := smoothstep(pounce - 18.0, pounce - 2.0, float(t))
 		var hold := clampf(float(t - grab - 40) / 36.0, 0.0, 1.0)
 		_on_wall = 1.0
 		_body = below
 		_rise = PERCH.y
-		_crouch = lerpf(_crouch, lerpf(5.2 + 0.3 * sin(t * 0.09), 7.2, coil), 0.14)
+		_crouch = lerpf(_crouch, lerpf(0.3 * sin(t * 0.09), 2.0, coil), 0.14)
 		_carry_feet()
 		grip.pos = ledge
 		free.heat = maxf(free.heat, hold)
-		var planted := _wall + out * 1.5 + _down_wall() * 6.4
-		var cocked := _torso.transform * Vector3(8.5 * free.side, 11.5, -5.5 - 2.0 * coil)
-		free.pos = free.pos.lerp(planted if hold <= 0.0 else cocked, 0.16) + _tremble(0.12 * hold)
+		var spot := Vector3(10.5 * free.side, 1.5, 4.0) if hold <= 0.0 else Vector3(8.5 * free.side, 11.5, -5.0 - 2.0 * coil)
+		free.pos = free.pos.lerp(_torso.transform * spot, 0.16) + _tremble(0.12 * hold)
 		if (t - grab) % 22 == 0:
 			main.hazards.rocks(ledge + Vector3.DOWN, 4, 0.22, 1.0)
 			main.sfx.play("crumble")
@@ -941,7 +941,7 @@ func _perch(t: int, grip: Hand) -> bool:
 		if t == land - GLINT_FRAMES:
 			main.glint(free.pos)
 		_on_wall = maxf(1.0 - u * 4.0, 0.0)
-		_crouch = lerpf(_crouch, -2.5, 0.35)
+		_crouch = lerpf(_crouch, -6.0, 0.35)
 		_body = below.lerp(_aim, u)
 		_rise = maxf(lerpf(PERCH.y, 0.0, u * u) + 22.0 * u * (1.0 - u), 0.01)
 		_lean_to = Vector3(0.2 if u < 0.5 else 0.9, 0, 0)
@@ -958,25 +958,19 @@ func _off_wall() -> Vector3:
 	return Vector3(-signf(_wall.x), 0, 0)
 
 
-func _down_wall() -> Vector3:
-	var gaze: Vector3 = main.player.position - _wall
-	return Vector3(0, gaze.y - 6.0, gaze.z).normalized()
-
-
 func _wall_torso() -> Transform3D:
-	var root := _wall + _off_wall() * (HIP - _crouch)
+	var root := _wall + _off_wall() * (WALL_GAP - _crouch) + Vector3.DOWN * maxf(_crouch, 0.0)
 	var gaze: Vector3 = (main.player.position - root).normalized()
-	var up := (_off_wall() * 0.75 + gaze * 0.22 + Vector3.UP * 0.62).normalized()
-	var x := up.cross(gaze).normalized()
+	var up := (Vector3.UP + _off_wall() * 0.5 + gaze * 0.2).normalized()
+	var x := up.cross(gaze + _off_wall() * 0.6).normalized()
 	return Transform3D(Basis(x, up, x.cross(up)), root)
 
 
 func _wall_stand(foot: Foot) -> Transform3D:
 	var out := _off_wall()
-	var down := _down_wall()
-	var across := out.cross(down)
-	var toes := (down + across * 0.75 * foot.side).normalized()
-	return Transform3D(Basis(out.cross(toes), out, toes), _wall + across * 5.6 * foot.side + down * (0.4 if foot.side == signf(_wall.x) else -1.8))
+	var near := signf(foot.side * _wall.x)
+	var toes := Vector3(0, -1.0, 0.45 * near).normalized()
+	return Transform3D(Basis(out.cross(toes), out, toes), _wall + Vector3(0, -4.8 - 1.7 * near, 3.4 * near))
 
 
 func _rake(t: int) -> bool:
@@ -1273,7 +1267,7 @@ func _pose() -> void:
 		hand.smoke.emitting = hand.numb > 0 and hand.health > 0.0
 		_shine(hand.fist, _lit.has(hand.title()), _char if hand.numb > 0 else hand.blaze if hand.heat > 0.02 else null)
 	for foot in feet:
-		foot.leg.pose(_torso.position + _hip(foot, _torso.transform), _shin(foot), foot.stand.basis * Vector3(lerpf(0.4, 1.3, mix) * foot.side, 0.25, 1.0), KNEE_FLOOR)
+		foot.leg.pose(_torso.position + _hip(foot, _torso.transform), _shin(foot), (foot.stand.basis * Vector3(0.3 * foot.side, 0.25, 1.0)).lerp(foot.stand.basis * Vector3(0, 1.0, 0.5), mix), KNEE_FLOOR)
 		foot.sole.transform = foot.stand
 		_shine(foot.sole, _lit.has("foot"), _foot_blaze if _foot_heat > 0.02 and (foot.side < 0 or _last == "leap") else null)
 	_foot_blaze.albedo_color.a = 0.72 * _foot_heat * _foot_heat
