@@ -25,14 +25,14 @@ func _ready() -> void:
 		var node: Node3D = main.street.useful(car[0], car[1], 5.2)
 		node.rotation.y = car[2]
 		add_child(node)
-		cars.append({pos = car[1], node = node, fuse = -1, push = Vector3.ZERO})
+		cars.append({kind = car[0], pos = car[1], node = node, fuse = -1, push = Vector3.ZERO})
 	var parts := Build.parts("res://assets/city/column.glb")
 	for spot: Vector3 in COLUMNS:
 		var node: Node3D = parts.Column.duplicate()
 		node.position = spot
 		node.get_node("ColumnLine").material_override = Build.paint(Color("00a3bd"), true)
 		add_child(node)
-		columns.append({pos = spot, node = node})
+		columns.append({kind = "column", pos = spot, node = node})
 	parts.Column.free()
 	for roof: Vector3 in main.street.roofs:
 		var node: Node3D = main.street.useful("watertower", roof, 11.0)

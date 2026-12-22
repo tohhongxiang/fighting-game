@@ -30,6 +30,10 @@ func reset() -> void:
 	_view = START
 	shot = Callable()
 	cine = 0.0
+	_clock = 0
+	_shake = 0.0
+	_vista = 0.0
+	_kick = Vector3.ZERO
 
 
 func cut(to: Callable) -> void:

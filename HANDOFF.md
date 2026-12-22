@@ -82,11 +82,12 @@ The user judges by look and feel. Check real frames before you say that somethin
 
 ## Commands
 
-Run these in Git Bash from the project folder. Each one finishes in about one minute or less.
+Run these in Git Bash from the project folder. Each one finishes in less than 90 seconds.
 
 | Task | Command |
 |---|---|
-| All three test suites | `bash tools/test.sh` |
+| All test suites | `bash tools/test.sh` |
+| Audit: 100 random games, then pictures of the worst frame of each fault | `bash tools/audit.sh` |
 | Pictures of one scene | `bash tools/film.sh <scene> [columns] [width]` |
 | Export Talos, the wing and the column after a change in `parts.js` | `bash tools/export.sh` |
 
@@ -115,6 +116,28 @@ cd game
 
 The user may play while you work. Never stop a Godot process that you did not start. For risky changes, use a git worktree.
 
+## The audit
+
+The audit plays random games, measures faults and takes pictures of them. Follow [the audit-game skill](.claude/skills/audit-game/SKILL.md) after each change to a boss, an arena or the camera, and before you ask the user to play. It also tells how to add a new boss, terrain or check.
+
+### Faults that the audit found in Talos
+
+I looked at a picture of the worst case of each fault. None is fixed yet.
+
+| Fault | Where |
+|---|---|
+| An arm turns up to 180° in one frame | Climb, leap, barrage, slam |
+| A fist moves up to 10 m in one frame, and the whole body up to 7 m | Sweep, barrage, hurl |
+| He lies flat in the air, with his chest in the road | Sweep in the square |
+| Arms, legs and the crest go up to 4 m into a building | Sweep, hurl, climb |
+| An arm goes through a column | Sweep, hurl |
+| On the wall, the toes point down and the knees point away from them | Climb |
+| Fists go through the knees, and the forearm goes through the crest | Walk, kneel, climb |
+| The hero stands inside a foot | Walk, stomp |
+| A column or a building covers the camera | Last fall, death scene |
+
+`bot.gd` also has an error. It runs from the center of the map when a trench is active, because the trench node stays at (0, 0, 0). The correction changes the test fights and shows an elbow twist above 70°. Fix the elbow first.
+
 ## Code map
 
 | File in `game/` | Job |
@@ -132,6 +155,8 @@ The user may play while you work. Never stop a Godot process that you did not st
 | `keres.gd` | The five spirits at the wounded ankle |
 | `street.gd` | City, ledges, barriers, light, objects that break. `mood()` turns the light orange in the second phase. |
 | `hud.gd`, `sfx.gd`, `build.gd` | Screen drawing, sounds and music, mesh and material helpers |
+| `tests/audit.gd`, `tests/referee.gd`, `tests/wild_bot.gd` | The audit: games and pictures, measurements, random players |
+| `tests/test_referee.gd` | Plants a fault for each check and makes sure that the referee sees it |
 | `tests/bot.gd` | A simple player for the full fights. It never uses the water towers. |
 
 **How it works**
@@ -186,9 +211,10 @@ The user may play while you work. Never stop a Godot process that you did not st
 
 ## Next work
 
-1. Fix what the user finds when they play. Use `tests/balance.gd` before and after each change to the fight.
-2. Before the Hydra, move the parts of `titan.gd` that both bosses need into shared code. `limb.gd` and `arena.gd` are already separate.
-3. Stage 1 in PLAN section 13: the climb on Talos's arm, the Hydra, part powers, inheritance, and the scythe and rifle. The hero's climb on the arm does not exist yet. The current wall climb is an attack of Talos.
+1. Fix the faults in the audit table, from the top. Run the audit after each fix.
+2. Fix what the user finds when they play. Use `tests/balance.gd` before and after each change to the fight.
+3. Before the Hydra, move the parts of `titan.gd` that both bosses need into shared code. `limb.gd` and `arena.gd` are already separate.
+4. Stage 1 in PLAN section 13: the climb on Talos's arm, the Hydra, part powers, inheritance, and the scythe and rifle. The hero's climb on the arm does not exist yet. The current wall climb is an attack of Talos.
 
 Open question from PLAN section 15: mythical creatures only, or half machine?
 
@@ -215,5 +241,6 @@ The global `CLAUDE.md` applies. In short:
 
 - Write replies for a reader with ADHD. Write documents in Simplified Technical English.
 - Write the minimum code, with no comments.
+- Use the `audit-game` skill for each new feature of the game.
 - After an implementation, two Opus reviewers check it until each score is 9 or more.
 - Prove results with real output, not with "it compiles".
