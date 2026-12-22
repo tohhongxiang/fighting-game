@@ -6,17 +6,32 @@ Date: 22 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
 - **Stage 0 is playable:** one full fight against Talos, a bronze giant. Double-click [play.cmd](play.cmd).
-- All tests pass. The last review scores were 9/10 for correctness, code quality and visuals.
-- The project is a git repository on the branch `main`. Commit after each finished stage.
+- All tests pass. All work is committed on the branch `main`. There is no remote.
+- The last review scores were 9/10 for correctness, code quality and visuals.
+- **Not reviewed yet:** the last pose work. It is the commit "Talos: hanging pose with planted soles, taller stance, new knees". The tests cover it, and I checked pictures of it.
 
 ## First action in the new thread
 
-The user has not answered two questions yet. Ask them, then tune:
+The user has not answered these questions yet. Ask them, then tune:
 
-1. Which of these did you find without help: cars, columns, water towers, the glowing grip on the wall?
+1. Which tricks did you find without help: cars, columns, water towers, or the ring on his gripping hand?
 2. Is the fight too easy, too hard or right?
+3. Does the sword sound heavy enough? No agent can hear it.
+4. Do the wall climb and the legs look right now?
 
 Stage 1 starts only when the user says that the Talos fight feels good.
+
+## The fight in short
+
+| Moment | What happens |
+|---|---|
+| First half | Slam, barrage, sweep, stomp, leap, furnace beam, thrown boulder or car, wall climb |
+| Ankle wound | A returned boulder, his own step or stomp on a boulder, or a heavy hit on the open plug. He holds his ankle, the Keres come, and he turns grey. All attacks are one third slower for 5.5 seconds. |
+| Half health | Ichor glows, the light turns orange, wind-ups are shorter, and more attacks have a second part |
+| Zero health | He kneels. The hero walks to a mark. One press fires the arrow, and he falls. |
+| Fatal hit on the hero | Slow motion, the color drains, and the blade lands beside the hero. Space retries at once. |
+
+PLAN section 6 has the full table of objects: car, column, water tower and tall building.
 
 ## What the user asked for
 
@@ -57,23 +72,38 @@ The user judges by look and feel. Check real frames before you say that somethin
 
 ## Commands
 
-Godot is not on the PATH. Set this in Git Bash first:
+Run these in Git Bash from the project folder. Each one finishes in about one minute or less.
+
+| Task | Command |
+|---|---|
+| All three test suites | `bash tools/test.sh` |
+| Pictures of one scene | `bash tools/film.sh <scene> [columns] [width]` |
+| Export Talos, the wing and the column after a change in `parts.js` | `bash tools/export.sh` |
+
+**Scenes for `film.sh`**
+
+- Attacks: `slam sweep back stomp rake leap hurl perch rage heavy combo`
+- Objects and the wound: `carslam tower column graze`
+- Endings: `finale death`
+- Close views of the body: `climb legs angles`
+
+The script prints the path of one sheet with all pictures. All output goes to `.work`, which git ignores. The first run installs `three` and `puppeteer-core` there. The scripts need `bun`, `node` and Chrome.
+
+Godot is not on the PATH. For other commands, find it first:
 
 ```bash
 G=$(ls ~/AppData/Local/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_*/*console*.exe)
-cd /c/Users/asdf/Desktop/programming/fighting-game/game
+cd game
 ```
 
 | Task | Command |
 |---|---|
 | Import new assets | `"$G" --headless --path . --import` |
 | Find script errors | `"$G" --headless --path . --quit-after 40` |
-| Rule tests | `"$G" --headless --path . -s tests/test_fight.gd` |
-| Full fights by a bot | `"$G" --headless --path . -s tests/test_fight.gd -- bots` |
-| Keyboard and mouse test | `"$G" --headless --path . -s tests/test_input.gd` |
-| Pictures of each wind-up and screen | `"$G" --path . --resolution 1600x900 -s tests/shots.gd -- <absolute folder>` |
+| Balance over eight bot fights | `"$G" --headless --path . -s tests/balance.gd` |
+| GPU time for each frame | `"$G" --path . --resolution 1920x1080 -s tests/perf.gd` |
 
-Add names such as `slam heavy hurl rage graze` after the folder to capture only those. Run the three tests in parallel. Each one takes less than a minute.
+The user may play while you work. Never stop a Godot process that you did not start. For risky changes, use a git worktree.
 
 ## Code map
 
@@ -81,8 +111,8 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 |---|---|
 | `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input |
 | `player.gd` | Hero states: MOVE, ROLL, SWING, CHARGE, DEAD |
-| `titan.gd` | Talos: walking, body springs, arm and leg bending, attacks |
-| `hazards.gd` | Warnings, boulders, shots, shock ring, bullets. Extends `effects.gd`. |
+| `titan.gd` | Talos: walking, body springs, poses, attacks. It has 1341 lines. |
+| `hazards.gd` | Warnings, boulders, furnace beam, trench, shock ring, bullets, the last arrow. Extends `effects.gd`. |
 | `effects.gd` | Sprays, flashes, craters, flying objects |
 | `particles.gd` | One table of 19 particle looks with cached materials |
 | `limb.gd` | One arm or leg with two bones. The bend direction follows slowly, so a joint cannot snap over. |
@@ -90,8 +120,9 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 | `camera.gd` | Fight camera, shake, wide view for the climb, change to a scene |
 | `cinema.gd` | Camera positions for the last shot and for the death of the hero |
 | `keres.gd` | The five spirits at the wounded ankle |
-| `street.gd` | City, barriers, light, objects that break. `mood()` turns the light orange in the second phase. |
+| `street.gd` | City, ledges, barriers, light, objects that break. `mood()` turns the light orange in the second phase. |
 | `hud.gd`, `sfx.gd`, `build.gd` | Screen drawing, sounds and music, mesh and material helpers |
+| `tests/bot.gd` | A simple player for the full fights. It never uses the water towers. |
 
 **How it works**
 
@@ -104,12 +135,11 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 - On the wall, `_wall_stand()` places both soles flat and `_wall_torso()` turns the chest toward the hero. The gripping fist stays on the ledge from `street.gd`. `_on_wall` blends between the road and the wall.
 - `_balance()` moves the hips until each hand and foot is in reach. Then `limb.gd` bends the joints.
 - A blast that Talos causes, or a car that the hero strikes, does not hurt the hero. An empty title turns the damage off.
-- The aim clip starts at the hip. Play it once and hold it. A loop makes the arm jump.
 - At zero health `doomed()` is true and `_step_finale()` takes control. `shot_down()` starts the fall.
 - The hero and Talos also use render layer 2. One light affects only that layer, so they stay clear of the background.
 - Health share by part: plug 1.2, fists and body 0.5, feet 0.3. A finisher on the plug gives 3.0.
 
-## Lessons from this thread
+## Lessons so far
 
 - Read `furious()` once for each attack. A change in the middle of an attack broke its timing.
 - Hitstop freezes `hazards.tick()`. A flash that starts on a hit stays at full brightness and can hide the hero.
@@ -117,19 +147,26 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 - In headless mode the window is square. Do not use `unproject_position` in tests.
 - GDScript treats some warnings as errors. Give a type to each variable that receives an untyped value.
 - After you add a test, put the old bug back in a copy and check that the test fails.
+- Rule tests run many steps inside one engine frame, so `queue_free()` does not finish there. If the life of a node matters, use `await process_frame` in the test.
+- A slowed titan skips every third attack frame. Set `_stand` on the skipped frame too, or his feet walk away from the warning circle.
+- Judge a pose from a close camera with `climb`, `legs` or `angles`. The play view hides bad joints.
+- When a pose looks wrong, measure it: elbow angle, sole against the wall, knee height. Then add that number to a test.
+- Do not loop an animation clip that starts at the hip. Play it once and hold it.
+- Check a new object from the play camera. The haze and the boss bar can hide it.
 
 ## Not checked
 
 - Sounds by ear. Only levels and bass content were measured.
-- A real gamepad, and a weak graphics card. The new light costs 2.2 ms for each 1080p frame on an RTX 5070 Ti. It cost 1.0 ms before.
+- A real gamepad, and a weak graphics card. One 1080p frame takes about 2.3 ms of GPU time on an RTX 5070 Ti.
 - A browser build. The desktop game uses Forward+, and the web uses Compatibility, so it will look simpler.
-- Difficulty for a person. The bot cannot die. It wins in 80 to 100 seconds and takes 1 to 11 hits.
+- Difficulty for a person. The bot cannot die. In the last eight fights it won in 73 to 103 seconds and took 0 to 9 hits.
 
 ## Next work
 
-1. Tune Talos with the answers from the user.
-2. Stage 1 in PLAN section 13: the climb on Talos's arm, the Hydra, part powers, inheritance, and the scythe and rifle.
-3. Before the Hydra, move the parts of `titan.gd` that both bosses need into shared code. Do not do this earlier.
+1. Tune Talos with the answers from the user. Use `tests/balance.gd` before and after each change.
+2. Let the two reviewers check the last pose commit together with that tuning.
+3. Before the Hydra, move the parts of `titan.gd` that both bosses need into shared code. `limb.gd` and `arena.gd` are already separate.
+4. Stage 1 in PLAN section 13: the climb on Talos's arm, the Hydra, part powers, inheritance, and the scythe and rifle. The hero's climb on the arm does not exist yet. The current wall climb is an attack of Talos.
 
 Open question from PLAN section 15: mythical creatures only, or half machine?
 
@@ -142,8 +179,12 @@ Open question from PLAN section 15: mythical creatures only, or half machine?
   - `ui.mjs` draws the health and ammo pictures.
   - `prep.mjs`, `prep2.mjs` and `prep3.mjs` recolor textures and mix sounds. Run them in this order. `prep3.mjs` also uses finished sounds from the game folder.
   - `fxfix.mjs` makes the particle pictures transparent and exports Talos, the wing and the column.
-- These scripts need `three`, `puppeteer-core`, Chrome and `bun`. The two `prep` scripts also need the original downloads in a `dl` folder beside the script folder. That folder is not in the project, so download the packs again from the links in CREDITS.
-- To export Talos: copy `tools/assets` to an empty folder, install `three` and `puppeteer-core`, run `bun build parts.js --outfile bundle/parts.js`, then `node fxfix.mjs <assets folder>`.
+- `tools/export.sh` runs the model export. It gives the same files as the ones in the game folder.
+- The `prep` scripts also need the original downloads in a `dl` folder beside the script folder. They are not in the project.
+  - `prep3.mjs` makes the newest sounds. Run `node prep3.mjs <dl folder> <audio folder>` in `.work/tool`.
+  - It reads the folders `x_s1`, `x_s2` and `x_mw`. These are the three CC0 sound packs from opengameart.org: [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), [SFX 2](https://opengameart.org/content/100-cc0-sfx-2), [metal and wood](https://opengameart.org/content/100-cc0-metal-and-wood-sfx).
+  - `prep.mjs` and `prep2.mjs` also need the Kenney pack. The Kenney site refused a download by script, so get it in a browser.
+- `ui.mjs` runs from `.work/tool` with `node ui.mjs ../out`. Copy the pictures that you want from `.work/out/ui`.
 - `tools/sheet.mjs` combines pictures into one sheet for a quick look.
 
 ## Working rules of the user
