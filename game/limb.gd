@@ -30,14 +30,14 @@ func pose(from: Vector3, to: Vector3, pole: Vector3, hinge: Vector3, spread: flo
 	var way := span / far
 	var axis := way.normalized()
 	var ideal := axis.cross(hinge)
-	var want := _inside((pole - axis * pole.dot(axis)).normalized(), ideal, axis, spread)
+	var want := _inside((pole - axis * pole.dot(axis)).normalized(), ideal, axis, spread, _bend)
 	var bend := _bend - axis * _bend.dot(axis)
 	if bend.length() < 0.1:
 		_bend = want
 	elif want != Vector3.ZERO:
 		bend = bend.normalized()
 		var turn := clampf(bend.signed_angle_to(want, axis) * FOLLOW, -MAX_TURN, MAX_TURN)
-		_bend = _inside(bend.rotated(axis, turn), ideal, axis, spread)
+		_bend = _inside(bend.rotated(axis, turn), ideal, axis, spread, bend)
 	var along := clampf((a * a + far * far - b * b) / (2.0 * far), -a, a)
 	var bulge := sqrt(maxf(a * a - along * along, 0.0))
 	var joint := from + way * along + _bend * bulge
@@ -57,9 +57,17 @@ func _lay(part: Node3D, from: Vector3, to: Vector3, size: float) -> void:
 	part.transform = Transform3D(Basis(x, y * up.length() / size, x.cross(y)), from)
 
 
-static func _inside(dir: Vector3, ideal: Vector3, axis: Vector3, spread: float) -> Vector3:
-	if ideal.length() < 0.2 or dir == Vector3.ZERO:
+static func opening(spread: float, sideways: float) -> float:
+	return lerpf(PI, spread, smoothstep(0.3, 0.8, sideways))
+
+
+static func _inside(dir: Vector3, ideal: Vector3, axis: Vector3, spread: float, near: Vector3) -> Vector3:
+	if ideal.length() < 0.3 or dir == Vector3.ZERO:
 		return dir
-	var wide := lerpf(PI, spread, smoothstep(0.2, 0.4, ideal.length()))
+	var wide := opening(spread, ideal.length())
 	ideal = ideal.normalized()
-	return ideal.rotated(axis, clampf(ideal.signed_angle_to(dir, axis), -wide, wide))
+	if absf(ideal.signed_angle_to(dir, axis)) <= wide:
+		return dir
+	var left := ideal.rotated(axis, wide)
+	var right := ideal.rotated(axis, -wide)
+	return left if left.angle_to(near) < right.angle_to(near) else right

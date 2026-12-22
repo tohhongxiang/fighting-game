@@ -1397,15 +1397,15 @@ func _balance(torso: Transform3D) -> Transform3D:
 	return torso
 
 
-func _escape(p: Vector3, room: float) -> Vector3:
-	var out: float = absf(p.x) + room - main.street.plaza_front()
+func _escape(joint: Vector3, room: float) -> Vector3:
+	var out: float = absf(joint.x) + room - main.street.plaza_front()
 	if out > 0.0:
-		return Vector3(-signf(p.x) * out, 0, 0)
-	var deep: float = absf(p.x) + room - main.street.FRONT
-	var back: float = main.street.CORNER_Z + room - p.z
+		return Vector3(-signf(joint.x) * out, 0, 0)
+	var deep: float = absf(joint.x) + room - main.street.FRONT
+	var back: float = main.street.CORNER_Z + room - joint.z
 	if deep <= 0.0 or back <= 0.0:
 		return Vector3.ZERO
-	return Vector3(-signf(p.x) * deep, 0, 0) if deep < back else Vector3(0, 0, back)
+	return Vector3(-signf(joint.x) * deep, 0, 0) if deep < back else Vector3(0, 0, back)
 
 
 func _away(joint: Vector3) -> Vector3:
