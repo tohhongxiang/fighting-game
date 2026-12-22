@@ -141,7 +141,13 @@ func toss(node: Node3D, way: Vector3, spin: Vector3, frames := 70) -> void:
 		return t >= frames)
 
 
-func crater(pos: Vector3, radius: float, ember := Color(1.0, 0.45, 0.05)) -> void:
+func dent(pos: Vector3, out: Vector3, radius: float) -> void:
+	var node := crater(pos, radius)
+	node.remove_meta("half")
+	node.transform = Transform3D(Basis(Quaternion(Vector3.UP, out)), pos + out * 0.12)
+
+
+func crater(pos: Vector3, radius: float, ember := Color(1.0, 0.45, 0.05)) -> Node3D:
 	var node := _zone(pos, Vector2(radius, radius) * 1.15, false)
 	var slabs: Array[MeshInstance3D] = []
 	for i in int(radius * 3.2):
@@ -157,6 +163,7 @@ func crater(pos: Vector3, radius: float, ember := Color(1.0, 0.45, 0.05)) -> voi
 		for slab in slabs:
 			slab.position.y = -0.5 * maxf(t - 200, 0) / 60.0
 		return t >= 260)
+	return node
 
 
 func fissure(at: Vector3, way: Vector3, power: float) -> void:

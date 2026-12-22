@@ -36,7 +36,7 @@ float crack(vec2 p) {
 
 void vertex() {
 	local = VERTEX.xz;
-	ground = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	ground = VERTEX.xz + NODE_POSITION_WORLD.xz + NODE_POSITION_WORLD.y;
 }
 
 void fragment() {

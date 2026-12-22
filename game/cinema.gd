@@ -25,7 +25,7 @@ func aim() -> Dictionary:
 func flight() -> Dictionary:
 	var arrow: Vector3 = main.arrow.position
 	var side := _back().cross(Vector3.UP)
-	return {from = arrow + _back() * 4.2 + side * 1.7 + Vector3.UP * 0.8, to = main.titan.ankle() + Vector3.UP * 0.9, fov = 50.0}
+	return {from = arrow + _back() * 4.2 + side * 2.6 + Vector3.UP * 0.8, to = main.titan.ankle() + Vector3.UP * 0.9, fov = 50.0}
 
 
 func drain() -> Dictionary:

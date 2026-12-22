@@ -740,8 +740,10 @@ func drenched(at: Vector3) -> void:
 	sfx.play("steam")
 
 
-func cling(at: Vector3) -> void:
+func cling(at: Vector3, out: Vector3) -> void:
 	tear(at)
+	for foot in titan.feet:
+		hazards.dent(foot.stand.origin, out, 3.2)
 	jolt(0.8)
 	hazards.rocks(at + Vector3.DOWN * 8.0, 14, 0.35, 1.4)
 	hazards.spray("dust_ring", at + Vector3.DOWN * 6.0, 2.4)

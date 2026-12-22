@@ -20,7 +20,7 @@ func missing(from: Vector3, to: Vector3) -> Vector3:
 	return gap.normalized() * maxf(gap.length() - (sizes[0] + sizes[1]) * 0.985, 0.0)
 
 
-func pose(from: Vector3, to: Vector3, pole: Vector3) -> void:
+func pose(from: Vector3, to: Vector3, pole: Vector3, floor_height := -INF) -> void:
 	var span := to - from
 	var far := maxf(span.length(), 0.5)
 	var slack := maxf(1.0, far / (sizes[0] + sizes[1]) * 1.001)
@@ -32,7 +32,13 @@ func pose(from: Vector3, to: Vector3, pole: Vector3) -> void:
 	turned -= way * turned.dot(way)
 	_bend = turned.normalized() if _bend != Vector3.ZERO and turned.length() > 0.15 else want
 	var along := clampf((a * a + far * far - b * b) / (2.0 * far), -a, a)
-	var joint := from + way * along + _bend * sqrt(maxf(a * a - along * along, 0.0))
+	var bulge := sqrt(maxf(a * a - along * along, 0.0))
+	var joint := from + way * along + _bend * bulge
+	for i in 8:
+		if joint.y >= floor_height:
+			break
+		_bend = (_bend + (Vector3.UP - way * way.y) * 0.3).normalized()
+		joint = from + way * along + _bend * bulge
 	_lay(upper, from, joint, sizes[0])
 	_lay(lower, joint, to, sizes[1])
 

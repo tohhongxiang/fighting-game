@@ -7,6 +7,7 @@ const CITY := "res://assets/city/"
 const HAZE := Color("8d94ab")
 const FRONT := 17.4
 const BLOCK := 6.6
+const LEDGE := Vector3(2.6, 32.5, 13.0)
 const CAMERA_WAY := Vector3(0, -0.35, -0.94)
 const BEAMS := [Vector3(-12, -30, 5), Vector3(-3, -36, 9), Vector3(9, -28, 4), Vector3(16, -40, 8), Vector3(-20, -48, 7), Vector3(4, -58, 12)]
 const HOUSES := ["building_D", "building_F", "building_H", "building_G", "building_C", "building_E", "building_B"]
@@ -16,6 +17,7 @@ const FURNITURE := [["streetlight", 5.4, 13.6], ["bush", 5.0, 16.3], ["firehydra
 var main: Node3D
 var props: Array[Dictionary] = []
 var roofs: Array[Vector3] = []
+var walls := {}
 
 var _paint: StandardMaterial3D
 var _furniture: Node3D
@@ -50,6 +52,8 @@ func _ready() -> void:
 				elif row[0] < FRONT + 11.0 or row[0] == main.PLAZA.end.x + 1.6:
 					tall = 1.0
 				var house := _house(HOUSES[town.randi() % HOUSES.size()], side, row[0], z, row[1] * town.randf_range(0.94, 1.12), tall)
+				if row[0] == FRONT and count == 1:
+					_ledge(Vector3(side * FRONT, 0, z - 5.0), side)
 				if row[0] == FRONT and count == 0:
 					roofs.append(Vector3(side * (FRONT + 2.6), house.y, z - house.x / 2.0))
 				z -= house.x
@@ -129,6 +133,12 @@ func _house(kind: String, side: float, front: float, z: float, size: float, tall
 	node.position = Vector3(side * (front + box.end.z * size), -0.1 * size, z - box.size.x * size / 2.0)
 	add_child(node)
 	return Vector2(box.size.x * size + 0.35, (box.end.y * tall - 0.1) * size)
+
+
+func _ledge(foot: Vector3, side: float) -> void:
+	walls[side] = foot
+	for part: Array in [[0.55, 1.0], [-0.35, 0.72]]:
+		Build.add(self, Build.box(Vector3(LEDGE.x * part[1], 0.9, LEDGE.z)), Build.paint(Color("a39a8a"), false, Build.INK, 0.06), foot + Vector3(-side * LEDGE.x * part[1] * 0.5, LEDGE.y + part[0], 0))
 
 
 func _piece(kind: String, spot: Vector3, size: float, paint: Material = _paint) -> Node3D:

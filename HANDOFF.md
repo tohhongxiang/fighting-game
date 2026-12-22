@@ -36,6 +36,7 @@ Stage 1 starts only when the user says that the Talos fight feels good.
 | Too much text | No hint text during the fight. One prompt appears after 5 seconds without the last shot. Cyan marks what reacts. The start screen still lists the keys. |
 | Sword hits felt gentle | Body whip, bright cut line, 7 to 12 frames of hitstop, new low impact sounds |
 | The bullet attack felt weak | A furnace beam rakes the street, and the trench explodes after it |
+| The wall climb looked awkward | A Spider-Man wall crouch: soles flat, knees wide, one almost straight arm on a high ledge, the other fist raised. Tests check each contact, the elbow and the knees. |
 | The arena was a plain square | A street and a square, with cars, columns, water towers and a wall climb |
 | Only "Space to retry" | Space starts, rolls and retries. No other retry prompt exists. |
 | No impact | Hitstop, impact frames, camera kick, layered low sounds |
@@ -99,6 +100,7 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 - A hit must have a warning. Two tests match barrage and leap craters to their warnings.
 - A wound (`bleed`) drains health, dims the ichor and removes `_fury` from the next attacks.
 - `lagging()` skips every third frame of an attack and of its warnings, so both stay together.
+- On the wall, `_wall_stand()` places both soles flat and `_wall_torso()` turns the chest toward the hero. The gripping fist stays on the ledge from `street.gd`. `_on_wall` blends between the road and the wall.
 - `_balance()` moves the hips until each hand and foot is in reach. Then `limb.gd` bends the joints.
 - A blast that Talos causes, or a car that the hero strikes, does not hurt the hero. An empty title turns the damage off.
 - The aim clip starts at the hip. Play it once and hold it. A loop makes the arm jump.
@@ -120,7 +122,7 @@ Add names such as `slam heavy hurl rage graze` after the folder to capture only 
 - Sounds by ear. Only levels and bass content were measured.
 - A real gamepad, and a weak graphics card. The new light costs 2.2 ms for each 1080p frame on an RTX 5070 Ti. It cost 1.0 ms before.
 - A browser build. The desktop game uses Forward+, and the web uses Compatibility, so it will look simpler.
-- Difficulty for a person. The bot cannot die. It wins in 70 to 95 seconds and takes 2 to 9 hits.
+- Difficulty for a person. The bot cannot die. It wins in 80 to 100 seconds and takes 1 to 11 hits.
 
 ## Next work
 
