@@ -548,7 +548,7 @@ func _tick_side() -> void:
 		else:
 			head.hunt += 1
 	_side_wait -= 1
-	if _hunting() or _side_wait > 0 or not _fury or not _attack.is_valid() or _attack.get_method() in ["_dive", "_roar", "_chain"] or whole().size() < 4:
+	if _t == 0 or _hunting() or _side_wait > 0 or not _fury or not _attack.is_valid() or _attack.get_method() in ["_dive", "_roar", "_chain"] or whole().size() < 4:
 		return
 	var ready := _ready_heads(_ahead(14.0))
 	if ready.size() > 1:
@@ -787,7 +787,7 @@ func _slam(t: int) -> bool:
 			var reach := minf(root.distance_to(far) + 4.0, 26.0)
 			var end: Vector3 = main.clamp_to_street(root + way * reach, 2.5)
 			_aims.append(end)
-			main.hazards.warn_rake(_shore(root, end), end + way * SLAM_HALF, SLAM_HALF, tell)
+			_warn_line(_shore(root, end), end, SLAM_HALF, tell)
 		main.sfx.play("groan")
 	var team := _team.duplicate()
 	for i in team.size():
@@ -825,6 +825,11 @@ func _slam(t: int) -> bool:
 			head.look_to = way
 			head.jaw_to = 0.35
 	return t >= tell + rest + 14 or not team.any(func(h: Head) -> bool: return h.able())
+
+
+func _warn_line(from: Vector3, to: Vector3, half: float, tell: int, stay := 0) -> void:
+	var over := (to - from).normalized() * half
+	main.hazards.warn_rake(from - over, to + over, half, tell, "warning", stay)
 
 
 func _shore(root: Vector3, end: Vector3) -> Vector3:
@@ -866,13 +871,13 @@ func _breath(t: int, head: Head) -> bool:
 		var hero := _ahead(10.0)
 		var end: Vector3 = main.clamp_to_street(hero + (hero - mouth).normalized() * 7.0)
 		_aims = [_shore(mouth, end), end]
-		main.hazards.warn_rake(_aims[0], _aims[1], BREATH_HALF, tell, "warning", BREATH_TIME)
+		_warn_line(_aims[0], _aims[1], BREATH_HALF, tell, BREATH_TIME)
 	var part := clampf(float(k - tell) / BREATH_TIME, 0.0, 1.0)
 	head.look_to = _bare(head, _aims[0].lerp(_aims[1], part), 0.12 if k < tell - 4 else -0.14)
 	head.jaw_to = 0.3 + 0.75 * smoothstep(0.0, 0.55, float(k) / tell)
 	if k < tell:
 		head.goal += Vector3(0, 1.5, -2.5) * float(k) / tell
-	_heat(head, k, tell)
+	_heat(head, mini(k, tell), tell)
 	if k == tell:
 		main.hazards.flames(_aims[0], _aims[1], BREATH_HALF, BREATH_TIME, _muzzle.bind(head))
 	return false

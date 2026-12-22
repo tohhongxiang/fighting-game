@@ -20,6 +20,7 @@
 ## Tests and probes
 
 - A new boss attacks again after each forced attack. Hold `_pause` in the test helper, or the next attack spoils the measurement.
+- `_choose()` picks a head in one frame, and the attack marks it busy in the next. A second system that also picks heads must wait for that frame.
 - A push out of an object counts as speed of the hero for one frame. An attack that starts in this frame aims far away.
 - An attack can end inside its own loop: a hit causes a kneel, and `_stop()` clears the team. Loop over a copy.
 - When a bot takes too many hits, print its moves before you change the balance. The first Hydra bot ran into the shore.

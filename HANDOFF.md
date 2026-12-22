@@ -88,7 +88,7 @@ PLAN section 6 has the full table of objects: car, column, water tower and tall 
 | The heavy attack is a light tap | A held charge, a leap, 14 to 23 frames of hitstop, double damage at full charge |
 | Attacks need better telegraphs | Raise, heat, glint, strike |
 | The sweep arrows pointed the wrong way | The chevrons in `zone.gdshader` point the way that the fist moves. A test checks the direction value. Check the shape in the `sweep` and `back` pictures. |
-| The Hydra looked like a stuffed animal | A new model from Blender: scales, armour, horns, wet mouths, claws, eyes with lids. Each neck has the colour of its power. Two judges scored it in several rounds. |
+| The Hydra looked like a stuffed animal | A new model from Blender: scales, armour, horns, wet mouths, claws, eyes with lids. Each neck has the colour of its power. Two judges scored it in four rounds, from 7 to 9 of 10. The user asked for 9.5 or no more useful feedback. The artist had no more feedback. The last two points of the player judge are done, but the judge did not see them. |
 | Random boulders | Talos tears each boulder from a building and throws it. The hero can strike it back. |
 | More of the myth | Boulders, ankle wound, Keres, glowing ichor, last pistol shot. See PLAN section 6. |
 | Talos looked like oxidized copper | Bronze colors in `parts.js` and `bronze.gdshader` |
@@ -166,7 +166,7 @@ These values are the mean frames in a minute of play, over 230 games on 23 Decem
 | The hero inside a head or neck | 5 | A head that lands on him |
 | A head in a house | 0.6 | A bite in a corner of the arena |
 
-Two rare rows are not explained. A shock ring hit without a warning in 1 of 230 games, and a bite landed up to 4.6 m from its circle in 1 or 2 games.
+The list still holds two rare rows: a hit without a warning, and a strike that misses its circle. They came from a head that did two attacks at once. That bug is fixed, and both rows were gone in the last 100 games.
 
 ### Faults of Talos that are still open
 

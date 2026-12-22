@@ -196,7 +196,7 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 func flames(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable) -> void:
 	var node := Node3D.new()
 	var skins: Array[MeshInstance3D] = []
-	for layer: Array in [[0.2, 0.5, 1.0], [0.6, 2.0, 0.0]]:
+	for layer: Array in [[0.2, 0.5, 1.0], [0.55, 1.45, 0.0]]:
 		var paint := ShaderMaterial.new()
 		paint.shader = FLAME
 		paint.set_shader_parameter("core", layer[2])

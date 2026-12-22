@@ -17,7 +17,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(1)
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _sweep_crosses_the_street_past_tanks, _a_bitten_tank_stuns_the_head, _mud_slows_and_fire_dries_it, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_walked_out_of, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
+	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _one_head_does_one_attack, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _sweep_crosses_the_street_past_tanks, _a_bitten_tank_stuns_the_head, _mud_slows_and_fire_dries_it, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_walked_out_of, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -182,6 +182,21 @@ func _a_chain_bites_each_circle_once() -> void:
 			_check(struck.size() == 5 and hydra._aims.size() == 5, "a chain strikes each circle once, %d strikes for %d circles" % [struck.size(), hydra._aims.size()])
 
 
+func _one_head_does_one_attack() -> void:
+	held = false
+	var twice := 0
+	for number in 12:
+		main.restart(number + 1)
+		hydra = main.titan
+		hydra.health = 700.0
+		hydra._enraged = true
+		for i in 900:
+			hydra._side_wait = mini(hydra._side_wait, 0)
+			_play(1, {move = Vector2(sin(i * 0.02), cos(i * 0.013))})
+			twice += hydra._team.filter(func(h: Variant) -> bool: return is_instance_valid(h) and h.hunt >= 0).size()
+	_check(twice == 0, "no head bites and attacks at the same time, %d frames" % twice)
+
+
 func _a_cut_early_in_a_long_chain_ends_it() -> void:
 	for kind: String in ["marsh", "flame", "fang"]:
 		_cut(_head(kind))
@@ -201,16 +216,18 @@ func _a_cut_early_in_a_long_chain_ends_it() -> void:
 
 
 func _hits_stay_inside_their_warning() -> void:
-	for title: String in ["slam", "sweep"]:
+	for title: String in ["slam", "sweep", "breath"]:
 		for fury: bool in [false, true]:
 			var outside := 0
+			var turn := 0
 			for x in range(-21, 22, 7):
 				for z in range(-5, 14, 3):
 					_fresh()
 					hydra._fury = fury
 					main.arena.cars.clear()
 					main.arena.columns.clear()
-					main.player.position = Vector3(2, 0, 4)
+					main.player.position = [Vector3(2, 0, 4), Vector3(-21, 0, -5.5), Vector3(21, 0, 13)][turn % 3]
+					turn += 1
 					_force(_attacks()[title])
 					_play(2)
 					main.player.position = Vector3(x, 0, z)

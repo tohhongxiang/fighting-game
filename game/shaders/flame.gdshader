@@ -13,7 +13,7 @@ void vertex() {
 	float down = 0.5 - VERTEX.y;
 	float turn = UV.x * TAU;
 	vec3 flow = vec3(cos(turn) * 1.4, down * long * 0.35 - TIME * 8.0, sin(turn) * 1.4);
-	VERTEX.xz *= 1.0 + (0.9 - 0.5 * core) * down * (noise3(flow) - 0.4) * 2.0;
+	VERTEX.xz *= 1.0 + (0.5 - 0.25 * core) * down * (noise3(flow) - 0.4) * 2.0;
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, SAG * sin(PI * down), 0.0);
 }
 
@@ -26,5 +26,5 @@ void fragment() {
 	vec3 color = mix(vec3(1.0, 0.3, 0.02), vec3(1.0, 0.62, 0.08), smoothstep(0.35, 0.6, lick));
 	color = mix(color, vec3(1.0, 0.93, 0.6), max(core * 0.85, smoothstep(0.62, 0.8, lick)));
 	ALBEDO = pow(color, vec3(2.2)) * (1.9 + 1.2 * core);
-	ALPHA = body * power;
+	ALPHA = body * power * smoothstep(1.0, 0.85, UV.y * 2.0);
 }
