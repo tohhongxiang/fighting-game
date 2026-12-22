@@ -30,8 +30,8 @@ func _ready() -> void:
 	room.dry = 1.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Hits"), room)
 	var duck := AudioEffectCompressor.new()
-	duck.threshold = -34.0
-	duck.ratio = 5.0
+	duck.threshold = 0.0
+	duck.ratio = 2.0
 	duck.attack_us = 200.0
 	duck.release_ms = 260.0
 	duck.sidechain = "Hits"
