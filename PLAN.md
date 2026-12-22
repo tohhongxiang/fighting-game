@@ -437,7 +437,7 @@ In order of value for effort:
 - The user found Talos a little easy. This is correct for the first stage.
 - Each later stage must be harder than the stage before it.
 - Make a boss harder with shorter wind-ups, more attacks with a second part, smaller safe gaps and more attacks at the same time. Do not only add health, because more health only makes a fight longer.
-- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 23 December 2026: 2.6 hits a minute and 61 to 104 seconds. Hydra: 4.5 to 10.7 hits a minute and 100 to 148 seconds.
+- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 23 December 2026: 2.6 hits a minute and 61 to 104 seconds. Hydra: 7.6 hits a minute and 64 to 207 seconds.
 
 **Endless mode**
 

@@ -155,7 +155,18 @@ The Hydra has her own referee ([referee_hydra.gd](game/tests/referee_hydra.gd)) 
 
 ### Faults of the Hydra that are still open
 
-FAULTS
+These values are the mean frames in a minute of play, over 230 games on 23 December.
+
+| Fault | Frames a minute | What you see |
+|---|---|---|
+| A neck or head in another one | 290 for all necks together | Necks that cross during an attack, or two heads that bite the same place |
+| A head or neck in a tree or tank | 31 | A neck goes through a tree top during a sweep or a bite at the side |
+| A neck jumps or spins | 22 | Mostly when she comes out of the water |
+| A neck bends too far | 11 | A tight curve when the head is near the body |
+| The hero inside a head or neck | 5 | A head that lands on him |
+| A head in a house | 0.6 | A bite in a corner of the arena |
+
+Two rare rows are not explained. A shock ring hit without a warning in 1 of 230 games, and a bite landed up to 4.6 m from its circle in 1 or 2 games.
 
 ### Faults of Talos that are still open
 
