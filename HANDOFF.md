@@ -28,7 +28,7 @@ Stage 1 starts only when the user says that the Talos fight feels good.
 | First half | Slam, barrage, sweep, stomp, leap, furnace beam, thrown boulder or car, wall climb |
 | Ankle wound | A returned boulder, his own step or stomp on a boulder, or a heavy hit on the open plug. He holds his ankle, the Keres come, and he turns grey. All attacks are one third slower for 5.5 seconds. |
 | Half health | Ichor glows, the light turns orange, wind-ups are shorter, and more attacks have a second part |
-| Zero health | He kneels. The hero walks to a mark. One press fires the arrow, and he falls. |
+| Zero health | He kneels. The hero walks to a mark. One press fires the arrow. He sags, then falls forward onto his face, turned 1.4 rad away from the hero. |
 | Fatal hit on the hero | Slow motion, the color drains, and the blade lands beside the hero. Space retries at once. |
 
 PLAN section 6 has the full table of objects: car, column, water tower and tall building.
@@ -51,7 +51,9 @@ PLAN section 6 has the full table of objects: car, column, water tower and tall 
 | Too much text | No hint text during the fight. One prompt appears after 5 seconds without the last shot. Cyan marks what reacts. The start screen still lists the keys. |
 | Sword hits felt gentle | Body whip, bright cut line, 7 to 12 frames of hitstop, new low impact sounds |
 | The bullet attack felt weak | A furnace beam rakes the street, and the trench explodes after it |
-| The wall climb looked awkward | He hangs from a high ledge by one almost straight arm. His back is to the wall, both soles are flat on it, and both knees point forward. Tests check each contact, the elbow and the knees. |
+| The wall climb looked awkward | He hangs from a high ledge by one almost straight arm. He faces the wall and leans back, so the arm reaches up in front of his chest. Both soles are flat on the wall, and the knees point out to the sides. Tests check each contact, the elbow, the arm direction and the knees. |
+| The hanging shoulder bent backward, and the hips turned against the legs | Same row as above. A test checks that the gripping arm points in front of the chest and that the knees point the way that the chest faces. |
+| The defeat collapse flopped, then a kneel looked like a squat, and a knee jumped | `_collapse()` makes him fall forward flat on his face. `limb.gd` lifts a knee from the road in small steps. A test checks the knee turn in each frame, face down, the distance to the hero and the building fronts. |
 | The legs looked awkward | Hips 1.6 m higher, a smaller knee with a flat plate, and no knee below the road |
 | The arena was a plain square | A street and a square, with cars, columns, water towers and a wall climb |
 | Only "Space to retry" | Space starts, rolls and retries. No other retry prompt exists. |
@@ -132,7 +134,7 @@ The user may play while you work. Never stop a Godot process that you did not st
 - A hit must have a warning. Two tests match barrage and leap craters to their warnings.
 - A wound (`bleed`) drains health, dims the ichor and removes `_fury` from the next attacks.
 - `lagging()` skips every third frame of an attack and of its warnings, so both stay together.
-- On the wall, `_wall_stand()` places both soles flat and `_wall_torso()` turns the chest toward the hero. The gripping fist stays on the ledge from `street.gd`. `_on_wall` blends between the road and the wall.
+- On the wall, `_wall_stand()` places both soles flat and `_wall_torso()` turns the chest toward the wall and opens it a little toward the hero. The gripping fist stays on the ledge from `street.gd`. `_on_wall` blends between the road and the wall.
 - `_balance()` moves the hips until each hand and foot is in reach. Then `limb.gd` bends the joints.
 - A blast that Talos causes, or a car that the hero strikes, does not hurt the hero. An empty title turns the damage off.
 - At zero health `doomed()` is true and `_step_finale()` takes control. `shot_down()` starts the fall.

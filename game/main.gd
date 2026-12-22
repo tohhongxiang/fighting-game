@@ -228,7 +228,8 @@ func _step_fight(input: Dictionary) -> void:
 
 func _step_finale(input: Dictionary) -> void:
 	cinema.clock += 1
-	player.take_aim(titan.ankle(), clamp_to_street(Build.flat(titan.ankle()) + MARK), titan.fallen < Titan.TOPPLE)
+	var mark := clamp_to_street(Build.flat(titan.ankle()) + MARK) if titan.fallen < Titan.TOPPLE else player.position
+	player.take_aim(titan.ankle(), mark, titan.fallen < Titan.TOPPLE)
 	if titan.doomed() and arrow == null:
 		if cinema.clock == DRAW_FRAMES:
 			arena.clear_path(Build.flat(titan.ankle()), player.position)

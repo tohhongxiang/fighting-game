@@ -1056,7 +1056,13 @@ func _wall_pose_touches_the_wall() -> void:
 		main.player.health = 9999
 		main.player.position = Vector3(3, 0, 6)
 		_force(main.titan._perch.bind(main.titan.hands[side]))
-		_play(72)
+		_play(56)
+		var step := 0.0
+		for i in 16:
+			var before: Vector3 = main.titan._torso.position
+			_play(1)
+			step = maxf(step, before.distance_to(main.titan._torso.position))
+		_check(step < 1.0, "he catches the ledge without a jump, %.2f m" % step)
 		var wall: Vector3 = main.street.walls[main.titan.hands[side].side]
 		for i in 60:
 			_play(1)
@@ -1167,31 +1173,43 @@ func _fight_can_be_finished() -> void:
 
 
 func _he_falls_flat_beside_the_hero() -> void:
-	for spot: Vector3 in [Vector3(-12, 0, 11), Vector3(12, 0, 11), Vector3(0, 0, 14)]:
+	for at: Vector3 in [Vector3(0, 0, -20), Vector3(-7.5, 0, -20), Vector3(7.5, 0, -20), Vector3(-17, 0, -5), Vector3(17, 0, -5)]:
 		main.restart(11)
+		main.arena.cars.clear()
 		main.player.health = 9999
 		_hold_titan()
-		main.player.position = spot
+		main.titan._body = at
+		for foot: Titan.Foot in main.titan.feet:
+			foot.pos = main.titan._stance(foot, at)
+		main.player.position = at + Vector3(0, 0, 14)
 		main.titan.take("body", 99999.0, 0.0, false)
 		_play(250)
 		_tap({shoot = true})
 		var jump := 0.0
 		var lowest := INF
+		var hero := Vector3.ZERO
 		var last: Array[Vector3] = [main.titan.feet[0].leg.lower.transform.origin, main.titan.feet[1].leg.lower.transform.origin]
+		var bends: Array[Vector3] = [main.titan.feet[0].leg._bend, main.titan.feet[1].leg._bend]
 		while main.titan.fallen < Titan.FALL_FRAMES - 1:
 			_play(1)
+			if main.titan.fallen == Titan.TOPPLE:
+				hero = main.player.position
 			for k in 2:
 				var knee: Vector3 = main.titan.feet[k].leg.lower.transform.origin
+				var bend: Vector3 = main.titan.feet[k].leg._bend
 				if main.titan.fallen > Titan.TOPPLE:
-					jump = maxf(jump, knee.distance_to(last[k]))
+					jump = maxf(jump, rad_to_deg(bend.angle_to(bends[k])))
 					lowest = minf(lowest, knee.y)
 				last[k] = knee
-		_check(jump < 0.8 and lowest > 1.6, "the knees move smoothly and stay above the road, jump %.2f, lowest %.2f" % [jump, lowest])
+				bends[k] = bend
+		_check(jump < 11.0 and lowest > 1.6, "the knees turn smoothly and stay above the road, %.1f degrees in one frame, lowest %.2f" % [jump, lowest])
+		_check(main.player.position.distance_to(hero) < 0.5, "the hero stands still while he falls")
 		var torso: Transform3D = main.titan._torso.transform
 		_check(absf(torso.basis.y.normalized().y) < 0.3 and torso.origin.y < 4.5, "he lies flat, %s" % torso.origin)
-		var hero: Vector3 = Build.flat(main.player.position)
-		var parts: Array[Vector3] = [torso.origin, main.titan._head.global_position, last[0], last[1]]
+		_check(torso.basis.z.normalized().y < -0.8, "he lies face down")
+		var parts: Array[Vector3] = [torso.origin, main.titan._head.global_position, last[0], last[1], main.titan.feet[0].stand.origin, main.titan.feet[1].stand.origin]
 		for hand: Titan.Hand in main.titan.hands:
 			parts.append(hand.pos)
 		for part in parts:
-			_check(hero.distance_to(Build.flat(part)) > 6.0, "he does not land on the hero, part %s, hero %s" % [part, hero])
+			_check(Build.flat(hero).distance_to(Build.flat(part)) > 6.0, "he does not land on the hero, part %s, hero %s" % [part, hero])
+			_check(absf(part.x) < main.street.FRONT - 0.5, "he does not fall into a building, part %s, Talos at %s" % [part, at])
