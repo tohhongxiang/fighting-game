@@ -34,16 +34,16 @@ const ELBOW_ROOM := 2.2
 const FOLD_REACH := 6.0
 const HAND_START := 0.8
 const LIMP_START := 0.25
-const ARM_THICK := 1.7
-const LEG_THICK := 1.7
-const CHEST_THICK := 3.6
+const ARM_THICK := 2.0
+const LEG_THICK := 2.1
+const CHEST_THICK := 4.1
 const HEAD_THICK := 2.8
 const LEAN_START := 0.3
 const LEAN_FAR := 6.0
 const HIP_LOW := 6.5
 const LEAN_BACK := 2.5
 const HEAD_TURN := 0.2
-const AWAY_START := 4.0
+const JOINT_ROOM := 4.0
 const PERCH := Vector3(7.0, 7.0, 0)
 const WALL_HEIGHT := 14.5
 const GRIP_SIDE := 5.0
@@ -54,7 +54,6 @@ const ANKLE_UP := 0.8
 const HEEL_MAX := 1.2
 const TOE_PIVOT := Vector3(0, 0, 2.6)
 const ELBOW_SPREAD := 1.75
-const SHOULDER_BACK := 1.05
 const WIND := 0.75
 const FIST_UP := Vector3(0, 1, 0.3)
 const GRIP_HITS := 3
@@ -108,6 +107,7 @@ class Hand:
 	var was: Vector3
 	var speed := Vector3.ZERO
 	var goal := Vector3.INF
+	var trail: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 	var from: Vector3
 	var health := FIST_HEALTH
 	var resting := false
@@ -464,9 +464,9 @@ func _wound() -> void:
 
 func _reel(t: int) -> bool:
 	_stand = true
-	_sink_to = 5.2
-	_lean_to = Vector3(0.95 + 0.05 * sin(t * 0.3), -0.3, 0.2)
-	_shift_to = Vector3(-1.2, 0, 1.0)
+	_sink_to = 3.6
+	_lean_to = Vector3(0.87 + 0.05 * sin(t * 0.3), -0.3, 0.15)
+	_shift_to = Vector3(-0.8, 0, 0.65)
 	for hand in hands:
 		hand.pos = hand.pos.lerp(ankle() + (Vector3(2.4, 0.4, 0.6) if hand.side > 0 else Vector3(-4.5, -0.6, 2.4)) + _tremble(0.12), 0.16)
 	if t == 4:
@@ -505,10 +505,11 @@ func tick() -> void:
 			hand.scrape = false
 	var facing := clampf(_bearing(main.player.position), -0.95, 0.95)
 	var limp := feet[0].lift < 0.1 and bleed > 0
-	_lean_to = Vector3(0.42 + (0.18 if bleed > 0 else 0.0), facing * 0.9, -facing * 0.15 - (0.16 if limp else 0.0))
-	_shift_to = Vector3.ZERO
-	_sink_to = 1.5 if limp else 0.0
 	_stand = lagging() and _attack.is_valid()
+	if not _stand:
+		_lean_to = Vector3(0.42 + (0.18 if bleed > 0 else 0.0), facing * 0.9, -facing * 0.15 - (0.16 if limp else 0.0))
+		_shift_to = Vector3.ZERO
+		_sink_to = 1.5 if limp else 0.0
 	if doomed():
 		_tick_doomed()
 	elif health <= 0.0:
@@ -538,12 +539,12 @@ func _settle() -> void:
 
 
 func _tick_attack() -> void:
-	if lagging():
+	if _stand:
 		return
 	if not _attack.is_valid():
 		for hand in hands:
 			_send_home(hand)
-		_pause -= 1
+		_pause -= 0 if lagging() else 1
 		if _pause <= 0:
 			_choose()
 		return
@@ -920,7 +921,7 @@ func _crash_down(t: int) -> bool:
 	var held := t < (52 if _fury else 70)
 	for foot in feet:
 		foot.lift = move_toward(foot.lift, 0.0, 0.75)
-	_sink_to = 4.6 if held else 0.0
+	_sink_to = 3.8 if held else 0.0
 	_lean_to = Vector3(0.8 + 0.05 * sin(t * 0.35), 0.05 * sin(t * 0.21), 0) if held else Vector3(0.42, 0, 0)
 	for hand in hands:
 		if held:
@@ -1176,7 +1177,7 @@ func _tick_kneel() -> void:
 	kneel -= 1
 	var down := kneel > RISE_FRAMES
 	_stand = true
-	_sink_to = 4.6 if down and _rise <= 0.0 else 0.0
+	_sink_to = 3.8 if down and _rise <= 0.0 else 0.0
 	_lean_to = Vector3(0.85 + 0.03 * sin(_clock * 0.15), 0.1, 0.08) if down else Vector3(0.3, 0, 0)
 	for hand in hands:
 		hand.resting = down
@@ -1435,14 +1436,15 @@ func _pose() -> void:
 	for hand in hands:
 		var shoulder := _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1))
 		_place_hand(hand, shoulder)
-		var wrist := _wrist(hand, shoulder)
+		var late := _late(hand)
+		var wrist := _wrist(hand, shoulder) + late
 		shoulder += hand.arm.missing(shoulder, wrist).limit_length(SHOULDER_SLIDE)
-		var elbow := _elbow(hand, (wrist - shoulder).normalized()) + (_away(hand.arm.lower.transform.origin) if health > 0.0 else Vector3.ZERO)
+		var elbow := hand.arm.keep_off(shoulder, wrist, _elbow(hand, (wrist - shoulder).normalized()), _escape.bind(JOINT_ROOM))
 		hand.arm.pose(shoulder, wrist, elbow, -_torso.basis.x, ELBOW_SPREAD, KNEE_FLOOR if fallen > TOPPLE else -INF)
 		var way := hand.arm.lower.basis.y.normalized()
 		var like := FIST_UP - way * way.dot(FIST_UP)
 		hand.roll = ((hand.roll - way * hand.roll.dot(way)).normalized() + like * 0.25).normalized()
-		hand.fist.transform = Transform3D(_aim_basis(way, hand.roll) * Basis.from_scale(Vector3(hand.side, 1, 1)), hand.pos)
+		hand.fist.transform = Transform3D(_aim_basis(way, hand.roll) * Basis.from_scale(Vector3(hand.side, 1, 1)), hand.pos + late)
 		hand.blaze.albedo_color.a = 0.72 * hand.heat * hand.heat
 		hand.glow.light_energy = 7.0 * hand.heat * hand.heat
 		hand.embers.emitting = hand.heat > 0.25 and not hand.scrape
@@ -1458,8 +1460,9 @@ func _pose() -> void:
 			knee = knee.lerp(frog, mix)
 		if fallen >= BUCKLE:
 			knee = _grave.basis * Vector3(0.1 * foot.side, -1.0, 1.0)
-		knee += _away(foot.leg.lower.transform.origin)
-		foot.leg.pose(_torso.position + _hip(foot), _shin(foot), knee, _pelvis().x, lerpf(KNEE_SPREAD, FROG_SPREAD, mix), KNEE_FLOOR)
+		var hip := _torso.position + _hip(foot)
+		knee = foot.leg.keep_off(hip, _shin(foot), knee, _escape.bind(JOINT_ROOM))
+		foot.leg.pose(hip, _shin(foot), knee, _pelvis().x, lerpf(KNEE_SPREAD, FROG_SPREAD, mix), KNEE_FLOOR)
 		var shin := foot.stand.basis.orthonormalized().inverse() * (foot.leg.lower.transform.origin - _shin(foot))
 		var tilt := atan2(shin.z, shin.y) - ANKLE_UP if mix == 0.0 else -HEEL_MAX
 		if fallen < BUCKLE:
@@ -1473,14 +1476,18 @@ func _pose() -> void:
 	_plug_halo.scale = Vector3.ONE * (1.0 + 0.2 * sin(_clock * 0.35))
 
 
+func _late(hand: Hand) -> Vector3:
+	if bleed == 0 and _cold == 0 or hand.goal != Vector3.INF:
+		hand.trail = [hand.pos, hand.pos]
+	var mean := (hand.pos + hand.trail[0] + hand.trail[1]) / 3.0
+	hand.trail = [hand.pos, hand.trail[0]]
+	return mean - hand.pos
+
+
 func _place_hand(hand: Hand, shoulder: Vector3) -> void:
-	_shoulder_room(hand, shoulder)
 	var driven := hand.goal != Vector3.INF or hand.scrape
-	var blocked := _escape(hand.arm.lower.transform.origin, ELBOW_ROOM)
-	if driven or hand.resting and kneel == 0:
-		_shove += blocked * 0.3
-	elif not _hangs(hand):
-		hand.pos += blocked + _off_body(hand)
+	if not (driven or hand.resting and kneel == 0 or _hangs(hand)):
+		hand.pos += _escape(hand.arm.lower.transform.origin, ELBOW_ROOM) + _off_body(hand) * 0.75
 		var short := hand.arm.missing(shoulder, _wrist(hand, shoulder))
 		hand.pos -= short - short.limit_length(SHOULDER_SLIDE)
 		hand.pos.y = maxf(hand.pos.y, FIST_LOW)
@@ -1491,8 +1498,6 @@ func _place_hand(hand: Hand, shoulder: Vector3) -> void:
 	var near := hand.pos - shoulder
 	if near.length() < FOLD_REACH:
 		hand.pos = shoulder + (near if near.length() > 0.1 else _torso.basis.z).normalized() * FOLD_REACH
-	var edge: float = main.street.plaza_front() - FIST_ROOM
-	hand.pos.x = clampf(hand.pos.x, -edge, edge)
 	hand.was = hand.pos
 
 
@@ -1534,7 +1539,7 @@ func _off_body(hand: Hand) -> Vector3:
 	for column: Dictionary in main.arena.columns:
 		parts.append([column.pos, column.pos + Vector3.UP * main.arena.COLUMN_TALL, main.arena.COLUMN_SIZE])
 	for part: Array in parts:
-		var near := Geometry3D.get_closest_points_between_segments(elbow, hand.pos, part[0], part[1])
+		var near := Geometry3D.get_closest_points_between_segments(elbow, hand.pos + push, part[0], part[1])
 		var gap := near[0] - near[1]
 		var deep: float = part[2] + ARM_THICK - gap.length()
 		if deep > 0.0:
@@ -1553,10 +1558,6 @@ func _escape(joint: Vector3, room: float) -> Vector3:
 	return Vector3(-signf(joint.x) * deep, 0, 0) if deep < back else Vector3(0, 0, back)
 
 
-func _away(joint: Vector3) -> Vector3:
-	return (_escape(joint, AWAY_START) * 1.5).limit_length(6.0)
-
-
 func _windup(chest: Transform3D) -> float:
 	var turn := 0.0
 	for hand in hands:
@@ -1565,17 +1566,6 @@ func _windup(chest: Transform3D) -> float:
 		var reach := chest.affine_inverse() * hand.pos - SHOULDER * Vector3(hand.side, 1, 1)
 		turn += hand.side * WIND * clampf(-reach.z / maxf(reach.length(), 0.1) - 0.2, 0.0, 1.0)
 	return turn
-
-
-func _shoulder_room(hand: Hand, shoulder: Vector3) -> void:
-	var turn := _torso.transform.basis.orthonormalized()
-	var reach := turn.inverse() * (hand.pos - shoulder)
-	var most := -sin(SHOULDER_BACK) * reach.length()
-	if reach.z >= most:
-		return
-	var flat := Vector2(reach.x, reach.y)
-	flat = (flat if flat.length() > 0.01 else Vector2(hand.side, 0)).normalized() * sqrt(reach.length_squared() - most * most)
-	hand.pos = shoulder + turn * Vector3(flat.x, flat.y, most)
 
 
 func _hangs(hand: Hand) -> bool:

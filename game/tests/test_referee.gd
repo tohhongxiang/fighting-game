@@ -26,6 +26,7 @@ func _initialize() -> void:
 		"in his own body": func() -> void: main.titan.hands[0].fist.position = main.titan._torso.position + Vector3.UP * 5.0,
 		"jumps: once": func() -> void: main.titan.hands[0].fist.position.y += 3.0 if referee.step % 40 > 20 else 0.0,
 		"jumps: there and back": func() -> void: main.titan.hands[0].fist.position.y += 3.0 if referee.step % 4 == 0 else 0.0,
+		"shakes": func() -> void: main.titan.hands[0].arm.lower.position.y += 0.4 * (referee.step % 2),
 		"spins": func() -> void: main.titan.hands[0].arm.upper.rotate_object_local(Vector3.UP, 2.0 if referee.step % 3 == 0 else 0.0),
 		"stretches": func() -> void: main.titan.hands[0].arm.lower.scale.y = 1.3,
 		"foot slides": func() -> void: main.titan.feet[1].sole.position.x += 0.2 * (referee.step % 30),
@@ -49,7 +50,7 @@ func _initialize() -> void:
 			if main.titan._attack.is_null():
 				main.titan._attack = main.titan._slam.bind(main.titan.hands[1])
 				main.titan._t = 0
-			main.titan.hands[1].pos.x += 6.0,
+			main.titan.hands[1].fist.position.x += 6.0,
 		"hit without a warning": func() -> void:
 			if referee.step == 90:
 				main.player.health -= 1,

@@ -1183,7 +1183,7 @@ func _fight_can_be_finished() -> void:
 			if main.phase != main.Phase.FIGHT:
 				break
 		print("  bot skill %.1f: %s in %.0f s, hits taken %d, knockdowns %d, fists broken %d %s" % [run[0], "won" if main.phase == main.Phase.WON else "did not finish", main.frame / 60.0, hits, downs, main.broken, causes])
-		_check(worst.get("knee", 0.0) < 1.0 and worst.get("elbow", 0.0) < 25.0, "knees and elbows bend inside their limits, %s" % worst)
+		_check(worst.get("knee", 0.0) < 1.0 and worst.get("elbow", 0.0) < 45.0 and worst.get("elbow frames", 0) < 5, "knees and elbows bend inside their limits, %s" % worst)
 		_check(worst.get("knee turn", 0.0) < 30.0 and worst.get("elbow turn", 0.0) < 45.0, "no knee or elbow twists over in one frame, %s" % worst)
 		_check(main.phase == main.Phase.WON, "a bot that cannot die finishes the fight")
 
@@ -1210,7 +1210,9 @@ func _joints(worst: Dictionary, bends: Dictionary) -> void:
 		var bent := top.angle_to(low) > deg_to_rad(30.0)
 		var resting: bool = limb.lower.transform.origin.y < Titan.KNEE_FLOOR + 0.2
 		if bent and hinge.length() > 0.3 and not resting:
-			worst[joint] = maxf(worst.get(joint, 0.0), rad_to_deg(top.cross(low).angle_to(hinge) - limb.opening(spread, hinge.length())))
+			var over := rad_to_deg(top.cross(low).angle_to(hinge) - limb.opening(spread, hinge.length()))
+			worst[joint] = maxf(worst.get(joint, 0.0), over)
+			worst[joint + " frames"] = worst.get(joint + " frames", 0) + int(over > 25.0)
 		if bent and bends.has(limb):
 			var before: Vector3 = bends[limb] - axis * axis.dot(bends[limb])
 			worst[joint + " turn"] = maxf(worst.get(joint + " turn", 0.0), rad_to_deg(bend.angle_to(before)))

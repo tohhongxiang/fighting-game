@@ -4,7 +4,7 @@ const Build = preload("res://build.gd")
 
 const LIMITS := {
 	"in a building": 0.5, "in the road": 0.35, "in an object": 0.6, "in his own body": 0.8,
-	"jumps": 0.9, "spins": 40.0, "stretches": 1.06, "foot slides": 0.8,
+	"jumps": 0.9, "shakes": 4.0, "spins": 40.0, "stretches": 1.06, "foot slides": 0.8,
 	"elbow bends backward": 45.0, "elbow folds too far": 150.0, "arm behind the back": 65.0,
 	"knee points away from the foot": 75.0, "knee folds too far": 155.0, "ankle breaks": 60.0,
 	"neck twists": 85.0, "waist twists": 80.0,
@@ -22,6 +22,8 @@ const WARNING_MIN := 12
 const WARNING_MEMORY := 20
 const SETTLE := 60
 const LENS := 1.5
+const SHAKE := 0.25
+const FIST_ON_ROAD := 2.2
 const DASH := 3.0
 const TRENCH := 1.7
 
@@ -34,6 +36,7 @@ var _solids := {}
 var _bodies := []
 var _past := {}
 var _slide := {}
+var _shaken := {}
 var _warned := -WARNING_MEMORY
 var _weight := 1
 var _health := 0
@@ -64,6 +67,7 @@ func start() -> void:
 	found = {}
 	_past = {}
 	_slide = {}
+	_shaken = {}
 	_warned = -WARNING_MEMORY
 	_health = main.player.health
 	_hidden = 0
@@ -172,6 +176,10 @@ func _check_motion(body: Array[Dictionary]) -> void:
 			var burst: float = speeds[1] - maxf(speeds[0], speeds[2])
 			var flicker: float = minf(speeds[1], speeds[2]) - past[1].at.distance_to(past[3].at)
 			_note("jumps", part.limb, maxf(burst, flicker), here, part.title)
+			var kicks := range(2).map(func(i: int) -> Vector3: return past[i + 2].at - past[i + 1].at * 2.0 + past[i].at)
+			var turned: bool = kicks[0].dot(kicks[1]) < 0.0 and minf(kicks[0].length(), kicks[1].length()) > SHAKE
+			_shaken[part.title] = _shaken.get(part.title, 0.0) + 1.0 if turned else maxf(_shaken.get(part.title, 0.0) - 0.5, 0.0)
+			_note("shakes", part.limb, _shaken[part.title], here, part.title)
 			_note("spins", part.limb, rad_to_deg(past[2].turn.angle_to(past[3].turn)), here, part.title)
 		if part.sole:
 			var low := _lowest(part)
@@ -187,7 +195,7 @@ func _check_strikes() -> void:
 		if not lands or not action() in ["slam", "barrage", "double"]:
 			continue
 		var fresh: Array = main.hazards._items.filter(func(i: Dictionary) -> bool: return i.kind == "bit" and i.t < WARNING_MIN and i.node.has_meta("half"))
-		var gaps := fresh.map(func(i: Dictionary) -> float: return Build.flat(i.node.position - hand.pos).length())
+		var gaps := fresh.map(func(i: Dictionary) -> float: return Build.flat(i.node.position - hand.fist.position).length() + maxf(hand.fist.position.y - FIST_ON_ROAD, 0.0))
 		_note("strike misses its circle", "arm", 0.0 if gaps.is_empty() else gaps.min(), hand.pos, hand.title())
 
 
