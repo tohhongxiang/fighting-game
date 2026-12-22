@@ -9,7 +9,7 @@ const MAX_HEALTH := 2400.0
 const FIST_HEALTH := 150.0
 const MAX_STAGGER := 100.0
 const HIP := 11.6
-const WALL_GAP := 6.2
+const WALL_GAP := 7.5
 const ARM := [6.6, 7.0]
 const LEG := [6.4, 6.6]
 const SHOULDER := Vector3(5.9, 6.1, 0.1)
@@ -960,15 +960,15 @@ func _off_wall() -> Vector3:
 
 func _wall_torso() -> Transform3D:
 	var root := _wall + _off_wall() * (WALL_GAP - _crouch) + Vector3.DOWN * maxf(_crouch, 0.0)
-	var gaze: Vector3 = (main.player.position - root).normalized()
-	var up := (Vector3.UP + _off_wall() * 0.5 + gaze * 0.2).normalized()
-	var x := up.cross(gaze + _off_wall() * 0.6).normalized()
+	var gaze: Vector3 = (main.player.position - root) * Vector3(1, 0, 1)
+	var up := (Vector3.UP + _off_wall() * 0.3).normalized()
+	var x := up.cross(gaze.normalized() * 0.6 - _off_wall()).normalized()
 	return Transform3D(Basis(x, up, x.cross(up)), root)
 
 
 func _wall_stand(foot: Foot) -> Transform3D:
 	var out := _off_wall()
-	var near := signf(foot.side * _wall.x)
+	var near := -signf(foot.side * _wall.x)
 	var toes := Vector3(0, -1.0, 0.45 * near).normalized()
 	return Transform3D(Basis(out.cross(toes), out, toes), _wall + Vector3(0, -4.8 - 1.7 * near, 3.4 * near))
 
@@ -1267,7 +1267,7 @@ func _pose() -> void:
 		hand.smoke.emitting = hand.numb > 0 and hand.health > 0.0
 		_shine(hand.fist, _lit.has(hand.title()), _char if hand.numb > 0 else hand.blaze if hand.heat > 0.02 else null)
 	for foot in feet:
-		foot.leg.pose(_torso.position + _hip(foot, _torso.transform), _shin(foot), (foot.stand.basis * Vector3(0.3 * foot.side, 0.25, 1.0)).lerp(foot.stand.basis * Vector3(0, 1.0, 0.5), mix), KNEE_FLOOR)
+		foot.leg.pose(_torso.position + _hip(foot, _torso.transform), _shin(foot), (foot.stand.basis * Vector3(0.3 * foot.side, 0.25, 1.0)).lerp(_torso.basis * Vector3(foot.side, 0.5, 0.5), mix), KNEE_FLOOR)
 		foot.sole.transform = foot.stand
 		_shine(foot.sole, _lit.has("foot"), _foot_blaze if _foot_heat > 0.02 and (foot.side < 0 or _last == "leap") else null)
 	_foot_blaze.albedo_color.a = 0.72 * _foot_heat * _foot_heat
