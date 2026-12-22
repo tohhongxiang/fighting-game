@@ -432,6 +432,13 @@ In order of value for effort:
 5. **Daily seed.** Everyone gets the same run once per day.
 6. **Visible timer.** Ferra shows a developer time, and players said that it made them repeat runs. Show your best time for each boss.
 
+**Difficulty across stages**
+
+- The user found Talos a little easy. This is correct for the first stage.
+- Each later stage must be harder than the stage before it.
+- Make a boss harder with shorter wind-ups, more attacks with a second part, smaller safe gaps and more attacks at the same time. Do not only add health, because more health only makes a fight longer.
+- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 22 December 2026: 3 to 6 hits in 84 to 97 seconds.
+
 **Endless mode**
 
 - It opens after the fifth boss.
