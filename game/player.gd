@@ -77,6 +77,11 @@ func _ready() -> void:
 	var behind := ShaderMaterial.new()
 	behind.shader = preload("res://shaders/behind.gdshader")
 	skin.next_pass.next_pass = behind
+	var halo := behind.duplicate()
+	halo.set_shader_parameter("tint", Vector3(1.0, 1.0, 1.0))
+	halo.set_shader_parameter("grow", 0.05)
+	halo.render_priority = -1
+	behind.next_pass = halo
 	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = skin
 	var cape := Build.paint(Color(1.12, 1.12, 1.12))

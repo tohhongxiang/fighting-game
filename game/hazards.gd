@@ -278,18 +278,47 @@ func fire(pos: Vector3, radius: float, life: int) -> void:
 
 
 func glob(from: Vector3, to: Vector3, tell: int) -> void:
-	var sac := Build.paint(Color(0.75, 1.5, 0.55), true, Color("1d3b2c"), 0.1)
-	var ball := Build.add(self, Build.ball(0.85), sac, from)
-	ball.add_child(Particles.make("drops", 1.0))
+	var sac := ShaderMaterial.new()
+	sac.shader = preload("res://shaders/glob.gdshader")
+	var bead := SphereMesh.new()
+	bead.radius = 1.0
+	bead.height = 2.0
+	var ball := Build.add(self, bead, sac, from)
+	ball.add_child(Particles.make("drops", 1.5))
 	warn_circle(to, 3.0, tell)
 	_track("glob", ball, func(t: int, drop: Node3D) -> bool:
 		var u := float(t) / tell
+		var before := drop.position
 		drop.position = from.lerp(to, u) + Vector3.UP * 13.0 * u * (1.0 - u)
-		drop.scale = Vector3(1.0, 1.0 + 0.25 * sin(t * 0.7), 1.0)
+		drop.basis = _along(before - drop.position).scaled_local(Vector3(0.85, 1.5, 0.85))
 		if t < tell:
 			return false
 		main.splat(to)
 		return true)
+
+
+func geyser(pos: Vector3, tall: float) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/geyser.gdshader")
+	paint.set_shader_parameter("seed", randf() * 30.0)
+	var wall := CylinderMesh.new()
+	wall.top_radius = 1.25
+	wall.bottom_radius = 0.8
+	wall.height = 1.0
+	wall.radial_segments = 40
+	wall.rings = 8
+	wall.cap_top = false
+	wall.cap_bottom = false
+	var sheet := Build.add(self, wall, paint, pos)
+	for i in 6:
+		spray("water", pos + Vector3(cos(i * 1.05), 0.1, sin(i * 1.05)) * tall * 0.7, 1.3, Color.WHITE, Vector3(cos(i * 1.05) * 0.5, 1.6, sin(i * 1.05) * 0.5))
+	_track("bit", sheet, func(t: int, _node: Node3D) -> bool:
+		var u := t / 34.0
+		var high := tall * sin(PI * minf(0.12 + u * 0.88, 1.0))
+		sheet.scale = Vector3(tall * (0.75 + 0.5 * u), maxf(high, 0.05), tall * (0.6 + 0.4 * u))
+		sheet.position.y = high * 0.5
+		paint.set_shader_parameter("age", u)
+		return u >= 1.0)
 
 
 func pool(pos: Vector3, wide: float, life: int) -> void:
@@ -437,8 +466,14 @@ func arrow(from: Vector3, to: Vector3) -> Node3D:
 
 
 func bury(from: Vector3, to: Vector3, time: int) -> void:
-	var stone := Build.add(self, _rocks[0], Build.stone(Color("9aa09a")), from)
-	stone.scale = Vector3(9.4, 8.6, 8.4)
+	var stone := Build.add(self, _rocks[0], Build.stone(Color("8d9189")), from)
+	stone.scale = Vector3(8.6, 7.8, 7.8)
+	stone.material_override.set_shader_parameter("pits", 0.12)
+	for i in 7:
+		var lump := Build.add(stone, _rocks[i % 3], stone.material_override, Vector3(cos(i * 0.9), 0.55 * sin(i * 2.1), sin(i * 0.9)) * 0.33, Vector3(i, i * 2.0, i * 3.0))
+		lump.scale = Vector3(0.62, 0.55, 0.6)
+	for i in 3:
+		Build.add(stone, Build.box(Vector3(0.42, 0.2, 0.05)), Build.paint(Color("6d726c")), Vector3(-0.2 + 0.2 * i, 0.32, 0.36), Vector3(0.3 * i, 0.4, 0.2))
 	_track("rock", stone, func(t: int, rock: Node3D) -> bool:
 		var u := minf(float(t) / time, 1.0)
 		if t <= time:

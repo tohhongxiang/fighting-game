@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ogddnw1yx34"
-path="res://.godot/imported/hydra.glb-2bcf5541e420b02a5f1e556fa8363f9b.scn"
+uid="uid://bnjsmpjww37ss"
+path="res://.godot/imported/fang.glb-9cb1fa211f5bea67f2e71d2ae8ddf71a.scn"
 
 [deps]
 
-source_file="res://assets/hydra/hydra.glb"
-dest_files=["res://.godot/imported/hydra.glb-2bcf5541e420b02a5f1e556fa8363f9b.scn"]
+source_file="res://assets/hydra/fang.glb"
+dest_files=["res://.godot/imported/fang.glb-9cb1fa211f5bea67f2e71d2ae8ddf71a.scn"]
 
 [params]
 

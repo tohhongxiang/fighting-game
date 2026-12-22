@@ -32,6 +32,7 @@ const LOOKS := {
 	water = {amount = 90, life = 1.3, picture = GLOW, colors = [Color(0.85, 0.96, 1.1, 0.95), Color(0.6, 0.82, 1.0, 0.8), Color(0.6, 0.8, 1.0, 0.0)], size = [0.7, 1.9], grow = [0.7, 1.0, 0.6], speed = [5.0, 15.0], spread = 62.0, pull = -26.0},
 	steam = {amount = 40, life = 2.6, picture = SMOKE, colors = [Color(1, 1, 1, 0.0), Color(0.95, 0.97, 1.0, 0.75), Color(0.9, 0.93, 1.0, 0.0)], size = [1.4, 2.8], grow = [0.4, 1.0, 1.9], speed = [1.5, 4.5], spread = 50.0, pull = 3.0, ball = 1.2, spin = 40.0, churn = 1.5},
 	drops = {amount = 24, life = 0.5, picture = GLOW, colors = [Color(0.7, 1.4, 0.5, 0.9), Color(0.4, 0.9, 0.4, 0.6), Color(0.3, 0.6, 0.3, 0.0)], glow = true, size = [0.3, 0.7], grow = [1.0, 0.7, 0.1], speed = [0.2, 1.0], spread = 180.0, pull = -9.0},
+	drool = {amount = 14, life = 1.1, picture = GLOW, colors = [Color(1.6, 1.6, 1.6, 0.0), Color(1.4, 1.4, 1.4, 0.9), Color(0.9, 0.9, 0.9, 0.0)], glow = true, size = [0.1, 0.26], grow = [1.0, 0.8, 0.4], speed = [0.1, 0.7], spread = 180.0, pull = -9.0, ball = 0.55},
 	casing = {amount = 1, life = 0.9, shell = true, colors = [Color("e6b24c"), Color("e6b24c")], size = [1.0, 1.0], speed = [6.0, 8.0], spread = 12.0, pull = -22.0, spin = 1100.0},
 }
 

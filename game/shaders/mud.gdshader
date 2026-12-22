@@ -25,7 +25,7 @@ void fragment() {
 	color = mix(color, vec3(0.38, 0.4, 0.36), bank * 0.75);
 	float wet = max(smoothstep(0.6, 0.66, layers(deep * 0.3 + 17.0)), bank);
 	color *= 1.0 - 0.34 * wet;
-	ALBEDO = pow(color * 0.84, vec3(2.2));
+	ALBEDO = pow(color * 0.72, vec3(2.2));
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * slope(deep * 3.0) * vec3(0.5, 0.0, 0.5) * (1.0 - 0.85 * wet));
 	ROUGHNESS = mix(1.0, 0.22, wet);
 	SPECULAR = 0.35 * wet;

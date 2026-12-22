@@ -137,7 +137,7 @@ func _a_tank_burns_a_stump() -> void:
 func _a_burning_tree_burns_a_stump() -> void:
 	var head := _head("fang")
 	_cut(head)
-	_play(20)
+	_play(80)
 	var tree: Dictionary = main.arena.columns[0]
 	tree.pos = Build.flat(head.pos) + Vector3(-6, 0, 0)
 	main.burn(tree.pos + Vector3(-1, 0, 0), 1.5)

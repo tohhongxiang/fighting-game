@@ -1,6 +1,12 @@
 extends "res://boss.gd"
 
 const Head = preload("res://hydra_head.gd")
+const Hide = preload("res://hide.gd")
+const Spine = preload("res://spine.gd")
+const Neck = preload("res://neck.gd")
+const MODELS := ["trunk", "fang", "marsh", "flame", "crown"]
+const ARM_REACH := 1.7
+const ARM_STEP := 22
 const Life = Head.Life
 const MAX_HEALTH := 1650.0
 const MAX_STAGGER := 100.0
@@ -19,11 +25,11 @@ const HOME := Vector3(0, 0, -15.0)
 const SHORE := -5.5
 const WANDER := 5.0
 const LANES := [
-	{kind = "fang", root = Vector3(-7.0, 1.6, 1.4), home = Vector3(-13.2, 7.6, 8.5)},
+	{kind = "fang", root = Vector3(-7.0, 1.6, 1.4), home = Vector3(-13.4, 10.2, 7.2)},
 	{kind = "marsh", root = Vector3(-3.6, 2.6, 2.4), home = Vector3(-7.0, 11.4, 6.0)},
-	{kind = "crown", root = Vector3(0, 3.2, 2.6), home = Vector3(0, 13.6, 2.6)},
+	{kind = "crown", root = Vector3(0, 3.2, 2.6), home = Vector3(0, 12.8, 2.2)},
 	{kind = "flame", root = Vector3(3.6, 2.6, 2.4), home = Vector3(7.0, 11.4, 6.0)},
-	{kind = "fang", root = Vector3(7.0, 1.6, 1.4), home = Vector3(13.2, 7.6, 8.5)},
+	{kind = "fang", root = Vector3(7.0, 1.6, 1.4), home = Vector3(13.4, 10.2, 7.2)},
 ]
 const SINGLE := {size = 1.6, health = 110.0, sear = 170.0}
 const TWIN := {size = 1.15, health = 65.0, sear = 95.0}
@@ -43,8 +49,13 @@ const WALL_HIT := 306
 const ROCK_FRAMES := 46
 const TUMBLE_FRAMES := 52
 const SIDE_FURY := 240
+const HUNT_TELL := 48
+const ACT_FRAMES := 44
+const REVENGE_GAP := 16
+const DIVE_EVERY := 4
 const TANK_REACH := 3.2
 const DEEP := 21.0
+const CHIN := -0.16
 const EDGE := 18.0
 
 var heads: Array[Head] = []
@@ -55,8 +66,10 @@ var _body := HOME
 var _depth := 0.0
 var _depth_to := 0.0
 var _body_node: Node3D
-var _loops: Array[Node3D] = []
-var _scales := ShaderMaterial.new()
+var _hide := Hide.new("trunk")
+var _arms: Array[Dictionary] = []
+var _tail: Spine
+var _tail_line := Neck.new()
 var _aims: Array[Vector3] = []
 var _team: Array[Head] = []
 var _power := 0.0
@@ -64,9 +77,8 @@ var _cut := false
 var _loose: Node3D
 var _dying := {}
 var _side_wait := 200
-var _side_head: Head
-var _side_t := 0
-var _side_aim := Vector3.ZERO
+var _act_wait := 60
+var _dives := 0
 var _halo: MeshInstance3D
 
 
@@ -75,20 +87,23 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_parts = Build.parts("res://assets/hydra/hydra.glb")
-	_scales.shader = preload("res://shaders/scales.gdshader")
-	for title: String in _parts:
-		var skin := (_parts[title] as Node3D).get_node_or_null(title + "Skin") as MeshInstance3D
-		if skin:
-			skin.material_override = _scales
-	_body_node = _parts.HydraBody
+	for file: String in MODELS:
+		_parts.merge(Build.parts("res://assets/hydra/%s.glb" % file))
+	_body_node = _parts.Body
 	add_child(_body_node)
-	for i in 7:
-		var link: Node3D = _parts[["HydraLinkA", "HydraLinkB"][i % 2]].duplicate()
-		add_child(link)
-		_loops.append(link)
-	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		mesh.layers = 3
+	_hide.wear(_body_node)
+	for side: float in [-1.0, 1.0]:
+		var arm: Node3D = _parts.Arm.duplicate()
+		add_child(arm)
+		_hide.wear(arm)
+		_arms.append({node = arm, side = side, x = 0.0, from = 0.0, to = 0.0, step = ARM_STEP})
+	_tail = Spine.new(_parts.Tail)
+	var holder := Node3D.new()
+	holder.name = "Tail"
+	holder.add_child(_tail)
+	add_child(holder)
+	_hide.wear(holder, true)
+	_hide.tell("size", 1.5)
 	for i in LANES.size():
 		_grow(i, 0.0, SINGLE if i != 2 else {size = CROWN_SIZE, health = INF, sear = 0.0})
 	_halo = Build.add(self, Build.hoop(0.9, 1.0), Build.paint(Color(Build.ACT, 0.9), true))
@@ -117,7 +132,7 @@ func _grow(lane: int, twin: float, build: Dictionary, at := -1) -> Head:
 	head.health = build.health
 	head.sear = build.sear
 	add_child(head)
-	head.build(_parts, _scales)
+	head.build(_parts)
 	heads.insert(heads.size() if at < 0 else at, head)
 	return head
 
@@ -275,9 +290,7 @@ func _severed_copy(head: Head) -> Node3D:
 
 
 func _drop(head: Head) -> void:
-	if head == _side_head:
-		main.hazards.clear(["stray"])
-		_side_head = null
+	if head.hunt >= 0:
 		_side_wait = SIDE_FURY
 	elif head in _team and _attack.is_valid() and _attack.get_method() not in ["_chain", "_slam"]:
 		main.hazards.clear(["warning", "glob"])
@@ -307,7 +320,7 @@ func _regrow(head: Head) -> void:
 func _start_kneel() -> void:
 	stagger = 0.0
 	kneel = KNEEL_FRAMES
-	_side_head = null
+	_call_off()
 	_stop()
 	_pause = 26
 	main.hazards.clear(["warning", "stray", "glob"])
@@ -315,7 +328,7 @@ func _start_kneel() -> void:
 
 
 func _fall() -> void:
-	_side_head = null
+	_call_off()
 	_stop()
 	kneel = 0
 	_depth_to = 0.0
@@ -324,6 +337,8 @@ func _fall() -> void:
 
 
 func shot_down() -> void:
+	for tank: Dictionary in main.arena.cars:
+		tank.node.visible = false
 	var at := weak_spot()
 	var king := crown()
 	_loose = _severed_copy(king)
@@ -337,13 +352,13 @@ func _stop() -> void:
 	_attack = Callable()
 	_team.clear()
 	for head in heads:
-		if head != _side_head:
+		if head.hunt < 0:
 			head.release()
 
 
 func loom() -> void:
 	_clock += 1
-	_side_head = null
+	_call_off()
 	_stop()
 	_depth_to = 0.0
 	for head in heads:
@@ -380,6 +395,7 @@ func tick() -> void:
 		stagger = maxf(stagger - 0.05, 0.0)
 		_tick_attack()
 		_tick_side()
+		_tick_acts()
 	_settle()
 
 
@@ -389,14 +405,16 @@ func _live(head: Head) -> void:
 		return
 	if head.life == Life.STUMP and head.age >= STUMP_FRAMES:
 		_regrow(head)
-	elif head.life == Life.GROWING and head.age >= GROW_FRAMES:
+	elif head.life == Life.GROWING and head.age >= GROW_FRAMES + (REVENGE_GAP if head.twin > 0.0 else 0):
 		head.life = Life.WHOLE
+		if kneel == 0 and _depth < 1.0:
+			_hunt(head, _ahead(14.0))
 
 
 func _home(head: Head) -> Vector3:
 	var lane: Dictionary = LANES[head.lane]
 	var apart := Vector3(head.twin * 1.9, 1.8 * head.twin * signf(lane.home.x), 0)
-	var sway := Vector3(0.9 * sin(_clock * 0.021 + head.id * 1.9), 0.9 * sin(_clock * 0.031 + head.id * 2.7), 0.9 * sin(_clock * 0.017 + head.id))
+	var sway := Vector3(1.5 * sin(_clock * (0.02 + 0.004 * (head.id % 4)) + head.id * 1.9), 1.2 * sin(_clock * (0.029 + 0.005 * (head.id % 3)) + head.id * 2.7), 1.3 * sin(_clock * (0.016 + 0.003 * (head.id % 5)) + head.id))
 	return _body + lane.home + apart + sway - Vector3(0, _depth * 1.7, 0)
 
 
@@ -404,7 +422,8 @@ func _rest(head: Head) -> void:
 	head.gain = 1.0
 	head.goal = _home(head)
 	head.look_to = _toward(head, main.player.position + Vector3(0, 1.5, 0))
-	head.jaw_to = 0.16 + 0.1 * maxf(sin(_clock * 0.045 + head.id * 1.7), 0.0)
+	head.look_to = Vector3(head.look_to.x, maxf(head.look_to.y, CHIN), head.look_to.z).normalized()
+	head.jaw_to = 0.24 + 0.34 * pow(maxf(sin(_clock * 0.028 + head.id * 1.7), 0.0), 3.0)
 	if not head.busy:
 		head.flat_to = 0.0
 	match head.life:
@@ -418,8 +437,16 @@ func _rest(head: Head) -> void:
 			head.look_to = Vector3(0.1 * signf(LANES[head.lane].root.x), -0.35, 1.0).normalized()
 			head.gain = 0.5
 		Life.GROWING:
-			head.gain = 1.5
+			var burst := sin(PI * minf(head.age / 34.0, 1.0))
+			head.goal = head.goal.lerp(main.player.position + Vector3(4.0 * head.twin, 5.5, -5.0), 0.75 * burst)
+			head.gain = 3.0
+			head.jaw_to = 0.95
+			head.look_to.y = 0.05
 		_:
+			if _attack.is_valid() and not head.busy:
+				head.goal.z += 1.6
+			if head.act >= 0:
+				_act_out(head)
 			if head.numb > 0:
 				head.goal = Vector3(head.goal.x, head.low(0.3) + 0.2 * sin(_clock * 0.1 + head.id), SHORE + 3.5)
 				head.look_to = Vector3(0.2 * sin(_clock * 0.07), -0.3, 1.0).normalized()
@@ -432,6 +459,11 @@ func _toward(head: Head, at: Vector3) -> Vector3:
 	way.z = maxf(way.z, 0.25)
 	way.y = clampf(way.y, -0.8, 0.5)
 	return way.normalized()
+
+
+func _bare(head: Head, at: Vector3) -> Vector3:
+	var way := _toward(head, at)
+	return Vector3(way.x, 0.12, way.z).normalized()
 
 
 func _settle() -> void:
@@ -486,26 +518,74 @@ func _tick_attack() -> void:
 	_t += 1
 
 
+func _call_off() -> void:
+	for head in heads:
+		head.hunt = -1
+		head.act = -1
+
+
+func _hunt(head: Head, aim: Vector3) -> void:
+	head.release()
+	head.busy = true
+	head.hunt = 0
+	head.prey = aim
+	main.hazards.warn_circle(aim, SNAP_RADIUS, HUNT_TELL, "stray")
+
+
+func _hunting() -> bool:
+	return heads.any(func(h: Head) -> bool: return h.hunt >= 0)
+
+
 func _tick_side() -> void:
-	if _side_head:
-		var head := _side_head
-		if not head.able() or _bite(head, _side_t, 48, 34, _side_aim, "Stray bite", SNAP_RADIUS):
+	for head in heads:
+		if head.hunt < 0:
+			continue
+		if not head.able() or _bite(head, head.hunt, HUNT_TELL, 34, head.prey, "Stray bite", SNAP_RADIUS):
 			head.release()
-			_side_head = null
+			head.hunt = -1
 			_side_wait = SIDE_FURY
-		_side_t += 1
-		return
+		else:
+			head.hunt += 1
 	_side_wait -= 1
-	if _side_wait > 0 or not _fury or not _attack.is_valid() or _attack.get_method() in ["_dive", "_roar", "_chain"] or whole().size() < 4:
+	if _hunting() or _side_wait > 0 or not _fury or not _attack.is_valid() or _attack.get_method() in ["_dive", "_roar", "_chain"] or whole().size() < 4:
 		return
 	var ready := _ready_heads(_ahead(14.0))
-	if ready.size() < 2:
+	if ready.size() > 1:
+		_hunt(ready[1], _ahead(14.0))
+
+
+func _tick_acts() -> void:
+	_act_wait -= 1
+	for head in heads:
+		head.act = -1 if head.busy or not head.able() or head.act >= ACT_FRAMES else head.act + int(head.act >= 0)
+	if _act_wait > 0 or _depth > 1.0:
 		return
-	_side_head = ready[1]
-	_side_head.busy = true
-	_side_t = 0
-	_side_aim = _ahead(14.0)
-	main.hazards.warn_circle(_side_aim, SNAP_RADIUS, 48, "stray")
+	_act_wait = rng.randi_range(45, 100)
+	var free := whole().filter(func(h: Head) -> bool: return h.able() and not h.busy and h.act < 0)
+	if free.size() > 0:
+		var actor: Head = free[rng.randi() % free.size()]
+		actor.act = 0
+		actor.mood = rng.randi() % 3
+
+
+func _act_out(head: Head) -> void:
+	var out := smoothstep(0.0, 9.0, head.act) * (1.0 - smoothstep(22.0, ACT_FRAMES, head.act))
+	var hero: Vector3 = main.player.position + Vector3.UP * 2.0
+	var side := signf(LANES[head.lane].home.x + 0.1)
+	head.gain = 2.6
+	match head.mood:
+		0:
+			head.goal += (hero - head.goal).normalized() * 5.0 * out
+			head.look_to = Vector3(head.look_to.x, 0.02, head.look_to.z).normalized()
+		1:
+			head.goal += Vector3(-side * 1.6, 0.6, 1.2) * out
+			head.look_to = Vector3(-side * out * 1.3, 0.05, 1.0).normalized()
+		_:
+			head.goal += Vector3(0.5 * sin(head.act * 0.9), 2.2, -0.6) * out
+			head.look_to = Vector3(0.22 * sin(head.act * 0.7), 0.55 * out, 1.0).normalized()
+	head.jaw_to = lerpf(head.jaw_to, 0.95, out)
+	if head.act == 8 and head.mood != 1:
+		main.sfx.play("hiss")
 
 
 func _ahead(frames: float) -> Vector3:
@@ -533,13 +613,14 @@ func _choose() -> void:
 	var fire := _ready_heads(hero, "flame")
 	var marsh := _ready_heads(hero, "marsh")
 	var edge := ready.filter(func(h: Head) -> bool: return h.kind == "fang")
-	var options := {bite = _strike.bind(ready[0]), chain = _chain, slam = _slam}
+	var options := {bite = _strike.bind(_biter(ready)), chain = _chain, slam = _slam}
 	if not fire.is_empty() or crown() in ready:
 		options.breath = _breath.bind(fire[0] if not fire.is_empty() else crown())
 	if not marsh.is_empty():
 		options.spit = _spit.bind(marsh[0])
 	options.sweep = _sweep.bind(edge[-1] if not edge.is_empty() else ready[-1])
-	if stumps().is_empty() and not _side_head:
+	_dives += 1
+	if stumps().is_empty() and not _hunting() and _dives >= DIVE_EVERY and heads.all(func(h: Head) -> bool: return h.numb == 0):
 		options.dive = _dive
 	var opening := _last == "roar"
 	options.erase(_last)
@@ -552,6 +633,11 @@ func _choose() -> void:
 	_attack = options[_last]
 
 
+func _biter(ready: Array[Head]) -> Head:
+	var fangs := ready.filter(func(h: Head) -> bool: return h.kind == "fang")
+	return ready[0] if fangs.is_empty() else fangs[0]
+
+
 func _enlist(head: Head) -> void:
 	head.busy = true
 	_team.append(head)
@@ -560,7 +646,7 @@ func _enlist(head: Head) -> void:
 func _heat(head: Head, t: int, tell: int) -> void:
 	head.heat = maxf(head.heat, float(t) / tell)
 	if t == tell - GLINT_FRAMES:
-		main.glint(head.pos + head.look * 2.0 * head.size)
+		main.glint(head.eye(), 6.0)
 
 
 func _launch(head: Head) -> void:
@@ -617,8 +703,9 @@ func _chain(t: int) -> bool:
 		var ready := _ready_heads(spot)
 		if not ready.is_empty():
 			_aims.append(spot)
-			_enlist(ready[0])
-			ready[0].start = t
+			var biter := _biter(ready) if _team.size() % 2 == 0 else ready[0]
+			_enlist(biter)
+			biter.start = t
 			main.hazards.warn_circle(spot, SNAP_RADIUS, tell)
 	var busy := false
 	var team := _team.duplicate()
@@ -641,10 +728,10 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 	if t < strike:
 		var hold := clampf((t - strike * 0.55) / (strike * 0.45), 0.0, 1.0)
 		var rear := _home(head).lerp(Vector3(spot.x, 0, -9.0), 0.12)
-		head.goal = Vector3(rear.x, clampf(rear.y, 10.0, 15.5) + 1.2 * hold, -7.0 - 3.0 * hold) + _tremble(0.25 * hold)
+		head.goal = Vector3(rear.x, clampf(rear.y, 10.0, 13.0) + 1.8 * hold, -7.0 - 4.5 * hold) + _tremble(0.25 * hold)
 		head.gain = 2.2
-		head.look_to = _toward(head, spot)
-		head.jaw_to = 0.25 + 0.6 * float(t) / strike
+		head.look_to = _bare(head, spot)
+		head.jaw_to = 0.3 + 0.7 * smoothstep(0.0, 0.55, float(t) / strike)
 		if t == 1:
 			main.sfx.play("hiss")
 		_heat(head, t, tell)
@@ -654,8 +741,8 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 		head.driven = true
 		head.pos = head.from.lerp(down, pow((t - strike + 1.0) / (STRIKE_FRAMES + 1.0), 1.7))
 		head.look_to = (Build.flat(down - head.from).normalized() - Vector3(0, Head.SNOUT, 0)).normalized()
-		head.look = head.look.slerp(head.look_to, 0.3).normalized()
-		head.jaw_to = 0.95
+		head.look = head.look.slerp(head.look_to, 0.42).normalized()
+		head.jaw_to = 1.05
 	elif t == tell:
 		head.driven = true
 		head.pos = down
@@ -712,8 +799,8 @@ func _slam(t: int) -> bool:
 			var hold := clampf((t - strike * 0.6) / (strike * 0.4), 0.0, 1.0)
 			head.goal = root + way * (3.0 - 3.0 * hold) + Vector3(0, 13.0 + 1.0 * hold, 0) + _tremble(0.22 * hold)
 			head.gain = 1.9
-			head.look_to = _toward(head, end)
-			head.jaw_to = 0.7
+			head.look_to = _bare(head, end)
+			head.jaw_to = 0.95
 			_heat(head, t, tell)
 		elif t <= tell:
 			if t == strike:
@@ -778,7 +865,7 @@ func _breath(t: int, head: Head) -> bool:
 		_aims = [_shore(mouth, end), end]
 		main.hazards.warn_rake(_aims[0], _aims[1], BREATH_HALF, tell, "warning", BREATH_TIME)
 	var part := clampf(float(k - tell) / BREATH_TIME, 0.0, 1.0)
-	head.look_to = _toward(head, _aims[0].lerp(_aims[1], part))
+	head.look_to = _bare(head, _aims[0]) if k < tell - 6 else _toward(head, _aims[0].lerp(_aims[1], part))
 	head.jaw_to = 0.35 if k < tell - 10 else 0.95
 	if k < tell:
 		head.goal += Vector3(0, 1.5, -2.5) * float(k) / tell
@@ -879,8 +966,9 @@ func _dive(t: int) -> bool:
 	var burst := sink + swim
 	var rest := 60 if _fury else 86
 	if t == 0:
+		_dives = 0
 		main.sfx.play("groan")
-		main.hazards.spray("water", _body + Vector3(0, 0.5, 5.0), 2.2)
+		main.hazards.geyser(_body + Vector3(0, 0, 3.0), 7.0)
 	if t < burst - 14:
 		_depth_to = DEEP
 	if t == sink:
@@ -914,8 +1002,7 @@ func _dive(t: int) -> bool:
 	if t == burst:
 		main.landing(_aims[0], SURGE_RADIUS, "Surge")
 		main.sfx.play("splash")
-		for i in 7:
-			main.hazards.spray("water", _aims[0] + Vector3((i - 3) * 2.6, 0.4, -1.5), 1.9)
+		main.hazards.geyser(_aims[0] + Vector3(0, 0, -2.5), 9.0)
 		if _fury:
 			main.hazards.ring(_aims[0], 34)
 	return t >= burst + rest + 8
@@ -968,7 +1055,7 @@ func _tick_fall() -> void:
 			main.sfx.play("land")
 			main.hazards.spray("water", king.pos, 2.0)
 	if fallen < WALL_HIT - DEATH_FRAMES and fallen % 6 == 0:
-		main.hazards.spray("ichor", king.pos, 1.5, BLOOD, king.look)
+		main.hazards.spray("ichor", king.pos, 0.7, BLOOD, king.look)
 	_tumble()
 	if fallen == WALL_HIT:
 		main.tear(king.pos)
@@ -1027,18 +1114,17 @@ func _root(head: Head) -> Vector3:
 func _pose() -> void:
 	var strong := _enraged or health <= 0.0
 	_power = move_toward(_power, 1.0 if strong else 0.0, 0.03)
-	_scales.set_shader_parameter("fury", _power)
+	_hide.tell("fury", _power)
 	main.street.mood(_power)
+	main.street.stir(_body, _depth)
 	var life := 1.0 - smoothstep(60.0, WALL_HIT, fallen)
-	_body_node.position = _body + Vector3(0, 0.25 * life * sin(_clock * 0.03) - _depth, 0)
-	_shine(_body_node, _lit.has("body"))
-	for i in _loops.size():
-		var u := float(i) / (_loops.size() - 1)
-		var a := PI * u
-		var side := 1.0 if _body.x < 0.0 else -1.0
-		var wave := life * sin(_clock * 0.02)
-		var along := Vector3(side * 5.0 * sin(a), 4.6 * cos(a), 0).normalized()
-		_loops[i].transform = Transform3D(Basis(along.cross(Vector3.FORWARD), along, Vector3.FORWARD).orthonormalized().scaled_local(Vector3(1.5, 1.35, 1.5) * lerpf(1.0, 0.7, u)), _body + Vector3(side * (14.5 - 5.0 * cos(a)), 4.6 * sin(a) - 1.8 + 0.5 * wave - _depth, -5.0))
+	_body_node.position = _body + Vector3(0, 0.55 * life * sin(_clock * 0.03) - _depth, 0)
+	_hide.tell("lit", 1.0 if _lit.has("body") else 0.0)
+	_hide.tell("gleam", life)
+	_hide.tell("heat", 0.5 * crown().heat)
+	_pose_tail(life)
+	for arm in _arms:
+		_pose_arm(arm)
 	for head in heads:
 		head.pose(_root(head), LANES[head.lane].root.x, _power, health > 0.0, _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug"), _cut and fallen < WALL_HIT)
 	var king := crown()
@@ -1046,3 +1132,28 @@ func _pose() -> void:
 	_halo.transform = Transform3D(Basis(Quaternion(Vector3.UP, king.look)).scaled(Vector3.ONE * king.size * (1.35 + 0.12 * sin(_clock * 0.3))), king.nape())
 
 
+func _pose_tail(life: float) -> void:
+	var side := 1.0 if _body.x < 0.0 else -1.0
+	var line := PackedVector3Array()
+	for i in 41:
+		var u := i / 40.0
+		var wave := sin(u * 9.0 - _clock * 0.035) * life
+		line.append(_body + Vector3(side * (15.5 - 12.0 * u + 1.5 * wave * (1.0 - u)), 5.2 * absf(sin(u * 6.6 + 0.9)) * (1.15 - 0.35 * u) - 1.4 + 0.5 * wave - _depth, -5.0 - 8.0 * sin(u * PI) - 1.2 * wave))
+	_tail_line.follow(line, Vector3.UP, (line[0] - line[1]).normalized())
+	_tail.bend(_tail_line)
+
+
+func _pose_arm(arm: Dictionary) -> void:
+	if arm.step >= ARM_STEP and absf(_body.x - arm.x) > ARM_REACH and _depth < 1.0 and fallen == 0:
+		arm.merge({step = 0, from = arm.x, to = _body.x + signf(_body.x - arm.x) * ARM_REACH * 0.7}, true)
+	if _depth > 2.0:
+		arm.merge({x = _body.x, step = ARM_STEP}, true)
+	if arm.step < ARM_STEP:
+		arm.step += 1
+		arm.x = lerpf(arm.from, arm.to, smoothstep(0.0, 1.0, arm.step / float(ARM_STEP)))
+		if arm.step == ARM_STEP:
+			main.jolt(0.12)
+			main.hazards.spray("step_dust", Vector3(arm.x + 10.7 * arm.side, 0.4, SHORE - 1.0), 2.0)
+	var lift := sin(PI * arm.step / float(ARM_STEP)) if arm.step < ARM_STEP else 0.0
+	var node: Node3D = arm.node
+	node.transform = Transform3D(Basis(Vector3.RIGHT, -0.16 * lift) * Basis.from_scale(Vector3(arm.side, 1, 1)), Vector3(arm.x, 0.9 * lift - _depth, HOME.z))

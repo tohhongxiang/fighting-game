@@ -44,7 +44,7 @@ func _free_turn(from: Vector3) -> float:
 		var at := _swing(from, turn)
 		var room: float = main.street.SIDE - absf(at.x)
 		for head: Node3D in main.titan.heads:
-			for spot: Vector3 in head.neck.joints + [head.pos, head.pos + head.look * 2.0 * head.size]:
+			for spot: Vector3 in Array(head.neck.joints) + [head.pos, head.pos + head.look * 2.0 * head.size]:
 				room = minf(room, spot.distance_to(at) - head.size)
 		if room > ROOM:
 			return turn

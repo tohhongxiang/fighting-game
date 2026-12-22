@@ -81,6 +81,45 @@ func _close() -> void:
 		await _snap()
 
 
+func _play() -> void:
+	main.restart(int(OS.get_environment("SEED")) if OS.get_environment("SEED") else 5)
+	main._camera.title = 0.0
+	var bot := Bot.new()
+	bot.rng.seed = 5
+	if OS.get_environment("FURY"):
+		main.titan.health = 820.0
+	for i in 24 * 50:
+		main.step(bot.think(main))
+		main.player.health = 5
+		await physics_frame
+		if i % 50 == 49:
+			await _snap()
+
+
+func _motion() -> void:
+	await _hold(60)
+	for i in 16:
+		await _hold(7)
+		await _snap()
+
+
+func _faces() -> void:
+	await _hold(60)
+	for i: int in [0, 1, 2, 3]:
+		for side: float in [0.0, 1.0]:
+			main._camera.shot = func() -> Dictionary:
+				var h: Node3D = main.titan.heads[i]
+				var way: Vector3 = h.look.rotated(Vector3.UP, 0.25 + side * 0.9)
+				return {from = h.pos + way * 7.5 * h.size + Vector3.UP * 0.8, to = h.pos - h.look * 0.5, fov = 40.0}
+			main._camera.cine = 1.0
+			await _hold(6)
+			await _snap()
+	for x: float in [-1.0, 1.0]:
+		main._camera.shot = func() -> Dictionary: return {from = Vector3(x * 13, 5, 2), to = Vector3(x * 9, 1.5, -8), fov = 50.0}
+		await _hold(6)
+		await _snap()
+
+
 func _cut() -> void:
 	await _hold(60)
 	var h: Node3D = main.titan

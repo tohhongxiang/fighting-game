@@ -32,7 +32,7 @@ func anatomy() -> Array[Dictionary]:
 		for i in range(0, Neck.COUNT, EVERY):
 			var middle: Vector3 = (head.neck.joints[i] + head.neck.joints[i + 1]) * 0.5
 			if middle.y > -1.0:
-				body.append(_part("%s link %d" % [name, i], "neck", name, head.neck.girth(i, head.size) * 0.92, Neck.LINK, middle, head, head.neck.links[i].global_basis.orthonormalized()))
+				body.append(_part("%s link %d" % [name, i], "neck", name, head.neck.girth(i, head.size) * 0.92, Neck.LINK, middle, head, head.neck.turn(i)))
 	return body
 
 
@@ -83,7 +83,7 @@ func _check_strikes() -> void:
 	for head: Node3D in main.titan.heads:
 		var lands: bool = head.resting and not _bit.get(head.id, false)
 		_bit[head.id] = head.resting
-		if lands and head.numb == 0 and (action() in ["strike", "chain"] or head == main.titan._side_head):
+		if lands and head.numb == 0 and (action() in ["strike", "chain"] or head.hunt >= 0):
 			_measure_strike("head", head.pos, head.size * JAW, head.title())
 
 
@@ -92,7 +92,7 @@ func _check_angles() -> void:
 		if main.titan._depth > 1.0 or head.pos.y < 0.0:
 			continue
 		var name: String = "%s %d" % [head.kind, head.id]
-		var joints: Array[Vector3] = head.neck.joints
+		var joints: PackedVector3Array = head.neck.joints
 		var worst := 0.0
 		var at: Vector3 = joints[0]
 		for i in Neck.COUNT - 1:

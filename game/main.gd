@@ -426,7 +426,9 @@ func seared(at: Vector3, share: float) -> void:
 
 
 func regrown(at: Vector3) -> void:
-	jolt(0.6)
+	freeze = maxi(freeze, 7)
+	ink(at, 4)
+	jolt(0.9)
 	hazards.spray("ichor", at, 2.2, titan.BLOOD)
 	hazards.wave(at, 9.0, titan.TINT)
 	hazards.flash(at, 9.0, titan.BLOOD, Hazards.FLARE, 12)
@@ -512,9 +514,9 @@ func charged(at: Vector3) -> void:
 	sfx.play("charged")
 
 
-func glint(at: Vector3) -> void:
-	hazards.flash(at, 11.0, Color("ffe9b0"), Hazards.STAR, 12)
-	hazards.flash(at, 7.0, Build.DANGER, Hazards.FLARE, 14)
+func glint(at: Vector3, size := 11.0) -> void:
+	hazards.flash(at, size, Color("ffe9b0"), Hazards.STAR, 12)
+	hazards.flash(at, size * 0.64, Build.DANGER, Hazards.FLARE, 14)
 	jolt(0.1)
 	sfx.play("glint")
 

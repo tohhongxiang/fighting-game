@@ -1,6 +1,7 @@
 extends "res://street.gd"
 
-const MIST := Color("98aaa8")
+const MIST := Color("50646b")
+const DUSK := Color("2c2d3d")
 const WATER_Z := -5.9
 const SIDE := 23.0
 const TREES := [[Vector3(-27, 0, -13), 1.7], [Vector3(27, 0, -15), 1.6], [Vector3(-19, 0, -31), 2.2], [Vector3(20, 0, -34), 2.4], [Vector3(-5, 0, -47), 2.6], [Vector3(-33, 0, -44), 2.8], [Vector3(34, 0, -49), 3.0], [Vector3(9, 0, -62), 3.2], [Vector3(-17, 0, -66), 3.3], [Vector3(29, 0, -25), 1.9]]
@@ -9,6 +10,7 @@ const LILIES := [Vector3(-17, 0.12, -9), Vector3(-14.5, 0.12, -7.6), Vector3(16,
 const GROWTH := [["bush", 8.0], ["bench", 5.0], ["bush", 9.0], ["streetlight", 5.4], ["trash_A", 5.0], ["bush", 7.5]]
 
 var _plants: Dictionary
+var _pond: ShaderMaterial
 
 
 func _build() -> void:
@@ -16,9 +18,9 @@ func _build() -> void:
 	_env.fog_light_color = MIST
 	_env.fog_depth_begin = 46.0
 	_env.fog_depth_end = 118.0
-	_env.ambient_light_color = Color("a9cfd6")
+	_env.ambient_light_color = Color("86b0c4")
 	_sheet(preload("res://shaders/mud.gdshader"), Vector2(150, 60), Vector3(0, 0, 24.0 + WATER_Z + 6.0))
-	_sheet(preload("res://shaders/pond.gdshader"), Vector2(190, 130), Vector3(0, 0.02, WATER_Z - 65.0))
+	_pond = _sheet(preload("res://shaders/pond.gdshader"), Vector2(190, 130), Vector3(0, 0.02, WATER_Z - 65.0))
 	_plants = Build.parts("res://assets/hydra/suburb.glb")
 	for title: String in _plants:
 		for mesh: MeshInstance3D in _plants[title].get_children():
@@ -26,6 +28,13 @@ func _build() -> void:
 				mesh.material_override.disable_fog = false
 				mesh.material_override.roughness = 1.0
 	_sun.light_volumetric_fog_energy = 1.3
+	_sun.light_energy = 2.0
+	_stage.light_energy = 0.5
+	var edge := _stage.duplicate()
+	edge.light_color = Color("9fe6ff")
+	edge.light_energy = 1.5
+	edge.rotation_degrees = Vector3(-24, 152, 0)
+	add_child(edge)
 	for i in 12:
 		Build.add(self, Build.box(Vector3(3.9, 0.55, 0.9)), Build.paint(Color("9aa19c")), Vector3(-21.5 + i * 3.92, 0.08, WATER_Z + 0.06 * sin(i * 5.0)), Vector3(0.05 * sin(i * 3.1), 0.03 * sin(i * 7.0), 0.03 * cos(i * 4.0)))
 	var town := RandomNumberGenerator.new()
@@ -61,12 +70,17 @@ func tank() -> Node3D:
 	return _plants.Tank.duplicate()
 
 
-func _sheet(shader: Shader, size: Vector2, at: Vector3) -> void:
+func stir(at: Vector3, sunk: float) -> void:
+	_pond.set_shader_parameter("beast", Vector3(at.x, 1.0 - clampf(sunk / 8.0, 0.0, 1.0), at.z))
+
+
+func _sheet(shader: Shader, size: Vector2, at: Vector3) -> ShaderMaterial:
 	var sheet := PlaneMesh.new()
 	sheet.size = size
 	var paint := ShaderMaterial.new()
 	paint.shader = shader
 	Build.add(self, sheet, paint, at)
+	return paint
 
 
 func _plant(kind: String, at: Vector3, size: float, turn: float, parent: Node3D) -> Node3D:
@@ -104,7 +118,11 @@ func plaza_front() -> float:
 
 
 func mood(fury: float) -> void:
-	_sun.light_color = Color("f3f1de").lerp(Color("ffcaa0"), fury)
-	_beam.set_shader_parameter("tint", _sun.light_color)
-	_env.ambient_light_energy = lerpf(0.4, 0.27, fury)
-	_env.volumetric_fog_density = lerpf(0.0045, 0.009, fury)
+	_sun.light_color = Color("f3f1de").lerp(Color("e6a08c"), fury)
+	_sun.light_energy = lerpf(2.0, 1.0, fury)
+	_env.background_color = MIST.lerp(DUSK, fury)
+	_env.fog_light_color = _env.background_color
+	_env.ambient_light_color = Color("86b0c4").lerp(Color("7b7fb4"), fury)
+	_beam.set_shader_parameter("tint", _sun.light_color * lerpf(0.8, 0.45, fury))
+	_env.ambient_light_energy = lerpf(0.34, 0.24, fury)
+	_env.volumetric_fog_density = lerpf(0.004, 0.0045, fury)

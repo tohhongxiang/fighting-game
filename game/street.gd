@@ -25,6 +25,7 @@ var _furniture: Node3D
 var _wall := ShaderMaterial.new()
 var _sun: DirectionalLight3D
 var _beam := ShaderMaterial.new()
+var _stage: DirectionalLight3D
 var _env: Environment
 
 
@@ -113,6 +114,10 @@ func mood(fury: float) -> void:
 	_beam.set_shader_parameter("tint", _sun.light_color)
 	_env.ambient_light_energy = lerpf(0.36, 0.24, fury)
 	_env.volumetric_fog_density = lerpf(0.011, 0.017, fury)
+
+
+func stir(_at: Vector3, _sunk: float) -> void:
+	pass
 
 
 func crush(center: Vector3, radius: float) -> void:
@@ -215,7 +220,8 @@ func _light() -> void:
 	fill.light_energy = 0.3
 	fill.light_volumetric_fog_energy = 0.0
 	add_child(fill)
-	var stage := fill.duplicate()
+	_stage = fill.duplicate()
+	var stage := _stage
 	stage.light_color = Color("fff0dc")
 	stage.light_energy = 0.75
 	stage.light_cull_mask = 2

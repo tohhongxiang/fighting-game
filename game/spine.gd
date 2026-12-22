@@ -1,0 +1,27 @@
+extends MeshInstance3D
+
+var _now: Array = []
+var _was: Array = []
+
+
+func _init(part: Node3D) -> void:
+	var source := part.get_child(0) as MeshInstance3D
+	mesh = source.mesh
+	name = source.name
+	custom_aabb = AABB(Vector3(-80, -40, -80), Vector3(160, 100, 160))
+
+
+func bend(neck: RefCounted, jump := false) -> void:
+	_was = [neck.joints, neck.backs] if _now.is_empty() or jump else _now
+	_now = [neck.joints, neck.backs]
+
+
+func _process(_delta: float) -> void:
+	if _now.is_empty():
+		return
+	var part := Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() else 1.0
+	for i in 2:
+		var mixed := PackedVector3Array()
+		for k: int in _now[i].size():
+			mixed.append(_was[i][k].lerp(_now[i][k], part))
+		material_override.set_shader_parameter(["spine", "backs"][i], mixed)
