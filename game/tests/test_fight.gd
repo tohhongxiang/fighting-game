@@ -1181,24 +1181,28 @@ func _joints(worst: Dictionary, bends: Dictionary) -> void:
 	if main.freeze > 0:
 		return
 	var t: Titan = main.titan
-	var limbs := []
+	var rows := []
 	for foot: Titan.Foot in t.feet:
-		limbs.append([foot.leg, t._pelvis().x, lerpf(Titan.KNEE_SPREAD, Titan.FROG_SPREAD, smoothstep(0.0, 1.0, t._on_wall)), "knee"])
+		rows.append([foot.leg, t._pelvis().x, lerpf(Titan.KNEE_SPREAD, Titan.FROG_SPREAD, smoothstep(0.0, 1.0, t._on_wall)), "knee"])
 	for hand: Titan.Hand in t.hands:
-		limbs.append([hand.arm, -t._torso.transform.basis.x, Titan.ELBOW_SPREAD, "elbow"])
-	for limb: Array in limbs:
-		var top: Vector3 = limb[0].upper.transform.basis.y.normalized()
-		var low: Vector3 = limb[0].lower.transform.basis.y.normalized()
-		var axis: Vector3 = (top * limb[0].sizes[0] + low * limb[0].sizes[1]).normalized()
-		var hinge: Vector3 = limb[1] - axis * axis.dot(limb[1])
-		var bend: Vector3 = limb[0]._bend
+		rows.append([hand.arm, -t._torso.transform.basis.x, Titan.ELBOW_SPREAD, "elbow"])
+	for row: Array in rows:
+		var limb: RefCounted = row[0]
+		var side: Vector3 = row[1]
+		var spread: float = row[2]
+		var joint: String = row[3]
+		var top: Vector3 = limb.upper.transform.basis.y.normalized()
+		var low: Vector3 = limb.lower.transform.basis.y.normalized()
+		var axis: Vector3 = (top * limb.sizes[0] + low * limb.sizes[1]).normalized()
+		var hinge: Vector3 = side - axis * axis.dot(side)
+		var bend: Vector3 = limb._bend
 		var bent := top.angle_to(low) > deg_to_rad(30.0)
-		var resting: bool = limb[0].lower.transform.origin.y < Titan.KNEE_FLOOR + 0.2
+		var resting: bool = limb.lower.transform.origin.y < Titan.KNEE_FLOOR + 0.2
 		if bent and hinge.length() > 0.3 and not resting:
-			worst[limb[3]] = maxf(worst.get(limb[3], 0.0), rad_to_deg(top.cross(low).angle_to(hinge) - limb[2]))
-		if bent and bends.has(limb[0]):
-			worst[limb[3] + " turn"] = maxf(worst.get(limb[3] + " turn", 0.0), rad_to_deg(bend.angle_to(bends[limb[0]])))
-		bends[limb[0]] = bend
+			worst[joint] = maxf(worst.get(joint, 0.0), rad_to_deg(top.cross(low).angle_to(hinge) - spread))
+		if bent and bends.has(limb):
+			worst[joint + " turn"] = maxf(worst.get(joint + " turn", 0.0), rad_to_deg(bend.angle_to(bends[limb])))
+		bends[limb] = bend
 
 
 func _he_falls_flat_beside_the_hero() -> void:

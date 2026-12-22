@@ -36,7 +36,8 @@ func pose(from: Vector3, to: Vector3, pole: Vector3, hinge: Vector3, spread: flo
 		_bend = want
 	elif want != Vector3.ZERO:
 		bend = bend.normalized()
-		_bend = _inside(bend.rotated(axis, clampf(bend.signed_angle_to(want, axis) * FOLLOW, -MAX_TURN, MAX_TURN)), ideal, axis, spread)
+		var turn := clampf(bend.signed_angle_to(want, axis) * FOLLOW, -MAX_TURN, MAX_TURN)
+		_bend = _inside(bend.rotated(axis, turn), ideal, axis, spread)
 	var along := clampf((a * a + far * far - b * b) / (2.0 * far), -a, a)
 	var bulge := sqrt(maxf(a * a - along * along, 0.0))
 	var joint := from + way * along + _bend * bulge
