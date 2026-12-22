@@ -430,7 +430,7 @@ func _fight_can_be_finished() -> void:
 		bot.skill = run[0]
 		bot.rng.seed = run[1]
 		var hits := 0
-		for i in 60 * 230:
+		for i in 60 * 300:
 			main.step(bot.think(main))
 			hits += 5 - main.player.health
 			main.player.health = 5

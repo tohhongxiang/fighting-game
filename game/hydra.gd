@@ -27,7 +27,7 @@ const WANDER := 5.0
 const LANES := [
 	{kind = "fang", root = Vector3(-7.0, 1.6, 1.4), home = Vector3(-13.4, 10.2, 7.2)},
 	{kind = "marsh", root = Vector3(-3.6, 2.6, 2.4), home = Vector3(-7.0, 11.4, 6.0)},
-	{kind = "crown", root = Vector3(0, 3.2, 2.6), home = Vector3(0, 12.8, 2.2)},
+	{kind = "crown", root = Vector3(0, 3.2, 1.3), home = Vector3(0, 12.0, 4.6)},
 	{kind = "flame", root = Vector3(3.6, 2.6, 2.4), home = Vector3(7.0, 11.4, 6.0)},
 	{kind = "fang", root = Vector3(7.0, 1.6, 1.4), home = Vector3(13.4, 10.2, 7.2)},
 ]
@@ -53,6 +53,7 @@ const HUNT_TELL := 48
 const ACT_FRAMES := 44
 const REVENGE_GAP := 16
 const DIVE_EVERY := 4
+const HORNS_UP := -2.6
 const TANK_REACH := 3.2
 const DEEP := 21.0
 const CHIN := -0.16
@@ -241,7 +242,7 @@ func take(part: String, damage: float, push: float, heavy: bool) -> void:
 				main.finisher(weak_spot())
 	for head in whole():
 		if head.title() == part and head.kind != "crown":
-			share = 0.5
+			share = 0.62
 			head.health -= damage
 			if head.health <= 0.0:
 				_sever(head)
@@ -286,6 +287,10 @@ func _sever(head: Head) -> void:
 func _severed_copy(head: Head) -> Node3D:
 	var loose: Node3D = head.skull.duplicate()
 	main.hazards.add_child(loose)
+	if head.kind != "crown":
+		for mesh: MeshInstance3D in loose.find_children("*", "MeshInstance3D", true, false):
+			if mesh.material_override:
+				mesh.material_override = mesh.material_override.duplicate()
 	return loose
 
 
@@ -339,6 +344,8 @@ func _fall() -> void:
 func shot_down() -> void:
 	for tank: Dictionary in main.arena.cars:
 		tank.node.visible = false
+	for tree: Dictionary in main.arena.columns:
+		tree.node.find_child("*Line", true, false).visible = false
 	var at := weak_spot()
 	var king := crown()
 	_loose = _severed_copy(king)
@@ -437,13 +444,15 @@ func _rest(head: Head) -> void:
 			head.look_to = Vector3(0.1 * signf(LANES[head.lane].root.x), -0.35, 1.0).normalized()
 			head.gain = 0.5
 		Life.GROWING:
-			var burst := sin(PI * minf(head.age / 34.0, 1.0))
+			var burst := sin(PI * minf(head.age / float(GROW_FRAMES), 1.0))
 			head.goal = head.goal.lerp(main.player.position + Vector3(4.0 * head.twin, 5.5, -5.0), 0.75 * burst)
 			head.gain = 3.0
 			head.jaw_to = 0.95
 			head.look_to.y = 0.05
 		_:
-			if _attack.is_valid() and not head.busy:
+			if heads.any(func(h: Head) -> bool: return h.life == Life.GROWING) and not head.busy:
+				head.goal += Vector3(0, 1.0, -3.0)
+			elif _attack.is_valid() and not head.busy:
 				head.goal.z += 1.6
 			if head.act >= 0:
 				_act_out(head)
@@ -461,9 +470,9 @@ func _toward(head: Head, at: Vector3) -> Vector3:
 	return way.normalized()
 
 
-func _bare(head: Head, at: Vector3) -> Vector3:
+func _bare(head: Head, at: Vector3, chin := 0.12) -> Vector3:
 	var way := _toward(head, at)
-	return Vector3(way.x, 0.12, way.z).normalized()
+	return Vector3(way.x, chin, way.z).normalized()
 
 
 func _settle() -> void:
@@ -495,7 +504,13 @@ func _give_way() -> void:
 		if _attack.is_valid() and _attack.get_method() == "_sweep" and head.kind == "fang":
 			head.goal += Vector3(0, 6.0, -3.0)
 		for other in heads:
-			if other == head or not (other.busy or other.life == Life.STUMP):
+			if other == head:
+				continue
+			if not (other.busy or other.life == Life.STUMP):
+				var apart := (head.goal - other.goal) * Vector3(1, 1, 0.5)
+				var space := 1.75 * (head.size + other.size)
+				if apart.length() < space:
+					head.goal += (apart.normalized() + Vector3(0.6 * signf(LANES[head.lane].home.x - LANES[other.lane].home.x + 0.1 * (head.twin - other.twin) + 0.01), 0, 0)).normalized() * (space - apart.length()) * 0.6
 				continue
 			var tip := other.pos if other.driven else other.goal
 			var near := Geometry3D.get_closest_point_to_segment(head.goal, _root(other) + Vector3.UP * 5.0, tip)
@@ -646,7 +661,7 @@ func _enlist(head: Head) -> void:
 func _heat(head: Head, t: int, tell: int) -> void:
 	head.heat = maxf(head.heat, float(t) / tell)
 	if t == tell - GLINT_FRAMES:
-		main.glint(head.eye(), 6.0)
+		main.glint(head.eye(), 6.0 if _team.size() < 2 else 4.0)
 
 
 func _launch(head: Head) -> void:
@@ -656,7 +671,7 @@ func _launch(head: Head) -> void:
 
 func _roar(t: int) -> bool:
 	for head in whole():
-		var out := _home(head) + (Vector3(0, -3.0, 1.5) if t < 26 else Vector3(1.5 * sin(t * 0.5 + head.id), 2.5, 3.5))
+		var out := _home(head) + (Vector3(0, -3.0, 1.5) if t < 26 else Vector3(1.5 * sin(t * 0.5 + head.id), 2.5 if head.kind != "crown" else 0.5, 3.5))
 		head.goal = out
 		head.gain = 1.8
 		head.jaw_to = 0.1 if t < 26 else 0.85
@@ -797,7 +812,7 @@ func _slam(t: int) -> bool:
 		head.resting = t > tell and t < tell + rest
 		if t < strike:
 			var hold := clampf((t - strike * 0.6) / (strike * 0.4), 0.0, 1.0)
-			head.goal = root + way * (3.0 - 3.0 * hold) + Vector3(0, 13.0 + 1.0 * hold, 0) + _tremble(0.22 * hold)
+			head.goal = root + Vector3((i - (team.size() - 1) * 0.5) * 3.5, 0, 0) + way * (3.0 - 3.0 * hold) + Vector3(0, 13.0 + 1.0 * hold, 0) + _tremble(0.22 * hold)
 			head.gain = 1.9
 			head.look_to = _bare(head, end)
 			head.jaw_to = 0.95
@@ -865,12 +880,12 @@ func _breath(t: int, head: Head) -> bool:
 		_aims = [_shore(mouth, end), end]
 		main.hazards.warn_rake(_aims[0], _aims[1], BREATH_HALF, tell, "warning", BREATH_TIME)
 	var part := clampf(float(k - tell) / BREATH_TIME, 0.0, 1.0)
-	head.look_to = _bare(head, _aims[0]) if k < tell - 6 else _toward(head, _aims[0].lerp(_aims[1], part))
-	head.jaw_to = 0.35 if k < tell - 10 else 0.95
+	head.look_to = _bare(head, _aims[0].lerp(_aims[1], part), 0.12 if k < tell - 4 else -0.14)
+	head.jaw_to = 0.3 + 0.75 * smoothstep(0.0, 0.55, float(k) / tell)
 	if k < tell:
 		head.goal += Vector3(0, 1.5, -2.5) * float(k) / tell
 	if k == tell - GLINT_FRAMES:
-		main.glint(_muzzle(head))
+		main.glint(head.eye(), 6.0)
 	if k == tell:
 		main.hazards.flames(_aims[0], _aims[1], BREATH_HALF, BREATH_TIME, _muzzle.bind(head))
 	return false
@@ -896,7 +911,7 @@ func _spit(t: int, head: Head) -> bool:
 	head.jaw_to = 0.9 if t > start and i < globs else 0.2
 	if t >= start and i < globs:
 		head.goal.z += 3.0 * sin(PI * beat / gap)
-		head.look_to = _toward(head, main.player.position)
+		head.look_to = _bare(head, main.player.position, -0.22 if beat < 4 else 0.12)
 		if beat == 0:
 			var turn := i * 2.4
 			var off := Vector3.ZERO if i == 0 else Vector3(cos(turn), 0, sin(turn)) * 5.2
@@ -999,6 +1014,14 @@ func _dive(t: int) -> bool:
 			head.look_to = Vector3(low.x * 0.02, -0.25, 1.0).normalized()
 			head.jaw_to = 0.45
 			head.resting = head.pos.y < head.low() + 1.0
+	if t > sink - 8 and t < burst - 30:
+		var king := crown()
+		king.goal = Vector3(_body.x, HORNS_UP, SHORE - 3.0)
+		king.look_to = Vector3(0, 0.1, 1)
+		king.gain = 4.0
+		if t % 3 == 0:
+			for side: float in [-1.0, 1.0]:
+				main.hazards.spray("water", Vector3(king.pos.x + side * 2.2, 0.1, king.pos.z), 0.55, Color.WHITE, Vector3(side, 0.7, 0.4))
 	if t == burst:
 		main.landing(_aims[0], SURGE_RADIUS, "Surge")
 		main.sfx.play("splash")
@@ -1054,8 +1077,6 @@ func _tick_fall() -> void:
 			main.jolt(0.5)
 			main.sfx.play("land")
 			main.hazards.spray("water", king.pos, 2.0)
-	if fallen < WALL_HIT - DEATH_FRAMES and fallen % 6 == 0:
-		main.hazards.spray("ichor", king.pos, 0.7, BLOOD, king.look)
 	_tumble()
 	if fallen == WALL_HIT:
 		main.tear(king.pos)

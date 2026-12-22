@@ -16,5 +16,5 @@ void fragment() {
 	vec3 iris = mix(glow, vec3(1.0, 0.95, 0.8), 0.35 * (1.0 - smoothstep(0.15, 0.5, COLOR.r)) + 0.3 * heat);
 	ALBEDO = vec3(0.02);
 	ROUGHNESS = 0.08;
-	EMISSION = iris * slit * (0.12 + 0.88 * rim) * (2.4 + 3.0 * heat) * gleam * (1.0 - smoothstep(0.22, 0.36, out_way.y + 0.25 * out_way.z)) * (1.0 - smoothstep(0.55, 0.75, -out_way.y));
+	EMISSION = iris * slit * (0.12 + 0.88 * rim) * (4.2 + 3.0 * heat) * gleam * (1.0 - smoothstep(0.5, 0.68, out_way.y + 0.1 * out_way.z)) * (1.0 - smoothstep(0.55, 0.75, -out_way.y));
 }

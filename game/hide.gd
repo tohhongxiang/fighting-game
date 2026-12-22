@@ -11,7 +11,7 @@ const LOOKS := {
 	fang = {deep = Color("030408"), skin = Color("252e40"), armour = Color("6f7685"), horn = Color("d8cfba"), glow = Color("a44bff")},
 	marsh = {deep = Color("010503"), skin = Color("17382a"), armour = Color("3f5a35"), horn = Color("8f9f63"), glow = Color("7dff2a")},
 	flame = {deep = Color("060101"), skin = Color("45170c"), armour = Color("241a1a"), horn = Color("3a2a28"), glow = Color("ff6a10")},
-	crown = {deep = Color("0d0512"), skin = Color("6d4c18"), armour = Color("c08d30"), horn = Color("eab044"), glow = Color("ffc861")},
+	crown = {deep = Color("0d0512"), skin = Color("94661d"), armour = Color("f0b440"), horn = Color("ffc552"), glow = Color("ffc861")},
 	trunk = {deep = Color("030306"), skin = Color("1f1e2e"), armour = Color("3a3748"), horn = Color("b5ab98"), glow = Color("9443ff")},
 }
 
@@ -48,6 +48,7 @@ func wear(part: Node3D, bends := false) -> void:
 				paint.set_shader_parameter("ridges", 1.0 if kind == "Horn" else 0.0)
 		for title: String in _look:
 			paint.set_shader_parameter(title, _look[title])
+		paint.set_shader_parameter("gold", 1.0 if _look == LOOKS.crown and kind != "Bone" else 0.0)
 		if kind == "Bone":
 			paint.set_shader_parameter("horn", Color("e6dcc4"))
 			paint.set_shader_parameter("deep", Color("4a3527"))

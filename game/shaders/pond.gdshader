@@ -18,7 +18,7 @@ void fragment() {
 	color = mix(color, vec3(0.78, 0.84, 0.8), glint * 0.4);
 	float shore = 1.0 - smoothstep(0.0, 1.3 + 0.5 * sin(TIME * 0.9 + at.x * 0.4), -5.9 - at.z);
 	float foam = shore * smoothstep(0.35, 0.6, noise3(vec3(at.x * 1.3, TIME * 0.6, at.z * 1.8)));
-	vec2 gap = (at.xz - beast.xz - vec2(0.0, 0.4)) / vec2(12.0, 8.2);
+	vec2 gap = (at.xz - beast.xz - vec2(0.0, 0.0)) / vec2(10.4, 6.4);
 	float ring = length(gap) - 1.0;
 	for (int i = 0; i < 2; i++) {
 		vec2 paw = at.xz - beast.xz - vec2(i == 0 ? -10.4 : 10.4, 7.2);

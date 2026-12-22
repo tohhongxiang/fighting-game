@@ -1,6 +1,6 @@
 extends "res://street.gd"
 
-const MIST := Color("50646b")
+const MIST := Color("44575f")
 const DUSK := Color("2c2d3d")
 const WATER_Z := -5.9
 const SIDE := 23.0
@@ -119,10 +119,10 @@ func plaza_front() -> float:
 
 func mood(fury: float) -> void:
 	_sun.light_color = Color("f3f1de").lerp(Color("e6a08c"), fury)
-	_sun.light_energy = lerpf(2.0, 1.0, fury)
+	_sun.light_energy = lerpf(1.65, 1.0, fury)
 	_env.background_color = MIST.lerp(DUSK, fury)
 	_env.fog_light_color = _env.background_color
 	_env.ambient_light_color = Color("86b0c4").lerp(Color("7b7fb4"), fury)
-	_beam.set_shader_parameter("tint", _sun.light_color * lerpf(0.8, 0.45, fury))
+	_beam.set_shader_parameter("tint", _sun.light_color * lerpf(0.45, 0.4, fury))
 	_env.ambient_light_energy = lerpf(0.34, 0.24, fury)
 	_env.volumetric_fog_density = lerpf(0.004, 0.0045, fury)

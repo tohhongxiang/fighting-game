@@ -28,7 +28,7 @@ func _initialize() -> void:
 		"jumps | neck": func() -> void: _shift(0, Vector3(0, 3.0 if referee.step % 40 > 20 else 0.0, 0)),
 		"shakes | neck": func() -> void: _shift(0, Vector3(0, 0.4 * (referee.step % 2), 0)),
 		"spins | head": func() -> void: main.titan.heads[0].skull.rotate_object_local(Vector3.UP, 2.0 if referee.step % 3 == 0 else 0.0),
-		"neck bends too far": func() -> void: _neck(2).joints[4] += Vector3(0, 0, 7),
+		"neck bends too far": func() -> void: _neck(0).joints[3] += Vector3(0, 0, 7),
 		"neck leaves the body": func() -> void: _neck(2).short = 2.0,
 		"head breaks from the neck": func() -> void: main.titan.heads[2].look = Vector3(0, -0.2, -1).normalized(),
 		"strike misses its circle": func() -> void:

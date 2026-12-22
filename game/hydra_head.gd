@@ -8,7 +8,7 @@ const Neck = preload("res://neck.gd")
 const MOUTH := "Mouth"
 const SNOUT := 0.42
 const BIG := 1.18
-const BOW := 3.2
+const BOW := 2.4
 const HINGE := Vector3(0, -0.1, -0.3)
 const STUMP_FRAMES := 240
 const GROW_FRAMES := 46
@@ -138,11 +138,11 @@ func pose(root: Vector3, side_lean: float, fury: float, alive: bool, lit: bool, 
 	var reach := nape() - root
 	var lean := (Build.flat(reach) * 0.028 + Vector3(side_lean * 0.05 + twin * 0.12, 1.0, 0.2)).normalized()
 	var above := reach.normalized().slerp(Vector3(0, -0.94, 0.34), smoothstep(9.0, 3.0, nape().y))
-	neck.lay(root, lean.slerp(reach.normalized(), flat), nape(), look.slerp(above, 0.45 * (1.0 - flat)).normalized(), up, side * signf(side_lean + 0.01) * BOW * (1.0 - flat) * smoothstep(0.0, 6.0, nape().y), flat)
+	neck.lay(root, lean.slerp(reach.normalized(), flat), nape(), look.slerp(above, 0.45 * (1.0 - flat)).normalized(), up, side * signf(side_lean + 0.01) * BOW * smoothstep(9.0, 16.0, reach.length()) * (1.0 - flat) * smoothstep(0.0, 6.0, nape().y), flat)
 	_spine.bend(neck)
 	var grown := smoothstep(0.0, GROW_FRAMES, age) if life == Life.GROWING else 1.0
 	skull.visible = has_skull()
-	skull.transform = Transform3D(Basis(side, up, look).scaled_local(Vector3.ONE * size * BIG * (lerpf(0.25, 1.0, grown) + (0.55 * sin(PI * grown) if grown < 1.0 else 0.0))), pos - look * 0.75 * size)
+	skull.transform = Transform3D(Basis(side, up, look).scaled_local(Vector3.ONE * size * BIG * (lerpf(0.25, 1.0, grown) + (1.1 * sin(PI * grown) if grown < 1.0 else 0.0))), pos - look * 0.75 * size)
 	_mouth.transform = Transform3D(Basis(Vector3.RIGHT, jaw), HINGE)
 	_hide.tell("heat", heat)
 	_hide.tell("fury", fury)

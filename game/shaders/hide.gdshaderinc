@@ -15,6 +15,7 @@ uniform float gleam = 1.0;
 uniform float lit = 0.0;
 uniform float burnt = 0.0;
 uniform float depth = 1.0;
+uniform float gold = 0.0;
 varying float along;
 varying vec3 at;
 
@@ -40,6 +41,8 @@ void fragment() {
 	NORMAL_MAP_DEPTH = depth;
 	ROUGHNESS = mix(mix(0.72, 0.4, shade), 0.18, wet * 0.8);
 	SPECULAR = 0.55;
+	METALLIC = gold * (1.0 - merge) * mix(0.35, 0.75, max(mask.g, bone));
+	ROUGHNESS = mix(ROUGHNESS, 0.3, gold * 0.6);
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 3.5);
 	vec3 ember = mix(glow, vec3(1.0, 0.42, 0.03), heat * 0.75);
 	float beat = 0.75 + 0.25 * sin(TIME * 2.1 - along * 0.35);
