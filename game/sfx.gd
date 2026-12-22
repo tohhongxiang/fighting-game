@@ -15,7 +15,7 @@ const SETS := {
 	toll = {files = ["toll"], db = 6.0}, last = {files = ["last"], db = 3.0}, fallen = {files = ["fallen"], db = 5.0}, wail = {files = ["wail"], db = -3.0},
 	steam = {files = ["steam"], db = 2.0}, wreck = {files = ["wreck"], db = 3.0},
 	hiss = {files = ["steam"], db = -9.0, pitch = 1.7}, bite = {files = ["smash"], db = -2.0, pitch = 1.35}, splash = {files = ["erupt"], db = 1.0, pitch = 0.7},
-	spit = {files = ["whistle"], db = -9.0, pitch = 0.6}, cry = {files = ["roar"], db = -4.0, pitch = 1.6}, quake = {files = ["roar"], db = 0.0, pitch = 0.8},
+	spit = {files = ["whistle"], db = -9.0, pitch = 0.6}, cry = {files = ["roar"], db = -4.0, pitch = 1.6},
 	perfect = {files = ["perfect"], db = -7.0}, select = {files = ["select"], db = -6.0},
 }
 

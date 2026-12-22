@@ -33,6 +33,10 @@ func lagging() -> bool:
 	return false
 
 
+func aims() -> bool:
+	return false
+
+
 func quench() -> void:
 	pass
 

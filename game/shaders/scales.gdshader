@@ -27,10 +27,10 @@ void fragment() {
 	float sheen = smoothstep(0.3, 0.95, bounce.y);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float hot = smoothstep(0.45, 1.0, heat);
-	ALBEDO = mix(skin, vec3(1.0, 0.36, 0.02), hot * 0.97);
-	ROUGHNESS = mix(0.32, 0.7, grime);
-	SPECULAR = 0.6;
-	EMISSION = skin * sheen * 0.4 + rim * mix(vec3(0.16, 0.1, 0.28), vec3(1.1, 0.45, 1.5), fury) + skin * fury * 0.22;
+	ALBEDO = mix(skin, vec3(1.0, 0.36, 0.02), hot * 0.35);
+	ROUGHNESS = mix(0.5, 0.85, grime);
+	SPECULAR = 0.35;
+	EMISSION = skin * sheen * 0.24 + rim * mix(vec3(0.16, 0.1, 0.28), vec3(1.1, 0.45, 1.5), fury) + skin * fury * 0.22;
 	float seam = heat * smoothstep(0.1, 0.9, scale_edge + 0.35 * grain);
-	EMISSION = mix(EMISSION, vec3(1.7, 0.5, 0.0), hot * 0.9) + vec3(2.4, 0.8, 0.05) * seam * heat;
+	EMISSION = mix(EMISSION, vec3(1.3, 0.34, 0.0), hot * 0.35) + vec3(2.4, 0.8, 0.05) * seam * heat;
 }

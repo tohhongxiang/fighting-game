@@ -23,7 +23,7 @@ func _held(_thing: Dictionary) -> bool:
 func anatomy() -> Array[Dictionary]:
 	var t: Node3D = main.titan
 	var body: Array[Dictionary] = []
-	for head: RefCounted in t.heads:
+	for head: Node3D in t.heads:
 		if head.neck.joints.is_empty() or t._depth > 1.0 or head.pos.y < 0.0:
 			continue
 		var name := "%s %d" % [head.kind, head.id]
@@ -36,7 +36,7 @@ func anatomy() -> Array[Dictionary]:
 	return body
 
 
-func _part(title: String, limb: String, owner: String, radius: float, long: float, at: Vector3, head: RefCounted, turn: Basis) -> Dictionary:
+func _part(title: String, limb: String, owner: String, radius: float, long: float, at: Vector3, head: Node3D, turn: Basis) -> Dictionary:
 	return {title = title, limb = limb, parent = owner, lane = head.lane, solid = _tube(radius, long), pose = Transform3D(turn, at), grips = false, sole = false, shore = at.z < main.titan.SHORE - 0.5}
 
 
@@ -80,7 +80,7 @@ func _check_motion(body: Array[Dictionary]) -> void:
 
 
 func _check_strikes() -> void:
-	for head: RefCounted in main.titan.heads:
+	for head: Node3D in main.titan.heads:
 		var lands: bool = head.resting and not _bit.get(head.id, false)
 		_bit[head.id] = head.resting
 		if lands and head.numb == 0 and (action() in ["strike", "chain"] or head == main.titan._side_head):
@@ -88,7 +88,7 @@ func _check_strikes() -> void:
 
 
 func _check_angles() -> void:
-	for head: RefCounted in main.titan.heads:
+	for head: Node3D in main.titan.heads:
 		if main.titan._depth > 1.0 or head.pos.y < 0.0:
 			continue
 		var name: String = "%s %d" % [head.kind, head.id]

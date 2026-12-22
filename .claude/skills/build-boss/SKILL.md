@@ -49,7 +49,7 @@ The Hydra gave these rules. The code is `game/neck.gd`.
 - **Smooth the curve, not the motion.** A Bezier curve bends sharply when the head is near the root. Fourteen passes of averaging took the sharp bends from 2600 to 100 frames a minute.
 - **The neck does not arrive exactly behind the head.** Half of the turn belongs to the joint at the skull.
 - **Give each neck its own lane.** An idle head gives way to a neck that attacks, and it reads goals, not positions of the last frame.
-- **A head on the ground needs a height for its pitch** (`_low()`). Else the snout goes into the road.
+- **A head on the ground needs a height for its pitch** (`Head.low()`). Else the snout goes into the road.
 
 ## Motion
 

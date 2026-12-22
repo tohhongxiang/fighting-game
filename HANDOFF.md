@@ -136,7 +136,7 @@ cd game
 | Import new assets | `"$G" --headless --path . --import` |
 | Find script errors | `"$G" --headless --path . --quit-after 40` |
 | Balance over eight bot fights | `"$G" --headless --path . -s tests/balance.gd` |
-| Balance of the Hydra, three fights from seed 1 | `"$G" --headless --path . -s tests/balance_hydra.gd -- 1` |
+| Balance of the Hydra | The same command with `BOSS=hydra` before it. Add `-- 3` for seed 3 only. |
 | GPU time for each frame | `"$G" --path . --resolution 1920x1080 -s tests/perf.gd` |
 
 The user may play while you work. Never stop a Godot process that you did not start. For risky changes, use a git worktree.
@@ -194,7 +194,8 @@ Two test limits are looser than before, because the old values needed fists and 
 |---|---|
 | `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input. `STAGES` lists each titan with its place, objects and camera scenes. `travel()` changes the stage. |
 | `boss.gd` | The parts that each titan shares: health, stagger, attack state, flash on a hit |
-| `hydra.gd` | The Hydra: heads, stumps, attacks, death. `Head` holds one neck. |
+| `hydra.gd` | The Hydra: stumps, attack choice, attacks, death |
+| `hydra_head.gd` | One head with its neck, stump and lights. `pose()` draws it. |
 | `neck.gd` | One neck. `lay()` calculates the whole curve from the root and the head in each frame. It has no memory. |
 | `suburb.gd`, `yard.gd` | The place of the Hydra (extends `street.gd`) and its fuel tanks and trees (extends `arena.gd`) |
 | `beheading.gd` | Camera of the Hydra scenes (extends `cinema.gd`) |
@@ -219,9 +220,9 @@ Two test limits are looser than before, because the old values needed fists and 
 
 - A head has one owner for its position in each frame. `_rest()` sets the idle goal, the attack replaces it, and `_settle()` moves the head. A strike sets `driven` and writes `pos` directly, so the head is exactly on its circle.
 - `_give_way()` moves an idle head away from a neck that attacks. It reads goals, not positions of the last frame, so it cannot shake.
-- `_low()` gives the height at which a snout touches the ground for its pitch.
+- `Head.low()` gives the height at which a snout touches the ground for its pitch.
 - `main.burn(at, radius)` is the only entry for fire. It seals stumps and lights tanks and trees.
-- Each titan needs these functions: `weak_spot()`, `execute()`, `targets()`, `solids()`, `gauges()`, `take()`, `flinch()`, `doomed()`, `tick()`, `idle()`, `loom()`, and the constants that `main.gd` and `hud.gd` read (`MAX_HEALTH`, `KNEEL_FRAMES`, `MAX_STAGGER`, `FALL_FRAMES`, `TOPPLE`, `BLOCK`, `TINT`, `BLOOD`, `BAR`, `LAST_WORD`).
+- Each titan needs these functions: `weak_spot()`, `execute()`, `targets()`, `solids()`, `gauges()`, `take()`, `flinch()`, `doomed()`, `tick()`, `idle()`, `loom()`, `aims()`, and the constants that `main.gd` and `hud.gd` read (`MAX_HEALTH`, `KNEEL_FRAMES`, `MAX_STAGGER`, `FALL_FRAMES`, `TOPPLE`, `BLOCK`, `TINT`, `BLOOD`, `BAR`, `LAST_WORD`).
 
 **How Talos works**
 

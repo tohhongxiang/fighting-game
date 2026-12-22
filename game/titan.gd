@@ -1362,6 +1362,10 @@ func weak_spot() -> Vector3:
 	return ankle()
 
 
+func aims() -> bool:
+	return true
+
+
 func execute() -> void:
 	main.loose()
 

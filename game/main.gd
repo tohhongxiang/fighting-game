@@ -2,6 +2,9 @@ extends Node3D
 
 const Build = preload("res://build.gd")
 const Player = preload("res://player.gd")
+const Street = preload("res://street.gd")
+const Arena = preload("res://arena.gd")
+const Cinema = preload("res://cinema.gd")
 const Hazards = preload("res://hazards.gd")
 const Hud = preload("res://hud.gd")
 const Sfx = preload("res://sfx.gd")
@@ -54,12 +57,12 @@ var titan: Node3D
 var stage: Dictionary = STAGES[0]
 var hazards: Hazards
 var sfx: Sfx
-var street: Node3D
-var arena: Node3D
+var street: Street
+var arena: Arena
 
 var arrow: Node3D
 var struck := false
-var cinema: RefCounted
+var cinema: Cinema
 
 var _camera: Eye
 var _grade: ColorRect
@@ -82,7 +85,7 @@ func _ready() -> void:
 	add_child(_camera)
 	sfx = Sfx.new()
 	add_child(sfx)
-	travel(0)
+	_present(0)
 	_grade = _screen(GRADE)
 	_ink = _screen(IMPACT)
 	var hud := Hud.new()
@@ -115,6 +118,10 @@ func travel(index: int) -> void:
 	file.load(BEST_PATH)
 	best = file.get_value(stage.save, "best_frames", 0)
 	restart()
+
+
+func _present(index: int) -> void:
+	travel(index)
 	player.visible = false
 	phase = Phase.START
 
@@ -195,7 +202,7 @@ func step(input: Dictionary) -> void:
 		Phase.START:
 			titan.idle()
 			if input.get("pick", 0) != 0:
-				travel(posmod(STAGES.find(stage) + input.pick, STAGES.size()))
+				_present(posmod(STAGES.find(stage) + input.pick, STAGES.size()))
 				sfx.play("select")
 			if input.roll:
 				phase = Phase.FIGHT
@@ -221,8 +228,8 @@ func step(input: Dictionary) -> void:
 			if _wait <= 0 and input.roll:
 				if phase == Phase.WON and next_stage() > 0:
 					travel(next_stage())
-					phase = Phase.FIGHT
-				restart()
+				else:
+					restart()
 				sfx.play("select")
 				sfx.music(true)
 	_drain = move_toward(_drain, 1.0 if phase == Phase.LOST else 0.0, 0.03 if phase == Phase.LOST else 1.0)
@@ -265,10 +272,10 @@ func _step_finale(input: Dictionary) -> void:
 	var mark := last_mark() if titan.doomed() else player.position
 	player.take_aim(titan.weak_spot(), mark, titan.fallen < titan.TOPPLE)
 	if titan.doomed() and not struck:
-		var armed: bool = cinema.clock >= DRAW_FRAMES and player.position.distance_to(mark) < 1.0
+		var armed := cinema.clock >= DRAW_FRAMES and player.position.distance_to(mark) < 1.0
 		if armed and hazards.count("sight") == 0:
 			arena.clear_path(Build.flat(titan.weak_spot()), player.position)
-			if titan.LAST_WORD == "Shoot":
+			if titan.aims():
 				hazards.sight()
 		if cinema.clock >= DRAW_FRAMES and cinema.clock % 52 == 0:
 			sfx.play("heart")
@@ -441,7 +448,7 @@ func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int
 		titan.flinch(target.part, way, 1.0 + power if heavy else damage / 24.0)
 		player.load_bullet()
 		contact = target.pos.move_toward(from + Vector3.UP * 1.5, target.radius)
-	var moved: Vector3 = arena.strike(_in_reach.bind(from, way, reach), way, 1.0 + power if heavy else 0.0)
+	var moved := arena.strike(_in_reach.bind(from, way, reach), way, 1.0 + power if heavy else 0.0)
 	contact = moved if moved != Vector3.ZERO else contact
 	for stone: Node3D in hazards.stones():
 		if stone.position.y < 10.0 and _in_reach(stone.position, BOULDER_REACH, from, way, reach):
@@ -630,12 +637,12 @@ func ignite(at: Vector3) -> void:
 	hazards.spray("bloom", at, 1.1, Build.DANGER)
 
 
-func scorch(at: Vector3, title := "Furnace beam") -> void:
+func scorch(at: Vector3, title := "Furnace beam", half := 1.6) -> void:
 	jolt(0.16)
 	hazards.spray("sparks", at, 1.5, Build.DANGER)
 	hazards.rocks(at, 1, 0.3, 0.7)
 	street.crush(at, 1.6)
-	hit_point(at, 1.6 + Player.RADIUS, title)
+	hit_point(at, half + Player.RADIUS, title)
 
 
 func beam_blocked(at: Vector3) -> bool:

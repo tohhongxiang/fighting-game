@@ -17,7 +17,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(1)
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _bites_land_on_their_circle, _a_bitten_tank_stuns_the_head, _mud_slows_and_fire_dries_it, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_walked_out_of, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
+	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _slam_hits_inside_its_lane, _sweep_crosses_the_street_past_tanks, _a_bitten_tank_stuns_the_head, _mud_slows_and_fire_dries_it, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_walked_out_of, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -61,11 +61,11 @@ func _force(attack: Callable) -> void:
 	hydra._t = 0
 
 
-func _head(kind: String) -> RefCounted:
-	return hydra.whole().filter(func(h: RefCounted) -> bool: return h.kind == kind)[0]
+func _head(kind: String) -> Node3D:
+	return hydra.whole().filter(func(h: Node3D) -> bool: return h.kind == kind)[0]
 
 
-func _cut(head: RefCounted) -> void:
+func _cut(head: Node3D) -> void:
 	hydra.take(head.title(), 999.0, 0.0, false)
 
 
@@ -98,7 +98,7 @@ func _fire_seals_a_stump() -> void:
 
 func _heads_never_exceed_nine() -> void:
 	for turn in 4:
-		for head: RefCounted in hydra.whole():
+		for head: Node3D in hydra.whole():
 			if head.kind != "crown":
 				_cut(head)
 		hydra.health = Hydra.MAX_HEALTH
@@ -156,11 +156,58 @@ func _bites_land_on_their_circle() -> void:
 		for i in 130:
 			_play(1)
 			for k: int in hydra._team.size():
-				var head: RefCounted = hydra._team[k]
+				var head: Node3D = hydra._team[k]
 				if hydra._t - 1 - k * 26 == (34 if fury else 44):
 					landed[k] = true
 					worst = maxf(worst, Build.flat(head.pos - hydra._aims[k]).length())
 		_check(landed.size() == (2 if fury else 1) and worst < 0.6, "the bite lands on its circle, %d bites, %.1f m off" % [landed.size(), worst])
+
+
+func _a_chain_bites_each_circle_once() -> void:
+	for fury: bool in [false, true]:
+		for x: float in [-8.0, 0.0, 9.0]:
+			_fresh()
+			hydra._fury = fury
+			main.arena.cars.clear()
+			main.player.position = Vector3(x, 0, 6)
+			_force(hydra._chain)
+			var struck := {}
+			for i in 500:
+				_play(1, {move = Vector2(sin(i * 0.05), 0)})
+				for item: Dictionary in main.hazards._items:
+					if item.kind == "bit" and item.node.has_meta("half"):
+						struck[item.node.get_instance_id()] = Build.flat(item.node.position)
+				if not hydra._attack.is_valid():
+					break
+			_check(struck.size() == 5 and hydra._aims.size() == 5, "a chain strikes each circle once, %d strikes for %d circles" % [struck.size(), hydra._aims.size()])
+
+
+func _slam_hits_inside_its_lane() -> void:
+	for x: float in [-20.0, 20.0]:
+		_fresh()
+		main.player.position = Vector3(-x, 0, 6)
+		_play(200)
+		main.player.position = Vector3(x, 0, 6)
+		_force(hydra._slam)
+		_play(1)
+		var root: Vector3 = hydra._root(hydra._team[0])
+		_play(54)
+		_check(root.distance_to(hydra._root(hydra._team[0])) < 0.05, "the neck stays on its lane")
+
+
+func _sweep_crosses_the_street_past_tanks() -> void:
+	for side in [0, 1]:
+		for z: float in [-2.0, 3.0, 10.0]:
+			_fresh()
+			main.player.position = Vector3(0, 0, z)
+			var head: Node3D = hydra.whole().filter(func(h: Node3D) -> bool: return h.kind == "fang")[side]
+			_force(hydra._sweep.bind(head))
+			var from := 0.0
+			for i in 120:
+				_play(1)
+				if hydra._t == 60:
+					from = head.pos.x
+			_check(head.life == hydra.Life.WHOLE and head.pos.x * from < 0.0 and absf(head.pos.x) > 10.0, "the sweep at z %.0f crosses the whole street, ends at %.1f" % [z, head.pos.x])
 
 
 func _a_bitten_tank_stuns_the_head() -> void:
@@ -211,7 +258,7 @@ func _heads_stay_on_the_screen() -> void:
 		_force(_attacks()[title])
 		for i in 60:
 			_play(1)
-			for head: RefCounted in hydra._team:
+			for head: Node3D in hydra._team:
 				var seen: Vector3 = main._camera.transform.affine_inverse() * head.pos
 				var high := seen.y / (-seen.z * tan(deg_to_rad(main._camera.fov * 0.5)))
 				if high > worst:
@@ -292,11 +339,11 @@ func _a_cut_during_each_attack_is_safe() -> void:
 			_play(20)
 			_force(_attacks()[title])
 			_play(moment)
-			for head: RefCounted in hydra._team.duplicate():
+			for head: Node3D in hydra._team.duplicate():
 				if head.kind != "crown":
 					_cut(head)
 			_play(Hydra.STUMP_FRAMES + 90)
-			_check(hydra.heads.all(func(h: RefCounted) -> bool: return h.pos.is_finite()) and not hydra._attack.is_valid(), "a cut in frame %d of %s ends cleanly" % [moment, title])
+			_check(hydra.heads.all(func(h: Node3D) -> bool: return h.pos.is_finite()) and not hydra._attack.is_valid(), "a cut in frame %d of %s ends cleanly" % [moment, title])
 
 
 func _every_attack_ends_at_the_edges() -> void:
@@ -312,7 +359,7 @@ func _every_attack_ends_at_the_edges() -> void:
 				var lost := false
 				for i in 330:
 					_play(1)
-					lost = lost or hydra.heads.any(func(h: RefCounted) -> bool: return h.life == hydra.Life.WHOLE and absf(h.pos.x) > main.street.SIDE)
+					lost = lost or hydra.heads.any(func(h: Node3D) -> bool: return h.life == hydra.Life.WHOLE and absf(h.pos.x) > main.street.SIDE)
 				_check(not hydra._attack.is_valid(), "%s ends at %s" % [title, spot])
 				_check(not lost, "%s at %s keeps each head between the houses" % [title, spot])
 
@@ -358,7 +405,7 @@ func _nothing_moves_after_death() -> void:
 
 func _limbs() -> Array:
 	var list := [hydra._loose.position, hydra._body_node.position]
-	for head: RefCounted in hydra.heads:
+	for head: Node3D in hydra.heads:
 		list.append_array(head.neck.joints.slice(0, 12))
 	return list
 

@@ -193,7 +193,7 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 		return false)
 
 
-func flames(from: Vector3, to: Vector3, time: int, mouth: Callable) -> void:
+func flames(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable) -> void:
 	var node := Node3D.new()
 	var skins: Array[MeshInstance3D] = []
 	for layer: Array in [[0.35, 0.95, 1.0], [0.7, 2.1, 0.0]]:
@@ -230,17 +230,18 @@ func flames(from: Vector3, to: Vector3, time: int, mouth: Callable) -> void:
 		tongue.position = spot + Vector3.UP * 0.6
 		if t > time:
 			return fade <= 0.0
-		main.scorch(spot, "Flame breath")
+		main.scorch(spot, "Flame breath", half)
 		main.burn(spot, 1.7)
 		if spot.distance_to(from) - state.last > 2.3:
 			state.last = spot.distance_to(from)
-			fire(spot, 1.5, 150)
+			fire(spot, half, 150)
 		return false)
 
 
 func fire(pos: Vector3, radius: float, life: int) -> void:
-	for pool: Dictionary in _items.filter(func(i: Dictionary) -> bool: return i.kind == "pool" and is_instance_valid(i.node) and Build.flat(i.node.position - pos).length() < i.node.get_meta("wide")):
-		pool.node.set_meta("dry", true)
+	var mud := _pools(pos)
+	if not mud.is_empty():
+		mud[0].node.set_meta("dry", true)
 		spray("steam", pos, 1.6)
 		main.sfx.play("steam")
 		return
@@ -310,7 +311,11 @@ func pool(pos: Vector3, wide: float, life: int) -> void:
 
 
 func in_pool(at: Vector3) -> bool:
-	return _items.any(func(i: Dictionary) -> bool: return i.kind == "pool" and is_instance_valid(i.node) and Build.flat(i.node.position - at).length() < i.node.get_meta("wide"))
+	return not _pools(at).is_empty()
+
+
+func _pools(at: Vector3) -> Array:
+	return _items.filter(func(i: Dictionary) -> bool: return i.kind == "pool" and is_instance_valid(i.node) and Build.flat(i.node.position - at).length() < i.node.get_meta("wide"))
 
 
 func trench(pos: Vector3, wait: int) -> void:

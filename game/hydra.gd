@@ -1,7 +1,8 @@
 extends "res://boss.gd"
 
-const Neck = preload("res://neck.gd")
-const MAX_HEALTH := 1800.0
+const Head = preload("res://hydra_head.gd")
+const Life = Head.Life
+const MAX_HEALTH := 1650.0
 const MAX_STAGGER := 100.0
 const KNEEL_FRAMES := 220
 const RISE_FRAMES := 26
@@ -24,79 +25,27 @@ const LANES := [
 	{kind = "flame", root = Vector3(3.6, 2.6, 2.4), home = Vector3(7.0, 11.4, 6.0)},
 	{kind = "fang", root = Vector3(7.0, 1.6, 1.4), home = Vector3(13.2, 7.6, 8.5)},
 ]
-const CREST := {fang = "FangCrest", marsh = "MarshCrest", flame = "FlameCrest", crown = "CrownCrest"}
 const SINGLE := {size = 1.6, health = 110.0, sear = 170.0}
 const TWIN := {size = 1.15, health = 65.0, sear = 95.0}
 const CROWN_SIZE := 2.1
-const STUMP_FRAMES := 240
-const GROW_FRAMES := 46
+const STUMP_FRAMES := Head.STUMP_FRAMES
+const GROW_FRAMES := Head.GROW_FRAMES
 const NUMB_FRAMES := 260
 const BITE_RADIUS := 3.4
 const SNAP_RADIUS := 3.0
 const SLAM_HALF := 1.9
 const SWEEP_HALF := 2.3
 const SURGE_RADIUS := 7.5
-const BREATH_HALF := 1.7
+const BREATH_HALF := 1.4
 const BREATH_TIME := 16
 const DEATH_FRAMES := 46
 const WALL_HIT := 306
 const ROCK_FRAMES := 46
 const TUMBLE_FRAMES := 52
-const MOUTH := "Mouth"
+const SIDE_FURY := 240
+const TANK_REACH := 3.2
 const DEEP := 21.0
 const EDGE := 18.0
-const SNOUT := 0.42
-
-enum Life { WHOLE, STUMP, GROWING, BURNT }
-
-class Head:
-	var id := 0
-	var lane := 0
-	var twin := 0.0
-	var kind := ""
-	var size := 1.0
-	var health := 0.0
-	var sear := 0.0
-	var life := Life.WHOLE
-	var age := 0
-	var start := 0
-	var pos := Vector3.ZERO
-	var was := Vector3.ZERO
-	var speed := Vector3.ZERO
-	var goal := Vector3.ZERO
-	var gain := 1.0
-	var from := Vector3.ZERO
-	var driven := false
-	var busy := false
-	var resting := false
-	var look := Vector3.BACK
-	var look_to := Vector3.BACK
-	var jaw := 0.0
-	var jaw_to := 0.0
-	var flat := 0.0
-	var flat_to := 0.0
-	var numb := 0
-	var heat := 0.0
-	var bed := Vector3.ZERO
-	var neck: Neck
-	var skull: Node3D
-	var mouth: Node3D
-	var stump: Node3D
-	var glow: OmniLight3D
-	var drip: GPUParticles3D
-	var scales: ShaderMaterial
-	var eyes: StandardMaterial3D
-	var gleam := 1.0
-	var ring: MeshInstance3D
-
-	func able() -> bool:
-		return life == Life.WHOLE and numb == 0
-
-	func title() -> String:
-		return "crown" if kind == "crown" else "head %d" % id
-
-	func nape() -> Vector3:
-		return pos - look * (1.5 * size if life == Life.WHOLE or life == Life.GROWING else 0.0)
 
 var heads: Array[Head] = []
 
@@ -108,7 +57,6 @@ var _depth_to := 0.0
 var _body_node: Node3D
 var _loops: Array[Node3D] = []
 var _scales := ShaderMaterial.new()
-var _char_paint := Build.paint(Color(0.05, 0.03, 0.06, 0.82), true)
 var _aims: Array[Vector3] = []
 var _team: Array[Head] = []
 var _power := 0.0
@@ -139,6 +87,8 @@ func _ready() -> void:
 		var link: Node3D = _parts[["HydraLinkA", "HydraLinkB"][i % 2]].duplicate()
 		add_child(link)
 		_loops.append(link)
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		mesh.layers = 3
 	for i in LANES.size():
 		_grow(i, 0.0, SINGLE if i != 2 else {size = CROWN_SIZE, health = INF, sear = 0.0})
 	_halo = Build.add(self, Build.hoop(0.9, 1.0), Build.paint(Color(Build.ACT, 0.9), true))
@@ -166,36 +116,10 @@ func _grow(lane: int, twin: float, build: Dictionary, at := -1) -> Head:
 	head.size = build.size
 	head.health = build.health
 	head.sear = build.sear
-	head.neck = Neck.new(self, [_parts.HydraLinkA, _parts.HydraLinkB])
-	head.skull = _copy("HydraSkull")
-	head.mouth = _copy("HydraJaw", head.skull)
-	head.mouth.name = MOUTH
-	_copy(CREST[head.kind], head.skull)
-	head.eyes = head.skull.get_node("HydraSkullGlow").material_override.duplicate()
-	for lamp: MeshInstance3D in head.skull.find_children("*Glow", "MeshInstance3D", true, false):
-		lamp.material_override = head.eyes
-	head.ring = Build.add(self, Build.hoop(0.88, 1.0), Build.paint(Color(Build.ACT, 0.95), true))
-	head.ring.visible = false
-	head.stump = _copy("HydraStump")
-	head.stump.visible = false
-	head.glow = OmniLight3D.new()
-	head.glow.omni_range = 11.0
-	head.skull.add_child(head.glow)
-	head.glow.position = Vector3(0, 0.2, 2.0)
-	head.drip = _stream("ichor", head.stump, Vector3.ZERO, 0.9, BLOOD)
-	head.scales = _scales.duplicate()
-	for skin: MeshInstance3D in head.skull.find_children("*Skin", "MeshInstance3D", true, false):
-		skin.material_override = head.scales
+	add_child(head)
+	head.build(_parts, _scales)
 	heads.insert(heads.size() if at < 0 else at, head)
-	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		mesh.layers = 3
 	return head
-
-
-func _copy(title: String, parent: Node3D = self) -> Node3D:
-	var node: Node3D = _parts[title].duplicate()
-	parent.add_child(node)
-	return node
 
 
 func furious() -> bool:
@@ -353,16 +277,13 @@ func _severed_copy(head: Head) -> Node3D:
 func _drop(head: Head) -> void:
 	if head == _side_head:
 		main.hazards.clear(["stray"])
-	if head in _team and _attack.is_valid() and _attack.get_method() not in ["_chain", "_slam"]:
+		_side_head = null
+		_side_wait = SIDE_FURY
+	elif head in _team and _attack.is_valid() and _attack.get_method() not in ["_chain", "_slam"]:
 		main.hazards.clear(["warning", "glob"])
 		_stop()
 		_pause = 24
-	if head == _side_head:
-		_side_head = null
-	head.busy = false
-	head.driven = false
-	head.resting = false
-	head.flat_to = 0.0
+	head.release()
 
 
 func _regrow(head: Head) -> void:
@@ -380,25 +301,22 @@ func _regrow(head: Head) -> void:
 		twin.pos = head.pos + Vector3(side * 0.6, 0, 0)
 		twin.was = twin.pos
 		twin.look = head.look
-	head.neck.free_links()
-	head.skull.queue_free()
-	head.stump.queue_free()
-	head.ring.queue_free()
+	head.queue_free()
 
 
 func _start_kneel() -> void:
 	stagger = 0.0
 	kneel = KNEEL_FRAMES
-	_stop()
 	_side_head = null
+	_stop()
 	_pause = 26
 	main.hazards.clear(["warning", "stray", "glob"])
 	main.felled(Build.flat(weak_spot()))
 
 
 func _fall() -> void:
-	_stop()
 	_side_head = null
+	_stop()
 	kneel = 0
 	_depth_to = 0.0
 	main.hazards.clear_all()
@@ -419,18 +337,15 @@ func _stop() -> void:
 	_attack = Callable()
 	_team.clear()
 	for head in heads:
-		if head == _side_head:
-			continue
-		head.busy = false
-		head.driven = false
-		head.resting = false
-		head.flat_to = 0.0
+		if head != _side_head:
+			head.release()
 
 
 func loom() -> void:
 	_clock += 1
-	_stop()
 	_side_head = null
+	_stop()
+	_depth_to = 0.0
 	for head in heads:
 		_rest(head)
 		head.jaw_to = 0.3 + 0.2 * sin(_clock * 0.06 + head.id)
@@ -506,7 +421,7 @@ func _rest(head: Head) -> void:
 			head.gain = 1.5
 		_:
 			if head.numb > 0:
-				head.goal = Vector3(head.goal.x, _low(head, 0.3) + 0.2 * sin(_clock * 0.1 + head.id), SHORE + 3.5)
+				head.goal = Vector3(head.goal.x, head.low(0.3) + 0.2 * sin(_clock * 0.1 + head.id), SHORE + 3.5)
 				head.look_to = Vector3(0.2 * sin(_clock * 0.07), -0.3, 1.0).normalized()
 				head.jaw_to = 0.5
 				head.resting = Build.flat(head.goal - head.pos).length() < 2.0
@@ -521,7 +436,7 @@ func _toward(head: Head, at: Vector3) -> Vector3:
 
 func _settle() -> void:
 	var drift := clampf(main.player.position.x * 0.5, -WANDER, WANDER)
-	if fallen == 0 and kneel == 0 and _depth < 1.0:
+	if fallen == 0 and kneel == 0 and _depth < 1.0 and not (_attack.is_valid() and _attack.get_method() == "_slam"):
 		_body.x += clampf((drift - _body.x) * 0.02, -0.07, 0.07)
 	_depth = lerpf(_depth, _depth_to, 0.05)
 	_give_way()
@@ -533,7 +448,7 @@ func _settle() -> void:
 			head.speed = head.speed.limit_length(1.3)
 			head.pos = head.was + head.speed
 		if head.life == Life.WHOLE and head.pos.z > SHORE and _depth < 1.0:
-			head.pos.y = maxf(head.pos.y, _low(head, -head.look.y))
+			head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
 		head.was = head.pos
 		head.look = head.look.slerp(head.look_to, 0.14).normalized()
 		head.jaw = lerpf(head.jaw, head.jaw_to, 0.25)
@@ -575,9 +490,9 @@ func _tick_side() -> void:
 	if _side_head:
 		var head := _side_head
 		if not head.able() or _bite(head, _side_t, 48, 34, _side_aim, "Stray bite", SNAP_RADIUS):
-			_free(head)
+			head.release()
 			_side_head = null
-			_side_wait = 150 if _fury else 260
+			_side_wait = SIDE_FURY
 		_side_t += 1
 		return
 	_side_wait -= 1
@@ -591,13 +506,6 @@ func _tick_side() -> void:
 	_side_t = 0
 	_side_aim = _ahead(14.0)
 	main.hazards.warn_circle(_side_aim, SNAP_RADIUS, 48, "stray")
-
-
-func _free(head: Head) -> void:
-	head.busy = false
-	head.driven = false
-	head.resting = false
-	head.flat_to = 0.0
 
 
 func _ahead(frames: float) -> Vector3:
@@ -626,15 +534,16 @@ func _choose() -> void:
 	var marsh := _ready_heads(hero, "marsh")
 	var edge := ready.filter(func(h: Head) -> bool: return h.kind == "fang")
 	var options := {bite = _strike.bind(ready[0]), chain = _chain, slam = _slam}
-	options.breath = _breath.bind(fire[0] if not fire.is_empty() else crown())
+	if not fire.is_empty() or crown() in ready:
+		options.breath = _breath.bind(fire[0] if not fire.is_empty() else crown())
 	if not marsh.is_empty():
 		options.spit = _spit.bind(marsh[0])
 	options.sweep = _sweep.bind(edge[-1] if not edge.is_empty() else ready[-1])
-	if stumps().is_empty():
+	if stumps().is_empty() and not _side_head:
 		options.dive = _dive
 	var opening := _last == "roar"
 	options.erase(_last)
-	if opening:
+	if opening and options.has("breath"):
 		_last = "breath"
 	elif not stumps().is_empty() and options.has("breath") and rng.randf() < 0.55:
 		_last = "breath"
@@ -643,13 +552,20 @@ func _choose() -> void:
 	_attack = options[_last]
 
 
-func _low(head: Head, pitch := SNOUT) -> float:
-	return head.size * (0.8 + 1.65 * maxf(pitch, 0.0))
-
-
 func _enlist(head: Head) -> void:
 	head.busy = true
 	_team.append(head)
+
+
+func _heat(head: Head, t: int, tell: int) -> void:
+	head.heat = maxf(head.heat, float(t) / tell)
+	if t == tell - GLINT_FRAMES:
+		main.glint(head.pos + head.look * 2.0 * head.size)
+
+
+func _launch(head: Head) -> void:
+	head.from = head.pos
+	main.sfx.play("swing_heavy")
 
 
 func _roar(t: int) -> bool:
@@ -691,8 +607,8 @@ func _strike(t: int, head: Head) -> bool:
 
 
 func _chain(t: int) -> bool:
-	var tell := 38 if _fury else 44
-	var gap := 23 if _fury else 28
+	var tell := 40 if _fury else 44
+	var gap := 25 if _fury else 28
 	var hits := clampi(whole().size(), 3, 7)
 	if t == 0:
 		_aims.clear()
@@ -708,9 +624,9 @@ func _chain(t: int) -> bool:
 	var team := _team.duplicate()
 	for i in team.size():
 		var head: Head = team[i]
-		if head.busy and head.able():
+		if head.busy and head.able() and team.rfind(head) == i:
 			if _bite(head, t - head.start, tell, 50 if i == hits - 1 else 5, _aims[i], "Snap chain", SNAP_RADIUS):
-				_free(head)
+				head.release()
 			else:
 				busy = true
 	return not busy and t > gap
@@ -720,7 +636,7 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 	if not head.able():
 		return true
 	var strike := tell - STRIKE_FRAMES
-	var down := Build.flat(spot) + Vector3(0, _low(head), 0)
+	var down := Build.flat(spot) + Vector3(0, head.low(), 0)
 	head.resting = t > tell and t < tell + rest
 	if t < strike:
 		var hold := clampf((t - strike * 0.55) / (strike * 0.45), 0.0, 1.0)
@@ -729,18 +645,15 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 		head.gain = 2.2
 		head.look_to = _toward(head, spot)
 		head.jaw_to = 0.25 + 0.6 * float(t) / strike
-		head.heat = maxf(head.heat, float(t) / strike)
 		if t == 1:
 			main.sfx.play("hiss")
-		if t == tell - GLINT_FRAMES:
-			main.glint(head.pos + head.look * 2.0 * head.size)
+		_heat(head, t, tell)
 	elif t < tell:
 		if t == strike:
-			head.from = head.pos
-			main.sfx.play("swing_heavy")
+			_launch(head)
 		head.driven = true
 		head.pos = head.from.lerp(down, pow((t - strike + 1.0) / (STRIKE_FRAMES + 1.0), 1.7))
-		head.look_to = (Build.flat(down - head.from).normalized() - Vector3(0, SNOUT, 0)).normalized()
+		head.look_to = (Build.flat(down - head.from).normalized() - Vector3(0, Head.SNOUT, 0)).normalized()
 		head.look = head.look.slerp(head.look_to, 0.3).normalized()
 		head.jaw_to = 0.95
 	elif t == tell:
@@ -756,7 +669,7 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 	elif t < tell + rest:
 		head.goal = down + Vector3(0.25 * sin(t * 0.5), 0, 0)
 		head.gain = 2.0
-		head.look_to = Vector3(0.12 * sin(t * 0.4), -SNOUT, 1.0).normalized()
+		head.look_to = Vector3(0.12 * sin(t * 0.4), -Head.SNOUT, 1.0).normalized()
 		head.jaw_to = 0.0
 	else:
 		head.gain = 2.4
@@ -797,17 +710,14 @@ func _slam(t: int) -> bool:
 		head.resting = t > tell and t < tell + rest
 		if t < strike:
 			var hold := clampf((t - strike * 0.6) / (strike * 0.4), 0.0, 1.0)
-			head.goal = root + way * (3.0 - 3.0 * hold) + Vector3(0, 17.0 + 1.5 * hold, 0) + _tremble(0.22 * hold)
+			head.goal = root + way * (3.0 - 3.0 * hold) + Vector3(0, 13.0 + 1.0 * hold, 0) + _tremble(0.22 * hold)
 			head.gain = 1.9
 			head.look_to = _toward(head, end)
 			head.jaw_to = 0.7
-			head.heat = maxf(head.heat, float(t) / strike)
-			if t == tell - GLINT_FRAMES:
-				main.glint(head.pos)
+			_heat(head, t, tell)
 		elif t <= tell:
 			if t == strike:
-				head.from = head.pos
-				main.sfx.play("swing_heavy")
+				_launch(head)
 			head.driven = true
 			head.flat_to = 1.0
 			head.flat = maxf(head.flat, float(t - strike) / 8.0)
@@ -875,7 +785,7 @@ func _breath(t: int, head: Head) -> bool:
 	if k == tell - GLINT_FRAMES:
 		main.glint(_muzzle(head))
 	if k == tell:
-		main.hazards.flames(_aims[0], _aims[1], BREATH_TIME, _muzzle.bind(head))
+		main.hazards.flames(_aims[0], _aims[1], BREATH_HALF, BREATH_TIME, _muzzle.bind(head))
 	return false
 
 
@@ -916,20 +826,20 @@ func _sweep(t: int, head: Head) -> bool:
 	if t == 0:
 		_enlist(head)
 		_aims = [Vector3(0, 0, clampf(main.player.position.z, SHORE + SWEEP_HALF, 12.0)), Vector3(signf(_home(head).x + 0.01), 0, 0)]
-		main.hazards.warn_lane(_aims[0], SWEEP_HALF, -_aims[1].x, tell, EDGE + 1.0)
+		main.hazards.warn_lane(_aims[0], SWEEP_HALF, -_aims[1].x, tell, EDGE + 3.0)
 		main.sfx.play("groan")
 	if not head.able():
 		return true
 	var side := _aims[1].x
 	if _fury and t >= turn:
 		if t == turn:
-			main.hazards.warn_lane(_aims[0], SWEEP_HALF, side, 40, EDGE + 1.0)
+			main.hazards.warn_lane(_aims[0], SWEEP_HALF, side, 40, EDGE + 3.0)
 		t -= turn
 		tell = 40
 		side = -side
 		last = true
 	var rest := tell + across + (44 if _fury else 60)
-	var low := _low(head, 0.15)
+	var low := head.low(0.15)
 	head.resting = last and t > tell + across and t < rest
 	if t < tell:
 		var hold := clampf((t - tell * 0.5) / (tell * 0.5), 0.0, 1.0)
@@ -937,33 +847,27 @@ func _sweep(t: int, head: Head) -> bool:
 		head.gain = 1.8
 		head.look_to = Vector3(-side * 0.75, -0.15, 0.75).normalized()
 		head.jaw_to = 0.9
-		head.heat = maxf(head.heat, float(t) / tell)
-		if t == tell / 2:
-			main.arena.shake(_aims[0] + Vector3(EDGE * side, 0, 0), 2.0)
-		if t == tell - GLINT_FRAMES:
-			main.glint(head.pos)
+		_heat(head, t, tell)
 	elif t <= tell + across:
 		var u := smoothstep(0.0, 1.0, float(t - tell) / across)
 		head.driven = true
 		if t == tell:
-			head.from = head.pos
-			main.sfx.play("swing_heavy")
+			_launch(head)
 			main.sfx.play("scrape")
 		head.pos = head.from.lerp(_aims[0] + Vector3(-EDGE * side, low, 0), u)
 		head.look_to = Vector3(-side, -0.1, 0.35).normalized()
 		head.jaw_to = 0.9
 		main.hit_box(head.pos, Vector2(2.4, SWEEP_HALF), "Neck sweep")
 		main.arena.shake(head.pos, 1.6)
-		if main.arena.burst(head.pos, 1.8):
-			numb(head.title())
-			return true
+		for tank: Dictionary in main.arena.near(main.arena.cars, head.pos, TANK_REACH):
+			main.arena.light(tank)
 		if t % 4 == 0:
 			main.hazards.rocks(Build.flat(head.pos), 1, 0.24, 0.8)
 			main.hazards.spray("water", Build.flat(head.pos), 0.5)
 			main.street.crush(head.pos, 2.6)
 			main.jolt(0.26)
 	elif t < rest:
-		head.goal = head.from.lerp(_aims[0] + Vector3(-EDGE * side, low, 0), 1.0) if not last else _aims[0] + Vector3(-EDGE * side * 0.92, low, 0)
+		head.goal = _aims[0] + Vector3(-EDGE * side * (0.92 if last else 1.0), low, 0)
 		head.gain = 1.6
 		head.look_to = Vector3(-side * 0.3, -0.35, 1.0).normalized()
 	return t >= rest + 12
@@ -991,22 +895,22 @@ func _dive(t: int) -> bool:
 		_depth_to = 0.0
 		_depth = lerpf(_depth, 0.0, 0.16)
 	for head in whole():
-		if t < burst - 14:
+		if t < burst - 30:
 			head.goal.z = _body.z + 3.0
 			head.gain = 1.5
 			head.look_to = Vector3(0, -0.6, 0.8).normalized()
 		elif t < burst:
-			head.goal = _home(head)
+			head.goal = _home(head) + Vector3(0, _depth * 1.7, 0)
 			head.goal.z = minf(head.goal.z, SHORE - 3.5)
 			head.gain = 3.0
 			head.jaw_to = 0.9
 		elif t < burst + rest:
 			var low := LANES[head.lane].home as Vector3
-			head.goal = Vector3(clampf(_body.x + low.x * 0.95 + head.twin * 2.4, -EDGE, EDGE), _low(head, 0.25) + 0.25 + 0.2 * sin(t * 0.12 + head.id), SHORE + 3.4 + 0.25 * absf(low.x) - head.twin * 1.5)
+			head.goal = Vector3(clampf(_body.x + low.x * 0.95 + head.twin * 2.4, -EDGE, EDGE), head.low(0.25) + 0.25 + 0.2 * sin(t * 0.12 + head.id), SHORE + 3.4 + 0.25 * absf(low.x) - head.twin * 1.5)
 			head.gain = 1.4
 			head.look_to = Vector3(low.x * 0.02, -0.25, 1.0).normalized()
 			head.jaw_to = 0.45
-			head.resting = head.pos.y < _low(head) + 1.0
+			head.resting = head.pos.y < head.low() + 1.0
 	if t == burst:
 		main.landing(_aims[0], SURGE_RADIUS, "Surge")
 		main.sfx.play("splash")
@@ -1026,11 +930,11 @@ func _tick_kneel() -> void:
 			continue
 		var home: Vector3 = LANES[head.lane].home
 		var king := head.kind == "crown"
-		head.goal = Vector3(clampf(_body.x + home.x * 1.05 + head.twin * 2.4, -EDGE, EDGE), _low(head, 0.34), SHORE + (7.0 if king else 3.2 - head.twin))
+		head.goal = Vector3(clampf(_body.x + home.x * 1.05 + head.twin * 2.4, -EDGE, EDGE), head.low(0.34), SHORE + (7.0 if king else 3.2 - head.twin))
 		head.gain = 1.5
 		head.look_to = Vector3(home.x * 0.03, -0.28 + 0.06 * sin(_clock * 0.09 + head.id), 1.0).normalized()
 		head.jaw_to = 0.5 + 0.12 * sin(_clock * 0.12 + head.id)
-		head.resting = head.pos.y < _low(head) + 1.0
+		head.resting = head.pos.y < head.low() + 1.0
 
 
 func _mourning_spot() -> Vector3:
@@ -1069,7 +973,7 @@ func _tick_fall() -> void:
 	if fallen == WALL_HIT:
 		main.tear(king.pos)
 		main.jolt(1.0)
-		main.hazards.bury(king.pos + Vector3(1.0, 1.5, 1.5), Build.flat(_dying.lands) + Vector3(0.5, 0, 0.8), ROCK_FRAMES)
+		main.hazards.bury(king.pos + Vector3(1.0, 1.5, 1.5), Build.flat(_dying.lands) + Vector3(0.4, 0, -1.3), ROCK_FRAMES)
 
 
 func _die(head: Head, at: int, spot: Vector3) -> void:
@@ -1111,7 +1015,7 @@ func _tumble() -> void:
 		crown().gleam = maxf(1.0 - (fallen - buried) / 20.0, 0.0)
 	if fallen >= TUMBLE_FRAMES and fallen <= buried:
 		var snap := maxf(sin(fallen * 0.21), 0.0) * smoothstep(TUMBLE_FRAMES, TUMBLE_FRAMES + 30.0, fallen)
-		_loose.get_node(MOUTH).rotation.x = 0.1 + 0.7 * snap
+		_loose.get_node(Head.MOUTH).rotation.x = 0.1 + 0.7 * snap
 		if fallen % 30 == 0 and fallen < WALL_HIT:
 			main.sfx.play("bite")
 
@@ -1121,7 +1025,7 @@ func _root(head: Head) -> Vector3:
 
 
 func _pose() -> void:
-	var strong := _enraged and health > 0.0
+	var strong := _enraged or health <= 0.0
 	_power = move_toward(_power, 1.0 if strong else 0.0, 0.03)
 	_scales.set_shader_parameter("fury", _power)
 	main.street.mood(_power)
@@ -1136,54 +1040,9 @@ func _pose() -> void:
 		var along := Vector3(side * 5.0 * sin(a), 4.6 * cos(a), 0).normalized()
 		_loops[i].transform = Transform3D(Basis(along.cross(Vector3.FORWARD), along, Vector3.FORWARD).orthonormalized().scaled_local(Vector3(1.5, 1.35, 1.5) * lerpf(1.0, 0.7, u)), _body + Vector3(side * (14.5 - 5.0 * cos(a)), 4.6 * sin(a) - 1.8 + 0.5 * wave - _depth, -5.0))
 	for head in heads:
-		_pose_head(head)
+		head.pose(_root(head), LANES[head.lane].root.x, _power, health > 0.0, _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug"), _cut and fallen < WALL_HIT)
 	var king := crown()
 	_halo.visible = kneel > RISE_FRAMES or doomed()
 	_halo.transform = Transform3D(Basis(Quaternion(Vector3.UP, king.look)).scaled(Vector3.ONE * king.size * (1.35 + 0.12 * sin(_clock * 0.3))), king.nape())
 
 
-func _arrival(head: Head) -> Vector3:
-	var reach := (head.nape() - _root(head)).normalized()
-	var above := reach.slerp(Vector3(0, -0.94, 0.34), smoothstep(9.0, 3.0, head.nape().y))
-	return head.look.slerp(above, 0.45 * (1.0 - head.flat)).normalized()
-
-
-func _rise(head: Head) -> Vector3:
-	var reach := head.nape() - _root(head)
-	var lean := Build.flat(reach) * 0.028 + Vector3(LANES[head.lane].root.x * 0.05 + head.twin * 0.12, 1.0, 0.2)
-	return lean.normalized().slerp(reach.normalized(), head.flat)
-
-
-func _pose_head(head: Head) -> void:
-	var whole_head := head.life == Life.WHOLE or head.life == Life.GROWING
-	var side := Vector3.UP.cross(head.look).normalized()
-	var up := head.look.cross(side)
-	var grown := smoothstep(0.0, GROW_FRAMES, head.age) if head.life == Life.GROWING else 1.0
-	var size := head.size * lerpf(0.25, 1.0, grown)
-	var face := Basis(side, up, head.look)
-	head.eyes.albedo_color = Color.WHITE * 1.7 * head.gleam
-	head.glow.visible = head.heat > 0.02
-	head.neck.lay(_root(head), _rise(head), head.nape(), _arrival(head), up, head.size, head.flat)
-	head.skull.visible = whole_head
-	head.skull.transform = Transform3D(face.scaled_local(Vector3.ONE * size), head.pos - head.look * 0.75 * head.size)
-	head.mouth.transform = Transform3D(Basis(Vector3.RIGHT, head.jaw), Vector3(0, -0.12, -0.25))
-	head.scales.set_shader_parameter("heat", head.heat)
-	head.scales.set_shader_parameter("fury", _power)
-	head.glow.light_color = Build.DANGER
-	head.glow.light_energy = 5.0 * head.heat * head.heat
-	var lit := _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug")
-	for piece: Node3D in [head.skull, head.mouth]:
-		_shine(piece, lit)
-	head.stump.visible = not whole_head
-	var left := 1.0 - head.age / float(STUMP_FRAMES)
-	head.ring.visible = head.life == Life.STUMP and health > 0.0 and (left > 0.3 or head.age % 10 < 6)
-	if head.ring.visible:
-		head.ring.transform = Transform3D(Basis(Quaternion(Vector3.UP, head.look)).scaled(Vector3.ONE * head.size * lerpf(0.85, 2.2, left)), head.pos)
-	head.drip.emitting = head.life == Life.STUMP or _cut and head.kind == "crown" and fallen < WALL_HIT
-	if head.stump.visible:
-		var y := head.look
-		var tip := y.cross(up)
-		head.stump.transform = Transform3D(Basis(tip * head.size * Neck.SLIM, y * head.size * Neck.SLIM, up * head.size * Neck.SLIM), head.pos)
-		_shine(head.stump, false, _char_paint if head.life == Life.BURNT and head.kind != "crown" else null)
-	for i in 3:
-		_shine(head.neck.links[i], lit, _char_paint if head.life == Life.BURNT and head.kind != "crown" else null)

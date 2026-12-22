@@ -139,7 +139,7 @@ func tick() -> void:
 					car.fuse = 0
 		car.node.position = car.pos + Vector3.UP * 0.12 * absf(sin(car.fuse * 1.3))
 		if car.fuse <= 0:
-			_explode(car, "" if car.push != Vector3.ZERO else "Exploding car")
+			_explode(car, "" if car.push != Vector3.ZERO else "Exploding " + car.kind.get_slice("_", 0))
 
 
 func _explode(car: Dictionary, title: String) -> void:

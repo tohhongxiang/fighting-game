@@ -20,11 +20,6 @@ func _init(owner: Node3D, kinds: Array[Node3D]) -> void:
 		links.append(node)
 
 
-func free_links() -> void:
-	for node in links:
-		node.queue_free()
-
-
 func girth(i: int, size: float) -> float:
 	return size * lerpf(SLIM, THICK, smoothstep(0.0, TAPER, i))
 

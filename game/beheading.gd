@@ -5,17 +5,23 @@ const ROOM := 3.5
 var _turn := 0.0
 
 
+func aim() -> Dictionary:
+	var hero: Vector3 = main.last_mark()
+	var head: Vector3 = main.titan.weak_spot()
+	var back := Build.flat(hero - head).normalized()
+	var u := smoothstep(0.0, 1.0, clampf(clock / 260.0, 0.0, 1.0))
+	return {from = hero + back * lerpf(8.0, 5.8, u) - back.cross(Vector3.UP) * lerpf(5.0, 3.6, u) + Vector3.UP * lerpf(5.0, 3.6, u), to = hero.lerp(head, 0.45) + Vector3.UP * 1.6, fov = lerpf(58.0, 52.0, u)}
+
+
 func flight() -> Dictionary:
 	var hero: Vector3 = main.player.position
 	var head: Vector3 = main.titan.weak_spot()
-	var side := _back().cross(Vector3.UP)
-	return {from = head + _back() * 7.0 + side * 8.0 + Vector3.UP * 2.4, to = hero.lerp(head, 0.5) + Vector3.UP * 1.6, fov = 54.0}
+	return {from = head + _back() * 9.0 + _back().cross(Vector3.UP) * 11.0 + Vector3.UP * 3.0, to = hero.lerp(head, 0.45) + Vector3.UP * 1.6, fov = 54.0}
 
 
 func defeat(at: Vector3) -> Dictionary:
 	var u := smoothstep(0.0, 170.0, main.titan.fallen)
-	var away := lerpf(11.0, 26.0, u)
-	return {from = Vector3(at.x * 0.6 + lerpf(6.0, 3.0, u), lerpf(1.6, 7.5, u), at.z + away), to = Vector3(at.x * 0.6, lerpf(4.0, 5.5, u), -7.0), fov = lerpf(62.0, 56.0, u)}
+	return {from = Vector3(at.x * 0.6 + lerpf(9.0, 3.0, u), lerpf(1.8, 7.5, u), at.z + lerpf(15.0, 26.0, u)), to = Vector3(at.x * 0.6, lerpf(3.4, 5.5, u), -7.0), fov = lerpf(60.0, 56.0, u)}
 
 
 func death() -> Dictionary:
@@ -37,7 +43,7 @@ func _free_turn(from: Vector3) -> float:
 	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5]:
 		var at := _swing(from, turn)
 		var room: float = main.street.SIDE - absf(at.x)
-		for head: RefCounted in main.titan.heads:
+		for head: Node3D in main.titan.heads:
 			for spot: Vector3 in head.neck.joints + [head.pos, head.pos + head.look * 2.0 * head.size]:
 				room = minf(room, spot.distance_to(at) - head.size)
 		if room > ROOM:
