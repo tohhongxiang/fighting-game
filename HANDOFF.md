@@ -8,17 +8,17 @@ Date: 23 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 - **Stage 0, Talos, is done.** The user said on 23 December: "We are done with talos."
 - **Stage 1 is in progress.** The Hydra fight is complete and playable. The other parts of stage 1 do not exist yet (see [Next work](#next-work)).
 - Double-click [play.cmd](play.cmd). On the start screen, A and D select the titan. After a win over Talos, Space opens the Hydra.
-- The Hydra work is on the branch `hydra`. `main` does not have it yet. Ask the user before you merge. There is no remote.
-- On 23 December the user gave feedback on the first Hydra. The model, the attacks, the elements, the water and the ending were built again. This second version is committed on `hydra`. The user said that the clipping of necks and heads is acceptable for now.
+- The Hydra is merged into `main`. There is no remote.
+- On 23 December the user gave feedback on the first Hydra. The model, the attacks, the elements, the water and the ending were built again. The user played this second version and asked to merge it. The user said that the clipping of necks and heads is acceptable for now.
 
 ## First action in the new thread
 
-Ask the user to play the Hydra again and to answer these questions:
+The user played the second Hydra on 23 December and accepted it. These questions have no answer yet:
 
-1. Is the fight too hard now? The bots take about 11 hits a minute. The first version was 7.6, and Talos is 2.6.
-2. Is the rule clear without text: a cut head grows back as two, and fire on the stump stops it? The stump has an orange ring and a flame.
+- Is the fight too hard? The bots take about 11 hits a minute. The first version was 7.6, and Talos is 2.6.
+- Is the rule clear without text: a cut head grows back as two, and fire on the stump stops it? The stump has an orange ring and a flame.
 
-Then ask for the decisions in [Next work](#next-work), before you build the powers.
+Ask for the decisions in [Next work](#next-work), before you build the powers.
 
 These old questions about Talos have no answer yet:
 
