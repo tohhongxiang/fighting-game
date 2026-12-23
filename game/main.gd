@@ -20,8 +20,9 @@ const STAGES := [
 ]
 const BANK := Rect2(-21, -5.5, 42, 18.5)
 const BEST_PATH := "user://best.cfg"
-const BULLET_DAMAGE := 6.0
-const BULLET_PUSH := 4.0
+const BULLET_DAMAGE := 15.0
+const BULLET_PUSH := 9.0
+const RECOIL := 0.16
 const SWORD_PUSH := 0.18
 const INK_GAP := 26
 const BOULDER_REACH := 2.0
@@ -51,6 +52,8 @@ var full_effects := true
 var on_gamepad := false
 var manual := false
 var marked := {}
+var marked_hit := 0.0
+var kicked := 0.0
 var player: Player
 var titan: Node3D
 var stage: Dictionary = STAGES[0]
@@ -70,6 +73,7 @@ var _wet := 0.0
 var _clock := 0
 var _ink: ColorRect
 var _ink_left := 0
+var _ink_full := 1
 var _ink_last := -100
 var _slow := 0
 var _wait := 0
@@ -176,7 +180,7 @@ func restart(rng_seed := 0) -> void:
 func _physics_process(_delta: float) -> void:
 	if not manual:
 		step(_read_input())
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if phase == Phase.FIGHT and not manual else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN if phase == Phase.FIGHT and not manual else Input.MOUSE_MODE_VISIBLE
 
 
 func _notification(what: int) -> void:
@@ -193,6 +197,8 @@ func _input(event: InputEvent) -> void:
 
 func step(input: Dictionary) -> void:
 	_clock += 1
+	marked_hit = maxf(marked_hit - 0.09, 0.0)
+	kicked = maxf(kicked - 0.09, 0.0)
 	if input.effects:
 		full_effects = not full_effects
 	_tick_ink()
@@ -319,7 +325,7 @@ func loose() -> void:
 	hazards.flash(from, 6.0, Color("ffd9a0"), Hazards.FLARE, 6)
 	hazards.wave(from, 3.0, Build.ICHOR)
 	jolt(0.5)
-	sfx.play("shot")
+	sfx.play("gun")
 	sfx.play("arrow")
 	_camera.shot = cinema.flight
 
@@ -603,24 +609,43 @@ func glint(at: Vector3, size := 11.0) -> void:
 
 func shoot(from: Vector3, to: Vector3) -> void:
 	hazards.bullet(from, to)
-	hazards.flash(from, 2.6, Color("ffd9a0"), Hazards.FLARE, 4)
-	hazards.spray("step_dust", from, 0.6)
+	var way := (to - from).normalized()
+	hazards.flash(from + way * 0.6, 5.0, Color("ffe2b0"), Hazards.STAR, 5)
+	hazards.flash(from + way * 0.4, 3.4, Color("ff9a40"), Hazards.FLARE, 6)
+	hazards.spray("sparks", from, 0.7, Color("ffd9a0"), way)
+	hazards.spray("step_dust", from + way * 0.5, 1.1, Color.WHITE, way)
+	hazards.spray("dust_ring", player.position, 0.35)
 	hazards.spray("casing", from, 1.0, Color.WHITE, Vector3.UP + player.facing.cross(Vector3.UP))
-	jolt(0.14, Build.flat(from - to).normalized() * 0.3)
-	sfx.play("shot")
+	player._knock -= Build.flat(way).normalized() * RECOIL
+	kicked = 1.0
+	jolt(0.3, Build.flat(-way).normalized() * 0.8)
+	_camera.zoom = minf(_camera.zoom, -1.6)
+	sfx.play("gun")
 
 
 func bullet_hit(from: Vector3, to: Vector3) -> bool:
+	var way := (to - from).normalized()
 	if arena.shot(from, to):
-		hazards.spray("sparks", to, 0.6, Color("ffd9a0"), from - to)
+		_bullet_lands(to, way)
 		return true
 	for target in titan.targets():
 		if near_line(target.pos, from, to, target.radius):
 			titan.take(target.part, BULLET_DAMAGE, BULLET_PUSH, false)
-			hazards.spray("sparks", to, 0.6, Color("ffd9a0"), from - to)
-			hazards.flash(to, 2.6)
+			titan.flinch(target.part, Build.flat(way).normalized(), 0.45)
+			_bullet_lands(Geometry3D.get_closest_point_to_segment(target.pos, from, to) - way * target.radius * 0.8, way)
 			return true
 	return false
+
+
+func _bullet_lands(at: Vector3, way: Vector3) -> void:
+	freeze = maxi(freeze, 3)
+	hit_shake = maxf(hit_shake, 0.16)
+	marked_hit = 1.0
+	hazards.flash(at, 5.0, Color("ffe2b0"))
+	hazards.spray("sparks", at, 1.5, Color("ffd9a0"), -way)
+	hazards.spray("chips", at, 1.1, titan.TINT, Vector3.UP - way)
+	hazards.wave(at, 2.6, Color("ffd9a0"))
+	sfx.play("thud")
 
 
 func jolt(power: float, way := Vector3.ZERO) -> void:
@@ -632,10 +657,10 @@ func ink(at: Vector3, frames: int) -> void:
 		return
 	_ink_last = _clock
 	_ink_left = frames
+	_ink_full = frames
 	var spot := _camera.unproject_position(at) / Vector2(get_viewport().get_visible_rect().size)
 	_ink.material.set_shader_parameter("center", spot)
 	_ink.material.set_shader_parameter("seed", randf())
-	_ink.material.set_shader_parameter("inverted", frames > 3)
 	_ink.material.set_shader_parameter("aspect", get_viewport().get_visible_rect().size.aspect())
 
 
@@ -956,17 +981,16 @@ func cling(at: Vector3, out: Vector3) -> void:
 
 func _shake_struck() -> void:
 	hit_shake = hit_shake * 0.9 if freeze > 0 else 0.0
-	titan.position = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)) * hit_shake if full_effects else Vector3.ZERO
+	titan.position = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)) * hit_shake * 0.5 if full_effects else Vector3.ZERO
 	if full_effects:
-		player.rattle(hit_shake * 0.2)
+		player.rattle(hit_shake * 0.1)
 
 
 func _tick_ink() -> void:
 	_ink_left = maxi(_ink_left - 1, 0)
 	if _ink:
 		_ink.visible = _ink_left > 0
-		if _ink_left == 3:
-			_ink.material.set_shader_parameter("inverted", false)
+		_ink.material.set_shader_parameter("power", float(_ink_left) / _ink_full)
 
 
 func _read_input() -> Dictionary:

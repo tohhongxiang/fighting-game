@@ -6,6 +6,7 @@ const ZONE = preload("res://shaders/zone.gdshader")
 const STAR = preload("res://assets/fx/star_08.png")
 const FLARE = preload("res://assets/fx/flare_01.png")
 const FALL := 0.022
+const FLASH_KNEE := 6.0
 const VAST := 6.0
 const SCRATCH_FRAMES := 900
 const SLOWED := ["warning", "rock", "boulder"]
@@ -63,7 +64,8 @@ func spray(title: String, pos: Vector3, size := 1.0, tint := Color.WHITE, way :=
 
 
 func flash(pos: Vector3, size: float, color := Color.WHITE, picture: Texture2D = STAR, frames := 7) -> void:
-	var paint := Build.paint(Color(color * 1.8, 0.99), true)
+	size = minf(size, FLASH_KNEE + (size - FLASH_KNEE) * 0.4)
+	var paint := Build.paint(Color(color * 1.3, 0.99), true)
 	paint.albedo_texture = picture
 	paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	paint.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED

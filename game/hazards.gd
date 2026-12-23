@@ -7,7 +7,9 @@ const FLIGHT := 26
 const RING_SPEED := 18.0 / 60.0
 const RING_END := 27.0
 const SLABS := 56
-const BULLET_SPEED := 1.1
+const BULLET_SPEED := 4.5
+const BULLET_FRAMES := 24
+const TRACER_FRAMES := 9
 const BLAZE = preload("res://shaders/blaze.gdshader")
 const STREAM = preload("res://shaders/stream.gdshader")
 const PUFFS := 70
@@ -636,13 +638,33 @@ func ring(center: Vector3, wait := 0, element := "") -> void:
 
 func bullet(from: Vector3, to: Vector3) -> void:
 	var way := (to - from).normalized()
-	var node := Build.add(self, Build.box(Vector3(0.16, 0.16, 2.4)), Build.paint(Color(2.4, 0.5, 0.7), true, Build.CRIMSON, 0.08), from)
+	var node := Build.add(self, Build.box(Vector3(0.2, 0.2, 3.6)), Build.paint(Color(3.4, 2.6, 1.6), true, Build.CRIMSON, 0.1), from)
 	if absf(way.y) < 0.99:
 		node.look_at_from_position(from, from + way)
 	_track("bullet", node, func(t: int, shot: Node3D) -> bool:
 		var start := shot.position
 		shot.position += way * BULLET_SPEED
-		return main.bullet_hit(start, shot.position) or t > 60 or shot.position.y < 0.0)
+		_tracer(start, shot.position)
+		if main.bullet_hit(start, shot.position):
+			return true
+		if shot.position.y < 0.0:
+			var ground: Vector3 = start - way * start.y / way.y
+			crater(ground, 0.7)
+			spray("plume", ground, 0.4)
+			rocks(ground, 3, 0.16, 0.5)
+			main.sfx.play("rock")
+		return t > BULLET_FRAMES or shot.position.y < 0.0)
+
+
+func _tracer(from: Vector3, to: Vector3) -> void:
+	var paint := Build.paint(Color(2.6, 1.0, 0.7, 0.8), true)
+	paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var line := Build.add(self, _pipe(0.13), paint)
+	_track("bit", line, func(t: int, _node: Node3D) -> bool:
+		var left := 1.0 - float(t) / TRACER_FRAMES
+		line.transform = Transform3D(_along(to - from).scaled_local(Vector3(left, from.distance_to(to), left)), (from + to) * 0.5)
+		paint.albedo_color.a = 0.8 * left
+		return t >= TRACER_FRAMES)
 
 
 func sight() -> void:

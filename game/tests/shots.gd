@@ -71,7 +71,7 @@ func _initialize() -> void:
 				shot += 1
 	if asked.size() == 1:
 		await _states(asked[0])
-	for title: String in ["finale", "death", "combo", "angles", "climb", "legs", "fall", "fallside", "fallleft"]:
+	for title: String in ["finale", "death", "combo", "angles", "climb", "legs", "fall", "fallside", "fallleft", "shoot"]:
 		if title in asked:
 			await call("_" + title, asked[0])
 	quit()
@@ -188,6 +188,30 @@ func _combo(folder: String) -> void:
 		await physics_frame
 		if i % 4 == 0 and shot < 18:
 			await _snap("%s/combo_%d.png" % [folder, shot])
+			shot += 1
+
+
+func _shoot(folder: String) -> void:
+	main.restart(11)
+	main._camera.title = 0.0
+	await _hold(150, "")
+	main.player.position = Vector3(4, 0, 9)
+	main.player.ammo = 5
+	var shot := 0
+	for i in range(1, 34):
+		var input := Bot.idle()
+		input.aim = main.titan._torso.transform * Vector3(0, 4.6, 0.6)
+		var event := InputEventMouseMotion.new()
+		event.position = root.get_final_transform() * main._camera.unproject_position(input.aim)
+		event.global_position = event.position
+		Input.parse_input_event(event)
+		input.shoot = i == 2
+		input.shoot_held = i < 26
+		main.step(input)
+		main.titan._pause = 1 << 30
+		await physics_frame
+		if i in [2, 3, 4, 5, 6, 8, 10, 14, 22]:
+			await _snap("%s/shoot_%d.png" % [folder, shot])
 			shot += 1
 
 
