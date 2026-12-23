@@ -21,6 +21,7 @@ const CHARGE_LIMIT := 74
 const COUNTER_FRAMES := 60
 const REACH := 2.9
 const MARK := 1.0
+const REEL := 3.0
 const RECOIL := 0.08
 const NEAR_SHOT := 3.5
 const HIGH_SHOT := 3.0
@@ -216,7 +217,7 @@ func muzzle() -> Vector3:
 
 
 func rattle(amount: float) -> void:
-	_model.drift(0.3 if safe > STAGGER else 0.03)
+	_model.drift(0.03)
 	_model.position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * amount
 
 
@@ -280,6 +281,7 @@ func hurt(from: Vector3, element := "") -> bool:
 	_speed = Vector3.ZERO
 	_enter(State.DEAD if health <= 0 else State.MOVE)
 	_pose()
+	_model.flinch()
 	return true
 
 
@@ -449,7 +451,7 @@ func _pose(scene := "", age := 0.0) -> void:
 	var striking := state == State.SWING and _swing == HEAVY
 	var full := charge()
 	var hot := full if state == State.CHARGE else (_power if striking and _t < SWINGS[HEAVY].free else 0.0)
-	_blade.scale = _blade.scale.lerp(Vector3.ONE * (1.0 + 0.3 * hot), 0.35)
+	_model.swell = lerpf(_model.swell, 1.0 + 0.3 * hot, 0.35)
 	_blaze.albedo_color.a = lerpf(_blaze.albedo_color.a, hot * 0.85, 0.3)
 	if burning():
 		_gather.emitting = false
@@ -465,7 +467,7 @@ func _pose(scene := "", age := 0.0) -> void:
 	_mark.position.y = -position.y
 	if _mark.visible:
 		_mark.rotation.y = atan2(_gaze.x - position.x, _gaze.z - position.z)
-	_model.step(clip, age if scene != "" else 60.0 - safe if clip == "hurt" else float(_t), position, facing, _gaze)
+	_model.step(clip, age if scene != "" else 60.0 + REEL - safe if clip == "hurt" else float(_t), position, facing, _gaze)
 	if _fired:
 		_model.kick(_gaze)
 		_fired = false

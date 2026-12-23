@@ -4,6 +4,8 @@ const STEPS := 3
 const FALL := 0.0085
 const AIR := 0.075
 const CALM := 0.985
+const REST := 0.94
+const CREEP := 0.015
 const RUB := 0.35
 const STILL := 0.8
 const FLOOR := 0.04
@@ -12,12 +14,14 @@ const FASTEST := 0.9
 const STRETCH := 1.02
 const SPREAD := 0.72
 const STAY := 0.3
-const GALE := 0.24
+const GALE := 0.3
+const FLUTTER := 0.3
 const BRISK := 0.2
 const HEAVE := 0.8
 const TWIRL := 0.1
 const HEAVY := 3.5
 const INHERIT := 0.7
+const COAST := 0.95
 
 var points := PackedVector3Array()
 var cols: int
@@ -89,6 +93,11 @@ func step(pins: PackedVector3Array, body: Array, wind: Vector3, front: Plane, tu
 	_ride(pins, turn)
 	_blow(wind)
 	var from := points.slice(0, cols)
+	var stir := wind.length() + absf(turn)
+	for i in cols:
+		stir = maxf(stir, wind.length() + pins[i].distance_to(from[i]) * 3.0)
+	var keep := lerpf(REST, CALM, clampf(stir * 6.0, 0.0, 1.0))
+	var start := points.duplicate()
 	var count := points.size()
 	for s in STEPS:
 		var u := (s + 1.0) / STEPS
@@ -97,7 +106,7 @@ func step(pins: PackedVector3Array, body: Array, wind: Vector3, front: Plane, tu
 			_last[i] = points[i]
 		for i in range(cols, count):
 			var here := points[i]
-			points[i] = here + ((here - _last[i]) * CALM + _push[i]).limit_length(FASTEST)
+			points[i] = here + ((here - _last[i]) * keep + _push[i]).limit_length(FASTEST)
 			_last[i] = here
 		for k in _a.size():
 			var a := _a[k]
@@ -136,6 +145,16 @@ func step(pins: PackedVector3Array, body: Array, wind: Vector3, front: Plane, tu
 					points[i] -= front.normal * over * 0.5
 					_last[i] = _last[i].lerp(points[i], STILL)
 		_collide(body, u)
+	_settle_down(start, CREEP + stir * 1.6)
+
+
+func _settle_down(start: PackedVector3Array, most: float) -> void:
+	for i in range(cols, points.size()):
+		var gap := points[i] - start[i]
+		if gap.length_squared() > most * most:
+			var slow := start[i] + gap.normalized() * most
+			_last[i] += slow - points[i]
+			points[i] = slow
 
 
 func _ride(pins: PackedVector3Array, turn: float) -> void:
@@ -151,7 +170,7 @@ func _ride(pins: PackedVector3Array, turn: float) -> void:
 	var flat := Vector3(by.x, 0, by.z)
 	var slow := flat.limit_length(BRISK) + Vector3.UP * by.y * (1.0 - HEAVE)
 	shift(by - slow)
-	var kick := (slow - _pace) * INHERIT / STEPS
+	var kick := (slow - _pace) * (INHERIT if slow.length() > _pace.length() else COAST) / STEPS
 	_pace = slow
 	for i in points.size():
 		_last[i] -= kick
@@ -173,7 +192,7 @@ func _blow(wind: Vector3) -> void:
 			out = out.normalized()
 			var moved := (points[a] - _last[a] + points[b] - _last[b] + points[a + cols] - _last[a + cols] + points[b + cols] - _last[b + cols]) * 0.25 * STEPS * Vector3(1, 0.5, 1)
 			var eddy := Vector3(sin(_clock * 0.31 + r * 1.3 + c * 0.9), 0.4 * sin(_clock * 0.23 + c * 1.7), cos(_clock * 0.27 + r * 1.1 - c * 0.7)) * wind.distance_to(moved) * 0.22
-			var force := out * out.dot((wind + eddy - moved).limit_length(GALE)) * gain
+			var force := out * out.dot((wind + eddy - moved).limit_length(GALE)) * gain + out * sin(_clock * 0.42 - r * 1.25 + c * 0.35) * (wind - moved).limit_length(GALE).length() * FLUTTER * gain
 			for i: int in [a, b, a + cols, b + cols]:
 				if i >= cols:
 					_push[i] += force

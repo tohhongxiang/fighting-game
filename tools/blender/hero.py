@@ -8,7 +8,7 @@ rnd = random.Random(4)
 tint = lambda h: tuple(((int(h[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 if int(h[i:i + 2], 16) > 10 else int(h[i:i + 2], 16) / 3294 for i in (0, 2, 4))
 CRIMSON, WINE, COAT, COAT2, LEATHER, GOLD, BRASS, SKIN_, HAIR, STEEL, EDGE, IRON = map(tint, ('d4122e', '6e0a1e', '2c2838', '4b4560', '221d2b', 'e2a63c', 'a06a22', '9a5c3a', 'f6f1ea', 'b9bccb', 'f4f6ff', '3a3648'))
 
-SHOULDER = Vector((0.235, 1.92, -0.01))
+SHOULDER = Vector((0.25, 1.92, -0.01))
 REACH = Vector((1, -1, 0)).normalized()
 ELBOW, WRIST, PALM = SHOULDER + REACH * 0.44, SHOULDER + REACH * 0.84, SHOULDER + REACH * 0.935
 HIP, KNEE, ANKLE, BALL, TOE = Vector((0.125, 1.2, 0)), Vector((0.125, 0.66, 0.015)), Vector((0.125, 0.12, -0.02)), Vector((0.135, 0.03, 0.15)), Vector((0.135, 0.03, 0.27))
@@ -195,7 +195,7 @@ def arms(b):
     fore = {'fore_l': 1.0}
     ring = lambda u, r: (ELBOW.lerp(WRIST, u), Vector((0, 0, 1)) * r, REACH.cross(Vector((0, 0, 1))) * r, fore)
     b.sew(loft([ring(0.52, 0.062), ring(0.55, 0.072), ring(0.92, 0.06), ring(0.96, 0.048)], 8, lambda i, k: GOLD if i != 1 else COAT2, (False, False), start=math.pi / 8), True)
-    b.sew(limb(SHOULDER - REACH * 0.03, SHOULDER + REACH * 0.16, [(0, 0.06, 0.066), (0.25, 0.096, 0.1), (0.7, 0.098, 0.1), (1.0, 0.088, 0.09), (0.94, 0.07, 0.072)], 8, lambda i, k: COAT2 if i < 2 else GOLD, 'upper_l', start=math.pi / 8), True)
+    b.sew(limb(SHOULDER - REACH * 0.03, SHOULDER + REACH * 0.16, [(0, 0.064, 0.07), (0.25, 0.104, 0.108), (0.7, 0.106, 0.108), (1.0, 0.092, 0.094), (0.94, 0.074, 0.076)], 8, lambda i, k: COAT2 if i < 2 else GOLD, 'upper_l', start=math.pi / 8), True)
     b.sew(hand(), True, 0.6)
 
 
@@ -262,7 +262,7 @@ def hair(b):
 def hood(b):
     """Arches from the rim over the face to the back of the head, then a point that hangs down."""
     H, n = {'head': 1.0}, 11
-    slices = [(0.186, 0.172, 2.515, 2.08, 0.9), (0.1, 0.202, 2.57, 2.02, 1.0), (0.0, 0.222, 2.585, 1.98, 1.0), (-0.1, 0.224, 2.56, 1.95, 1.0), (-0.19, 0.206, 2.49, 1.92, 0.95), (-0.27, 0.166, 2.36, 1.9, 0.9), (-0.325, 0.09, 2.2, 1.91, 0.9)]
+    slices = [(0.186, 0.16, 2.515, 2.08, 0.9), (0.1, 0.186, 2.565, 2.02, 1.0), (0.0, 0.203, 2.578, 1.98, 1.0), (-0.1, 0.205, 2.55, 1.95, 1.0), (-0.185, 0.19, 2.48, 1.92, 0.95), (-0.255, 0.155, 2.35, 1.9, 0.9), (-0.3, 0.085, 2.2, 1.91, 0.9)]
     pts, bones, faces, rgb = [], [], [], []
     for inner in (0, 1):
         for z, wide, top, low, square in slices:
@@ -278,8 +278,8 @@ def hood(b):
                 deep = z + (-0.04 - z) * (0.0 if z < 0 else 0.3) * down
                 x *= 1.0 + 0.24 * down * (z < 0.05)
                 pts.append((x, y, deep + 0.035 * math.cos(a) * (z > 0.1) - inner * 0.01 * (z > 0.1)))
-                hang = min(max((2.16 - y) / 0.2, 0), 1)
-                bones.append({'head': 1 - 0.8 * hang, 'chest': 0.8 * hang})
+                hang = min(max((2.24 - y) / 0.24, 0), 1)
+                bones.append({'head': 1 - hang, 'chest': hang} if 0 < hang < 1 else {'chest' if hang else 'head': 1.0})
     m = len(slices)
     for inner in (0, 1):
         for i in range(m - 1):
@@ -303,7 +303,7 @@ def hood(b):
 def cowl(b):
     """Folds of the hood that hang around the throat and drape low in front."""
     C = {'chest': 0.8, 'head': 0.2}
-    for rx, rz, y, drop, thick, z in ((0.165, 0.145, 2.07, 0.05, 0.036, 0.02), (0.205, 0.175, 2.02, 0.085, 0.042, 0.012), (0.235, 0.19, 1.985, 0.13, 0.036, 0.004)):
+    for rx, rz, y, drop, thick, z in ((0.152, 0.142, 2.07, 0.05, 0.034, 0.02), (0.188, 0.17, 2.02, 0.085, 0.038, 0.012), (0.218, 0.186, 1.985, 0.13, 0.034, 0.004)):
         n, m, pts, faces, rgb = 20, 6, [], [], []
         for k in range(n):
             a = k / n * math.tau

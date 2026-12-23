@@ -20,9 +20,8 @@ func _init(rest: PackedVector3Array, cols: int, loop: bool, hem: Array, dye: Cal
 	paint.set_shader_parameter("rows", cloth.rows)
 	paint.set_shader_parameter("loop", loop)
 	material_override = paint
-	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 40, 120))
+	custom_aabb = AABB(Vector3(-4, -14, -4), Vector3(8, 20, 8))
 	var skin := SurfaceTool.new()
 	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var wide := (cols if loop else cols - 1) * FINE
@@ -49,10 +48,10 @@ func whole(frame: Transform3D) -> PackedVector3Array:
 	return frame * _rest
 
 
-func keep(fresh := false) -> void:
+func keep(at: Vector3, fresh := false) -> void:
 	_was = _now
-	_now = cloth.points.duplicate()
-	if fresh or _was.is_empty():
+	_now = Transform3D(Basis.IDENTITY, -at) * cloth.points
+	if fresh:
 		_was = _now
 
 

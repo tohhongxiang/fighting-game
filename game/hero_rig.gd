@@ -25,7 +25,7 @@ const EFFORT := 0.05
 const TOP_SPEED := 0.19
 const FAR := 2.4
 const HIP := 0.125
-const SHOULDER := Vector2(0.235, 0.276)
+const SHOULDER := Vector2(0.25, 0.276)
 const LOINS := 0.184
 const RIBS := 0.2024
 const NAPE := Vector3(0, 0.375, 0.062)
@@ -49,11 +49,13 @@ const WINE := Color(0.2, 0.004, 0.014)
 const NIGHT := Color(0.03, 0.026, 0.05)
 const DUSK := Color(0.085, 0.07, 0.13)
 const SETTLE := 70
-const SWISH := 0.3
+const SWISH := 0.42
 const STEADY := 0.35
 const QUICK := 0.76
 const LEASH := 0.09
 const PADDING := 0.05
+const CLING := 0.1
+const GUTS := 0.17
 
 
 class Foot:
@@ -84,6 +86,7 @@ static var _hung: Array[PackedVector3Array] = []
 
 var stride := 0.0
 var landed := false
+var swell := 1.0
 var feet: Array[Foot] = [Foot.new(), Foot.new()]
 var elbows := [Vector3.ZERO, Vector3.ZERO]
 var knees := [Vector3.ZERO, Vector3.ZERO]
@@ -131,7 +134,7 @@ var _grips: Array[Vector3] = [Vector3.FORWARD, Vector3.FORWARD]
 var _clock := 0.0
 var _slip := 0.0
 var _waist := Transform3D.IDENTITY
-var _solid := []
+var _solid := {}
 var _gale := Vector3.ZERO
 var _fore := 0.0
 var _hold := 0.0
@@ -296,6 +299,13 @@ func drift(amount: float) -> void:
 	_bent = Engine.get_physics_frames()
 
 
+func flinch() -> void:
+	for i in 7:
+		_off[i] *= 0.25
+		_push[i] = Vector3.ZERO
+	drift(0.0)
+
+
 func kick(gaze: Vector3) -> void:
 	for i in 6:
 		_off[i] *= 0.55 if i == Clips.TURN else 0.3
@@ -308,6 +318,7 @@ func kick(gaze: Vector3) -> void:
 	_push[Clips.HIPS] = Vector3(0, -0.04, -0.13)
 	_off[Clips.LOOK] = Vector3.ZERO
 	_push[Clips.LOOK] = Vector3.ZERO
+	_bends[1] = Vector3(-0.4, -0.85, -0.3)
 	_fore = 1.0
 	_hold = 1.0
 	_pose = _summed(_goal("aim", 0.0, gaze))
@@ -340,17 +351,19 @@ func _begin(at: Vector3, facing: Vector3) -> void:
 		foot.ball = at + foot.goal
 		foot.turn = Basis(Vector3.UP, foot.yaw)
 	_solve("move", Vector3.INF)
+	_faced = atan2(chest.basis.z.x, chest.basis.z.z)
 	var home := Transform3D(Basis(Vector3.UP, _heading), at)
 	if _hung.is_empty():
-		for sheet in sheets:
-			sheet.cloth.settle(sheet.whole(_frames()[sheets.find(sheet)]))
+		var frames := _frames()
+		for i in sheets.size():
+			sheets[i].cloth.settle(sheets[i].whole(frames[i]))
 		for i in SETTLE:
 			_hang("move", 0.0)
 		for sheet in sheets:
 			_hung.append(home.affine_inverse() * sheet.cloth.points)
 	for i in sheets.size():
 		sheets[i].cloth.settle(home * _hung[i])
-		sheets[i].keep(true)
+		sheets[i].keep(_at, true)
 	_was = _now.duplicate()
 	_blade_was = blade_at
 
@@ -508,8 +521,7 @@ func _duty() -> float:
 
 
 func _stand(foot: Foot) -> void:
-	var stance: Dictionary = Clips.BRACE if _clip == "aim" else Clips.GUARD
-	var guard: Vector3 = stance.left if foot.side > 0.0 else stance.right
+	var guard: Vector3 = Clips.GUARD.left if foot.side > 0.0 else Clips.GUARD.right
 	foot.goal = Basis(Vector3.UP, _heading) * Vector3(guard.x, 0, guard.z) + _pace.normalized() * 0.25 * _brake
 	foot.yaw = _heading + deg_to_rad(guard.y)
 
@@ -539,7 +551,7 @@ func _walk(clip: String, age: float) -> void:
 				_stand(foot)
 				var gap := (foot.ball - _at).distance_to(foot.goal)
 				if gap > 0.3 or absf(angle_difference(atan2(foot.turn.z.x, foot.turn.z.z), foot.yaw)) > 0.9:
-					foot.rise(_at, foot.goal, foot.yaw, 5.0 if _clip == "aim" else 8.0, 0.1)
+					foot.rise(_at, foot.goal, foot.yaw, 8.0, 0.1)
 			_reach(foot, step_)
 		elif foot.loose:
 			_settle(foot, step_)
@@ -685,7 +697,7 @@ func _look(clip: String, gaze: Vector3) -> void:
 		var gap := gaze - _at - Vector3.UP * 2.0
 		to = atan2(gap.x, gap.z)
 		want.y -= clampf(atan2(gap.y, maxf(Build.flat(gap).length(), 1.0)), -0.3, 0.4)
-	var span: Array = Clips.CLIPS[clip].get("cut", []) if clip in Clips.CLIPS else []
+	var span: Array = Clips.cut(clip)
 	if not span.is_empty():
 		var eye := chest * NAPE + Vector3.UP * 0.15
 		var foe := Basis(Vector3.UP, _heading) * Vector3(0, 1.3, 3.2)
@@ -762,6 +774,11 @@ func _arm(k: int, palm: Vector3, rod: Vector3, hold: float) -> void:
 	_put("hand" + SIDES[k], _frame(palms[k], held, out))
 
 
+func _belly(elbow: Vector3, palm: Vector3) -> float:
+	var near := Geometry3D.get_closest_points_between_segments(elbow, palm, hips.origin, chest.origin)
+	return near[0].distance_to(near[1])
+
+
 func _elbow(k: int, root: Vector3, palm: Vector3, side: float, rod: Vector3) -> Vector3:
 	var axis := (palm - root).normalized()
 	var free := (chest.basis * Vector3(0.22 * side, -0.8, -0.45)).slide(axis).normalized()
@@ -773,7 +790,8 @@ func _elbow(k: int, root: Vector3, palm: Vector3, side: float, rod: Vector3) -> 
 		var elbow := _bent_joint(root, palm, FORE, way)
 		var at := chest.basis.inverse() * (elbow - root)
 		var bent := absf((palm - elbow).angle_to(rod) - PI * 0.5) if rod != Vector3.ZERO else 0.0
-		var cost := bent + i * EFFORT + (4.0 if at.z < -ARM.x * MOST_BACK or at.x * side < -0.06 and at.z < 0.1 else 0.0)
+		var high := maxf(at.y + 0.2, 0.0) * 6.0 if _clip == "aim" and k == 1 else 0.0
+		var cost := bent + i * EFFORT + high + 8.0 * maxf(GUTS - _belly(elbow, palm), 0.0) + (4.0 if at.z < -ARM.x * MOST_BACK or at.x * side < -0.06 and at.z < 0.1 else 0.0)
 		if cost < best:
 			best = cost
 			bend = way
@@ -797,25 +815,28 @@ static func _padded(part: Array) -> Array:
 
 
 func _hang(clip: String, age: float) -> void:
-	var back := chest.basis.z * -0.6
+	var back := chest.basis.z * -0.6 * smoothstep(0.0, 0.5, chest.basis.y.y)
 	var up := Vector3.UP * 0.05
 	var sword := blade_at if blade.visible else Transform3D(Basis.IDENTITY, Vector3.DOWN * 9.0)
-	var parts := [
-		[hips * Vector3(-0.1, -0.02, 0), hips * Vector3(0.1, -0.02, 0), 0.165, back * 0.6], [hips * Vector3(HIP, 0, 0), knees[0], 0.125, Vector3.ZERO], [hips * Vector3(-HIP, 0, 0), knees[1], 0.125, Vector3.ZERO],
-		[sword * Vector3(0, 0.2, 0.05), sword * Vector3(0, BLADE, 0.05), 0.1, Vector3.ZERO], [knees[0], feet[0].ball - _at + up, 0.09, Vector3.ZERO], [knees[1], feet[1].ball - _at + up, 0.09, Vector3.ZERO],
-		[elbows[0], palms[0], 0.07, Vector3.ZERO], [elbows[1], palms[1], 0.07, Vector3.ZERO], [shoulders[0], elbows[0], 0.085, Vector3.ZERO], [shoulders[1], elbows[1], 0.085, Vector3.ZERO],
-		[head * Vector3(0, 0.12, -0.03), head * Vector3(0, 0.3, -0.03), 0.2, back], [chest * Vector3(-0.14, 0.24, 0), chest * Vector3(0.14, 0.24, 0), 0.125, back], [_waist.origin, chest * Vector3(0, 0.12, 0), 0.165, back],
-		[hips * Vector3(0, -0.1, 0), hips * Vector3(0, -0.36, 0), 0.27, back * 2.5],
-	]
-	var body := []
-	for i in parts.size():
-		var a: Vector3 = _at + parts[i][0]
-		var b: Vector3 = _at + parts[i][1]
-		body.append([_solid[i][1] if i < _solid.size() else a, a, _solid[i][3] if i < _solid.size() else b, b, parts[i][2], parts[i][3]])
+	var parts := {
+		seat = [hips * Vector3(-0.1, -0.02, 0), hips * Vector3(0.1, -0.02, 0), 0.165, back * 0.6], thigh_l = [hips * Vector3(HIP, 0, 0), knees[0], 0.125, Vector3.ZERO], thigh_r = [hips * Vector3(-HIP, 0, 0), knees[1], 0.125, Vector3.ZERO],
+		sword = [sword * Vector3(0, 0.2, 0.05), sword * Vector3(0, BLADE, 0.05), 0.1, Vector3.ZERO], shin_l = [knees[0], feet[0].ball - _at + up, 0.09, Vector3.ZERO], shin_r = [knees[1], feet[1].ball - _at + up, 0.09, Vector3.ZERO],
+		fore_l = [elbows[0], palms[0], 0.07, Vector3.ZERO], fore_r = [elbows[1], palms[1], 0.07, Vector3.ZERO], upper_l = [shoulders[0], elbows[0], 0.085, Vector3.ZERO], upper_r = [shoulders[1], elbows[1], 0.085, Vector3.ZERO],
+		head = [head * Vector3(0, 0.12, -0.03), head * Vector3(0, 0.3, -0.03), 0.2, back], ribs = [chest * Vector3(-0.14, 0.24, 0), chest * Vector3(0.14, 0.24, 0), 0.125, back], waist = [_waist.origin, chest * Vector3(0, 0.12, 0), 0.165, back],
+		skirt = [hips * Vector3(0, -0.1, 0), hips * Vector3(0, -0.36, 0), 0.27, back * 2.5],
+	}
+	var body := {}
+	for title: String in parts:
+		var part: Array = parts[title]
+		var a: Vector3 = _at + part[0]
+		var b: Vector3 = _at + part[1]
+		var old: Array = _solid.get(title, [a, a, b, b])
+		body[title] = [old[1], a, old[3], b, part[2], part[3]]
 	_solid = body
 	var wind := _gale + Vector3(0.012, 0, 0.005) * (1.0 + 0.8 * sin(_clock * 0.021))
+	wind -= Build.flat(_speed) * 0.3 * sin(2.0 * TAU * stride)
 	_gale *= 0.86
-	var span: Array = Clips.CLIPS[clip].get("cut", []) if clip in Clips.CLIPS else []
+	var span: Array = Clips.cut(clip)
 	if not span.is_empty() and age > span[0]:
 		var way := Build.flat(blade_at.basis.y).normalized()
 		wind += (Vector3.DOWN * 0.12 - way * SWISH) * clampf(1.0 - (age - span[1]) / 16.0, 0.0, 1.0)
@@ -824,16 +845,18 @@ func _hang(clip: String, age: float) -> void:
 	var turn := angle_difference(_faced, yaw)
 	_faced = yaw
 	var ahead := Basis(Vector3.UP, yaw).z
-	sheets[0].cloth.step(sheets[0].pins(frames[0]), body + [body[0], body[12], _padded(body[1]), _padded(body[2]), _padded(body[0]), body[13]], wind, Plane(ahead, ahead.dot(_at + chest.origin) + 0.12), turn)
-	sheets[1].cloth.step(sheets[1].pins(frames[1]), [body[0].slice(0, 5) + [Vector3.ZERO], body[1], body[2]], wind, Plane(), turn, sheets[1].whole(Transform3D(hips.basis.slerp(_waist.basis, 0.4), frames[1].origin)), LEASH)
+	var legs: Vector3 = ((knees[0] + knees[1]) * 0.5 - hips.origin).normalized()
+	var lap := Basis(Quaternion.IDENTITY.slerp(Quaternion(-hips.basis.y, legs), 0.6)) * hips.basis
+	sheets[0].cloth.step(sheets[0].pins(frames[0]), body.values() + [body.seat, body.waist, _padded(body.thigh_l), _padded(body.thigh_r), _padded(body.seat), body.skirt], wind, Plane(ahead, ahead.dot(_at + chest.origin) + 0.12), turn, sheets[0].whole(frames[0]) if clip == "roll" else PackedVector3Array(), CLING)
+	sheets[1].cloth.step(sheets[1].pins(frames[1]), [body.seat.slice(0, 5) + [Vector3.ZERO], body.thigh_l, body.thigh_r], wind, Plane(), turn, sheets[1].whole(Transform3D(lap, frames[1].origin)), LEASH)
 	for sheet in sheets:
-		sheet.keep()
+		sheet.keep(_at)
 
 
 func _cut(clip: String, age: float, before: Vector3, last: Array[Vector3], gaze: Vector3) -> void:
 	_cuts = _cuts.filter(func(c: Dictionary) -> bool: return _clock - c.time < TRAIL_LIFE + 1.0)
 	_long = lerpf(_long, 1.0, 0.6)
-	var span: Array = Clips.CLIPS[clip].get("cut", []) if clip in Clips.CLIPS else []
+	var span: Array = Clips.cut(clip)
 	if span.is_empty() or age <= span[0] or age > span[1]:
 		return
 	for i in SLICES:
@@ -856,7 +879,7 @@ func _process(_delta: float) -> void:
 	var part := Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() and Engine.get_physics_frames() == _bent else 1.0
 	for i in _now.size():
 		_rig.set_bone_global_pose(i, _was[i].interpolate_with(_now[i], part))
-	blade.transform = _blade_was.interpolate_with(blade_at, part).scaled_local(blade.scale * Vector3(1, _long, 1))
+	blade.transform = _blade_was.interpolate_with(blade_at, part).scaled_local(Vector3(swell, swell * _long, swell))
 	_weave(_clock - 1.0 + part)
 	for sheet in sheets:
 		sheet.draw(part)

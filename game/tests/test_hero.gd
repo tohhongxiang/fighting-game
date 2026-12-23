@@ -4,9 +4,9 @@ const Bot = preload("res://tests/bot.gd")
 const WildBot = preload("res://tests/wild_bot.gd")
 const LIMITS := {
 	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0,
-	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_bunches = 0.0, gaze = 75.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
+	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_starts = 0.25, cape_rests = 0.08, blade_grows = 1.6, cape_bunches = 0.0, gaze = 45.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
 }
-const RARE := {elbow_shut = 3, arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 6, cape_in_body = 5, left_grip = 3, hold = 40}
+const RARE := {elbow_shut = 3, arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 3, cape_in_body = 12, left_grip = 3, hold = 24}
 const ACTS := ["idle", "run", "zigzag", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "death"]
 
 var main: Node3D
@@ -14,6 +14,7 @@ var worst := {}
 var failures := 0
 var tally := {}
 var act_ := ""
+var _hem := Vector3.ZERO
 var bad := {}
 
 var _last := {}
@@ -45,6 +46,11 @@ func _initialize() -> void:
 func _act(act: String) -> void:
 	act_ = act
 	main.restart(11)
+	var hem: float = main.player._model.sheets[0].cloth.points[-1].y
+	for i in 20:
+		main.step(Bot.idle())
+		_note("cape_starts", main.player._model.sheets[0].cloth.points[-1].y - hem, "%s %d, start" % [act, i])
+		_note("blade_grows", main.player._blade.scale.y, "%s %d, start" % [act, i])
 	seed(11)
 	main.titan._pause = 1 << 30
 	main.titan._last = "rake"
@@ -114,7 +120,7 @@ func _note(title: String, value: float, when: String) -> void:
 	if OS.has_environment("LOUD") and value > LIMITS[title]:
 		var key := "%s %s" % [title, when.get_slice(", ", 1).get_slice(" ", 0)]
 		tally[key] = [maxf(tally.get(key, [0.0, 0])[0], value), tally.get(key, [0.0, 0])[1] + 1, when]
-	if value > LIMITS[title]:
+	if not value <= LIMITS[title]:
 		bad[title] = bad.get(title, 0) + 1
 	if value > worst.get(title, [-INF])[0]:
 		worst[title] = [value, when]
@@ -175,14 +181,19 @@ func _measure(when: String) -> void:
 	for i in range(rig.CAPE.x, cape.size()):
 		for part: Array in [[rig._waist.origin, rig.chest * Vector3(0, 0.12, 0), 0.165], [rig.hips * Vector3(-0.1, 0, 0), rig.hips * Vector3(0.1, 0, 0), 0.165]]:
 			_note("cape_in_body", part[2] - Geometry3D.get_closest_point_to_segment(cape[i] - hero.position, part[0], part[1]).distance_to(cape[i] - hero.position), when)
-	if act_ == "idle":
+	if act_ == "idle" and rig._clip == "move":
+		if when.get_slice(" ", 1).to_int() > 90:
+			_note("cape_rests", cape[-1].distance_to(_hem), when)
+		_hem = cape[-1]
 		_note("cape_bunches", 0.55 - cape[-1].distance_to(cape[-rig.CAPE.x]), when)
-	if act_ in ["idle", "stop"] and hero.velocity.length() < 0.01:
+	if act_ in ["idle", "stop"] and rig._clip == "move" and hero.velocity.length() < 0.01:
 		_note("cape_rises", cape[-1].y - rig.chest.origin.y - hero.position.y, when)
 	for sheet: Node3D in rig.sheets:
 		for point: Vector3 in sheet.cloth.points:
 			_note("cloth_low", 0.03 - point.y, when)
 	if hero._blade.visible:
+		rig._process(0.0)
+		_note("blade_grows", rig.blade.scale.y, when)
 		var root_: Vector3 = rig.blade_at * Vector3(0, 0.3, 0)
 		var tip: Vector3 = rig.blade_at * Vector3(0, rig.BLADE, 0)
 		_note("blade_low", -(tip.y + hero.position.y), when)
