@@ -22,12 +22,12 @@ const BANK := Rect2(-28, -5.5, 56, 23.5)
 const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 15.0
 const BULLET_PUSH := 6.0
-const RECOIL := 0.08
 const SWORD_PUSH := 0.18
 const INK_GAP := 26
 const BOULDER_REACH := 2.0
 const STUMP_REACH := 1.8
 const HIT_DEEP := 1.1
+const BLAST_HIGH := 14.0
 const MARK := Vector3(3.0, 0, 13.0)
 const VAULT_FRAMES := 30
 const DRAW_FRAMES := 70
@@ -55,6 +55,7 @@ var on_gamepad := false
 var manual := false
 var marked := {}
 var marked_hit := 0.0
+var hit_at := Vector3.ZERO
 var kicked := 0.0
 var player: Player
 var titan: Node3D
@@ -494,7 +495,7 @@ func gas_blast(at: Vector3, radius: float) -> void:
 
 func _strike_heads(at: Vector3, radius: float, damage: float, push: float, stuns := true) -> void:
 	for target in titan.targets():
-		if target.part != "body" and target.pos.y < arena.SLIDE_HIGH and Build.flat(target.pos - at).length() < radius + target.radius:
+		if target.part != "body" and target.pos.y < BLAST_HIGH and Build.flat(target.pos - at).length() < radius + target.radius:
 			titan.take(target.part, damage, push, false)
 			if stuns:
 				titan.numb(target.part)
@@ -626,8 +627,7 @@ func shoot(from: Vector3, to: Vector3) -> void:
 	hazards.spray("step_dust", from + way * 0.5, 1.1, Color.WHITE, way)
 	hazards.spray("dust_ring", player.position, 0.35)
 	hazards.spray("casing", from, 1.0, Color.WHITE, Vector3.UP + player.facing.cross(Vector3.UP))
-	if player.velocity.length() < RECOIL:
-		player._knock -= Build.flat(way).normalized() * RECOIL
+	player.recoil(way)
 	kicked = 1.0
 	jolt(0.3, Build.flat(-way).normalized() * 0.8)
 	_camera.zoom = minf(_camera.zoom, -1.6)
@@ -652,6 +652,7 @@ func _bullet_lands(at: Vector3, way: Vector3) -> void:
 	freeze = maxi(freeze, 3)
 	hit_shake = maxf(hit_shake, 0.16)
 	marked_hit = 1.0
+	hit_at = at
 	hazards.flash(at, 5.0, Color("ffe2b0"))
 	hazards.spray("sparks", at, 1.5, Color("ffd9a0"), -way)
 	hazards.spray("chips", at, 1.1, titan.TINT, Vector3.UP - way)
@@ -1064,12 +1065,16 @@ func _mouse_aim() -> Vector3:
 	var ground: Variant = Plane(Vector3.UP, 1.2).intersects_ray(from, way)
 	if ground != null:
 		aim = ground
-	for target: Dictionary in titan.targets() + arena.towers.map(func(t: Dictionary) -> Dictionary: return {pos = t.pos, radius = t.size}):
+	for target: Dictionary in _aimable():
 		var hit := Geometry3D.segment_intersects_sphere(from, from + way * 140.0, target.pos, target.radius)
 		if hit.size() > 0 and from.distance_to(hit[0]) < nearest:
 			nearest = from.distance_to(hit[0])
 			aim = target.pos
 	return aim
+
+
+func _aimable() -> Array:
+	return titan.targets() + arena.towers.map(func(t: Dictionary) -> Dictionary: return {pos = t.pos, radius = t.size})
 
 
 func _pad_aim(move: Vector2) -> Vector3:
@@ -1081,7 +1086,7 @@ func _pad_aim(move: Vector2) -> Vector3:
 		way = Vector3(move.x, 0, move.y).normalized()
 	var aim := player.position + way * 10.0 + Vector3.UP * 1.2
 	var closest := 0.85
-	for target in titan.targets():
+	for target: Dictionary in _aimable():
 		var fit := Build.flat(target.pos - player.position).normalized().dot(way)
 		if fit > closest:
 			closest = fit

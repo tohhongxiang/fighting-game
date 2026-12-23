@@ -3,7 +3,7 @@ extends "res://arena.gd"
 const Particles = preload("res://particles.gd")
 const TANKS := [[Vector3(-17.5, 0, 2.0), 0.5], [Vector3(17.0, 0, 1.0), -0.4], [Vector3(-11.0, 0, 12.0), 0.2], [Vector3(12.5, 0, 12.5), -0.3], [Vector3(6.0, 0, -2.4), 0.3]]
 const TREES := [Vector3(-26.0, 0, 3.0), Vector3(26.0, 0, 3.0)]
-const CHIMNEYS := [Vector3(-10.5, 0, 3.5), Vector3(10.5, 0, 4.5), Vector3(-19.5, 0, 10.0), Vector3(20.0, 0, 10.5)]
+const CHIMNEYS := [Vector3(-11.5, 0, 6.0), Vector3(11.5, 0, 6.5), Vector3(-19.5, 0, 10.0), Vector3(20.0, 0, 10.5)]
 const POLES := [Vector3(-27.0, 0, -4.4), Vector3(27.0, 0, -4.4)]
 const PUDDLES := [[Vector3(-6.5, 0, 0.5), 3.4], [Vector3(6.0, 0, 9.0), 3.8], [Vector3(15.5, 0, -2.5), 2.8], [Vector3(-16.5, 0, 9.5), 3.2]]
 const TANK_BLAST := 7.0
@@ -40,7 +40,7 @@ func _ready() -> void:
 		node.position = at
 		node.rotation.y = signf(at.x) * -0.5
 		add_child(node)
-		towers.append({pos = at + node.basis * TRANSFORMER, node = node, size = 2.0, kind = "pole"})
+		towers.append({pos = at + node.basis * TRANSFORMER, node = node, size = 2.0})
 	_fill()
 
 
@@ -65,7 +65,7 @@ func blocks() -> Array:
 func tick() -> void:
 	super()
 	_clock += 1
-	if _clock % TRICKLE == 0:
+	if _clock % TRICKLE == 0 and main.titan.health > 0.0:
 		restock(1)
 	var wanted: bool = not main.titan.stumps().is_empty() and main.titan.health > 0.0
 	_warm = move_toward(_warm, 1.0 if wanted else 0.0, 0.06)
@@ -100,6 +100,10 @@ func light_near(center: Vector3, radius: float) -> bool:
 
 
 func strike(reaches: Callable, way: Vector3, force: float) -> Vector3:
+	if main.player.burning():
+		for tree: Dictionary in columns:
+			if tree.kind == "tree" and reaches.call(tree.pos, tree.size - 0.6):
+				tree.lit = true
 	var contact := super(reaches, way, force)
 	for pole in towers.duplicate():
 		var foot := Build.flat(pole.node.position)

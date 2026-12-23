@@ -21,6 +21,8 @@ const BACK := 0.14
 const MOST_BACK := 0.58
 const TOP_SPEED := 0.19
 const FAR := 2.4
+const HIP := 0.11
+const SHOULDER := Vector2(0.225, 0.31)
 const TRAIL_LIFE := 8.0
 const SLICES := 5
 const SIDES := ["_l", "_r"]
@@ -373,7 +375,7 @@ func _aimed(pose: Array[Vector3], gaze: Vector3) -> Array[Vector3]:
 	aim[Clips.TURN].z = pose[Clips.TURN].z
 	aim[Clips.HIPS] = aim[Clips.HIPS].lerp(pose[Clips.HIPS], _run)
 	var way := Basis.from_euler(Vector3(-aim[Clips.BLADE].y, aim[Clips.BLADE].x, 0)).z
-	aim[Clips.GRIP] = Vector3(-0.225, -0.05, 0) + (Basis.from_euler(aim[Clips.TURN]) * Basis.from_euler(aim[Clips.CHEST])).inverse() * way * 0.86
+	aim[Clips.GRIP] = Vector3(-SHOULDER.x, -0.05, 0) + (Basis.from_euler(aim[Clips.TURN]) * Basis.from_euler(aim[Clips.CHEST])).inverse() * way * 0.86
 	return aim
 
 
@@ -419,7 +421,7 @@ func _body(pose: Array[Vector3]) -> Array[Transform3D]:
 	low.origin.y += lift
 	middle.origin.y += lift
 	top.origin.y += lift
-	var grip := top * (Vector3(0, 0.31, 0) + _within(pose[Clips.GRIP], -1.0))
+	var grip := top * (Vector3(0, SHOULDER.y, 0) + _within(pose[Clips.GRIP], -1.0))
 	grip.y = maxf(grip.y, 0.12 - _at.y)
 	var aim := pose[Clips.BLADE]
 	var across := Basis(Vector3.UP, _heading + aim.x)
@@ -433,10 +435,10 @@ func _body(pose: Array[Vector3]) -> Array[Transform3D]:
 
 
 static func _within(hand: Vector3, side: float) -> Vector3:
-	var from := hand - Vector3(0.225 * side, 0, 0)
+	var from := hand - Vector3(SHOULDER.x * side, 0, 0)
 	var low := smoothstep(0.34, 0.1, hand.y)
 	from.z = maxf(from.z, lerpf(-BACK, 0.3, smoothstep(0.0, 0.3, -from.x * side) * low))
-	return Vector3(0.225 * side, 0, 0) + from.normalized() * clampf(from.length(), 0.42, 0.86)
+	return Vector3(SHOULDER.x * side, 0, 0) + from.normalized() * clampf(from.length(), 0.42, 0.86)
 
 
 func _duty() -> float:
@@ -483,7 +485,7 @@ func _walk(clip: String, age: float) -> void:
 
 
 func _reach(foot: Foot, step_: Array) -> void:
-	if not _planted(foot, _at + _body(_pose)[0] * Vector3(0.11 * foot.side, 0, 0))[2]:
+	if not _planted(foot, _hip(foot))[2]:
 		_settle(foot, step_)
 
 
@@ -507,6 +509,10 @@ func _planted(foot: Foot, hip: Vector3) -> Array:
 	return [ankle, turn, hip.distance_to(ankle) <= LEG_REACH + 0.001]
 
 
+func _hip(foot: Foot) -> Vector3:
+	return _at + _body(_pose)[0] * Vector3(HIP * foot.side, 0, 0)
+
+
 func _tread(foot: Foot) -> void:
 	foot.down = false
 	foot.loose = true
@@ -524,7 +530,7 @@ func _fly(foot: Foot) -> void:
 	if foot.u >= 1.0:
 		foot.turn = Basis(Vector3.UP, foot.yaw)
 		foot.ball.y = 0.0
-		foot.down = _planted(foot, _at + _body(_pose)[0] * Vector3(0.11 * foot.side, 0, 0))[2]
+		foot.down = _planted(foot, _hip(foot))[2]
 		foot.u = 0.9
 
 
@@ -533,7 +539,7 @@ func _tuck(foot: Foot, at: Vector3) -> void:
 	foot.loose = true
 	var low := _body(_pose)[0]
 	var kept := hips.affine_inverse() * (foot.ball - _at + _speed)
-	var leg := Vector3(0.11 * foot.side, 0, 0)
+	var leg := Vector3(HIP * foot.side, 0, 0)
 	var spot := leg + (kept - leg).normalized().slerp((at - leg).normalized(), 0.3) * lerpf((kept - leg).length(), (at - leg).length(), 0.3)
 	var to := low * spot
 	to.y = maxf(to.y, 0.03 - _at.y)
@@ -561,7 +567,7 @@ func _stride() -> void:
 				landed = true
 			var roll := smoothstep(0.35, 1.0, u / duty) * 0.95
 			foot.turn = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.0 if back else roll)
-			if _planted(foot, _at + _body(_pose)[0] * Vector3(0.11 * foot.side, 0, 0))[2]:
+			if _planted(foot, _hip(foot))[2]:
 				continue
 		if foot.down:
 			_tread(foot)
@@ -598,7 +604,7 @@ func _solve(clip: String, gaze: Vector3) -> void:
 		_leg(k)
 	_arm(1, blade_at.origin, blade_at.basis.y, 1.0)
 	var hold := clampf(_pose[Clips.LOOK].z, 0.0, 1.0)
-	var free := chest * (Vector3(0, 0.31, 0) + _within(_pose[Clips.LEFT], 1.0))
+	var free := chest * (Vector3(0, SHOULDER.y, 0) + _within(_pose[Clips.LEFT], 1.0))
 	_arm(0, free.lerp(blade_at * Vector3(0, POMMEL, 0), hold), blade_at.basis.y, hold)
 
 
@@ -630,7 +636,7 @@ static func _bent_joint(from: Vector3, to: Vector3, sizes: Vector2, pole: Vector
 
 func _leg(k: int) -> void:
 	var foot := feet[k]
-	var hip := hips * Vector3(0.11 * foot.side, 0, 0)
+	var hip := hips * Vector3(HIP * foot.side, 0, 0)
 	var turn := foot.turn
 	var ankle := foot.ball - _at + Vector3.UP * 0.03 + turn * SOLE
 	if foot.down:
@@ -658,7 +664,7 @@ func _leg(k: int) -> void:
 
 func _arm(k: int, palm: Vector3, rod: Vector3, hold: float) -> void:
 	var side: float = [1.0, -1.0][k]
-	var root := chest * Vector3(0.225 * side, 0.31, -0.01)
+	var root := chest * Vector3(SHOULDER.x * side, SHOULDER.y, -0.01)
 	root += chest.basis * (chest.basis.inverse() * (palm - root) * Vector3(0.0, 0.08, 0.08)).limit_length(0.05)
 	var reach := palm - root
 	palm = root + reach.normalized() * clampf(reach.length(), 0.0 if hold >= 1.0 else 0.36, ARM.x + ARM.y + PALM - 0.03)

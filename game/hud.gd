@@ -217,6 +217,9 @@ func _draw_marks() -> void:
 	if not main.on_gamepad:
 		_draw_tether(camera.unproject_position(main.player.position + Vector3.UP * 1.2))
 		_draw_reticle()
+		_draw_hit(_mouse)
+	elif not camera.is_position_behind(main.hit_at):
+		_draw_hit(camera.unproject_position(main.hit_at))
 
 
 func _draw_tether(from: Vector2) -> void:
@@ -237,19 +240,22 @@ func _draw_reticle() -> void:
 	for i in Player.MAX_AMMO:
 		var start := -PI / 2.0 + i * part + 0.1
 		var full: bool = i < main.player.ammo
-		draw_arc(_mouse, wide, start, start + part - 0.2, 12, Color.WHITE if full else Color(PALE, 0.22), 5.0, true)
+		draw_arc(_mouse, wide, start, start + part - 0.2, 12, Color.WHITE if full else Color(PALE, 0.5), 5.0, true)
 	for i in 4:
 		var way := Vector2.from_angle(i * PI / 2.0)
 		draw_line(_mouse + way * (wide + 4.0), _mouse + way * (wide + 15.0), DARK, 8.0, true)
 		draw_line(_mouse + way * (wide + 5.0), _mouse + way * (wide + 13.0), Color.WHITE, 4.0, true)
 	draw_circle(_mouse, 6.5, DARK, true, -1.0, true)
 	draw_circle(_mouse, 4.0, Color("ff2d50"), true, -1.0, true)
+
+
+func _draw_hit(at: Vector2) -> void:
 	if main.marked_hit > 0.0:
 		for i in 4:
 			var way := Vector2.from_angle(PI / 4.0 + i * PI / 2.0)
 			var out: float = 9.0 + 5.0 * (1.0 - main.marked_hit)
-			draw_line(_mouse + way * out, _mouse + way * (out + 13.0), Color(DARK, main.marked_hit), 7.0, true)
-			draw_line(_mouse + way * out, _mouse + way * (out + 12.0), Color(1.0, 0.18, 0.31, main.marked_hit), 4.0, true)
+			draw_line(at + way * out, at + way * (out + 13.0), Color(DARK, main.marked_hit), 7.0, true)
+			draw_line(at + way * out, at + way * (out + 12.0), Color(1.0, 0.18, 0.31, main.marked_hit), 4.0, true)
 
 
 func _draw_prompt() -> void:

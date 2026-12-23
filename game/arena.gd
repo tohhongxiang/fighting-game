@@ -5,7 +5,6 @@ const CARS := [["car_sedan", Vector3(-9.5, 0, 12.0), 0.35], ["car_taxi", Vector3
 const COLUMNS := [Vector3(-13.0, 0, 3.0), Vector3(13.0, 0, 3.0), Vector3(-27.5, 0, -2.0), Vector3(27.5, 0, -2.0), Vector3(-18.0, 0, -8.5), Vector3(18.0, 0, -7.5)]
 const CAR_SIZE := 1.9
 const CAR_REACH := 1.7
-const SLIDE_HIGH := 14.0
 const SLIDE_SPEED := 0.72
 const BLAST_RADIUS := 6.0
 const TANKER_BLAST := 9.0
@@ -271,6 +270,8 @@ func _explode(car: Dictionary, title: String) -> void:
 
 func _topple(column: Dictionary, way: Vector3, title: String) -> void:
 	columns.erase(column)
+	if way == Vector3.ZERO:
+		way = Build.flat(column.pos - main.titan.center()).normalized()
 	var axis := Vector3.UP.cross(way).normalized()
 	var from: Basis = column.node.basis
 	if title != "":

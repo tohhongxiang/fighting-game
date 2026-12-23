@@ -97,6 +97,7 @@ const REEL_FRAMES := 74
 const RECOIL_FRAMES := 105
 const SOAKED_FRAMES := 170
 const HARD_KNOCK := 1.2
+const CALM := ["_roar", "_reel", "_recoil"]
 const COLUMN_ROOM := 3.4
 const BODY_ROOM := 10.0
 const FALL_ROOM := 11.0
@@ -375,6 +376,8 @@ func _hits_column(at: Vector3, radius: float) -> bool:
 func _recoil(t: int, way: Vector3) -> bool:
 	_stand = true
 	var hurt := smoothstep(14.0, 34.0, t)
+	for foot in feet:
+		foot.lift = move_toward(foot.lift, 0.0, 0.75)
 	_sink_to = lerpf(-0.5, 1.4, hurt)
 	_lean_to = Vector3(lerpf(-0.42, 0.6, hurt) + 0.03 * sin(t * 0.25), 0.16 * sin(t * 0.16) * (1.0 - t / float(RECOIL_FRAMES)), 0.12 * sin(t * 0.21))
 	_shift_to = way * lerpf(3.0, 0.8, hurt)
@@ -451,7 +454,8 @@ func take(part: String, damage: float, push: float, heavy: bool) -> void:
 	if health <= 0.0 or main.player.health <= 0:
 		return
 	var share := 1.0
-	_lit[part] = 4
+	if heavy or part != "body":
+		_lit[part] = 4
 	_lean_speed += Vector3(-0.0012, 0.0009 * signf(rng.randf() - 0.5), 0.0006) * damage
 	match part:
 		"body":
@@ -1242,18 +1246,23 @@ func _round_columns(at: Vector3) -> Vector3:
 
 
 func _brush_columns() -> void:
+	var busy := _attack.is_valid() and not _attack.get_method() in CALM
 	var parts := [[_torso.position, _torso.transform * (NECK * 0.7), CHEST_THICK - 1.0]]
 	for foot in feet:
 		parts.append([foot.leg.lower.transform.origin, foot.stand.origin, LEG_THICK - 1.2])
 		if foot.pos.y + foot.lift < 2.0:
 			main.arena.nudge(foot.pos, 1.8)
 	for hand in hands:
-		parts.append([hand.arm.lower.transform.origin, hand.pos, ARM_THICK - 1.2])
+		if busy and hand.health > 0.0:
+			parts.append([hand.arm.lower.transform.origin, hand.pos, ARM_THICK - 1.2])
 		if hand.pos.y < 3.5 and hand.health > 0.0 and not hand.prey in main.arena.cars:
 			main.arena.nudge(hand.pos, 1.2)
 	for part: Array in parts:
 		for column: Dictionary in main.arena.touched(part[0], part[1], part[2]):
-			main.arena.shake(column.pos, 0.1)
+			if not busy:
+				main.arena.shake(column.pos, 0.1)
+			elif _hits_column(column.pos, 0.1):
+				return
 
 
 func _tick_kneel() -> void:

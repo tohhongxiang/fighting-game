@@ -652,10 +652,11 @@ func _give_way() -> void:
 
 func _off_cover(head: Head) -> void:
 	for thing: Dictionary in main.arena.columns:
-		var gap := Build.flat(head.goal - thing.pos)
-		var room: float = thing.size + SKULL_ROOM * head.size
-		if head.goal.y < thing.tall + head.size and gap.length() < room:
-			head.goal += (gap.normalized() + Vector3(0, 0.5, -0.6)).normalized() * (room - gap.length())
+		for ahead: float in [0.0, 1.5]:
+			var gap := Build.flat(head.goal + head.look * ahead * head.size - thing.pos)
+			var room: float = thing.size + SKULL_ROOM * head.size
+			if head.goal.y < thing.tall + head.size and gap.length() < room:
+				head.goal += (gap.normalized() + Vector3(0, 0.0 if kneel > 0 else 0.5, -0.6)).normalized() * (room - gap.length())
 
 
 func _brush_cover() -> void:
@@ -666,13 +667,13 @@ func _brush_cover() -> void:
 		if head.pos.y < 3.5:
 			main.arena.nudge(tip, 0.7 * head.size)
 			main.arena.nudge(head.nape(), 0.7 * head.size)
-		if main.arena.touched(tip, head.nape(), 0.55 * head.size - 0.6).is_empty():
+		if not head.driven or not head.able() or _doing(["_quarry"]):
 			continue
-		var strikes := head.driven and head.able() and not _doing(["_quarry"])
-		for thing: Dictionary in main.arena.touched(tip, head.nape(), 0.55 * head.size - 0.6):
+		var struck: Array[Dictionary] = main.arena.touched(tip, head.nape(), 0.55 * head.size - 0.6)
+		for thing in struck:
 			main.arena.shake(thing.pos, 0.1)
-		if strikes:
-			_rebuff(head, Build.flat(head.pos))
+		if not struck.is_empty():
+			_rebuff(head, struck[0].pos)
 	for paw in _trunk.paws:
 		if paw.pos.y < 3.0 and not paw.busy:
 			main.arena.nudge(paw.pos + Vector3(0, 0, 1.6), 1.4)
@@ -848,6 +849,7 @@ func _tick_kneel() -> void:
 		head.goal = Vector3(_bank(head), head.low(0.34), SHORE + (7.0 if king else 3.2 - head.twin))
 		head.gain = 1.5
 		head.look_to = Vector3(home.x * 0.03, -0.28 + 0.06 * sin(_clock * 0.09 + head.id), 1.0).normalized()
+		_off_cover(head)
 		head.jaw_to = 0.5 + 0.12 * sin(_clock * 0.12 + head.id)
 		head.resting = head.pos.y < head.low() + 1.0
 

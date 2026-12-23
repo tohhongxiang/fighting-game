@@ -6,7 +6,7 @@ const LIMITS := {
 	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0,
 	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, blade_low = 0.05, blade_in_body = 0.07, wrist = 66.0, leg_stretch = 0.02,
 }
-const RARE := {arm_spin = 30, leg_spin = 40, body_spin = 16, blade_in_body = 20, wrist = 60, knee_wrong = 10, knee_shut = 3}
+const RARE := {arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 3, wrist = 60}
 const ACTS := ["idle", "run", "zigzag", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "death"]
 
 var main: Node3D

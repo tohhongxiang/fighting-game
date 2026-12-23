@@ -3,7 +3,6 @@ extends "res://hydra_body.gd"
 const STRIKE_FRAMES := 6
 const STUMP_FRAMES := Head.STUMP_FRAMES
 const BITE_RADIUS := 5.2
-const SNAP_RADIUS := 4.6
 const CHAIN_RADIUS := 5.6
 const LOCK_FRAMES := 22
 const LOCK_LINE := 8

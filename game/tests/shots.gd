@@ -229,10 +229,6 @@ func _shoot(folder: String) -> void:
 	for i in range(1, 34):
 		var input := Bot.idle()
 		input.aim = main.titan._torso.transform * Vector3(0, 4.6, 0.6)
-		var event := InputEventMouseMotion.new()
-		event.position = root.get_final_transform() * main._camera.unproject_position(input.aim)
-		event.global_position = event.position
-		Input.parse_input_event(event)
 		input.shoot = i == 2
 		input.shoot_held = i < 26
 		main.step(input)

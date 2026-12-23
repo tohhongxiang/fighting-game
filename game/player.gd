@@ -21,6 +21,8 @@ const CHARGE_LIMIT := 74
 const COUNTER_FRAMES := 60
 const REACH := 2.9
 const MARK := 1.0
+const RECOIL := 0.08
+const NEAR_SHOT := 3.5
 const LUNGE := 7.5
 const LUNGE_SPEED := 1.9
 const PUSH := [0.01, 0.02, 0.05, 0.15, 0.3]
@@ -69,8 +71,6 @@ var _knock := Vector3.ZERO
 var _buffer := {roll = 0, melee = 0, shoot = 0}
 var _gaze := Vector3.INF
 var _fired := false
-var _scene := ""
-var _scene_age := 0.0
 var _model: Rig
 var _blade: Node3D
 var _blaze: StandardMaterial3D
@@ -219,6 +219,11 @@ func rattle(amount: float) -> void:
 	_model.position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * amount
 
 
+func recoil(way: Vector3) -> void:
+	if velocity.length() < RECOIL:
+		_knock -= Build.flat(way).normalized() * RECOIL
+
+
 func choke() -> bool:
 	_fumes += 2
 	if _fumes < LUNGS or ills.has("poison"):
@@ -292,7 +297,7 @@ func vault(from: Vector3, to: Vector3, u: float) -> void:
 		_enter(State.SWING)
 	position = from.lerp(to, u) + Vector3.UP * 11.0 * u * (1.0 - u)
 	facing = Build.flat(to - from).normalized()
-	_perform("vault", 30.0 * u)
+	_pose("vault", 30.0 * u)
 
 
 func land(from: Vector3, to: Vector3, u: float) -> void:
@@ -301,14 +306,7 @@ func land(from: Vector3, to: Vector3, u: float) -> void:
 	position = from.lerp(to, u) + Vector3.UP * 6.0 * u * (1.0 - u)
 	facing = Build.flat(from - to).normalized()
 	velocity = Vector3.ZERO
-	_perform("land", 30.0 * u)
-
-
-func _perform(scene: String, age: float) -> void:
-	_scene = scene
-	_scene_age = age
-	_pose()
-	_scene = ""
+	_pose("land", 30.0 * u)
 
 
 func drop_blade() -> void:
@@ -352,6 +350,8 @@ func _try_actions(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 
 
 func _try_shot(input: Dictionary, aim: Vector3) -> void:
+	if ammo <= 0 and input.shoot:
+		main.sfx.play("dry")
 	if not (input.shoot_held or _buffer.shoot > 0) or _shot_wait > 0 or ammo <= 0:
 		return
 	_buffer.shoot = 0
@@ -360,7 +360,7 @@ func _try_shot(input: Dictionary, aim: Vector3) -> void:
 	_aiming = AIM_FRAMES
 	if aim.length() > 0.3:
 		facing = aim.normalized()
-	main.shoot(muzzle(), input.aim)
+	main.shoot(muzzle(), input.aim if aim.length() > NEAR_SHOT else input.aim + facing * NEAR_SHOT)
 	_fired = true
 
 
@@ -438,7 +438,8 @@ func _tick_swing(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 		_try_shot(input, aim)
 
 
-func _pose() -> void:
+func _pose(scene := "", age := 0.0) -> void:
+	var clip := scene if scene != "" else _clip()
 	var striking := state == State.SWING and _swing == HEAVY
 	var full := charge()
 	var hot := full if state == State.CHARGE else (_power if striking and _t < SWINGS[HEAVY].free else 0.0)
@@ -454,11 +455,11 @@ func _pose() -> void:
 	_glow.light_energy = lerpf(_glow.light_energy, hot * 5.0, 0.3)
 	_model.paint_trail(Build.ACT if counter > 0 else Build.CRIMSON, _power if striking else 0.0)
 	_model.position = Vector3.ZERO
-	_mark.visible = _scene == "" and state != State.DEAD and _gaze != Vector3.INF
+	_mark.visible = scene == "" and state != State.DEAD and _gaze != Vector3.INF
 	_mark.position.y = -position.y
 	if _mark.visible:
 		_mark.rotation.y = atan2(_gaze.x - position.x, _gaze.z - position.z)
-	_model.step(_clip(), _scene_age if _scene != "" else 60.0 - safe if _clip() == "hurt" else float(_t), position, facing, _gaze)
+	_model.step(clip, age if scene != "" else 60.0 - safe if clip == "hurt" else float(_t), position, facing, _gaze)
 	if _fired:
 		_model.kick(_gaze)
 		_fired = false
@@ -476,8 +477,6 @@ func _pose() -> void:
 
 
 func _clip() -> String:
-	if _scene != "":
-		return _scene
 	match state:
 		State.ROLL:
 			return "roll"

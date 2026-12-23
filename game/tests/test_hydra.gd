@@ -19,7 +19,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(1)
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _burning_acid_burns_a_stump, _elements_react, _each_element_hurts_in_its_own_way, _a_broken_claw_stays_broken, _claws_land_on_their_circle, _no_joint_leaves_the_body, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _one_head_does_one_attack, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _sweep_stops_at_cover, _a_slam_on_a_chimney_stuns_the_head, _cover_stops_the_beam, _a_pole_stuns_all_heads, _a_burning_blade_seals_a_stump, _a_struck_tank_flies_to_the_stump, _tanks_come_back, _tanks_glow_when_a_stump_lives, _a_bitten_tank_stuns_the_head, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_dodged, _a_walk_does_not_escape_the_chain, _the_beam_strikes_twice, _a_struck_boulder_flies_back, _a_kneel_stops_the_beam, _the_wave_has_no_safe_spot, _claws_dig_holes_that_close, _she_does_not_fell_herself, _claws_hold_the_ledge, _she_screams_before_the_fight, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
+	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _burning_acid_burns_a_stump, _elements_react, _each_element_hurts_in_its_own_way, _a_broken_claw_stays_broken, _claws_land_on_their_circle, _no_joint_leaves_the_body, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _one_head_does_one_attack, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _sweep_stops_at_cover, _a_slam_on_a_chimney_stuns_the_head, _cover_stops_the_beam, _a_pole_stuns_all_heads, _a_burning_blade_seals_a_stump, _a_struck_tank_flies_to_the_stump, _idle_heads_leave_the_chimneys, _a_burning_blade_lights_a_tree, _tanks_come_back, _tanks_glow_when_a_stump_lives, _a_bitten_tank_stuns_the_head, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_dodged, _a_walk_does_not_escape_the_chain, _the_beam_strikes_twice, _a_struck_boulder_flies_back, _a_kneel_stops_the_beam, _the_wave_has_no_safe_spot, _claws_dig_holes_that_close, _she_does_not_fell_herself, _claws_hold_the_ledge, _she_screams_before_the_fight, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -365,6 +365,29 @@ func _a_struck_tank_flies_to_the_stump() -> void:
 	_play(1, {melee = true, aim = main.arena.cars[0].pos})
 	_play(60, {aim = head.pos})
 	_check(head.life == hydra.Life.BURNT, "a struck tank finds the stump")
+
+
+func _idle_heads_leave_the_chimneys() -> void:
+	var before: int = main.arena.columns.size()
+	_force(hydra._roar)
+	for i in 1200:
+		_play(1, {move = Vector2(sin(i * 0.02), 0)})
+	_check(main.arena.columns.size() == before, "idle heads leave the cover alone, %d of %d" % [main.arena.columns.size(), before])
+
+
+func _a_burning_blade_lights_a_tree() -> void:
+	var head := _head("acid")
+	_cut(head)
+	_play(20)
+	var tree: Dictionary = main.arena.columns.filter(func(c: Dictionary) -> bool: return c.kind == "tree")[0]
+	main.arena.columns.assign([tree])
+	main.arena.cars.clear()
+	tree.pos = Build.flat(head.pos) + Vector3(-8, 0, 4)
+	main.player.position = tree.pos + Vector3(-3, 0, 1)
+	_play(1, {melee = true, melee_held = true, aim = tree.pos})
+	_play(75, {melee_held = true, aim = tree.pos})
+	_play(70, {aim = tree.pos})
+	_check(head.life == hydra.Life.BURNT, "a burning blade sets a tree on fire, and the tree burns the stump")
 
 
 func _tanks_come_back() -> void:
@@ -753,7 +776,7 @@ func _she_does_not_fell_herself() -> void:
 			if hydra.kneel > 0:
 				falls.append(i)
 				break
-	_check(falls.size() <= 2, "she rarely falls in the first 8 seconds, falls at %s" % [falls])
+	_check(falls.size() <= 1, "she rarely falls in the first 8 seconds, falls at %s" % [falls])
 
 
 func _holes() -> int:
