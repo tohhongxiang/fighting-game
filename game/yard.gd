@@ -4,15 +4,16 @@ const Particles = preload("res://particles.gd")
 const TANKS := [[Vector3(-17.5, 0, 2.0), 0.5], [Vector3(17.0, 0, 1.0), -0.4], [Vector3(-11.0, 0, 12.0), 0.2], [Vector3(12.5, 0, 12.5), -0.3], [Vector3(6.0, 0, -2.4), 0.3]]
 const TREES := [Vector3(-26.0, 0, 3.0), Vector3(26.0, 0, 3.0)]
 const CHIMNEYS := [Vector3(-10.5, 0, 3.5), Vector3(10.5, 0, 4.5), Vector3(-19.5, 0, 10.0), Vector3(20.0, 0, 10.5)]
-const POLES := [Vector3(-21.5, 0, -3.9), Vector3(21.5, 0, -3.9)]
+const POLES := [Vector3(-27.0, 0, -4.4), Vector3(27.0, 0, -4.4)]
 const PUDDLES := [[Vector3(-6.5, 0, 0.5), 3.4], [Vector3(6.0, 0, 9.0), 3.8], [Vector3(15.5, 0, -2.5), 2.8], [Vector3(-16.5, 0, 9.5), 3.2]]
 const TANK_BLAST := 7.0
+const TANK_SIZE := 2.2
 const TREE_SIZE := 1.9
 const TREE_TALL := 13.5
-const TREE_SCALE := 1.25
-const CHIMNEY_SIZE := 2.0
+const TREE_SCALE := Vector3.ONE * 1.25
+const CHIMNEY_SIZE := 2.75
 const CHIMNEY_TALL := 9.5
-const CHIMNEY_SCALE := 1.05
+const CHIMNEY_SCALE := Vector3.ONE * 1.05
 const POLE_SIZE := 1.0
 const POLE_FALL := 34
 const TRANSFORMER := Vector3(0, 10.4, 1.15)
@@ -29,7 +30,7 @@ func _ready() -> void:
 	for spot: Array in PUDDLES:
 		main.hazards.patch("water", spot[0], spot[1], 1 << 30)
 	for tank: Array in TANKS:
-		_spots.append({kind = "tank", pos = tank[0], turn = tank[1], size = CAR_SIZE, blast = TANK_BLAST})
+		_spots.append({kind = "tank", pos = tank[0], turn = tank[1], size = TANK_SIZE, blast = TANK_BLAST})
 	for i in TREES.size():
 		_stand("tree", _marked(main.street.tree()), TREES[i], TREE_SCALE, i * 1.4, TREE_SIZE, TREE_TALL)
 	for at: Vector3 in CHIMNEYS:
@@ -51,6 +52,9 @@ func _vehicle(_kind: String) -> Node3D:
 	torch.position = Vector3(0, 2.7, 0)
 	torch.emitting = false
 	node.add_child(torch)
+	var ring := Build.add(node, Build.hoop(0.9, 1.0), Build.paint(Color(EMBER, 0.95), true), Vector3.UP * 0.15)
+	ring.name = "Ring"
+	ring.visible = false
 	return node
 
 
@@ -80,6 +84,8 @@ func _glow(tint: Color) -> void:
 			thing.node.find_child("*Line", true, false).material_override.albedo_color = tint
 			if thing.kind == "tank":
 				thing.node.get_node("Torch").emitting = tint != CALM
+				thing.node.get_node("Ring").visible = tint != CALM
+				thing.node.get_node("Ring").scale = Vector3(1, 0.5, 1) * (2.6 + 0.35 * sin(_clock * 0.2))
 
 
 func light_near(center: Vector3, radius: float) -> bool:
@@ -119,5 +125,5 @@ func _drop(pole: Dictionary) -> void:
 			main.hazards.spray("sparks", node.to_global(TRANSFORMER), 1.2, Build.hue("lightning"))
 		if t < POLE_FALL:
 			return false
-		main.shock(foot + way * 11.0)
+		main.shock(foot + way * 12.0)
 		return true)

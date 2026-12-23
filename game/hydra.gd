@@ -193,7 +193,8 @@ func _choose() -> void:
 
 func _pick() -> String:
 	var options := _options()
-	options.erase(_last)
+	if options.size() > 1:
+		options.erase(_last)
 	var hero: Vector3 = main.player.position
 	var lure: String = ("beam" if _fury else "prism") if _last == "roar" else ["claw", "swipe"][rng.randi() % 2] if hero.z < CLAW_LINE and rng.randf() < 0.3 else ""
 	var title: String = lure if options.has(lure) else _draw_from(options)

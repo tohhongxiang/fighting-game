@@ -743,7 +743,7 @@ func footfall(at: Vector3, ankle: bool) -> void:
 	hit_point(at, 2.3 + Player.RADIUS, "Trampled")
 	street.crush(at, 2.2)
 	arena.shake(at, 1.2)
-	arena.burst(at, 1.4)
+	arena.nudge(at, 2.0)
 
 
 func ignite(at: Vector3, hue := Build.DANGER) -> void:

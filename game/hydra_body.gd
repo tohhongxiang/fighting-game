@@ -5,7 +5,7 @@ const Trunk = preload("res://hydra_trunk.gd")
 const Paw = preload("res://hydra_paw.gd")
 const MODELS := ["trunk", "acid", "lightning", "crown", "cold", "fire", "poison"]
 const Life = Head.Life
-const MAX_HEALTH := 2700.0
+const MAX_HEALTH := 3000.0
 const MAX_STAGGER := 150.0
 const KNEEL_FRAMES := 220
 const RISE_FRAMES := 26
@@ -19,7 +19,7 @@ const BAR := [[Color("c79bff"), Color("6a1fae")], [Color("ffe2ff"), Color("b53cf
 const GLINT_FRAMES := 16
 const HOME := Vector3(0, 0, -15.0)
 const SHORE := -5.5
-const WANDER := 9.0
+const WANDER := 7.0
 const LANES := [
 	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-5.5, 4.0, 2.4), way = Vector3(-0.75, 0.3, 0.8), home = Vector3(-16.9, 9.9, 7.5)},
 	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 6.7, 1.7), way = Vector3(-0.4, 0.8, 0.6), home = Vector3(-10.2, 13.6, 7.0)},
@@ -57,6 +57,7 @@ const NECK_CONE := 1.25
 const NECK_LEAST := 4.5
 const NECK_AHEAD := 2.0
 const SPRING := 0.09
+const BRUSH_EVERY := 2
 const SKULL_CONE := 1.55
 const WALL_ROOM := 27.5
 const CORE := Vector3(0.3, 0.5, 0.0)
@@ -412,6 +413,7 @@ func _fall() -> void:
 	for tank: Dictionary in main.arena.cars:
 		tank.node.visible = false
 	main.arena.cars.clear()
+	main.arena.drop_columns(Vector3(-EDGE, 0, 2.0), Vector3(EDGE, 0, 2.0), 3.0)
 	for tree: Dictionary in main.arena.columns:
 		tree.node.find_child("*Line", true, false).visible = false
 
@@ -527,6 +529,8 @@ func _settle() -> void:
 	_body.z = HOME.z + _forth
 	_give_way()
 	_nudge()
+	if _clock % BRUSH_EVERY == 0 and health > 0.0 and _depth < 1.0:
+		_brush_cover()
 	for head in heads:
 		if head.driven:
 			head.speed = head.pos - head.was
@@ -640,9 +644,38 @@ func _give_way() -> void:
 			for k in range(i + 1, heads.size()):
 				_part_ways(heads[i], heads[k], heads[i] in free, heads[k] in free)
 		for head: Head in free:
+			_off_cover(head)
 			for paw in _trunk.paws:
 				_off_arm(head, paw)
 			head.goal = _leashed(head, head.goal)
+
+
+func _off_cover(head: Head) -> void:
+	for thing: Dictionary in main.arena.columns:
+		var gap := Build.flat(head.goal - thing.pos)
+		var room: float = thing.size + SKULL_ROOM * head.size
+		if head.goal.y < thing.tall + head.size and gap.length() < room:
+			head.goal += (gap.normalized() + Vector3(0, 0.5, -0.6)).normalized() * (room - gap.length())
+
+
+func _brush_cover() -> void:
+	for head: Head in heads.duplicate():
+		if not head.has_skull() or head.pos.y < 0.0:
+			continue
+		var tip := head.pos + head.look * 1.5 * head.size
+		if head.pos.y < 3.5:
+			main.arena.nudge(tip, 0.7 * head.size)
+			main.arena.nudge(head.nape(), 0.7 * head.size)
+		if main.arena.touched(tip, head.nape(), 0.55 * head.size - 0.6).is_empty():
+			continue
+		var strikes := head.driven and head.able() and not _doing(["_quarry"])
+		for thing: Dictionary in main.arena.touched(tip, head.nape(), 0.55 * head.size - 0.6):
+			main.arena.shake(thing.pos, 0.1)
+		if strikes:
+			_rebuff(head, Build.flat(head.pos))
+	for paw in _trunk.paws:
+		if paw.pos.y < 3.0 and not paw.busy:
+			main.arena.nudge(paw.pos + Vector3(0, 0, 1.6), 1.4)
 
 
 func _off_arm(head: Head, paw: Paw) -> void:

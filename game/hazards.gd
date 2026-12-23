@@ -30,7 +30,7 @@ var _card := QuadMesh.new()
 
 
 func clear_all() -> void:
-	clear(["warning", "stray", "fire", "pool", "glob", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "rend", "tide", "sweep", "breath", "bullet", "sight"])
+	clear(["warning", "stray", "splat", "fire", "pool", "glob", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "rend", "tide", "sweep", "breath", "bullet", "sight"])
 
 
 func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning", element := "") -> Node3D:
@@ -421,7 +421,7 @@ func glob(from: Vector3, to: Vector3, tell: int, element: String, wide: float) -
 	bead.rings = 5
 	var ball := Build.add(self, bead, sac, from)
 	ball.add_child(Particles.make("drops", 1.5, Build.hue(element)))
-	warn_circle(to, wide, tell, "warning", element)
+	warn_circle(to, wide, tell, "splat", element)
 	_track("glob", ball, func(t: int, drop: Node3D) -> bool:
 		var u := float(t) / tell
 		var before := drop.position

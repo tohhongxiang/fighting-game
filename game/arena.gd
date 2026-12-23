@@ -2,19 +2,21 @@ extends Node3D
 
 const Build = preload("res://build.gd")
 const CARS := [["car_sedan", Vector3(-9.5, 0, 12.0), 0.35], ["car_taxi", Vector3(20.5, 0, 8.0), -0.25], ["car_hatchback", Vector3(-13.0, 0, -9.0), -0.3], ["car_police", Vector3(12.0, 0, -17.5), 2.9], ["car_stationwagon", Vector3(-33.0, 0, 4.0), 1.2], ["car_sedan", Vector3(32.0, 0, 13.0), -1.4], ["tanker", Vector3(-20.5, 0, 6.5), 0.5], ["tanker", Vector3(20.0, 0, -6.0), -0.7]]
-const COLUMNS := [Vector3(-13.0, 0, 3.0), Vector3(13.0, 0, 3.0), Vector3(-27.5, 0, -2.0), Vector3(27.5, 0, -2.0), Vector3(-16.0, 0, -16.0), Vector3(16.5, 0, -13.0)]
+const COLUMNS := [Vector3(-13.0, 0, 3.0), Vector3(13.0, 0, 3.0), Vector3(-27.5, 0, -2.0), Vector3(27.5, 0, -2.0), Vector3(-18.0, 0, -8.5), Vector3(18.0, 0, -7.5)]
 const CAR_SIZE := 1.9
 const CAR_REACH := 1.7
 const SLIDE_HIGH := 14.0
 const SLIDE_SPEED := 0.72
 const BLAST_RADIUS := 6.0
 const TANKER_BLAST := 9.0
-const TANKER_SIZE := 3.0
+const TANKER_SIZE := 2.4
+const TANKER_ENDS := [-2.6, 2.9]
+const TANKER_WIDE := 2.0
 const BLAST_FUSE := 24
 const SLIDE_FUSE := 48
-const COLUMN_SIZE := 2.4
-const COLUMN_TALL := 16.0
-const COLUMN_SCALE := 1.6
+const COLUMN_SIZE := 2.7
+const COLUMN_TALL := 11.6
+const COLUMN_SCALE := Vector3(1.65, 1.15, 1.65)
 const TOPPLE_FRAMES := 30
 const TOWER_SIZE := 3.4
 const TOWER_REACH := 34.0
@@ -23,6 +25,7 @@ const SPLASH_FRAMES := 40
 const AIM_CONE := 0.45
 const DROP_FRAMES := 40
 const DROP_ROOM := 6.0
+const NUDGE := 0.7
 
 var main: Node3D
 var cars: Array[Dictionary] = []
@@ -79,9 +82,9 @@ func _marked(part: Node3D) -> Node3D:
 	return node
 
 
-func _stand(kind: String, node: Node3D, at: Vector3, scale_: float, turn: float, wide: float, tall: float) -> void:
+func _stand(kind: String, node: Node3D, at: Vector3, scale_: Vector3, turn: float, wide: float, tall: float) -> void:
 	node.position = at
-	node.scale = Vector3.ONE * scale_
+	node.scale = scale_
 	node.rotation.y = turn
 	add_child(node)
 	columns.append({kind = kind, pos = at, node = node, size = wide, tall = tall})
@@ -100,7 +103,11 @@ func restock(count: int) -> void:
 
 
 func blocks() -> Array:
-	return (cars + columns).map(func(c: Dictionary) -> Array: return [c.pos, c.size])
+	var list: Array = (cars + columns).map(func(c: Dictionary) -> Array: return [c.pos, c.size])
+	for truck in cars.filter(func(c: Dictionary) -> bool: return c.kind == "tanker"):
+		for end: float in TANKER_ENDS:
+			list.append([truck.pos + truck.node.basis.z * end, TANKER_WIDE])
+	return list
 
 
 func light(car: Dictionary, fuse := BLAST_FUSE) -> void:
@@ -122,10 +129,24 @@ func light_near(center: Vector3, radius: float) -> bool:
 
 
 func burst(center: Vector3, radius: float) -> bool:
-	var close := near(cars, center, radius + 1.4)
-	for car in close:
+	var close := cars.filter(func(c: Dictionary) -> bool: return Build.flat(c.pos - center).length() < radius + c.size * 0.75)
+	for car: Dictionary in close:
 		_explode(car, "")
 	return not close.is_empty()
+
+
+func nudge(at: Vector3, radius: float) -> void:
+	for car in cars:
+		var gap := Build.flat(car.pos - at)
+		if car.fuse < 0 and car.drop == 0 and gap.length() < radius + car.size:
+			car.pos = main.clamp_to_street(car.pos.move_toward(Build.flat(at) + gap.normalized() * (radius + car.size), NUDGE), 1.0)
+			car.node.position = car.pos
+
+
+func touched(from: Vector3, to: Vector3, radius: float) -> Array[Dictionary]:
+	return columns.filter(func(c: Dictionary) -> bool:
+		var near := Geometry3D.get_closest_points_between_segments(from, to, c.pos, c.pos + Vector3.UP * c.tall)
+		return near[0].distance_to(near[1]) < radius + c.size)
 
 
 func take_car(car: Dictionary) -> Node3D:

@@ -267,6 +267,7 @@ func _slam_hits_inside_its_lane() -> void:
 	for x: float in [-18.0, 0.0, 18.0]:
 		_fresh()
 		main.arena.cars.clear()
+		main.arena.columns.clear()
 		main.player.position = Vector3(x, 0, 6)
 		_play(100)
 		_force(hydra._slam)
@@ -649,7 +650,7 @@ func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false)
 				now = now or absf(at.z - main.hazards.tide_bulge(main.player.position.x) - 1.0) < 2.2
 			elif item.kind == "sweep":
 				now = now or Bot.near_ray(main, main.player.position) < 3.2
-			elif item.node.has_meta("half") and item.kind in ["warning", "stray", "blast", "rock"]:
+			elif item.node.has_meta("half") and item.kind in ["warning", "stray", "splat", "blast", "rock"]:
 				var half: Vector2 = item.node.get_meta("half")
 				var local: Vector3 = item.node.transform.affine_inverse() * main.player.position
 				var inside := absf(local.x) < half.x + 0.4 and absf(local.z) < half.y + 0.4
@@ -695,6 +696,7 @@ func _the_beam_strikes_twice() -> void:
 	for spot: Vector3 in [Vector3(0, 0, -5.5), Vector3(-12, 0, -5), Vector3(0, 0, 6), Vector3(-17, 0, 0), Vector3(18, 0, 11)]:
 		_fresh()
 		main.arena.cars.clear()
+		main.arena.columns.clear()
 		main.hazards.clear(["pool"])
 		main.player.position = spot
 		_force(hydra._beam.bind(hydra.crown()))
