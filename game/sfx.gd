@@ -8,7 +8,7 @@ const SETS := {
 	heavy = {files = ["heavy"], db = 3.0}, shatter = {files = ["break"], db = 1.0}, finisher = {files = ["finisher"], db = 2.0},
 	groan = {files = ["groan"], db = -10.0}, roar = {files = ["roar"], db = -1.0},
 	swing = {files = ["swing_1", "swing_2"], db = -7.0}, swing_heavy = {files = ["swing_heavy"], db = -9.0},
-	shot = {files = ["shot_1", "shot_2"], db = -7.0}, dash = {files = ["dash"], db = -12.0},
+	gun = {files = ["gun_1", "gun_2"], db = 0.0}, dry = {files = ["select"], db = -8.0, pitch = 2.4}, thud = {files = ["thud"], db = -4.0}, dash = {files = ["dash"], db = -12.0},
 	run = {files = ["run_1", "run_2", "run_3"], db = -17.0}, hurt = {files = ["hurt"], db = 0.0},
 	rock = {files = ["rock"], db = -7.0},
 	beam = {files = ["beam"], db = 0.0}, erupt = {files = ["erupt"], db = 0.0}, heart = {files = ["heart"], db = 4.0}, arrow = {files = ["arrow"], db = 0.0},

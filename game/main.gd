@@ -12,19 +12,22 @@ const Eye = preload("res://camera.gd")
 const IMPACT = preload("res://shaders/impact.gdshader")
 const GRADE = preload("res://shaders/grade.gdshader")
 
-const STREET := Rect2(-16, -22, 32, 35)
-const PLAZA := Rect2(-30, -7, 60, 20)
+const STREET := Rect2(-22, -24, 44, 42)
+const PLAZA := Rect2(-38, -7, 76, 25)
 const STAGES := [
-	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_ichor", ground = [STREET, PLAZA], boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
-	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra", back = 1.07, ground = [BANK], boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
+	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_open", back = 1.0, ground = [STREET, PLAZA], boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
+	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 0.98, ground = [BANK], boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
 ]
-const BANK := Rect2(-21, -5.5, 42, 18.5)
+const BANK := Rect2(-28, -5.5, 56, 23.5)
 const BEST_PATH := "user://best.cfg"
-const BULLET_DAMAGE := 6.0
-const BULLET_PUSH := 4.0
+const BULLET_DAMAGE := 15.0
+const BULLET_PUSH := 6.0
 const SWORD_PUSH := 0.18
 const INK_GAP := 26
 const BOULDER_REACH := 2.0
+const STUMP_REACH := 1.8
+const HIT_DEEP := 1.1
+const BLAST_HIGH := 14.0
 const MARK := Vector3(3.0, 0, 13.0)
 const VAULT_FRAMES := 30
 const DRAW_FRAMES := 70
@@ -51,6 +54,9 @@ var full_effects := true
 var on_gamepad := false
 var manual := false
 var marked := {}
+var marked_hit := 0.0
+var hit_at := Vector3.ZERO
+var kicked := 0.0
 var player: Player
 var titan: Node3D
 var stage: Dictionary = STAGES[0]
@@ -70,6 +76,7 @@ var _wet := 0.0
 var _clock := 0
 var _ink: ColorRect
 var _ink_left := 0
+var _ink_full := 1
 var _ink_last := -100
 var _slow := 0
 var _wait := 0
@@ -176,7 +183,7 @@ func restart(rng_seed := 0) -> void:
 func _physics_process(_delta: float) -> void:
 	if not manual:
 		step(_read_input())
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if phase == Phase.FIGHT and not manual else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN if phase == Phase.FIGHT and not manual else Input.MOUSE_MODE_VISIBLE
 
 
 func _notification(what: int) -> void:
@@ -193,6 +200,8 @@ func _input(event: InputEvent) -> void:
 
 func step(input: Dictionary) -> void:
 	_clock += 1
+	marked_hit = maxf(marked_hit - 0.09, 0.0)
+	kicked = maxf(kicked - 0.09, 0.0)
 	if input.effects:
 		full_effects = not full_effects
 	_tick_ink()
@@ -314,12 +323,12 @@ func stalled() -> bool:
 
 
 func loose() -> void:
-	var from := player.position + Vector3.UP * 1.7 + player.facing * 1.4
+	var from := player.muzzle()
 	arrow = hazards.arrow(from, titan.weak_spot())
 	hazards.flash(from, 6.0, Color("ffd9a0"), Hazards.FLARE, 6)
 	hazards.wave(from, 3.0, Build.ICHOR)
 	jolt(0.5)
-	sfx.play("shot")
+	sfx.play("gun")
 	sfx.play("arrow")
 	_camera.shot = cinema.flight
 
@@ -372,7 +381,8 @@ func lock(from: Vector3, way: Vector3) -> Dictionary:
 	var best_score := INF
 	var found := {}
 	var stones := hazards.boulders().map(func(s: Node3D) -> Dictionary: return {part = "boulder", pos = s.position, radius = BOULDER_REACH})
-	for target: Dictionary in titan.targets() + stones:
+	var open: Array = titan.stumps().map(func(s: Node3D) -> Dictionary: return {part = "stump", pos = Build.flat(s.pos), radius = STUMP_REACH}) if player.burning() else []
+	for target: Dictionary in titan.targets() + stones + open:
 		var gap := Build.flat(target.pos - from)
 		var far: float = gap.length() - target.radius
 		if target.pos.y - target.radius > 2.6 or far > player.lunge():
@@ -380,7 +390,7 @@ func lock(from: Vector3, way: Vector3) -> Dictionary:
 		var turn := gap.normalized().dot(way.normalized()) if way.length() > 0.2 else 1.0
 		if turn < 0.1 and far > 1.5:
 			continue
-		var score := far - turn * 5.0 - ((12.0 if titan.kneel > 0 else 3.0) if target.part == "plug" else 0.0)
+		var score := far - turn * 5.0 - ((12.0 if titan.kneel > 0 else 3.0) if target.part == "plug" else 14.0 if target.part == "stump" else 0.0)
 		if score < best_score:
 			best_score = score
 			found = target
@@ -393,8 +403,7 @@ func hit_circle(center: Vector3, radius: float, title: String, fire := true, ele
 	street.crush(center, radius)
 	hazards.crush(center, radius)
 	if fire:
-		arena.light_near(center, radius)
-	arena.shake(center, radius)
+		arena.light_near(center, radius * 0.5)
 
 
 func hit_point(center: Vector3, radius: float, title: String, element := "") -> bool:
@@ -412,15 +421,16 @@ func hit_lane(from: Vector3, to: Vector3, half: float, title: String, element :=
 		_hurt(Geometry3D.get_closest_point_to_segment(player.position, Build.flat(from), Build.flat(to)), title, element)
 
 
-func burn(at: Vector3, radius: float) -> void:
+func burn(at: Vector3, radius: float, light := true) -> void:
 	titan.sear(at, radius)
-	arena.light_near(at, radius)
+	if light:
+		arena.light_near(at, radius * 0.4)
 	hazards.react("fire", at, radius)
 
 
-func touch(element: String, at: Vector3, radius: float) -> void:
+func touch(element: String, at: Vector3, radius: float, light := true) -> void:
 	if element == "fire":
-		burn(at, radius)
+		burn(at, radius, light)
 	elif element != "":
 		hazards.react(element, at, radius)
 
@@ -463,7 +473,7 @@ func strike_bolt(from: Vector3, at: Vector3, radius: float) -> void:
 	hazards.spray("sparks", at, 1.6, Build.hue("lightning"))
 	hazards.wave(at + Vector3.UP * 0.3, radius * 1.4, Build.hue("lightning"))
 	sfx.play("zap")
-	hit_circle(at, radius, "Lightning", true, "lightning")
+	hit_circle(at, radius, "Lightning", false, "lightning")
 	touch("lightning", at, radius)
 
 
@@ -483,11 +493,12 @@ func gas_blast(at: Vector3, radius: float) -> void:
 	_strike_heads(at, radius, 60.0, 0.0 if titan._last == "prism" else 35.0)
 
 
-func _strike_heads(at: Vector3, radius: float, damage: float, push: float) -> void:
+func _strike_heads(at: Vector3, radius: float, damage: float, push: float, stuns := true) -> void:
 	for target in titan.targets():
-		if target.part != "body" and target.pos.distance_to(at) < radius + target.radius:
+		if target.part != "body" and target.pos.y < BLAST_HIGH and Build.flat(target.pos - at).length() < radius + target.radius:
 			titan.take(target.part, damage, push, false)
-			titan.numb(target.part)
+			if stuns:
+				titan.numb(target.part)
 
 
 func seared(at: Vector3, share: float) -> void:
@@ -535,6 +546,11 @@ func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int
 		if stone.position.y < 10.0 and _in_reach(stone.position, BOULDER_REACH, from, way, reach):
 			contact = stone.position
 			hazards.return_boulder(stone, power if heavy else 0.0)
+	if heavy and power >= 1.0:
+		for stump: Node3D in titan.stumps():
+			if _in_reach(stump.pos, STUMP_REACH, from, way, reach):
+				contact = stump.pos
+				burn(stump.pos, 1.0, false)
 	if contact == Vector3.ZERO:
 		return false
 	player.shake_off()
@@ -546,10 +562,11 @@ func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int
 	hit_shake = 0.45 if last else 0.26
 	jolt(0.55 if last else 0.36, way * (1.3 if last else 0.8) + Vector3.DOWN * (0.6 if last else 0.0))
 	_camera.zoom = -4.0 if last else -2.0
-	hazards.cut(contact, tilt, 10.0 if last else 7.0)
+	contact += way * HIT_DEEP
+	hazards.cut(contact, tilt, 8.0 if last else 5.6)
 	hazards.spray("sparks", contact, 1.7 if last else 1.2, Color("ffd9a0"), way + Vector3.UP * 0.5)
 	hazards.spray("chips", contact, 1.3 if last else 0.9, titan.TINT, -way + Vector3.UP)
-	hazards.flash(contact, 6.0 if last else 3.6)
+	hazards.flash(contact, 4.2 if last else 2.6)
 	if last:
 		hazards.wave(contact, 5.0, Color("ff8a9a"))
 		hazards.spray("dust_ring", from, 0.7)
@@ -603,24 +620,44 @@ func glint(at: Vector3, size := 11.0) -> void:
 
 func shoot(from: Vector3, to: Vector3) -> void:
 	hazards.bullet(from, to)
-	hazards.flash(from, 2.6, Color("ffd9a0"), Hazards.FLARE, 4)
-	hazards.spray("step_dust", from, 0.6)
+	var way := (to - from).normalized()
+	hazards.flash(from + way * 0.6, 5.0, Color("ffe2b0"), Hazards.STAR, 5)
+	hazards.flash(from + way * 0.4, 3.4, Color("ff9a40"), Hazards.FLARE, 6)
+	hazards.spray("sparks", from, 0.7, Color("ffd9a0"), way)
+	hazards.spray("step_dust", from + way * 0.5, 1.1, Color.WHITE, way)
+	hazards.spray("dust_ring", player.position, 0.35)
 	hazards.spray("casing", from, 1.0, Color.WHITE, Vector3.UP + player.facing.cross(Vector3.UP))
-	jolt(0.14, Build.flat(from - to).normalized() * 0.3)
-	sfx.play("shot")
+	player.recoil(way)
+	kicked = 1.0
+	jolt(0.3, Build.flat(-way).normalized() * 0.8)
+	_camera.zoom = minf(_camera.zoom, -1.6)
+	sfx.play("gun")
 
 
 func bullet_hit(from: Vector3, to: Vector3) -> bool:
+	var way := (to - from).normalized()
 	if arena.shot(from, to):
-		hazards.spray("sparks", to, 0.6, Color("ffd9a0"), from - to)
+		_bullet_lands(to, way)
 		return true
 	for target in titan.targets():
 		if near_line(target.pos, from, to, target.radius):
 			titan.take(target.part, BULLET_DAMAGE, BULLET_PUSH, false)
-			hazards.spray("sparks", to, 0.6, Color("ffd9a0"), from - to)
-			hazards.flash(to, 2.6)
+			titan.flinch(target.part, Build.flat(way).normalized(), 0.45)
+			_bullet_lands(Geometry3D.get_closest_point_to_segment(target.pos, from, to) - way * target.radius * 0.8, way)
 			return true
 	return false
+
+
+func _bullet_lands(at: Vector3, way: Vector3) -> void:
+	freeze = maxi(freeze, 3)
+	hit_shake = maxf(hit_shake, 0.16)
+	marked_hit = 1.0
+	hit_at = at
+	hazards.flash(at, 5.0, Color("ffe2b0"))
+	hazards.spray("sparks", at, 1.5, Color("ffd9a0"), -way)
+	hazards.spray("chips", at, 1.1, titan.TINT, Vector3.UP - way)
+	hazards.wave(at, 2.6, Color("ffd9a0"))
+	sfx.play("thud")
 
 
 func jolt(power: float, way := Vector3.ZERO) -> void:
@@ -632,10 +669,10 @@ func ink(at: Vector3, frames: int) -> void:
 		return
 	_ink_last = _clock
 	_ink_left = frames
+	_ink_full = frames
 	var spot := _camera.unproject_position(at) / Vector2(get_viewport().get_visible_rect().size)
 	_ink.material.set_shader_parameter("center", spot)
 	_ink.material.set_shader_parameter("seed", randf())
-	_ink.material.set_shader_parameter("inverted", frames > 3)
 	_ink.material.set_shader_parameter("aspect", get_viewport().get_visible_rect().size.aspect())
 
 
@@ -664,6 +701,7 @@ func landing(at: Vector3, radius: float, title: String) -> void:
 	ink(at, 3)
 	if title != "":
 		hazards.ring(at)
+		arena.restock(1)
 
 
 func tear(at: Vector3) -> void:
@@ -709,7 +747,7 @@ func footfall(at: Vector3, ankle: bool) -> void:
 	hit_point(at, 2.3 + Player.RADIUS, "Trampled")
 	street.crush(at, 2.2)
 	arena.shake(at, 1.2)
-	arena.burst(at, 1.4)
+	arena.nudge(at, 2.0)
 
 
 func ignite(at: Vector3, hue := Build.DANGER) -> void:
@@ -808,6 +846,7 @@ func surge(at: Vector3) -> void:
 	hazards.wave(at, 34.0, titan.BLOOD)
 	freeze = maxi(freeze, 8)
 	ink(at, 5)
+	arena.restock(9)
 	sfx.play("land")
 	sfx.music(true, 1.14)
 
@@ -896,7 +935,7 @@ func near_line(at: Vector3, from: Vector3, to: Vector3, radius: float) -> bool:
 	return Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) < radius
 
 
-func wreck(at: Vector3, node: Node3D, radius: float, title: String) -> void:
+func wreck(at: Vector3, node: Node3D, radius: float, title: String, own := false) -> void:
 	hazards.toss(node, Vector3(randf_range(-0.1, 0.1), 0.62, -0.1), Vector3(0.16, 0.05, 0.11))
 	crash(at, radius, title, 0.9)
 	hazards.spray("bloom", at + Vector3.UP, 1.4, Build.DANGER)
@@ -905,25 +944,63 @@ func wreck(at: Vector3, node: Node3D, radius: float, title: String) -> void:
 	hazards.flash(at + Vector3.UP * 1.5, 19.0, Build.DANGER, Hazards.FLARE, 12)
 	sfx.play("wreck")
 	burn(at, radius)
-	_strike_heads(at, radius, 60.0, 35.0)
+	_strike_heads(at, radius, 85.0 if own else 25.0, 30.0 if own else 10.0, own)
+	if own:
+		titan.rattled(at, radius)
 
 
 func column_falls(from: Vector3, way: Vector3, tall: float, title: String, lit: bool) -> void:
 	for i in 3:
-		crash(from + way * (2.4 + 3.4 * i), 2.0, title, 0.6)
+		var at := from + way * tall * (0.25 + 0.3 * i)
+		crash(at, 2.6, title, 0.5)
 		if lit:
-			hazards.fire(from + way * (2.4 + 3.4 * i), 1.9, 200)
-		hazards.rocks(from + way * (2.4 + 3.4 * i), 5, 0.3, 1.1)
+			hazards.fire(at, 2.2, 200)
+		hazards.rocks(at, 5, 0.3, 1.1)
 	sfx.play("erupt")
+	var push := 55.0
 	for target in titan.targets():
-		if target.part != "body" and target.pos.y < 6.0 and near_line(Build.flat(target.pos), from, from + way * tall, target.radius + 1.6):
-			titan.take(target.part, 70.0, 55.0, false)
+		if target.part != "body" and target.pos.y < tall and near_line(Build.flat(target.pos), from, from + way * tall, target.radius + 1.6):
+			titan.take(target.part, 90.0, push, false)
+			titan.numb(target.part)
+			push = 15.0
 			freeze = maxi(freeze, 12)
 			ink(target.pos, 4)
 
 
+func rebuffed(at: Vector3, way: Vector3) -> void:
+	freeze = maxi(freeze, 16)
+	hit_shake = 0.5
+	jolt(0.8, way)
+	_camera.zoom = -5.0
+	ink(at, 6)
+	hazards.rocks(at, 22, 0.4, 1.5)
+	hazards.spray("dust_ring", at, 1.9)
+	hazards.spray("debris", at, 1.5)
+	hazards.spray("bloom", at, 0.9, Build.ACT)
+	hazards.wave(at, 9.0, Build.ACT)
+	sfx.play("wreck")
+	sfx.play("shatter")
+
+
+func shock(at: Vector3) -> void:
+	plunge(at, 8.0, 1.0)
+	hazards.flash(at + Vector3.UP * 2.0, 16.0, Build.hue("lightning"), Hazards.FLARE, 14)
+	for i in 6:
+		var spot: Vector3 = titan.center() + Vector3(cos(i * 1.05) * 9.0, 0, sin(i * 1.05) * 5.0 + 2.0)
+		hazards.bolt(at + Vector3.UP * 2.0, spot)
+		hazards.spray("sparks", spot, 1.8, Build.hue("lightning"))
+		street.ripple(spot, 0.8)
+	hazards.wave(titan.center() + Vector3.UP, 22.0, Build.hue("lightning"))
+	jolt(0.8)
+	freeze = maxi(freeze, 16)
+	ink(at, 6)
+	sfx.play("zap")
+	sfx.play("wreck")
+	titan.quench()
+
+
 func splash(at: Vector3, radius: float) -> void:
-	crash(at, radius, "Water tower", 0.9, false)
+	crash(at, radius, "", 0.9, false)
 	for i in 6:
 		hazards.spray("water", at + Vector3(cos(i * 1.05), 0.4, sin(i * 1.05)) * 3.0, 1.7, Color.WHITE, Vector3(cos(i * 1.05), 1.4, sin(i * 1.05)))
 	hazards.spray("steam", at, 3.0)
@@ -956,17 +1033,16 @@ func cling(at: Vector3, out: Vector3) -> void:
 
 func _shake_struck() -> void:
 	hit_shake = hit_shake * 0.9 if freeze > 0 else 0.0
-	titan.position = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)) * hit_shake if full_effects else Vector3.ZERO
+	titan.position = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)) * hit_shake * 0.5 if full_effects else Vector3.ZERO
 	if full_effects:
-		player.rattle(hit_shake * 0.2)
+		player.rattle(hit_shake * 0.1)
 
 
 func _tick_ink() -> void:
 	_ink_left = maxi(_ink_left - 1, 0)
 	if _ink:
 		_ink.visible = _ink_left > 0
-		if _ink_left == 3:
-			_ink.material.set_shader_parameter("inverted", false)
+		_ink.material.set_shader_parameter("power", float(_ink_left) / _ink_full)
 
 
 func _read_input() -> Dictionary:
@@ -989,12 +1065,16 @@ func _mouse_aim() -> Vector3:
 	var ground: Variant = Plane(Vector3.UP, 1.2).intersects_ray(from, way)
 	if ground != null:
 		aim = ground
-	for target: Dictionary in titan.targets() + arena.towers.map(func(t: Dictionary) -> Dictionary: return {pos = t.pos, radius = arena.TOWER_SIZE}):
+	for target: Dictionary in _aimable():
 		var hit := Geometry3D.segment_intersects_sphere(from, from + way * 140.0, target.pos, target.radius)
 		if hit.size() > 0 and from.distance_to(hit[0]) < nearest:
 			nearest = from.distance_to(hit[0])
 			aim = target.pos
 	return aim
+
+
+func _aimable() -> Array:
+	return titan.targets() + arena.towers.map(func(t: Dictionary) -> Dictionary: return {pos = t.pos, radius = t.size})
 
 
 func _pad_aim(move: Vector2) -> Vector3:
@@ -1006,7 +1086,7 @@ func _pad_aim(move: Vector2) -> Vector3:
 		way = Vector3(move.x, 0, move.y).normalized()
 	var aim := player.position + way * 10.0 + Vector3.UP * 1.2
 	var closest := 0.85
-	for target in titan.targets():
+	for target: Dictionary in _aimable():
 		var fit := Build.flat(target.pos - player.position).normalized().dot(way)
 		if fit > closest:
 			closest = fit

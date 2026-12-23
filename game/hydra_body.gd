@@ -5,8 +5,8 @@ const Trunk = preload("res://hydra_trunk.gd")
 const Paw = preload("res://hydra_paw.gd")
 const MODELS := ["trunk", "acid", "lightning", "crown", "cold", "fire", "poison"]
 const Life = Head.Life
-const MAX_HEALTH := 2000.0
-const MAX_STAGGER := 100.0
+const MAX_HEALTH := 3000.0
+const MAX_STAGGER := 150.0
 const KNEEL_FRAMES := 220
 const RISE_FRAMES := 26
 const FALL_FRAMES := 380
@@ -19,27 +19,34 @@ const BAR := [[Color("c79bff"), Color("6a1fae")], [Color("ffe2ff"), Color("b53cf
 const GLINT_FRAMES := 16
 const HOME := Vector3(0, 0, -15.0)
 const SHORE := -5.5
-const WANDER := 5.0
+const WANDER := 7.0
 const LANES := [
-	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-5.5, 4.0, 2.4), way = Vector3(-0.75, 0.3, 0.8), home = Vector3(-14.6, 9.2, 7.5)},
-	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 6.7, 1.7), way = Vector3(-0.4, 0.8, 0.6), home = Vector3(-8.8, 12.6, 7.0)},
-	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 8.2, 0.4), way = Vector3(0, 1, 0.45), home = Vector3(0, 12.8, 6.4)},
-	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 6.7, 1.7), way = Vector3(0.4, 0.8, 0.6), home = Vector3(8.8, 12.6, 7.0)},
-	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(5.5, 4.0, 2.4), way = Vector3(0.75, 0.3, 0.8), home = Vector3(14.6, 9.2, 7.5)},
-	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 4.4, 3.6), way = Vector3(0, 0.15, 1), home = Vector3(-3.8, 4.8, 11.3)},
+	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-5.5, 4.0, 2.4), way = Vector3(-0.75, 0.3, 0.8), home = Vector3(-16.9, 9.9, 7.5)},
+	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 6.7, 1.7), way = Vector3(-0.4, 0.8, 0.6), home = Vector3(-10.2, 13.6, 7.0)},
+	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 8.2, 0.4), way = Vector3(0, 1, 0.45), home = Vector3(0.0, 13.8, 6.4)},
+	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 6.7, 1.7), way = Vector3(0.4, 0.8, 0.6), home = Vector3(10.2, 13.6, 7.0)},
+	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(5.5, 4.0, 2.4), way = Vector3(0.75, 0.3, 0.8), home = Vector3(16.9, 9.9, 7.5)},
+	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 4.4, 3.6), way = Vector3(0, 0.15, 1), home = Vector3(-4.4, 5.2, 11.3)},
 ]
-const SINGLE := {size = 1.6, health = 110.0, sear = 170.0}
-const TWIN := {size = 1.15, health = 65.0, sear = 95.0}
-const CROWN_SIZE := 2.1
+const SINGLE := {size = 1.8, health = 110.0, sear = 170.0}
+const TWIN := {size = 1.35, health = 65.0, sear = 95.0}
+const CROWN_SIZE := 2.35
 const GROW_FRAMES := Head.GROW_FRAMES
 const NUMB_FRAMES := 260
+const NUMB_FAR := 14.0
 const MAX_HEADS := 9
 const SCRAPE := Vector3(0, 0, 3.6)
 const MAIM_STAGGER := 45.0
-const LIVE := ["warning", "glob", "beam", "sweep", "rend"]
+const PAIN_FRAMES := 130
+const LIVE := ["warning", "beam", "sweep", "rend"]
+const SOLO := "stray"
+const BREATH := "breath"
+const SHOCK_FRAMES := 200
+const SHOCK_DAMAGE := 130.0
+const SOLO_WAIT := Vector2i(290, 430)
+const SOLO_FURY := Vector2i(220, 340)
 const DEATH_FRAMES := 46
 const LAST_FALL := 236
-const SIDE_FURY := 240
 const ACT_FRAMES := 44
 const CHIN := -0.16
 const APART_TURNS := 3
@@ -50,10 +57,11 @@ const NECK_CONE := 1.25
 const NECK_LEAST := 4.5
 const NECK_AHEAD := 2.0
 const SPRING := 0.09
+const BRUSH_EVERY := 2
 const SKULL_CONE := 1.55
-const WALL_ROOM := 20.5
+const WALL_ROOM := 27.5
 const CORE := Vector3(0.3, 0.5, 0.0)
-const EDGE := 18.0
+const EDGE := 24.0
 
 var heads: Array[Head] = []
 
@@ -72,7 +80,7 @@ var _brace_to := 0.0
 var _team: Array[Head] = []
 var _power := 0.0
 var _slain := false
-var _side_wait := 200
+var _solo_gap := 70
 var _shoved := -1
 var _shove := 0.0
 var _halo: MeshInstance3D
@@ -122,6 +130,7 @@ func _grow(lane: int, twin: float, build: Dictionary, at := -1) -> Head:
 	head.size = build.size
 	head.health = build.health
 	head.sear = build.sear
+	head.wait = 40 + 40 * lane + 40 * int(twin > 0.0)
 	add_child(head)
 	head.build(_parts)
 	heads.insert(heads.size() if at < 0 else at, head)
@@ -288,6 +297,17 @@ func numb(part: String) -> void:
 			_drop(head)
 
 
+func quench() -> void:
+	take("burn", SHOCK_DAMAGE, 0.0, false)
+	if health > 0.0:
+		_start_kneel(SHOCK_FRAMES)
+
+
+func bait() -> Array:
+	var open := stumps() if not stumps().is_empty() else whole()
+	return open.map(func(h: Head) -> Vector3: return h.pos)
+
+
 func sear(at: Vector3, radius: float) -> void:
 	for head in stumps():
 		if health > 0.0 and Build.flat(head.pos - at).length() < radius + 1.6 * head.size:
@@ -304,7 +324,9 @@ func _sever(head: Head) -> void:
 	head.age = 0
 	head.health = 0.0
 	head.flat_to = 0.0
-	head.bed = Vector3(clampf(head.pos.x, -EDGE + 3.0, EDGE - 3.0), 0, clampf(head.pos.z, SHORE + 3.0, SHORE + 8.5))
+	head.bed = Vector3(clampf(head.pos.x, -EDGE + 3.0, EDGE - 3.0), 0, clampf(head.pos.z, SHORE + 3.0, SHORE + 9.5))
+	_solo_gap = maxi(_solo_gap, PAIN_FRAMES)
+	_pause = maxi(_pause, PAIN_FRAMES)
 	main.part_broken(head.pos)
 	main.hazards.spray("ichor", head.pos, 1.9, head.glow())
 	main.hazards.toss(loose, Vector3(rng.randf_range(-0.16, 0.16), 0.55, 0.12), Vector3(0.13, 0.07, 0.1), 110)
@@ -320,13 +342,36 @@ func _severed_copy(head: Head) -> Node3D:
 
 
 func _drop(head: Head) -> void:
-	if head.hunt >= 0:
-		_side_wait = SIDE_FURY
+	if head.deed.is_valid():
+		_quit(head)
 	elif head in _team and not _doing(["_chain", "_slam"]):
 		main.hazards.clear(LIVE)
 		_stop()
 		_pause = 24
 	head.release()
+
+
+func _quit(head: Head) -> void:
+	main.hazards.drop(head.marks)
+	head.marks.clear()
+	head.aims.clear()
+	head.deed = Callable()
+	head.release()
+	var span := SOLO_FURY if _fury else SOLO_WAIT
+	head.wait = rng.randi_range(span.x, span.y)
+
+
+func _hits_cover(head: Head, at: Vector3, radius: float) -> bool:
+	if not (main.arena.shake(at, radius) or main.arena.burst(at, radius)):
+		return false
+	_rebuff(head, at)
+	return true
+
+
+func _rebuff(head: Head, at: Vector3) -> void:
+	main.rebuffed(at, Vector3.FORWARD)
+	take(head.title(), 40.0, 14.0, false)
+	numb(head.title())
 
 
 func _regrow(head: Head) -> void:
@@ -347,14 +392,14 @@ func _regrow(head: Head) -> void:
 	head.queue_free()
 
 
-func _start_kneel() -> void:
+func _start_kneel(frames := KNEEL_FRAMES) -> void:
 	stagger = 0.0
-	kneel = KNEEL_FRAMES
+	kneel = frames
 	_call_off()
 	_stop()
 	_pause = 26
 	_depth_to = 0.0
-	main.hazards.clear(LIVE + ["stray"])
+	main.hazards.clear(LIVE + [SOLO, BREATH])
 	main.felled(Build.flat(weak_spot()))
 
 
@@ -368,6 +413,7 @@ func _fall() -> void:
 	for tank: Dictionary in main.arena.cars:
 		tank.node.visible = false
 	main.arena.cars.clear()
+	main.arena.drop_columns(Vector3(-EDGE, 0, 2.0), Vector3(EDGE, 0, 2.0), 3.0)
 	for tree: Dictionary in main.arena.columns:
 		tree.node.find_child("*Line", true, false).visible = false
 
@@ -383,7 +429,7 @@ func _stop() -> void:
 	_hands.clear()
 	_marks.clear()
 	for head in heads:
-		if head.hunt < 0:
+		if not head.deed.is_valid():
 			head.release()
 	for paw in _trunk.paws:
 		paw.release()
@@ -455,7 +501,7 @@ func _rest(head: Head) -> void:
 			if head.act >= 0:
 				_act_out(head)
 			if head.numb > 0:
-				head.goal = Vector3(head.goal.x, head.low(0.3) + 0.2 * sin(_clock * 0.1 + head.id), SHORE + 3.5)
+				head.goal = Vector3(clampf(head.pos.x, _root(head).x - NUMB_FAR, _root(head).x + NUMB_FAR), head.low(0.3) + 0.2 * sin(_clock * 0.1 + head.id), SHORE + 3.5)
 				head.look_to = Vector3(0.2 * sin(_clock * 0.07), -0.3, 1.0).normalized()
 				head.jaw_to = 0.5
 				head.resting = Build.flat(head.goal - head.pos).length() < 2.0
@@ -483,6 +529,8 @@ func _settle() -> void:
 	_body.z = HOME.z + _forth
 	_give_way()
 	_nudge()
+	if _clock % BRUSH_EVERY == 0 and health > 0.0 and _depth < 1.0:
+		_brush_cover()
 	for head in heads:
 		if head.driven:
 			head.speed = head.pos - head.was
@@ -596,9 +644,39 @@ func _give_way() -> void:
 			for k in range(i + 1, heads.size()):
 				_part_ways(heads[i], heads[k], heads[i] in free, heads[k] in free)
 		for head: Head in free:
+			_off_cover(head)
 			for paw in _trunk.paws:
 				_off_arm(head, paw)
 			head.goal = _leashed(head, head.goal)
+
+
+func _off_cover(head: Head) -> void:
+	for thing: Dictionary in main.arena.columns:
+		for ahead: float in [0.0, 1.5]:
+			var gap := Build.flat(head.goal + head.look * ahead * head.size - thing.pos)
+			var room: float = thing.size + SKULL_ROOM * head.size
+			if head.goal.y < thing.tall + head.size and gap.length() < room:
+				head.goal += (gap.normalized() + Vector3(0, 0.0 if kneel > 0 else 0.5, -0.6)).normalized() * (room - gap.length())
+
+
+func _brush_cover() -> void:
+	for head: Head in heads.duplicate():
+		if not head.has_skull() or head.pos.y < 0.0:
+			continue
+		var tip := head.pos + head.look * 1.5 * head.size
+		if head.pos.y < 3.5:
+			main.arena.nudge(tip, 0.7 * head.size)
+			main.arena.nudge(head.nape(), 0.7 * head.size)
+		if not head.driven or not head.able() or _doing(["_quarry"]):
+			continue
+		var struck: Array[Dictionary] = main.arena.touched(tip, head.nape(), 0.55 * head.size - 0.6)
+		for thing in struck:
+			main.arena.shake(thing.pos, 0.1)
+		if not struck.is_empty():
+			_rebuff(head, struck[0].pos)
+	for paw in _trunk.paws:
+		if paw.pos.y < 3.0 and not paw.busy:
+			main.arena.nudge(paw.pos + Vector3(0, 0, 1.6), 1.4)
 
 
 func _off_arm(head: Head, paw: Paw) -> void:
@@ -709,12 +787,13 @@ func _doing(names: Array) -> bool:
 
 func _call_off() -> void:
 	for head in heads:
-		head.hunt = -1
 		head.act = -1
+		if head.deed.is_valid():
+			_quit(head)
 
 
-func _hunting() -> bool:
-	return heads.any(func(h: Head) -> bool: return h.hunt >= 0)
+func _solos() -> int:
+	return heads.filter(func(h: Head) -> bool: return h.deed.is_valid()).size()
 
 
 func _act_out(head: Head) -> void:
@@ -770,6 +849,7 @@ func _tick_kneel() -> void:
 		head.goal = Vector3(_bank(head), head.low(0.34), SHORE + (7.0 if king else 3.2 - head.twin))
 		head.gain = 1.5
 		head.look_to = Vector3(home.x * 0.03, -0.28 + 0.06 * sin(_clock * 0.09 + head.id), 1.0).normalized()
+		_off_cover(head)
 		head.jaw_to = 0.5 + 0.12 * sin(_clock * 0.12 + head.id)
 		head.resting = head.pos.y < head.low() + 1.0
 

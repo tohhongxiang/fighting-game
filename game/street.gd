@@ -5,7 +5,8 @@ const GROUND = preload("res://shaders/ground.gdshader")
 
 const CITY := "res://assets/city/"
 const HAZE := Color("8d94ab")
-const FRONT := 17.4
+const FRONT := 23.4
+const CURB := 18.6
 const WATER_LAYER := 4
 const BLOCK := 6.6
 const CORNER_Z := -9.0
@@ -13,8 +14,8 @@ const LEDGE := Vector3(2.6, 32.5, 13.0)
 const CAMERA_WAY := Vector3(0, -0.35, -0.94)
 const BEAMS := [Vector3(-12, -30, 5), Vector3(-3, -36, 9), Vector3(9, -28, 4), Vector3(16, -40, 8), Vector3(-20, -48, 7), Vector3(4, -58, 12)]
 const HOUSES := ["building_D", "building_F", "building_H", "building_G", "building_C", "building_E", "building_B"]
-const SQUARE := [["bush", Vector3(21.5, 0, 0.5), 9.0, 0.0], ["bench", Vector3(23.5, 0, 0.5), 5.2, 1.57], ["streetlight", Vector3(28.0, 0, -5.0), 5.4, 1.57], ["bush", Vector3(28.0, 0, 9.5), 9.0, 0.6], ["streetlight", Vector3(28.0, 0, 11.5), 5.4, 1.57], ["bench", Vector3(21.5, 0, 11.6), 5.2, 3.14], ["bush", Vector3(26.5, 0, -5.5), 8.0, 1.1]]
-const FURNITURE := [["streetlight", 5.4, 13.6], ["bush", 5.0, 16.3], ["firehydrant", 4.6, 13.8], ["bench", 5.2, 15.8], ["trash_A", 5.0, 14.6], ["streetlight", 5.4, 13.6], ["trafficlight_A", 6.0, 13.5], ["dumpster", 4.4, 15.9], ["box_A", 5.4, 14.9]]
+const SQUARE := [["bush", Vector3(21.5, 0, 9.5), 9.0, 0.0], ["bench", Vector3(23.5, 0, 9.5), 5.2, 1.57], ["streetlight", Vector3(36.0, 0, -5.0), 5.4, 1.57], ["bush", Vector3(36.0, 0, 7.5), 9.0, 0.6], ["streetlight", Vector3(36.0, 0, 9.5), 5.4, 1.57], ["bench", Vector3(35.6, 0, 3.6), 5.2, 1.57], ["bush", Vector3(33.5, 0, -5.5), 8.0, 1.1], ["bush", Vector3(30.0, 0, 16.6), 9.0, 0.3], ["streetlight", Vector3(20.0, 0, 16.6), 5.4, 3.14]]
+const FURNITURE := [["streetlight", 5.4, 19.3], ["bush", 5.0, 22.2], ["firehydrant", 4.6, 19.5], ["bench", 5.2, 21.7], ["trash_A", 5.0, 20.4], ["streetlight", 5.4, 19.3], ["trafficlight_A", 6.0, 19.2], ["dumpster", 4.4, 21.8], ["box_A", 5.4, 20.7]]
 
 var main: Node3D
 var props: Array[Dictionary] = []
@@ -48,8 +49,8 @@ func _build() -> void:
 	var town := RandomNumberGenerator.new()
 	town.seed = 7
 	for side: float in [-1.0, 1.0]:
-		Build.add(self, Build.box(Vector3(0.35, 0.34, 190)), Build.paint(Color("aab0c0")), Vector3(12.9 * side, 0.02, -45))
-		for row: Array in [[FRONT, BLOCK, CORNER_Z, -95.0], [FRONT + 11.0, BLOCK * 1.55, CORNER_Z, -95.0], [plaza_front(), BLOCK * 1.15, 30.0, CORNER_Z], [main.PLAZA.end.x + 13.0, BLOCK * 1.6, 34.0, CORNER_Z]]:
+		Build.add(self, Build.box(Vector3(0.35, 0.34, 190)), Build.paint(Color("aab0c0")), Vector3(CURB * side, 0.02, -45))
+		for row: Array in [[FRONT, BLOCK, CORNER_Z, -95.0], [FRONT + 11.0, BLOCK * 1.55, CORNER_Z, -95.0], [plaza_front(), BLOCK * 1.15, 36.0, CORNER_Z], [main.PLAZA.end.x + 13.0, BLOCK * 1.6, 40.0, CORNER_Z]]:
 			var z: float = row[2]
 			var count := 0
 			while z > row[3]:
@@ -63,6 +64,8 @@ func _build() -> void:
 					_ledge(Vector3(side * FRONT, 0, z - 5.0), side)
 				if row[0] == FRONT and count == 0:
 					roofs.append(Vector3(side * (FRONT + 2.6), house.y, z - house.x / 2.0))
+				if row[0] == plaza_front() and z > 4.0 and z - house.x <= 4.0:
+					roofs.append(Vector3(side * (plaza_front() + 2.6), house.y, z - house.x / 2.0))
 				z -= house.x
 				count += 1
 	for i in 9:
@@ -71,10 +74,10 @@ func _build() -> void:
 		add_child(tower)
 
 
-func _fence(rows: Array, wide := 8) -> void:
+func _fence(rows: Array, wide := 9) -> void:
 	var bits := Build.parts(CITY + "street_bits.glb")
 	for z: float in rows:
-		var half := wide if z > 0.0 else 4
+		var half := wide if z > 0.0 else 5
 		for i in range(-half, half + 1):
 			var wall: Node3D = bits.Barrier.duplicate()
 			wall.position = Vector3(i * 3.9, 0, z)

@@ -12,6 +12,9 @@ const GEM_EMPTY = preload("res://assets/ui/gem_empty.png")
 const BULLET_FULL = preload("res://assets/ui/bullet_full.png")
 const BULLET_EMPTY = preload("res://assets/ui/bullet_empty.png")
 
+const RETICLE := 21.0
+const SWEEP_SPEED := 5200.0
+const TETHER_GAP := 24.0
 const PLATE_SCALE := Vector2(0.74, 0.74)
 const PALE := Color("f3f0e6")
 const SOFT := Color("c3c8d8")
@@ -30,6 +33,8 @@ var _phase := -1
 var _title: FontVariation
 var _shade: GradientTexture2D
 var _floor: GradientTexture2D
+var _sweep := 0.0
+var _mouse := Vector2.ZERO
 var _ammo := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 
 
@@ -67,6 +72,9 @@ func _process(delta: float) -> void:
 		_hurt = 1.0
 	_last_health = main.player.health
 	_hurt = maxf(_hurt - delta * 1.8, 0.0)
+	var mouse := get_local_mouse_position()
+	_sweep = maxf(move_toward(_sweep, 0.0, delta * 5.0), clampf(mouse.distance_to(_mouse) / maxf(delta, 0.001) / SWEEP_SPEED - 0.4, 0.0, 1.0))
+	_mouse = mouse
 	queue_redraw()
 
 
@@ -207,10 +215,47 @@ func _draw_marks() -> void:
 	if not target.is_empty() and not camera.is_position_behind(target.pos):
 		_brackets(camera.unproject_position(target.pos), 26.0)
 	if not main.on_gamepad:
-		var mouse := get_local_mouse_position()
-		draw_arc(mouse, 11, 0, TAU, 32, DARK, 5.0, true)
-		draw_arc(mouse, 11, 0, TAU, 32, PALE if main.player.ammo > 0 else Color(PALE, 0.4), 2.0, true)
-		draw_circle(mouse, 2.5, Build.CRIMSON)
+		_draw_tether(camera.unproject_position(main.player.position + Vector3.UP * 1.2))
+		_draw_reticle()
+		_draw_hit(_mouse)
+	elif not camera.is_position_behind(main.hit_at):
+		_draw_hit(camera.unproject_position(main.hit_at))
+
+
+func _draw_tether(from: Vector2) -> void:
+	var gap := _mouse - from
+	var steps := int((gap.length() - RETICLE * 1.6) / TETHER_GAP)
+	for i in range(2, steps):
+		var at := from + gap.normalized() * i * TETHER_GAP
+		var strong := lerpf(0.12, 0.6, float(i) / steps)
+		draw_circle(at, 3.2, Color(DARK, strong), true, -1.0, true)
+		draw_circle(at, 1.9, Color(PALE, strong), true, -1.0, true)
+
+
+func _draw_reticle() -> void:
+	var kick: float = main.kicked * main.kicked if main.full_effects else 0.0
+	var wide := RETICLE + 11.0 * kick + 8.0 * _sweep
+	var part := TAU / Player.MAX_AMMO
+	draw_arc(_mouse, wide, 0, TAU, 48, Color(DARK, 0.9), 10.0, true)
+	for i in Player.MAX_AMMO:
+		var start := -PI / 2.0 + i * part + 0.1
+		var full: bool = i < main.player.ammo
+		draw_arc(_mouse, wide, start, start + part - 0.2, 12, Color.WHITE if full else Color(PALE, 0.5), 5.0, true)
+	for i in 4:
+		var way := Vector2.from_angle(i * PI / 2.0)
+		draw_line(_mouse + way * (wide + 4.0), _mouse + way * (wide + 15.0), DARK, 8.0, true)
+		draw_line(_mouse + way * (wide + 5.0), _mouse + way * (wide + 13.0), Color.WHITE, 4.0, true)
+	draw_circle(_mouse, 6.5, DARK, true, -1.0, true)
+	draw_circle(_mouse, 4.0, Color("ff2d50"), true, -1.0, true)
+
+
+func _draw_hit(at: Vector2) -> void:
+	if main.marked_hit > 0.0:
+		for i in 4:
+			var way := Vector2.from_angle(PI / 4.0 + i * PI / 2.0)
+			var out: float = 9.0 + 5.0 * (1.0 - main.marked_hit)
+			draw_line(at + way * out, at + way * (out + 13.0), Color(DARK, main.marked_hit), 7.0, true)
+			draw_line(at + way * out, at + way * (out + 12.0), Color(1.0, 0.18, 0.31, main.marked_hit), 4.0, true)
 
 
 func _draw_prompt() -> void:

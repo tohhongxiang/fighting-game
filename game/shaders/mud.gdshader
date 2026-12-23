@@ -19,7 +19,7 @@ void fragment() {
 	float line = step(abs(at.y - 4.0), 0.16) * step(fract(at.x / 5.0), 0.5) * smoothstep(0.3, 0.5, noise3(deep * 1.9));
 	road = mix(road, vec3(0.8, 0.82, 0.8), line * 0.7);
 	vec3 moss = mix(vec3(0.46, 0.55, 0.43), vec3(0.6, 0.67, 0.53), layers(deep * 1.7)) * mix(0.76, 1.18, grit);
-	float grown = smoothstep(0.47, 0.56, patch_ + 0.16 * smoothstep(9.0, 21.0, abs(at.x)) + 0.12 * (1.0 - smoothstep(0.004, 0.06, seam)));
+	float grown = smoothstep(0.47, 0.56, patch_ + 0.16 * smoothstep(13.0, 28.0, abs(at.x)) + 0.12 * (1.0 - smoothstep(0.004, 0.06, seam)));
 	vec3 color = mix(road, moss, grown);
 	float bank = 1.0 - smoothstep(-6.0, -3.2, at.y + 0.9 * (noise3(deep * 0.6) - 0.5));
 	color = mix(color, vec3(0.38, 0.4, 0.36), bank * 0.75);

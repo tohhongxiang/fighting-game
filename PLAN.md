@@ -1,6 +1,6 @@
 # Game plan
 
-Status: 23 December 2026, sixth version. Stage 0 (Talos) and the Hydra of stage 1 exist in the [game](game) folder. Double-click [play.cmd](play.cmd) to start it.
+Status: 23 December 2026, seventh version. Stage 0 (Talos) and the Hydra of stage 1 exist in the [game](game) folder. Double-click [play.cmd](play.cmd) to start it.
 Items marked **(test)** are design guesses that only a prototype can prove.
 
 ## 1. The game in one page
@@ -117,7 +117,7 @@ These numbers are at 60 frames per second, and the prototype uses them. Expect t
 
 | Value | Start at |
 |---|---|
-| Run speed | 10.5 m/s |
+| Run speed | 11.4 m/s |
 | Roll | 24 frames total, 6.2 m distance |
 | Roll protection | Frames 1 to 14 |
 | Roll recovery | Frames 15 to 24 |
@@ -132,7 +132,7 @@ For comparison, a [Dark Souls II wiki](https://darksouls2.wiki.gg/wiki/Rolling) 
 
 ### Impact rules
 
-- A heavy hit, a finisher, a broken part and damage to you each show an **impact frame**. A heavy strike that misses also shows one. It is a black and white drawing for 3 to 8 frames.
+- A heavy hit, a finisher, a broken part and damage to you each show an **impact frame**. A heavy strike that misses also shows one. It is a pale tint with speed lines that fades in 3 to 8 frames. It never inverts the picture, because the user felt sick from strong flashes and shake.
 - Impact frames appear at most 3 times each second. One key turns off flashes and shake.
 - Each large hit uses the same recipe: freeze, impact frame, camera kick, sparks, dust and a low sound.
 - The music becomes quieter for a moment on each large hit.
@@ -251,9 +251,9 @@ In [Apollonius](https://www.theoi.com/Gigante/GiganteTalos.html), Talos throws b
 
 | Object | Helps you | Hurts you |
 |---|---|---|
-| Car | Strike it, and it slides into him and explodes. A fist that hits a car is dead for 8 seconds. | He throws cars. The blast hurts you too. |
-| Column | A heavy strike drops it on him. It blocks the furnace beam. | His blows drop it on you |
-| Water tower | One shot drops it. The water takes his fury away and slows him for 7 seconds. | It falls on you if you stand below |
+| Car, tanker | Strike it, and it slides to his foot and explodes. He reels. A fist that hits a car is dead for 8 seconds. | He throws cars. A blast from a shot hurts you too. |
+| Column | An attack that hits it stops, and he reels with an open ankle. A heavy strike drops it on him. It blocks the furnace beam. | It breaks, so each one helps once |
+| Water tower | One shot drops it on him. He falls for 2.8 seconds, loses his fury and is slow for 7 seconds. | There are only four |
 | Tall building | He climbs it. Three shots at the glowing grip pull him down. | He jumps from it with a large slam |
 
 **No text explains these rules.** Cyan marks each thing that reacts. The player finds the rest.
@@ -437,7 +437,7 @@ In order of value for effort:
 - The user found Talos a little easy. This is correct for the first stage.
 - Each later stage must be harder than the stage before it.
 - Make a boss harder with shorter wind-ups, more attacks with a second part, smaller safe gaps and more attacks at the same time. Do not only add health, because more health only makes a fight longer.
-- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 23 December 2026: 2.6 hits a minute and 61 to 104 seconds. Hydra, second version: 11 hits a minute and 111 to 173 seconds (first version: 7.6 hits).
+- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 23 December 2026: 2.6 hits a minute and 61 to 104 seconds. Hydra, second version: 11 hits a minute and 111 to 173 seconds (first version: 7.6 hits). After the gameplay pass: Talos 2.5 hits and 78 to 116 seconds, Hydra 11 hits and 87 to 143 seconds. The user called this difficulty good.
 
 **Endless mode**
 

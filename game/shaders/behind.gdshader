@@ -16,7 +16,7 @@ void vertex() {
 
 void fragment() {
 	float wall = away(SCREEN_UV, texture(depth_map, SCREEN_UV).r, INV_PROJECTION_MATRIX);
-	if (-VERTEX.z - wall < 2.0) {
+	if (-VERTEX.z - wall < 3.2) {
 		discard;
 	}
 	ALBEDO = tint;

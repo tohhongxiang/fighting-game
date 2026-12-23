@@ -1,13 +1,15 @@
 extends "res://effects.gd"
 
-const BOULDER_RADIUS := 2.6
-const CAR_RADIUS := 4.4
+const BOULDER_RADIUS := 3.1
+const CAR_RADIUS := 5.2
 const MAX_BOULDERS := 3
 const FLIGHT := 26
 const RING_SPEED := 18.0 / 60.0
-const RING_END := 27.0
+const RING_END := 34.0
 const SLABS := 56
-const BULLET_SPEED := 1.1
+const BULLET_SPEED := 4.5
+const BULLET_FRAMES := 24
+const TRACER_FRAMES := 9
 const BLAZE = preload("res://shaders/blaze.gdshader")
 const STREAM = preload("res://shaders/stream.gdshader")
 const PUFFS := 70
@@ -28,7 +30,7 @@ var _card := QuadMesh.new()
 
 
 func clear_all() -> void:
-	clear(["warning", "stray", "fire", "pool", "glob", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "rend", "tide", "sweep", "bullet", "sight"])
+	clear(["warning", "stray", "splat", "fire", "pool", "glob", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "rend", "tide", "sweep", "breath", "bullet", "sight"])
 
 
 func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning", element := "") -> Node3D:
@@ -151,7 +153,7 @@ func return_boulder(stone: Node3D, power: float) -> void:
 		main.ankle_struck(stone.position, power)
 		if stone.get_meta("state").car:
 			_release(stone)
-			main.wreck(Build.flat(stone.position), stone, CAR_RADIUS, "")
+			main.wreck(Build.flat(stone.position), stone, CAR_RADIUS, "", true)
 			return false
 		return true)
 
@@ -210,7 +212,7 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 		glow.position = spot + Vector3.UP * 1.5
 		if t > state.end:
 			return fade <= 0.0
-		main.scorch(spot)
+		main.scorch(spot, "Furnace beam", main.titan.RAKE_HALF)
 		if main.beam_blocked(spot):
 			state.end = float(t)
 		if spot.distance_to(from) - state.last > 2.6 or t == 1:
@@ -219,7 +221,7 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 		return false)
 
 
-func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable, element: String, title: String) -> void:
+func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable, element: String, title: String, kind := "beam") -> Node3D:
 	var paint := Build.ramp(STREAM, element)
 	paint.set_shader_parameter("half_", half)
 	var node := _crowd(PUFFS, paint)
@@ -228,7 +230,7 @@ func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable,
 	main.sfx.play("beam" if element == "fire" else "steam")
 	main.ignite(mouth.call(), Build.hue(element))
 	var state := {last = -9.0}
-	_track("beam", node, func(t: int, _node: Node3D) -> bool:
+	_track(kind, node, func(t: int, _node: Node3D) -> bool:
 		var spot := from.lerp(to, minf(float(t) / time, 1.0))
 		var fade := clampf((time + 12.0 - t) / 12.0, 0.0, 1.0)
 		paint.set_shader_parameter("from", mouth.call())
@@ -244,6 +246,7 @@ func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable,
 			state.last = spot.distance_to(from)
 			leave(element, spot, half)
 		return false)
+	return node
 
 
 func rend(from: Vector3, to: Vector3, half: float, time: int) -> void:
@@ -254,8 +257,6 @@ func rend(from: Vector3, to: Vector3, half: float, time: int) -> void:
 			crater(spot, half * 0.9)
 			spray("plume", spot, 0.7)
 			rocks(spot, 2, 0.32, 1.1)
-			main.arena.shake(spot, half)
-			main.arena.light_near(spot, half * 0.5)
 			main.street.crush(spot, half)
 			main.jolt(0.22)
 		if t % 5 == 1:
@@ -289,7 +290,7 @@ func ray(mouth: Callable, reach: Callable, time: int, element: String) -> void:
 			var spot := Build.flat(from.lerp(to, (i + fmod(t * 0.37, 1.0)) / 3.0))
 			spray("sparks", spot, 1.1, Build.hue(element))
 			if t % 3 == 0:
-				main.touch(element, spot, 1.0)
+				main.touch(element, spot, 1.0, false)
 		if t % 2 == 0:
 			crater(Build.flat(from.lerp(to, randf_range(0.15, 1.0))), 1.1, Build.hue(element) * 2.0)
 		main.jolt(0.14)
@@ -420,7 +421,7 @@ func glob(from: Vector3, to: Vector3, tell: int, element: String, wide: float) -
 	bead.rings = 5
 	var ball := Build.add(self, bead, sac, from)
 	ball.add_child(Particles.make("drops", 1.5, Build.hue(element)))
-	warn_circle(to, wide, tell, "warning", element)
+	warn_circle(to, wide, tell, "splat", element)
 	_track("glob", ball, func(t: int, drop: Node3D) -> bool:
 		var u := float(t) / tell
 		var before := drop.position
@@ -636,19 +637,39 @@ func ring(center: Vector3, wait := 0, element := "") -> void:
 
 func bullet(from: Vector3, to: Vector3) -> void:
 	var way := (to - from).normalized()
-	var node := Build.add(self, Build.box(Vector3(0.16, 0.16, 2.4)), Build.paint(Color(2.4, 0.5, 0.7), true, Build.CRIMSON, 0.08), from)
+	var node := Build.add(self, Build.box(Vector3(0.2, 0.2, 3.6)), Build.paint(Color(3.4, 2.6, 1.6), true, Build.CRIMSON, 0.1), from)
 	if absf(way.y) < 0.99:
 		node.look_at_from_position(from, from + way)
 	_track("bullet", node, func(t: int, shot: Node3D) -> bool:
 		var start := shot.position
 		shot.position += way * BULLET_SPEED
-		return main.bullet_hit(start, shot.position) or t > 60 or shot.position.y < 0.0)
+		_tracer(start, shot.position)
+		if main.bullet_hit(start, shot.position):
+			return true
+		if shot.position.y < 0.0:
+			var ground: Vector3 = start - way * start.y / way.y
+			crater(ground, 0.7)
+			spray("plume", ground, 0.4)
+			rocks(ground, 3, 0.16, 0.5)
+			main.sfx.play("rock")
+		return t > BULLET_FRAMES or shot.position.y < 0.0)
+
+
+func _tracer(from: Vector3, to: Vector3) -> void:
+	var paint := Build.paint(Color(2.6, 1.0, 0.7, 0.8), true)
+	paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var line := Build.add(self, _pipe(0.13), paint)
+	_track("bit", line, func(t: int, _node: Node3D) -> bool:
+		var left := 1.0 - float(t) / TRACER_FRAMES
+		line.transform = Transform3D(_along(to - from).scaled_local(Vector3(left, from.distance_to(to), left)), (from + to) * 0.5)
+		paint.albedo_color.a = 0.8 * left
+		return t >= TRACER_FRAMES)
 
 
 func sight() -> void:
 	var paint := Build.paint(Color(2.4, 0.25, 0.45, 0.5), true)
 	_track("sight", Build.add(self, Build.box(Vector3(0.035, 0.035, 1.0)), paint), func(t: int, line: Node3D) -> bool:
-		var from: Vector3 = main.player.position + Vector3.UP * 1.7 + main.player.facing * 1.4
+		var from: Vector3 = main.player.muzzle()
 		var gap: Vector3 = main.titan.weak_spot() - from
 		line.look_at_from_position(from + gap * 0.5, from + gap)
 		line.scale = Vector3(1, 1, gap.length() * minf(t / 20.0, 1.0))

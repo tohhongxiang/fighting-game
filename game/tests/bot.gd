@@ -27,7 +27,7 @@ func think(main: Node3D) -> Dictionary:
 		way = gap.normalized()
 	elif goal.sword:
 		input.melee = main.frame % 6 == 0
-		input.melee_held = main.titan.kneel > 0 and goal.part == "plug"
+		input.melee_held = main.titan.kneel > 0 and goal.part == "plug" or goal.part == "stump"
 	if not goal.sword or gap.length() > 8.0:
 		input.shoot_held = true
 	var escape: Vector3 = _escape(main, me, input)
@@ -47,6 +47,8 @@ func _goal(main: Node3D) -> Dictionary:
 	var stump: Variant = _bait(main)
 	if stump != null:
 		return {pos = stump, part = "bait", reach = 1.0, sword = false}
+	if not main.titan.stumps().is_empty():
+		return {pos = main.titan.stumps()[0].pos, part = "stump", reach = 5.0, sword = true}
 	var worth := {"grip": 9, "plug": 5, "left fist": 3, "right fist": 3, "foot": 1, "body": 0}
 	for target in main.titan.targets():
 		var low: bool = target.pos.y - target.radius < 2.6
@@ -62,11 +64,14 @@ func _goal(main: Node3D) -> Dictionary:
 
 
 func _bait(main: Node3D) -> Variant:
-	if not "heads" in main.titan or main.titan.stumps().is_empty() or main.titan._attack.is_null() or main.titan._attack.get_method() != "_breath":
+	if not "heads" in main.titan or main.titan.stumps().is_empty():
 		return null
-	var from: Vector3 = main.titan._team[0].pos if not main.titan._team.is_empty() else main.titan.center()
+	var fiery: Array = main.titan.heads.filter(func(h: Node3D) -> bool: return h.deed.is_valid() and h.deed.get_method() == "_breath")
+	if fiery.is_empty():
+		return null
+	var from: Vector3 = fiery[0].pos
 	var stump: Vector3 = main.titan.stumps()[0].pos
-	if main.hazards.count("beam") > 0 or main.hazards.count("warning") > 0:
+	if main.hazards.count("breath") > 0 or main.hazards.count("stray") > 0:
 		return main.player.position
 	return main.clamp_to_street(stump + Build.flat(stump - Vector3(from.x, 0, -5.0)).normalized() * 4.0)
 
@@ -101,7 +106,7 @@ func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 			var off := gap - along * gap.dot(along)
 			if off.length() < maxf(2.9, item.node.get_meta("half").y + 0.8) and rng.randf() < skill:
 				return off.normalized() if off.length() > 0.1 else along.cross(Vector3.UP)
-		elif item.kind in ["warning", "step", "rock", "blast", "topple", "stray", "fire"]:
+		elif item.kind in ["warning", "step", "rock", "blast", "topple", "stray", "splat", "fire"]:
 			if rng.randf() > skill:
 				continue
 			var half: Vector2 = item.node.get_meta("half")
