@@ -6,24 +6,21 @@ Date: 23 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
 - **Stage 0, Talos, is done.** The user said on 23 December: "We are done with talos."
-- **Stage 1 is in progress.** The Hydra fight is complete and playable. The other parts of stage 1 do not exist yet (see [Next work](#next-work)).
+- **Stage 1 is in progress.** The Hydra fight is done. The other parts of stage 1 do not exist yet (see [Next work](#next-work)).
 - Double-click [play.cmd](play.cmd). On the start screen, A and D select the titan. After a win over Talos, Space opens the Hydra.
-- The Hydra is merged into `main`. There is no remote.
+- All work is on `main`. All 15 test suites passed there after the merge. The branch `hydra` has nothing more. There is no remote, so the only copy is on this computer.
 - On 23 December the user gave feedback on the first Hydra. The model, the attacks, the elements, the water and the ending were built again. The user played this second version and asked to merge it. The user said that the clipping of necks and heads is acceptable for now.
 
 ## First action in the new thread
 
-The user played the second Hydra on 23 December and accepted it. These questions have no answer yet:
+Get the answers to the three questions in [Decisions for the user](#decisions-for-the-user). Each one has a suggestion. The user can reply "go" to accept all three. Then start with part powers and inheritance.
 
-- Is the fight too hard? The bots take about 11 hits a minute. The first version was 7.6, and Talos is 2.6.
-- Is the rule clear without text: a cut head grows back as two, and fire on the stump stops it? The stump has an orange ring and a flame.
+These questions are optional. The user played the second Hydra and asked to merge it, but did not answer them:
 
-Ask for the decisions in [Next work](#next-work), before you build the powers.
-
-These old questions about Talos have no answer yet:
-
-- Which tricks did you find without help: cars, columns, water towers, or the ring on his gripping hand?
-- Does the sword sound heavy enough? No agent can hear it.
+- Is the Hydra too hard? The bots take about 11 hits a minute. The first version was 7.6, and Talos is 2.6.
+- Is her rule clear without text: a cut head grows back as two, and fire on the stump stops it?
+- Talos: which tricks did you find without help? Cars, columns, water towers, or the ring on his gripping hand?
+- Talos: does the sword sound heavy enough? No agent can hear it.
 
 ## The Hydra in short
 
@@ -311,15 +308,18 @@ The lessons are in [the build-boss skill](.claude/skills/build-boss/SKILL.md). U
 - Sounds by ear. Only levels and bass content were measured.
 - A real gamepad, and a weak graphics card. One 1080p frame takes about 2.3 ms of GPU time on an RTX 5070 Ti.
 - A browser build. The desktop game uses Forward+, and the web uses Compatibility, so it will look simpler.
-- Difficulty for a person. The bot cannot die. In the last test fights it won in 74 to 106 seconds and took 1 to 14 hits.
-- The new poses during play by a person. I checked films and numbers only.
+- Difficulty for a person. The bot cannot die, and the user did not say how hard the fights are.
 - During fast strikes an elbow can twist up to 26° in one frame, because the elbow cone turns with the arm. The test allows 45°. The elbow can leave its cone for a few frames.
 - During the wall climb Talos touches the wall on purpose. The building test skips those frames.
 
 ## Next work
 
-1. Fix what the user finds when they play the Hydra.
-2. Build the rest of stage 1 (PLAN section 13), in this order. First part powers and inheritance, the hook of the game. Then six powers, the furnace link, and the scythe and rifle.
+Build the rest of stage 1 (PLAN section 13), in this order:
+
+1. Part powers and inheritance, the hook of the game
+2. Six powers
+3. The furnace link
+4. The scythe and rifle
 
 **The gate of stage 1:** two runs lead the user to break different parts for a reason. The user turns a boss's own link against it once.
 
@@ -331,9 +331,9 @@ Read PLAN sections 5 and 6 first. The rule: break a part, and the boss loses tha
 
 | Need | Now |
 |---|---|
-| A part breaks | `main.part_broken(at)` counts it in `main.broken` and shows the effect. It receives no part name. Talos calls it for a fist, and the Hydra calls it for each cut head. |
+| A part breaks | `main.part_broken(at)` counts it in `main.broken` and shows the effect. It receives no part name. Talos calls it for a fist, and the Hydra calls it for each cut head and each broken claw. |
 | Talos loses an attack | A broken fist stays broken, and `_ready_hands()` removes its attacks. The furnace and the heel are not breakable. |
-| The Hydra loses an attack | `_choose()` offers each element attack only when its head is ready. Breath stays, because the crown takes it over so that a stump can always burn. |
+| The Hydra loses an attack | `_choose()` offers each element attack only when its head is ready. A broken claw stays broken, and its attacks are gone. Breath stays, because the crown takes it over so that a stump can always burn. |
 | Triggers for powers | `main.perfect_dodge()`, `main.finisher()` and `main.part_broken()` exist. `main.wreck()` runs when a car, tank or boulder bursts, and `main.column_falls()` when a column or tree falls. The third melee hit and the last bullet have no such function. |
 | Fire on a stump | `main.burn(at, radius)`. The furnace link can call it, so that the beam seals stumps. |
 | The next fight | `travel()` and `restart()` build a new round. No state goes from one titan to the next, except the best time. |
@@ -344,11 +344,17 @@ Read PLAN sections 5 and 6 first. The rule: break a part, and the boss loses tha
 - PLAN says that a broken part removes its attack for the whole fight. A cut Hydra head grows back as two. My suggestion: only a sealed stump counts as a broken part.
 - With two titans, only the step from Talos to the Hydra can show inheritance. The furnace link is that step.
 
-**Decisions for the user**
+### Decisions for the user
 
-1. Does a Hydra part count as broken only when fire seals it?
-2. Do they still want the hero's climb on the arm of Talos? It is in stage 1, but it does not exist, and they closed Talos.
-3. PLAN section 15: is the scythe and rifle an unlock or a start weapon? Are the titans only mythical creatures, or half machine?
+The user was asked on 23 December and did not answer yet.
+
+| Question | Suggestion |
+|---|---|
+| When does a Hydra head count as broken? | Only when fire seals the stump, because a cut head grows back |
+| Does the hero still climb the arm of Talos? The plan has it, but the game does not. | Drop it, because the user closed Talos. Then remove it from PLAN section 13. |
+| Is the scythe and rifle a start weapon or an unlock? (PLAN section 15) | An unlock, so that a win gives something new |
+
+Later, not urgent: are the titans only mythical creatures, or half machine? (PLAN section 15)
 
 ## Assets
 
