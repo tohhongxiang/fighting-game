@@ -1,0 +1,175 @@
+extends SceneTree
+
+const Bot = preload("res://tests/bot.gd")
+const WildBot = preload("res://tests/wild_bot.gd")
+const LIMITS := {
+	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0,
+	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, blade_low = 0.05, blade_in_body = 0.07, wrist = 66.0, leg_stretch = 0.02,
+}
+const RARE := {arm_spin = 30, leg_spin = 40, body_spin = 16, blade_in_body = 20, wrist = 60, knee_wrong = 10, knee_shut = 3}
+const ACTS := ["idle", "run", "zigzag", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "death"]
+
+var main: Node3D
+var worst := {}
+var failures := 0
+var tally := {}
+var bad := {}
+
+var _last := {}
+
+
+func _initialize() -> void:
+	main = load("res://main.tscn").instantiate()
+	main.manual = true
+	root.add_child(main)
+	await process_frame
+	var asked := OS.get_cmdline_user_args()
+	for act: String in ACTS:
+		if asked.is_empty() or act in asked:
+			_act(act)
+	if asked.is_empty() or "bots" in asked:
+		for game in 3:
+			_play(game)
+	for title: String in LIMITS:
+		var found: Array = worst.get(title, [0.0, "never"])
+		var ok: bool = bad.get(title, 0) <= RARE.get(title, 0)
+		print("%s %-14s %8.3f of %.3f  %3d frames  %s" % ["ok  " if ok else "FAIL", title, found[0], LIMITS[title], bad.get(title, 0), found[1]])
+		failures += int(not ok)
+	for key: String in tally:
+		print(key, " ", tally[key])
+	print("FAILED %d" % failures if failures else "ALL PASSED")
+	quit(1 if failures else 0)
+
+
+func _act(act: String) -> void:
+	main.restart(11)
+	seed(11)
+	main.titan._pause = 1 << 30
+	main.titan._last = "rake"
+	for i in 100:
+		main.step(Bot.idle())
+	main.player.position = Vector3(0, 0, 4)
+	_last = {}
+	for i in 220:
+		var input := Bot.idle()
+		input.aim = Vector3(0, 1, 40)
+		match act:
+			"run":
+				input.move = Vector2.from_angle(i * 0.01)
+			"zigzag":
+				input.move = [Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT, Vector2.UP][i / 14 % 4]
+			"strafe":
+				input.move = Vector2.from_angle(i / 25 * 1.7)
+				input.shoot_held = true
+				main.player.ammo = 6
+			"stop":
+				input.move = Vector2.LEFT if i % 60 < 25 else Vector2.ZERO
+			"combo":
+				input.melee = i % 5 == 1
+			"single":
+				input.melee = i % 60 == 1
+			"heavy":
+				input.melee = i == 1
+				input.melee_held = i < 100
+			"tap_heavy":
+				input.melee = i % 90 == 1
+				input.melee_held = i % 90 < 34
+			"roll":
+				input.roll = i % 40 == 1
+				input.move = Vector2.from_angle(i / 40 * 2.1)
+			"roll_combo":
+				input.roll = i % 34 == 20
+				input.melee = i % 34 < 18 and i % 4 == 0
+			"shoot":
+				input.shoot = i % 24 == 1
+				input.aim = Vector3(sin(i / 24 * 1.3) * 12.0, 1 + i / 24, 14)
+				main.player.ammo = 6
+			"hurt", "death":
+				if i % 70 == 5:
+					main.player.safe = 0
+					main.player.health = 1 if act == "death" else 5
+					main.hit_point(main.player.position + Vector3(1, 0, -1), 3.0, "test")
+		main.step(input)
+		_measure("%s %d" % [act, i])
+
+
+func _play(game: int) -> void:
+	main.restart(40 + game)
+	seed(40 + game)
+	var bot := WildBot.new()
+	bot.rng.seed = 40 + game
+	_last = {}
+	for i in 2400:
+		main.player.health = maxi(main.player.health, 3)
+		main.step(bot.think(main))
+		_measure("bot %d %d" % [game, i])
+		if main.phase != main.Phase.FIGHT:
+			return
+
+
+func _note(title: String, value: float, when: String) -> void:
+	if OS.has_environment("LOUD") and value > LIMITS[title]:
+		var key := "%s %s" % [title, when.get_slice(", ", 1).get_slice(" ", 0)]
+		tally[key] = [maxf(tally.get(key, [0.0, 0])[0], value), tally.get(key, [0.0, 0])[1] + 1, when]
+	if value > LIMITS[title]:
+		bad[title] = bad.get(title, 0) + 1
+	if value > worst.get(title, [-INF])[0]:
+		worst[title] = [value, when]
+
+
+func _measure(when: String) -> void:
+	var hero: Node3D = main.player
+	var rig: Node3D = hero._model
+	when = "%s, %s %.1f" % [when, rig._clip, rig._age]
+	var now := {at = hero.position, clip = rig._clip, chest = rig.chest.basis, hips = rig.hips.basis}
+	var into: Basis = rig.chest.basis.inverse()
+	var fresh: bool = hero._shot_wait >= hero.SHOT_GAP - 1
+	for k in 2:
+		var side: float = [1.0, -1.0][k]
+		var shoulder: Vector3 = rig.shoulders[k]
+		var upper: Vector3 = (rig.elbows[k] - shoulder).normalized()
+		var wrist: Vector3 = rig.palms[k] - rig._grips[k] * rig.PALM
+		var fore: Vector3 = (wrist - rig.elbows[k]).normalized()
+		var local := into * upper
+		_note("arm_back", rad_to_deg(asin(clampf(-local.z, -1.0, 1.0))), "%s side %d" % [when, k])
+		_note("elbow_shut", rad_to_deg(upper.angle_to(fore)), "%s side %d" % [when, k])
+		_note("wrist", absf(rad_to_deg(rig._grips[k].angle_to(fore))), "%s side %d" % [when, k])
+		now["upper%d" % k] = into * upper
+		now["fore%d" % k] = into * fore
+		var foot: RefCounted = rig.feet[k]
+		var hip: Vector3 = rig.hips * Vector3(0.11 * side, 0, 0)
+		var thigh: Vector3 = rig.knees[k] - hip
+		var ankle: Vector3 = rig.frame("foot" + rig.SIDES[k]) * rig.SOLE
+		var shin: Vector3 = ankle - rig.knees[k]
+		_note("leg_stretch", absf(shin.length() - rig.LEG.y), "%s side %d" % [when, k])
+		var knee: Vector3 = rig.knees[k] - hip.lerp(ankle, 0.5)
+		_note("knee_wrong", -knee.dot((ankle - hip).normalized().cross(rig.hips.basis.x)), "%s side %d" % [when, k])
+		_note("knee_shut", rad_to_deg(thigh.angle_to(shin)), "%s side %d" % [when, k])
+		now["thigh%d" % k] = rig.hips.basis.inverse() * thigh.normalized()
+		now["shin%d" % k] = rig.hips.basis.inverse() * shin.normalized()
+		now["toe%d" % k] = rig.frame("toe" + rig.SIDES[k]).origin + hero.position
+		now["down%d" % k] = foot.down
+		if _last.get("down%d" % k, false) and foot.down:
+			_note("slide", _last["toe%d" % k].distance_to(now["toe%d" % k]), "%s side %d" % [when, k])
+	_note("grip", rig.palms[1].distance_to(rig.blade_at.origin), when)
+	if not _last.is_empty() and _last.at.distance_to(hero.position) < 2.3:
+		if not fresh:
+			_note("body_spin", rad_to_deg(Quaternion(_last.hips.orthonormalized()).angle_to(Quaternion(rig.hips.basis.orthonormalized()))), when)
+			_note("body_spin", rad_to_deg(Quaternion(_last.chest.orthonormalized()).angle_to(Quaternion(rig.chest.basis.orthonormalized()))), when)
+		for part: String in ["upper0", "fore0", "upper1", "fore1", "thigh0", "shin0", "thigh1", "shin1"]:
+			if not (fresh and part[-1] == "1" and part[0] in "uf"):
+				_note("leg_spin" if part[0] in "ts" else "arm_spin", rad_to_deg(_last[part].angle_to(now[part])), "%s %s" % [when, part])
+	for point: Vector3 in rig.cloth.points:
+		_note("cloth_low", 0.03 - point.y, when)
+	if hero._blade.visible:
+		var root_: Vector3 = rig.blade_at * Vector3(0, 0.3, 0)
+		var tip: Vector3 = rig.blade_at * Vector3(0, rig.BLADE, 0)
+		_note("blade_low", -(tip.y + hero.position.y), when)
+		var parts := [[rig.hips.origin, rig.chest * Vector3(0, 0.25, 0), 0.13], [rig.head * Vector3(0, 0.1, 0), rig.head * Vector3(0, 0.3, 0), 0.17]]
+		for k in 2:
+			parts.append([rig.hips * Vector3(0.11 - 0.22 * k, 0, 0), rig.knees[k], 0.075])
+			parts.append([rig.knees[k], rig.frame("foot" + rig.SIDES[k]).origin, 0.07])
+		for part: Array in parts:
+			var near := Geometry3D.get_closest_points_between_segments(root_, tip, part[0], part[1])
+			_note("blade_in_body", part[2] - near[0].distance_to(near[1]), when)
+	_last = now

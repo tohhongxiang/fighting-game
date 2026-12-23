@@ -8,6 +8,7 @@ suite() {
 }
 suite bots tests/test_fight.gd -- bots
 suite referee tests/test_referee.gd
+suite hero tests/test_hero.gd
 suite hydra_referee tests/test_referee_hydra.gd
 suite hydra_bots tests/test_hydra.gd -- bots
 for part in 0 1 2 3 4 5; do

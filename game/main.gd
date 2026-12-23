@@ -22,11 +22,12 @@ const BANK := Rect2(-28, -5.5, 56, 23.5)
 const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 15.0
 const BULLET_PUSH := 6.0
-const RECOIL := 0.16
+const RECOIL := 0.08
 const SWORD_PUSH := 0.18
 const INK_GAP := 26
 const BOULDER_REACH := 2.0
 const STUMP_REACH := 1.8
+const HIT_DEEP := 1.1
 const MARK := Vector3(3.0, 0, 13.0)
 const VAULT_FRAMES := 30
 const DRAW_FRAMES := 70
@@ -321,7 +322,7 @@ func stalled() -> bool:
 
 
 func loose() -> void:
-	var from := player.position + Vector3.UP * 1.7 + player.facing * 1.4
+	var from := player.muzzle()
 	arrow = hazards.arrow(from, titan.weak_spot())
 	hazards.flash(from, 6.0, Color("ffd9a0"), Hazards.FLARE, 6)
 	hazards.wave(from, 3.0, Build.ICHOR)
@@ -560,10 +561,11 @@ func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int
 	hit_shake = 0.45 if last else 0.26
 	jolt(0.55 if last else 0.36, way * (1.3 if last else 0.8) + Vector3.DOWN * (0.6 if last else 0.0))
 	_camera.zoom = -4.0 if last else -2.0
-	hazards.cut(contact, tilt, 10.0 if last else 7.0)
+	contact += way * HIT_DEEP
+	hazards.cut(contact, tilt, 8.0 if last else 5.6)
 	hazards.spray("sparks", contact, 1.7 if last else 1.2, Color("ffd9a0"), way + Vector3.UP * 0.5)
 	hazards.spray("chips", contact, 1.3 if last else 0.9, titan.TINT, -way + Vector3.UP)
-	hazards.flash(contact, 6.0 if last else 3.6)
+	hazards.flash(contact, 4.2 if last else 2.6)
 	if last:
 		hazards.wave(contact, 5.0, Color("ff8a9a"))
 		hazards.spray("dust_ring", from, 0.7)
@@ -624,7 +626,8 @@ func shoot(from: Vector3, to: Vector3) -> void:
 	hazards.spray("step_dust", from + way * 0.5, 1.1, Color.WHITE, way)
 	hazards.spray("dust_ring", player.position, 0.35)
 	hazards.spray("casing", from, 1.0, Color.WHITE, Vector3.UP + player.facing.cross(Vector3.UP))
-	player._knock -= Build.flat(way).normalized() * RECOIL
+	if player.velocity.length() < RECOIL:
+		player._knock -= Build.flat(way).normalized() * RECOIL
 	kicked = 1.0
 	jolt(0.3, Build.flat(-way).normalized() * 0.8)
 	_camera.zoom = minf(_camera.zoom, -1.6)

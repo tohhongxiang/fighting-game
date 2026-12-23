@@ -669,7 +669,7 @@ func _tracer(from: Vector3, to: Vector3) -> void:
 func sight() -> void:
 	var paint := Build.paint(Color(2.4, 0.25, 0.45, 0.5), true)
 	_track("sight", Build.add(self, Build.box(Vector3(0.035, 0.035, 1.0)), paint), func(t: int, line: Node3D) -> bool:
-		var from: Vector3 = main.player.position + Vector3.UP * 1.7 + main.player.facing * 1.4
+		var from: Vector3 = main.player.muzzle()
 		var gap: Vector3 = main.titan.weak_spot() - from
 		line.look_at_from_position(from + gap * 0.5, from + gap)
 		line.scale = Vector3(1, 1, gap.length() * minf(t / 20.0, 1.0))
