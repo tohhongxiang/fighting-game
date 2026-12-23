@@ -4,7 +4,7 @@ const Bot = preload("res://tests/bot.gd")
 const VIEWS := {side = Vector3(-6.4, 1.5, 0.0), front = Vector3(-1.6, 1.8, 6.2), back = Vector3(1.8, 4.6, -5.2), left = Vector3(6.4, 1.5, 0.0)}
 const SCENES := {
 	idle = [240, 20, 12], run = [70, 2, 18], start = [2, 3, 16], stop = [44, 3, 14], turn = [40, 3, 18], combo = [1, 2, 30], heavy = [54, 2, 24], charge = [1, 5, 16],
-	swing = [1, 2, 24], roll = [30, 2, 16], shot = [20, 1, 16], runshot = [40, 2, 20], back = [40, 2, 18], hurt = [20, 2, 14], death = [2, 5, 24], first = [1, 1, 12], burn = [72, 3, 8], air = [1, 1, 48], airheavy = [44, 1, 36],
+	swing = [1, 2, 24], roll = [30, 2, 24], shot = [20, 1, 16], runshot = [40, 2, 20], back = [40, 2, 18], hurt = [20, 2, 14], death = [2, 5, 24], first = [1, 1, 12], burn = [72, 3, 8], air = [1, 1, 48], airheavy = [44, 1, 36],
 }
 
 var main: Node3D
@@ -96,7 +96,7 @@ func _input(title: String, i: int, foot: Vector3) -> Dictionary:
 			input.melee = i == 1
 			input.melee_held = i < (66 if title == "heavy" else 200)
 		"roll":
-			input.move = Vector2.UP if i < 60 else Vector2.ZERO
+			input.move = Vector2.UP if i < (45 if OS.has_environment("HALT") else 90) else Vector2.ZERO
 			input.roll = i == 30
 		"shot":
 			input.shoot = i in [21]

@@ -16,7 +16,8 @@ const BLADE := 2.06
 const MUZZLE := Vector3(0, 1.32, -0.085)
 const POMMEL := Vector3(0, -0.26, 0)
 const FOREGRIP := Vector3(0, 0.34, 0.25)
-const STRIDE := Vector2(0.95, 2.5)
+const LEAD := 0.18
+const STRIDE := Vector2(0.95, 2.7)
 const CONTACT := Vector2(0.62, 1.08)
 const BACKWARD := deg_to_rad(110.0)
 const BACK := 0.14
@@ -128,6 +129,8 @@ var _skid := 0.0
 var _brake := 0.0
 var _pace := Vector3.ZERO
 var _run := 0.0
+var _strode := false
+var _gains := false
 var _way := 0.0
 var _legs := 0.0
 var _nod := Vector2.ZERO
@@ -387,6 +390,7 @@ func _lead(facing: Vector3) -> void:
 	var push := Basis(Vector3.UP, _heading).inverse() * (flat - _pace)
 	_skid = maxf(_skid * 0.92, minf((_pace.length() - flat.length()) * 9.0 + _skid * 0.92, 1.0))
 	_brake = lerpf(_brake, _skid, 0.25)
+	_gains = flat.length() > _pace.length() - 0.001
 	_pace = flat
 	_lean_rate += (Vector3(push.z * 9.0, 0, -push.x * 9.0) - _lean) * 0.05 - _lean_rate * 0.3
 	_lean = (_lean + _lean_rate).limit_length(0.4)
@@ -418,7 +422,7 @@ func _goal(clip: String, age: float, gaze: Vector3) -> Array[Vector3]:
 		if back:
 			go[Clips.TURN].x = -0.05
 		go[Clips.CHEST] += Vector3(0.05 * bob, 0.3 * twist - turn * 0.5, 0.06 * sin(beat))
-		go[Clips.HIPS] += Vector3(0.03 * sin(beat), -0.062 * bob, 0)
+		go[Clips.HIPS] += Vector3(0.03 * sin(beat), -0.05 * bob, 0) + Vector3(sin(_way), 0, cos(_way)) * LEAD
 		go[Clips.GRIP] += Vector3(-0.035 * twist, -0.03 * cos(2.0 * beat - 1.6), 0.02 * twist)
 		go[Clips.BLADE] += Vector3(0.07 * twist, 0.07 * cos(2.0 * beat - 2.4), 0)
 		var ahead := maxf(-twist, 0.0)
@@ -530,9 +534,11 @@ func _stand(foot: Foot) -> void:
 
 func _walk(clip: String, age: float) -> void:
 	landed = false
-	if clip in ["move", "aim"] and _run > 0.12 and _speed.length() > 0.01:
+	if clip in ["move", "aim"] and _run > 0.12 and _speed.length() > 0.01 and (_strode or _gains):
 		_stride()
+		_strode = true
 		return
+	_strode = false
 	var table: Dictionary = Clips.CLIPS.get(clip, {})
 	var air: Array = table.get("air", [1.0, 0.0])
 	for k in 2:
@@ -629,8 +635,15 @@ func _stride() -> void:
 	var step_long := lerpf(STRIDE.x, STRIDE.y, _run) * brisk
 	var contact := lerpf(CONTACT.x, CONTACT.y, _run) * brisk
 	var duty := contact / (2.0 * step_long)
-	stride = fposmod(stride + _speed.length() / (2.0 * step_long), 1.0)
 	var way := _speed.normalized()
+	if not _strode:
+		var most := -INF
+		for foot in feet:
+			var ahead := (foot.ball - _at).dot(way)
+			if foot.down and ahead > most:
+				most = ahead
+				stride = clampf((contact * 0.42 - ahead) / (2.0 * step_long), 0.0, duty * 0.9) + (0.0 if foot.side > 0.0 else 0.5)
+	stride = fposmod(stride + _speed.length() / (2.0 * step_long), 1.0)
 	var side := Vector3.UP.cross(way)
 	var back := absf(_way) > BACKWARD
 	var yaw := atan2(way.x, way.z) + (PI if back else 0.0)
@@ -652,8 +665,8 @@ func _stride() -> void:
 		var v := clampf((u - duty) / (1.0 - duty), 0.0, 1.0)
 		var start := foot.from
 		var keys := [
-			Vector4(0.0, start.dot(way), start.y, 1.2), Vector4(0.2, -contact * 0.62, 0.6 * _run * brisk * brisk + 0.08, 1.9), Vector4(0.45, -0.1, 0.58 * _run * brisk * brisk + 0.1, 1.15),
-			Vector4(0.7, contact * 0.42, 0.44 * _run * brisk * brisk + 0.06, 0.15), Vector4(0.87, contact * 0.64, 0.2 * _run + 0.03, -0.1), Vector4(1.0, contact * 0.42, 0.0, 0.0),
+			Vector4(0.0, start.dot(way), start.y, 1.2), Vector4(0.2, -contact * 0.62, 0.6 * _run * brisk * brisk + 0.08, 1.9), Vector4(0.45, -0.1 + LEAD * _run, 0.6 * _run * brisk * brisk + 0.1, 1.15),
+			Vector4(0.7, contact * 0.42 + LEAD * _run, 0.56 * _run * brisk * brisk + 0.06, 0.15), Vector4(0.87, contact * 0.64 + LEAD * 0.6 * _run, 0.24 * _run + 0.03, -0.1), Vector4(1.0, contact * 0.42, 0.0, 0.0),
 		]
 		var i := 0
 		while i < keys.size() - 2 and v > keys[i + 1].x:
