@@ -625,9 +625,8 @@ func shoot(from: Vector3, to: Vector3) -> void:
 	hazards.flash(from + way * 0.4, 3.4, Color("ff9a40"), Hazards.FLARE, 6)
 	hazards.spray("sparks", from, 0.7, Color("ffd9a0"), way)
 	hazards.spray("step_dust", from + way * 0.5, 1.1, Color.WHITE, way)
-	hazards.spray("dust_ring", player.position, 0.35)
 	hazards.spray("casing", from, 1.0, Color.WHITE, Vector3.UP + player.facing.cross(Vector3.UP))
-	player.recoil(way)
+	player.gust(from, 0.12)
 	kicked = 1.0
 	jolt(0.3, Build.flat(-way).normalized() * 0.8)
 	_camera.zoom = minf(_camera.zoom, -1.6)
@@ -678,6 +677,7 @@ func ink(at: Vector3, frames: int) -> void:
 
 func crash(at: Vector3, radius: float, title: String, power: float, fire := true, element := "") -> void:
 	jolt(power, Vector3.DOWN * power * 1.6)
+	player.gust(at, 0.35 * power)
 	hazards.crater(at, radius)
 	hazards.spray("dust_ring", at, radius * 0.45)
 	hazards.spray("plume", at, radius * 0.27)
@@ -786,6 +786,7 @@ func erupt(at: Vector3) -> void:
 func roar(at: Vector3) -> void:
 	sfx.play("roar")
 	jolt(0.8)
+	player.gust(titan.center(), 0.6)
 	_camera.zoom = -5.0
 	for size: float in [14.0, 24.0]:
 		hazards.wave(at, size)

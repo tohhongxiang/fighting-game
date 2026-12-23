@@ -21,7 +21,7 @@ const CHARGE_LIMIT := 74
 const COUNTER_FRAMES := 60
 const REACH := 2.9
 const MARK := 1.0
-const RECOIL := 0.08
+const REEL := 3.0
 const NEAR_SHOT := 3.5
 const HIGH_SHOT := 3.0
 const LUNGE := 7.5
@@ -216,13 +216,13 @@ func muzzle() -> Vector3:
 
 
 func rattle(amount: float) -> void:
-	_model.drift(0.3 if safe > STAGGER else 0.03)
+	_model.drift(0.03)
 	_model.position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * amount
 
 
-func recoil(way: Vector3) -> void:
-	if velocity.length() < RECOIL:
-		_knock -= Build.flat(way).normalized() * RECOIL
+func gust(from: Vector3, power: float) -> void:
+	var gap := position - from + Vector3.UP * 0.5
+	_model.blow(gap.normalized() * power / maxf(gap.length() * 0.12, 1.0))
 
 
 func choke() -> bool:
@@ -275,6 +275,7 @@ func hurt(from: Vector3, element := "") -> bool:
 	_speed = Vector3.ZERO
 	_enter(State.DEAD if health <= 0 else State.MOVE)
 	_pose()
+	_model.flinch()
 	return true
 
 
@@ -444,7 +445,7 @@ func _pose(scene := "", age := 0.0) -> void:
 	var striking := state == State.SWING and _swing == HEAVY
 	var full := charge()
 	var hot := full if state == State.CHARGE else (_power if striking and _t < SWINGS[HEAVY].free else 0.0)
-	_blade.scale = _blade.scale.lerp(Vector3.ONE * (1.0 + 0.3 * hot), 0.35)
+	_model.swell = lerpf(_model.swell, 1.0 + 0.3 * hot, 0.35)
 	_blaze.albedo_color.a = lerpf(_blaze.albedo_color.a, hot * 0.85, 0.3)
 	if burning():
 		_gather.emitting = false
@@ -460,7 +461,7 @@ func _pose(scene := "", age := 0.0) -> void:
 	_mark.position.y = -position.y
 	if _mark.visible:
 		_mark.rotation.y = atan2(_gaze.x - position.x, _gaze.z - position.z)
-	_model.step(clip, age if scene != "" else 60.0 - safe if clip == "hurt" else float(_t), position, facing, _gaze)
+	_model.step(clip, age if scene != "" else 60.0 + REEL - safe if clip == "hurt" else float(_t), position, facing, _gaze)
 	if _fired:
 		_model.kick(_gaze)
 		_fired = false
@@ -474,6 +475,8 @@ func _pose(scene := "", age := 0.0) -> void:
 			hue = hue.lerp(Build.hue(ill) * 1.3, 0.45)
 	for paint in _model.paints:
 		paint.set_shader_parameter("tint", Vector3(hue.r, hue.g, hue.b))
+	for sheet in _model.sheets:
+		sheet.paint.set_shader_parameter("tint", Vector3(hue.r, hue.g, hue.b))
 	visible = safe == 0 or safe > STAGGER or state == State.DEAD or (safe / 4) % 2 == 1
 
 

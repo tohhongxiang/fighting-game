@@ -293,14 +293,23 @@ Two test limits are looser than before, because the old values needed fists and 
 | File | Job |
 |---|---|
 | `player.gd` | The rules: state, health, timing, lunge. It gives a clip name, an age and an aim to the rig. |
-| `hero_rig.gd` | The body: spine, legs and arms with two-bone IK, planted feet, blade, trail |
+| `hero_rig.gd` | The body: spine, legs and arms with two-bone IK, planted feet, head, blade, smear and trail, colliders and wind for the cloth |
 | `hero_clips.gd` | The key poses of each action, as numbers |
-| `hero_cloth.gd` | Cloak, braid and hood tail: points with a fixed distance, stepped once in a frame |
+| `hero_cloth.gd` | The Verlet cloth: distance ties, ribs that keep the cape open, air force on each face, capsules, rest |
+| `hero_sheet.gd` | One cloth with its mesh (cape or skirt). `hero_cloth.gdshader` bends the mesh along the points. |
 | `tests/test_hero.gd` | Joint ranges, planted feet, grip and cloth over 14 actions and 3 random fights |
 
 - An attack is the path of the blade. The IK finds the arms. Hips lead, then chest, arm and blade.
 - The upper arm never goes more than 40° behind the chest. The test checks it in each frame.
 - The hit frames are 8, 8, 11 and 9 (before: 5, 5, 7, 6), so that a wind-up is visible.
+- The user wants 2B (NieR: Automata) for the body and the flow, Dark Souls 3 for the weight, and Valorant or Call of Duty for the shooting. The motion uses measured motion capture (CMU 35_17 for the run) and a [video analysis of 2B](https://youtu.be/lULakQhDEIc) from the user.
+- `tall()` in `tools/blender/hero.py` gives the proportions: long legs, short trunk, small head, about 7.5 heads. `hero_rig.gd` repeats these lengths (`LEG`, `LOINS`, `RIBS`, `NAPE`).
+- `_elbow()` chooses the elbow with the lowest cost: the handle at 90° to the forearm, no contact with the body, not behind the chest.
+- `_look()` turns the head to the target at the start of a swing and to the blade at its end.
+- The smear is the blade drawn along its path for 2.4 frames (`smear.gdshader`), then the red trail follows.
+- Cloth: the wind comes from her speed, from the swing (`SWISH`, away from the blade) and from impacts (`player.gust()`). `_settle_down()` keeps it calm at rest. In a roll and after a hit a leash (`CLING`) holds the cape near its rest shape.
+- Do not scale `blade` directly. Use `swell`. A scale that was read back made the blade 12 times longer in the hitstop.
+- Still weak: when a roll interrupts another move, the blade can go up to 11 cm into her body for one frame. The cape is almost level when she runs and shoots.
 
 **How the Hydra works**
 
