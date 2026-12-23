@@ -19,6 +19,12 @@ func _note(check: String, limb: String, value: float, at: Vector3, part := "") -
 		super(check, limb, value, at, part)
 
 
+func _check_flow() -> void:
+	super()
+	if main.titan._solos() > 0:
+		_bored = 0
+
+
 func action() -> String:
 	return "kneel" if main.titan.kneel > 0 else super()
 

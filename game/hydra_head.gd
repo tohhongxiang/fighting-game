@@ -45,6 +45,7 @@ var flat_to := 0.0
 var start := 0
 var deed := Callable()
 var clock := 0
+var fury := false
 var wait := 0
 var aims: Array[Vector3] = []
 var marks: Array[Node3D] = []

@@ -20,6 +20,7 @@ const CHARGE_FULL := 46
 const CHARGE_LIMIT := 74
 const COUNTER_FRAMES := 60
 const REACH := 2.9
+const MARK := 1.0
 const LUNGE := 7.5
 const LUNGE_SPEED := 1.9
 const PUSH := [0.01, 0.02, 0.05, 0.15, 0.3]
@@ -79,6 +80,7 @@ var _flames: Array[Node3D] = []
 var _embers: GPUParticles3D
 var _burn := 0.0
 var _glow: OmniLight3D
+var _mark := Node3D.new()
 var _auras := {}
 var _fumes := 0
 
@@ -121,6 +123,15 @@ func _ready() -> void:
 	_glow.omni_range = 9.0
 	_glow.position = Vector3(0, 2.0, 0)
 	add_child(_glow)
+	var dark := Build.paint(Color(0.05, 0.04, 0.1, 0.55), true)
+	var pale := Build.paint(Color(1.25, 1.25, 1.2, 0.9), true)
+	for line: Array in [[Vector2(MARK - 0.12, MARK + 0.12), dark, 0.05], [Vector2(MARK - 0.05, MARK + 0.05), pale, 0.07]]:
+		Build.add(_mark, Build.hoop(line[0].x, line[0].y), line[1], Vector3(0, line[2], 0)).scale.y = 0.05
+	var tip := PrismMesh.new()
+	tip.size = Vector3(0.62, 0.62, 0.02)
+	for line: Array in [[1.35, dark, 0.05], [1.0, pale, 0.07]]:
+		Build.add(_mark, tip, line[1], Vector3(0, line[2], MARK + 0.45), Vector3(PI / 2.0, 0, 0)).scale *= line[0]
+	add_child(_mark)
 	_pose()
 
 
@@ -443,6 +454,10 @@ func _pose() -> void:
 	_glow.light_energy = lerpf(_glow.light_energy, hot * 5.0, 0.3)
 	_model.paint_trail(Build.ACT if counter > 0 else Build.CRIMSON, _power if striking else 0.0)
 	_model.position = Vector3.ZERO
+	_mark.visible = _scene == "" and state != State.DEAD and _gaze != Vector3.INF
+	_mark.position.y = -position.y
+	if _mark.visible:
+		_mark.rotation.y = atan2(_gaze.x - position.x, _gaze.z - position.z)
 	_model.step(_clip(), _scene_age if _scene != "" else 60.0 - safe if _clip() == "hurt" else float(_t), position, facing, _gaze)
 	if _fired:
 		_model.kick(_gaze)

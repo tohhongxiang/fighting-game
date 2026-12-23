@@ -757,7 +757,7 @@ func _she_does_not_fell_herself() -> void:
 
 
 func _holes() -> int:
-	return main.hazards._items.filter(func(i: Dictionary) -> bool: return i.kind == "bit" and i.node.get_child_count() == 8 and i.node.get_child(0).mesh is PlaneMesh).size()
+	return main.hazards._items.filter(func(i: Dictionary) -> bool: return i.kind == "bit" and i.node.get_child_count() == 8 and i.node.get_child(0) is MeshInstance3D and i.node.get_child(0).mesh is PlaneMesh).size()
 
 
 func _claws_dig_holes_that_close() -> void:

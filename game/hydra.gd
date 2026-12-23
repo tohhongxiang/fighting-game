@@ -40,6 +40,7 @@ const BAG := ["chain", "slam", "sweep", "prism", "claw", "swipe", "rend", "toss"
 const ALONE := ["prism", "beam", "tide", "dive"]
 const HUSH := ["_dive", "_roar", "_beam", "_tide", "_prism"]
 const TEAM := 3
+const PATIENCE := 60
 const SOLO_MOST := 2
 const SOLO_GAP := 60
 const OPENING := 120
@@ -52,6 +53,7 @@ var _act_wait := 60
 var _slam_first := 0.0
 var _bag: Array[String] = []
 var _next := ""
+var _waited := 0
 
 
 func tick() -> void:
@@ -116,6 +118,7 @@ func _begin(head: Head, deed: Callable) -> void:
 	head.release()
 	head.busy = true
 	head.clock = 0
+	head.fury = _fury
 	head.deed = deed.bind(head)
 	_solo_gap = maxi(_solo_gap, SOLO_GAP)
 
@@ -177,8 +180,10 @@ func _choose() -> void:
 		_last = "roar"
 		_attack = _roar
 		return
-	if _next == "":
+	_waited += 1
+	if _next == "" or _waited > PATIENCE and not _next in ALONE:
 		_next = _pick()
+		_waited = 0
 	if _next in ALONE and _solos() > 0:
 		return
 	var options := _options()
@@ -313,14 +318,14 @@ func _follow(i: int, t: int, tell: int, spot: Vector3) -> void:
 
 
 func _strike(t: int, head: Head) -> bool:
-	var tell := 38 if _fury else 46
+	var tell := 38 if head.fury else 46
 	if t == 0:
 		head.aims = [_ahead(6.0)]
 		head.marks.append(main.hazards.warn_circle(head.aims[0], BITE_RADIUS, tell, SOLO, head.element))
 	elif t < tell - LOCK_FRAMES:
 		head.aims[0] = _ahead(6.0)
 		head.marks[0].position = head.aims[0] + Vector3.UP * head.marks[0].position.y
-	return _bite(head, t, tell, 38 if _fury else 56, head.aims[0], "Bite", BITE_RADIUS)
+	return _bite(head, t, tell, 38 if head.fury else 56, head.aims[0], "Bite", BITE_RADIUS)
 
 
 func _chain(t: int) -> bool:
@@ -497,7 +502,7 @@ func _land_neck(from: Vector3, to: Vector3, head: Head) -> void:
 
 func _breath(t: int, head: Head) -> bool:
 	head.element = "fire"
-	var tell := 42 if _fury else 50
+	var tell := 42 if head.fury else 50
 	var gap := tell + BREATH_TIME + 10
 	var start := 16
 	var rakes := 2
@@ -545,15 +550,15 @@ func _exhale(t: int, tell: int, time: int) -> void:
 
 
 func _spit(t: int, head: Head) -> bool:
-	return _lob(t, head, 4 if _fury else 3, 4.2, 6.4)
+	return _lob(t, head, 4 if head.fury else 3, 4.2, 6.4)
 
 
 func _fumes(t: int, head: Head) -> bool:
-	return _lob(t, head, 3 if _fury else 2, 5.4, 9.5)
+	return _lob(t, head, 3 if head.fury else 2, 5.4, 9.5)
 
 
 func _lob(t: int, head: Head, globs: int, wide: float, apart: float) -> bool:
-	var tell := 42 if _fury else 50
+	var tell := 42 if head.fury else 50
 	var gap := 13
 	var start := 14
 	head.goal = _home(head) * Vector3(1, 0, 1) + Vector3(0, 12.0, 0)
@@ -574,8 +579,8 @@ func _lob(t: int, head: Head, globs: int, wide: float, apart: float) -> bool:
 
 
 func _frost(t: int, head: Head) -> bool:
-	var tell := 46 if _fury else 56
-	var rings := 2 if _fury else 1
+	var tell := 46 if head.fury else 56
+	var rings := 2 if head.fury else 1
 	var gap := 44
 	var rest := tell + gap * (rings - 1) + 64
 	if t == 0:
@@ -611,9 +616,9 @@ func _frost(t: int, head: Head) -> bool:
 
 
 func _storm(t: int, head: Head) -> bool:
-	var tell := 38 if _fury else 44
-	var bolts := 7 if _fury else 6
-	var gap := 15 if _fury else 17
+	var tell := 38 if head.fury else 44
+	var bolts := 7 if head.fury else 6
+	var gap := 15 if head.fury else 17
 	var start := 20
 	if t == 0:
 		main.sfx.play("stoke")

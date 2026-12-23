@@ -223,6 +223,7 @@ func _shoot(folder: String) -> void:
 	main._camera.title = 0.0
 	await _hold(150, "")
 	main.player.position = Vector3(4, 0, 9)
+	await _hold(20, "")
 	main.player.ammo = 5
 	var shot := 0
 	for i in range(1, 34):
