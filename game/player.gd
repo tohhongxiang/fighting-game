@@ -8,7 +8,7 @@ const MAX_HEALTH := 5
 const MAX_AMMO := 6
 const SIZE := 1.25
 const RADIUS := 0.35
-const RUN := 10.5 / 60.0
+const RUN := 11.4 / 60.0
 const GRIP := 0.32
 const ROLL_FRAMES := 24
 const ROLL_SAFE := 14
@@ -195,6 +195,10 @@ func idle() -> void:
 
 func charge() -> float:
 	return clampf(float(_t - CHARGE_READY) / (CHARGE_FULL - CHARGE_READY), 0.0, 1.0) if state == State.CHARGE else 0.0
+
+
+func burning() -> bool:
+	return charge() >= 1.0 or state == State.SWING and _swing == HEAVY and _power >= 1.0
 
 
 func lunge() -> float:

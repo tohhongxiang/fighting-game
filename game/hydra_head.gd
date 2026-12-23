@@ -43,8 +43,11 @@ var flat := 0.0
 var flat_to := 0.0
 
 var start := 0
-var hunt := -1
-var prey := Vector3.ZERO
+var deed := Callable()
+var clock := 0
+var wait := 0
+var aims: Array[Vector3] = []
+var marks: Array[Node3D] = []
 var act := -1
 var mood := 0
 var from := Vector3.ZERO

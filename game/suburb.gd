@@ -10,8 +10,9 @@ const HOLE_SIZE := 2.9
 const MIST := Color("44575f")
 const DUSK := Color("2c2d3d")
 const WATER_Z := -5.9
-const SIDE := 23.0
-const TREES := [[Vector3(-27, 0, -13), 1.7], [Vector3(27, 0, -15), 1.6], [Vector3(-19, 0, -31), 2.2], [Vector3(20, 0, -34), 2.4], [Vector3(-5, 0, -47), 2.6], [Vector3(-33, 0, -44), 2.8], [Vector3(34, 0, -49), 3.0], [Vector3(9, 0, -62), 3.2], [Vector3(-17, 0, -66), 3.3], [Vector3(29, 0, -25), 1.9]]
+const SIDE := 30.0
+const KERB := 16
+const TREES := [[Vector3(-34, 0, -15), 1.7], [Vector3(34, 0, -17), 1.6], [Vector3(-19, 0, -31), 2.2], [Vector3(20, 0, -34), 2.4], [Vector3(-5, 0, -47), 2.6], [Vector3(-33, 0, -44), 2.8], [Vector3(34, 0, -49), 3.0], [Vector3(9, 0, -62), 3.2], [Vector3(-17, 0, -66), 3.3], [Vector3(29, 0, -25), 1.9]]
 const DROWNED := [["building_D", Vector3(-31, -5.0, -36), 9.0, 0.5], ["building_G", Vector3(32, -6.0, -38), 9.5, -0.4], ["building_H", Vector3(-10, -7.5, -56), 10.0, 0.2], ["building_C", Vector3(16, -6.5, -52), 10.0, -0.3], ["building_F", Vector3(0, -3.0, -78), 13.0, 0.0], ["building_E", Vector3(-30, -3.0, -76), 13.0, 0.3], ["building_B", Vector3(32, -3.0, -80), 14.0, -0.2]]
 const LILIES := [Vector3(-17, 0.12, -9), Vector3(-14.5, 0.12, -7.6), Vector3(16, 0.12, -8), Vector3(19, 0.12, -11), Vector3(-20, 0.12, -14), Vector3(13, 0.12, -23), Vector3(-12, 0.12, -25), Vector3(21, 0.12, -20)]
 const GROWTH := [["bush", 8.0], ["bench", 5.0], ["bush", 9.0], ["streetlight", 5.4], ["trash_A", 5.0], ["bush", 7.5]]
@@ -61,12 +62,12 @@ func _build() -> void:
 	edge.light_energy = 1.5
 	edge.rotation_degrees = Vector3(-24, 152, 0)
 	add_child(edge)
-	for i in 12:
-		Build.add(self, Build.box(Vector3(3.86, 2.3, 1.1)), Build.stone(Color("9aa19c")), Vector3(-21.5 + i * 3.92, 0.19 + 0.04 * sin(i * 2.3), WATER_Z - 0.12 + 0.05 * sin(i * 5.0)), Vector3(0.04 * sin(i * 3.1), 0.03 * sin(i * 7.0), 0.025 * cos(i * 4.0)))
+	for i in KERB:
+		Build.add(self, Build.box(Vector3(3.86, 2.3, 1.1)), Build.stone(Color("9aa19c")), Vector3(-29.4 + i * 3.92, 0.19 + 0.04 * sin(i * 2.3), WATER_Z - 0.12 + 0.05 * sin(i * 5.0)), Vector3(0.04 * sin(i * 3.1), 0.03 * sin(i * 7.0), 0.025 * cos(i * 4.0)))
 	var town := RandomNumberGenerator.new()
 	town.seed = 12
 	for side: float in [-1.0, 1.0]:
-		for row: Array in [[SIDE, 7.4, 30.0, -10.0], [SIDE + 13.0, 11.0, 34.0, -24.0]]:
+		for row: Array in [[SIDE, 7.4, 36.0, -10.0], [SIDE + 13.0, 11.0, 40.0, -24.0]]:
 			var z: float = row[2]
 			while z > row[3]:
 				z -= _house(HOUSES[town.randi() % HOUSES.size()], side, row[0], z, row[1] * town.randf_range(0.94, 1.1), 1.0).x
@@ -80,8 +81,8 @@ func _build() -> void:
 		_plant("Tree", spot[0], spot[1], spot[0].x, self)
 	for i in LILIES.size():
 		_plant("Lily", LILIES[i], 1.5 + 0.5 * sin(i * 2.0), i * 1.7, self)
-	for i in 15:
-		var x := -23.0 + i * 3.3
+	for i in 19:
+		var x := -30.0 + i * 3.3
 		_plant("Reeds", Vector3(x, 0, WATER_Z - 0.5 - 0.9 * absf(sin(i * 2.3))), 0.55 + 0.25 * absf(cos(i * 1.7)), i * 1.3, self)
 
 
@@ -113,6 +114,14 @@ func _exit_tree() -> void:
 
 func tree() -> Node3D:
 	return _plants.Tree.duplicate()
+
+
+func chimney() -> Node3D:
+	return _plants.Chimney.duplicate()
+
+
+func pole() -> Node3D:
+	return _plants.Pole.duplicate()
 
 
 func tank() -> Node3D:
@@ -177,12 +186,12 @@ func furnish() -> void:
 	props.clear()
 	for side: float in [-1.0, 1.0]:
 		for i in GROWTH.size():
-			var at := Vector3((21.9 - 0.3 * (i % 2)) * side, 0.03, 12.0 - i * 2.9)
+			var at := Vector3((28.9 - 0.3 * (i % 2)) * side, 0.03, 16.0 - i * 3.6)
 			var node := _piece(GROWTH[i][0], at, GROWTH[i][1])
 			node.rotation.y = -side * PI / 2.0
 			_furniture.add_child(node)
 			props.append({pos = at, node = node})
-	_fence([main.stage.ground[0].end.y + 1.5], 7)
+	_fence([main.stage.ground[0].end.y + 1.5], 8)
 
 
 func front(_z: float) -> float:

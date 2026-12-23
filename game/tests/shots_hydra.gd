@@ -48,8 +48,12 @@ func _initialize() -> void:
 			h._enraged = true
 			h._fury = true
 			h._power = 1.0
-		h._attack = plans[scene][1].call()
-		h._t = 0
+		var deed: Callable = plans[scene][1].call()
+		if deed.get_method() in ["_strike", "_breath", "_spit", "_fumes", "_frost", "_storm"]:
+			h._begin(deed.get_bound_arguments()[0], Callable(h, deed.get_method()))
+		else:
+			h._attack = deed
+			h._t = 0
 		var marks: Array = plans[scene][0]
 		for i in range(1, marks[-1] + 1):
 			await _hold(1)
@@ -65,7 +69,7 @@ func _fresh(at: Vector3) -> void:
 	main._camera.title = 0.0
 	main.titan._last = "breath"
 	main.titan._pause = 1 << 30
-	main.titan._side_wait = 1 << 30
+	main.titan._solo_gap = 1 << 30
 	main.player.position = at
 
 
@@ -82,6 +86,16 @@ func _stand() -> void:
 	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-19, 0, -2), Vector3(19, 0, 12), Vector3(4, 0, -4), Vector3(-12, 0, 11), Vector3(12, 0, 4)]:
 		main.player.position = spot
 		await _hold(90)
+		await _snap()
+
+
+func _shock() -> void:
+	await _hold(60)
+	main.player.position = Vector3(14, 0, 4)
+	await _hold(30)
+	main.arena.shot(main.arena.towers[1].pos + Vector3.ONE, main.arena.towers[1].pos)
+	for wait: int in [4, 14, 14, 3, 5, 12, 30, 40, 60]:
+		await _hold(wait)
 		await _snap()
 
 
@@ -181,8 +195,7 @@ func _faces() -> void:
 func _cut() -> void:
 	await _hold(60)
 	var h: Node3D = main.titan
-	h._attack = h._strike.bind(h.heads[3])
-	h._t = 0
+	h._begin(h.heads[3], h._strike)
 	await _hold(62)
 	h.take(h.heads[3].title(), 500.0, 0.0, false)
 	for wait: int in [4, 20, 60, 140, 40, 40]:

@@ -32,11 +32,11 @@ void fragment() {
 	float seam_line = abs(noise(at * 0.42 + 0.35 * noise(at * 2.6)) - 0.5);
 	color *= 1.0 - 0.5 * (1.0 - smoothstep(0.004, 0.018, seam_line));
 	float line = step(abs(at.x), 0.17) * step(fract(at.y / 5.0), 0.5);
-	line = max(line, step(abs(abs(at.x) - 11.6), 0.13));
-	float cross_walk = step(abs(at.y - 1.5), 2.0) * step(fract(at.x / 1.9), 0.52) * step(abs(at.x), 11.0);
+	line = max(line, step(abs(abs(at.x) - 17.2), 0.13));
+	float cross_walk = step(abs(at.y - 1.5), 2.0) * step(fract(at.x / 1.9), 0.52) * step(abs(at.x), 16.4);
 	float paint = max(line * step(2.6, abs(at.y - 1.5)), cross_walk) * smoothstep(0.18, 0.42, noise(at * 2.3));
 	color = mix(color, vec3(0.8, 0.82, 0.88), paint * 0.8);
-	float walk = step(12.9, abs(at.x));
+	float walk = step(18.6, abs(at.x));
 	vec2 tile = fract(at / 2.1);
 	float seam = step(tile.x, 0.03) + step(tile.y, 0.03);
 	vec3 slab = mix(vec3(0.66, 0.68, 0.74), vec3(0.72, 0.74, 0.8), hash(floor(at / 2.1))) * (1.0 - 0.16 * min(seam, 1.0));

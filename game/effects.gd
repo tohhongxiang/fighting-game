@@ -48,6 +48,12 @@ func clear(kinds: Array) -> void:
 		_items.erase(item)
 
 
+func drop(nodes: Array) -> void:
+	for item in _items.filter(func(i: Dictionary) -> bool: return is_instance_valid(i.node) and i.node in nodes):
+		item.node.queue_free()
+		_items.erase(item)
+
+
 func count(kind: String) -> int:
 	return _items.filter(func(i: Dictionary) -> bool: return i.kind == kind).size()
 

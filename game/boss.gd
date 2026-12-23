@@ -43,6 +43,18 @@ func quench() -> void:
 	pass
 
 
+func rattled(_at: Vector3, _radius: float) -> void:
+	pass
+
+
+func stumps() -> Array:
+	return []
+
+
+func bait() -> Array:
+	return []
+
+
 func numb(_part: String) -> void:
 	pass
 

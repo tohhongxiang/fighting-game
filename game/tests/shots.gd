@@ -71,7 +71,7 @@ func _initialize() -> void:
 				shot += 1
 	if asked.size() == 1:
 		await _states(asked[0])
-	for title: String in ["finale", "death", "combo", "angles", "climb", "legs", "fall", "fallside", "fallleft", "shoot"]:
+	for title: String in ["finale", "death", "combo", "angles", "climb", "legs", "fall", "fallside", "fallleft", "shoot", "place", "rebuff"]:
 		if title in asked:
 			await call("_" + title, asked[0])
 	quit()
@@ -188,6 +188,33 @@ func _combo(folder: String) -> void:
 		await physics_frame
 		if i % 4 == 0 and shot < 18:
 			await _snap("%s/combo_%d.png" % [folder, shot])
+			shot += 1
+
+
+func _place(folder: String) -> void:
+	main.restart(11)
+	main._camera.title = 0.0
+	var shot := 0
+	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-34, 0, 8), Vector3(34, 0, 14), Vector3(0, 0, -20)]:
+		main.player.position = spot
+		await _hold(170, "%s/place_%d.png" % [folder, shot])
+		shot += 1
+
+
+func _rebuff(folder: String) -> void:
+	main.restart(11)
+	main._camera.title = 0.0
+	main.player.position = Vector3(8, 0, 4)
+	await _hold(120, "")
+	main.titan._attack = main.titan._sweep.bind(main.titan.hands[1])
+	main.titan._t = 0
+	var shot := 0
+	for i in range(1, 220):
+		main.step(Bot.idle())
+		main.titan._pause = 1 << 30
+		await physics_frame
+		if i in [40, 60, 66, 70, 80, 90, 104, 120, 140, 160, 180, 215]:
+			await _snap("%s/rebuff_%d.png" % [folder, shot])
 			shot += 1
 
 

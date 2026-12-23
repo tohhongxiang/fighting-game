@@ -4,7 +4,7 @@ const Particles = preload("res://particles.gd")
 const Keres = preload("res://keres.gd")
 const Limb = preload("res://limb.gd")
 
-const MAX_HEALTH := 2400.0
+const MAX_HEALTH := 2800.0
 const FIST_HEALTH := 150.0
 const MAX_STAGGER := 100.0
 const HIP := 11.6
@@ -19,9 +19,9 @@ const CROWDED := 3.0
 const SIDE_ROOM := 3.5
 const SHOULDER_SLIDE := 1.7
 const HIP_JOINT := Vector3(2.2, -0.6, 0)
-const RANGE_X := 5.0
-const LAND_X := 7.5
-const PLAZA_X := 17.0
+const RANGE_X := 9.5
+const LAND_X := 12.5
+const PLAZA_X := 25.0
 const PLAZA_Z := -10.0
 const CORNER := Vector2(-5.5, -3.0)
 const CHEST_ROOM := 9.5
@@ -43,7 +43,7 @@ const HIP_LOW := 6.5
 const LEAN_BACK := 2.5
 const HEAD_TURN := 0.2
 const JOINT_ROOM := 4.0
-const PERCH := Vector3(7.0, 7.0, 0)
+const PERCH := Vector3(13.0, 7.0, 0)
 const WALL_HEIGHT := 14.5
 const GRIP_SIDE := 5.0
 const KNEE_FLOOR := 1.9
@@ -58,17 +58,17 @@ const FIST_UP := Vector3(0, 1, 0.3)
 const GRIP_HITS := 3
 const NUMB_FRAMES := 480
 const COLD_FRAMES := 420
-const RANGE_Z := Vector2(-36, -3)
+const RANGE_Z := Vector2(-36, 1)
 const STRIDE_FRAMES := 21
 const LIMP_STRIDE := 30
 const FURY_STRIDE := 18
-const FURY_SLAM := 5.0
-const SLAM_RADIUS := 4.2
-const SWEEP_HALF := 2.3
-const LEAP_RADIUS := 7.2
-const BARRAGE_RADIUS := 3.4
-const STOMP_RADIUS := 5.0
-const TAKEOFF_RADIUS := 4.0
+const FURY_SLAM := 5.7
+const SLAM_RADIUS := 4.9
+const SWEEP_HALF := 2.7
+const LEAP_RADIUS := 8.4
+const BARRAGE_RADIUS := 4.0
+const STOMP_RADIUS := 5.8
+const TAKEOFF_RADIUS := 4.4
 const DROP_RADIUS := 1.5
 const STRIKE_FRAMES := 6
 const GLINT_FRAMES := 16
@@ -94,8 +94,12 @@ const LIE_LINES := [[Vector3.ZERO, Vector3(0, 0, 24)], [Vector3(12, 0, 8), Vecto
 const LIE_SPOTS: Array[Vector3] = [Vector3(3.5, 0, -6), Vector3(10.0, 0, 13), Vector3(7.5, 0, 19), Vector3(9.0, 0, 29)]
 const BLEED_FRAMES := 330
 const REEL_FRAMES := 74
+const RECOIL_FRAMES := 105
+const SOAKED_FRAMES := 170
+const HARD_KNOCK := 1.2
+const COLUMN_ROOM := 3.4
 const DRAIN := 0.2
-const RAKE_HALF := 1.6
+const RAKE_HALF := 1.9
 const RAKE_TIME := 13
 const WALL := 15.5
 const LAST_WORD := "Shoot"
@@ -328,7 +332,56 @@ func quench() -> void:
 		return
 	_cold = COLD_FRAMES
 	main.drenched(_torso.transform * FURNACE)
-	take("water", 60.0, 60.0, false)
+	take("water", 90.0, 0.0, false)
+	if health > 0.0 and kneel < SOAKED_FRAMES:
+		_start_kneel(SOAKED_FRAMES)
+
+
+func rattled(at: Vector3, radius: float) -> void:
+	if feet.any(func(f: Foot) -> bool: return Build.flat(f.pos - at).length() < radius + HARD_KNOCK):
+		rebuff(at)
+
+
+func bait() -> Array:
+	return feet.map(func(f: Foot) -> Vector3: return f.pos)
+
+
+func rebuff(at: Vector3) -> void:
+	if health <= 0.0 or kneel > 0 or _rise > 0.0:
+		return
+	take("body", 60.0, 34.0, false)
+	if health <= 0.0 or kneel > 0:
+		return
+	var way := Build.flat(_body - at).normalized()
+	_stop()
+	main.hazards.clear(["warning", "step"])
+	_attack = _recoil.bind(way)
+	_t = 0
+	plug_open = maxi(plug_open, RECOIL_FRAMES)
+	_lean_speed += Vector3(-0.2, 0.1 * signf(at.x - _body.x), 0)
+
+
+func _hits_column(at: Vector3, radius: float) -> bool:
+	if not main.arena.shake(at, radius):
+		return false
+	main.rebuffed(at, Build.flat(_body - at).normalized())
+	rebuff(at)
+	return true
+
+
+func _recoil(t: int, way: Vector3) -> bool:
+	_stand = true
+	var hurt := smoothstep(14.0, 34.0, t)
+	_sink_to = lerpf(0.0, 3.2, hurt)
+	_lean_to = Vector3(lerpf(-0.42, 0.72, hurt) + 0.03 * sin(t * 0.25), 0.16 * sin(t * 0.16) * (1.0 - t / float(RECOIL_FRAMES)), 0.12 * sin(t * 0.21))
+	_shift_to = way * lerpf(4.0, 1.2, hurt)
+	for hand in hands:
+		var flung := _torso.transform * Vector3(11.0 * hand.side, 9.0, 1.0)
+		var hung := _body + Basis(Vector3.UP, _yaw) * Vector3(8.8 * hand.side, 1.9 + 0.3 * sin(t * 0.2 + hand.side), 6.0)
+		hand.pos = hand.pos.lerp(flung.lerp(hung, hurt), 0.14)
+	if t == 26:
+		main.sfx.play("groan")
+	return t >= RECOIL_FRAMES
 
 
 func numb(part: String) -> void:
@@ -470,7 +523,7 @@ func _reel(t: int) -> bool:
 
 
 func reeling() -> bool:
-	return _attack.is_valid() and _attack.get_method() == "_reel"
+	return _attack.is_valid() and _attack.get_method() in ["_reel", "_recoil"]
 
 
 func _bearing(at: Vector3) -> float:
@@ -694,6 +747,8 @@ func _punch(hand: Hand, t: int, tell: int, rest: int, spot: Vector3, title: Stri
 		if main.arena.burst(spot, radius * 0.6):
 			numb(hand.title())
 		main.crash(spot, radius, title, 0.75)
+		if _hits_column(spot, radius * 0.45):
+			return false
 	elif t < tell + rest:
 		_lean_to = Vector3(0.9 + 0.02 * sin(t * 0.8), turn, 0)
 		_shift_to = Vector3(drift, -1.8, lunge)
@@ -718,7 +773,9 @@ func _sweep(t: int, hand: Hand) -> bool:
 		last = true
 	_stand = true
 	if t == 0:
-		_aim = Vector3(clampf(_body.x, -PLAZA_X + 4.0, PLAZA_X - 4.0) if main.player.position.z > main.PLAZA.position.y else 0.0, 0, clampf(main.player.position.z, main.STREET.position.y + SWEEP_HALF, main.STREET.end.y - SWEEP_HALF))
+		_aim = Vector3(0, 0, clampf(main.player.position.z, main.STREET.position.y + SWEEP_HALF, main.STREET.end.y - SWEEP_HALF))
+		var room: float = main.street.front(_aim.z) - FIST_ROOM - WALL
+		_aim.x = clampf(_body.x, -room, room)
 		main.hazards.warn_lane(_aim, SWEEP_HALF, -side, tell)
 		main.sfx.play("groan")
 	var start := _aim + Vector3((WALL if side == hand.side else 12.5) * side, 1.8, 0)
@@ -743,7 +800,8 @@ func _sweep(t: int, hand: Hand) -> bool:
 		_shift_to = Vector3(lerpf(4.5, -4.5, part) * side, -2.4, lunge)
 		hand.pos = start.lerp(stop, part)
 		main.hit_box(hand.pos, Vector2(2.3, SWEEP_HALF), "Sweep of the " + hand.title())
-		main.arena.shake(hand.pos, 1.6)
+		if _hits_column(hand.pos, 1.6):
+			return false
 		if main.arena.burst(hand.pos, 1.6):
 			numb(hand.title())
 			return true
@@ -783,7 +841,7 @@ func _throw(hand: Hand, t: int, tell: int) -> void:
 		return
 	var grab := 28
 	if t == 0:
-		var close: Array = main.arena.near(main.arena.cars, _body + Vector3(9.0 * hand.side, 0, 6.0), CAR_REACH).filter(func(car: Dictionary) -> bool: return car.fuse < 0)
+		var close: Array = main.arena.near(main.arena.cars, _body + Vector3(9.0 * hand.side, 0, 6.0), CAR_REACH).filter(func(car: Dictionary) -> bool: return car.fuse < 0 and car.drop == 0 and car.kind != "tanker")
 		hand.prey = {} if close.is_empty() else close[0]
 	var release: int = tell - main.hazards.FLIGHT
 	if t < grab:
@@ -858,6 +916,8 @@ func _stomp(t: int) -> bool:
 			main.hazards.ring(foot.pos, 34)
 		if grazed:
 			graze(0.5)
+		elif _hits_column(foot.pos, 2.0):
+			return false
 	else:
 		_lean_to = Vector3(0.6, 0, -0.12)
 		_shift_to = Vector3(-1.0, -0.5, 1.5)
@@ -910,6 +970,8 @@ func _crash_down(t: int) -> bool:
 		main.landing(_body, LEAP_RADIUS, "Leap")
 		if _fury:
 			main.hazards.ring(_body, 34)
+		if _hits_column(_body, LEAP_RADIUS * 0.6):
+			return false
 	var held := t < (52 if _fury else 70)
 	for foot in feet:
 		foot.lift = move_toward(foot.lift, 0.0, 0.75)
@@ -1154,6 +1216,9 @@ func _tick_feet() -> void:
 			worst.from = worst.pos
 			worst.to = worst.pos + gap.limit_length(7.5 if fallen == 0 else REEL_STEP)
 			worst.to += _escape(worst.to, 5.0)
+			for column: Dictionary in main.arena.columns:
+				var gap_ := Build.flat(worst.to - column.pos)
+				worst.to += gap_.normalized() * maxf(COLUMN_ROOM + column.size - gap_.length(), 0.0)
 			worst.step = 0
 			worst.stride = FURY_STRIDE if _fury else LIMP_STRIDE if bleed > 0 else STRIDE_FRAMES
 			if fallen == 0:
@@ -1289,11 +1354,11 @@ func _lies_free(lying: Transform3D) -> bool:
 			return absf(at.x) < main.street.front(at.z) - LIE_ROOM))
 
 
-func _start_kneel() -> void:
+func _start_kneel(frames := KNEEL_FRAMES) -> void:
 	stagger = 0.0
 	_grip = 0
-	kneel = KNEEL_FRAMES
-	plug_open = KNEEL_FRAMES - RISE_FRAMES
+	kneel = frames
+	plug_open = frames - RISE_FRAMES
 	_stop()
 	_pause = 30
 	_lean_speed += Vector3(0.1, 0.05, 0.05)

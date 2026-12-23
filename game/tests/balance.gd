@@ -25,6 +25,8 @@ func _initialize() -> void:
 			if t.health > 0 and not hydra:
 				share.all += 1; share.fury += int(t.furious() and t._power > 0.9); share.slow += int(t.lagging() or t.bleed > 0 or t._cold > 0); share.down += int(t.kneel > 0); share.reel += int(t._attack.is_valid() and t._attack.get_method() == "_reel")
 			if main.phase != main.Phase.FIGHT: break
+		if hydra:
+			print("burnt %d whole %d" % [main.titan.heads.filter(func(h: Node3D) -> bool: return h.life == 3).size(), main.titan.whole().size()])
 		print("seed %d %s %ds hits %d cars left %d columns %d towers %d %s" % [sd, main.phase, main.frame / 60, hits, main.arena.cars.size(), main.arena.columns.size(), main.arena.towers.size(), causes])
 	print(used); print(share)
 	quit()

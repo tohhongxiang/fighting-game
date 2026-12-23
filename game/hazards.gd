@@ -1,11 +1,11 @@
 extends "res://effects.gd"
 
-const BOULDER_RADIUS := 2.6
-const CAR_RADIUS := 4.4
+const BOULDER_RADIUS := 3.1
+const CAR_RADIUS := 5.2
 const MAX_BOULDERS := 3
 const FLIGHT := 26
 const RING_SPEED := 18.0 / 60.0
-const RING_END := 27.0
+const RING_END := 34.0
 const SLABS := 56
 const BULLET_SPEED := 4.5
 const BULLET_FRAMES := 24
@@ -30,7 +30,7 @@ var _card := QuadMesh.new()
 
 
 func clear_all() -> void:
-	clear(["warning", "stray", "fire", "pool", "glob", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "rend", "tide", "sweep", "bullet", "sight"])
+	clear(["warning", "stray", "fire", "pool", "glob", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "rend", "tide", "sweep", "breath", "bullet", "sight"])
 
 
 func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning", element := "") -> Node3D:
@@ -153,7 +153,7 @@ func return_boulder(stone: Node3D, power: float) -> void:
 		main.ankle_struck(stone.position, power)
 		if stone.get_meta("state").car:
 			_release(stone)
-			main.wreck(Build.flat(stone.position), stone, CAR_RADIUS, "")
+			main.wreck(Build.flat(stone.position), stone, CAR_RADIUS, "", true)
 			return false
 		return true)
 
@@ -212,7 +212,7 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 		glow.position = spot + Vector3.UP * 1.5
 		if t > state.end:
 			return fade <= 0.0
-		main.scorch(spot)
+		main.scorch(spot, "Furnace beam", main.titan.RAKE_HALF)
 		if main.beam_blocked(spot):
 			state.end = float(t)
 		if spot.distance_to(from) - state.last > 2.6 or t == 1:
@@ -221,7 +221,7 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 		return false)
 
 
-func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable, element: String, title: String) -> void:
+func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable, element: String, title: String, kind := "beam") -> Node3D:
 	var paint := Build.ramp(STREAM, element)
 	paint.set_shader_parameter("half_", half)
 	var node := _crowd(PUFFS, paint)
@@ -230,7 +230,7 @@ func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable,
 	main.sfx.play("beam" if element == "fire" else "steam")
 	main.ignite(mouth.call(), Build.hue(element))
 	var state := {last = -9.0}
-	_track("beam", node, func(t: int, _node: Node3D) -> bool:
+	_track(kind, node, func(t: int, _node: Node3D) -> bool:
 		var spot := from.lerp(to, minf(float(t) / time, 1.0))
 		var fade := clampf((time + 12.0 - t) / 12.0, 0.0, 1.0)
 		paint.set_shader_parameter("from", mouth.call())
@@ -246,6 +246,7 @@ func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable,
 			state.last = spot.distance_to(from)
 			leave(element, spot, half)
 		return false)
+	return node
 
 
 func rend(from: Vector3, to: Vector3, half: float, time: int) -> void:
@@ -256,8 +257,6 @@ func rend(from: Vector3, to: Vector3, half: float, time: int) -> void:
 			crater(spot, half * 0.9)
 			spray("plume", spot, 0.7)
 			rocks(spot, 2, 0.32, 1.1)
-			main.arena.shake(spot, half)
-			main.arena.light_near(spot, half * 0.5)
 			main.street.crush(spot, half)
 			main.jolt(0.22)
 		if t % 5 == 1:
@@ -291,7 +290,7 @@ func ray(mouth: Callable, reach: Callable, time: int, element: String) -> void:
 			var spot := Build.flat(from.lerp(to, (i + fmod(t * 0.37, 1.0)) / 3.0))
 			spray("sparks", spot, 1.1, Build.hue(element))
 			if t % 3 == 0:
-				main.touch(element, spot, 1.0)
+				main.touch(element, spot, 1.0, false)
 		if t % 2 == 0:
 			crater(Build.flat(from.lerp(to, randf_range(0.15, 1.0))), 1.1, Build.hue(element) * 2.0)
 		main.jolt(0.14)

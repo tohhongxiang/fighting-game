@@ -63,7 +63,7 @@ func tick() -> void:
 	zoom *= 0.86
 	title = move_toward(title, 1.0 if main.phase == main.Phase.START else 0.0, 0.022)
 	var hero: Vector3 = main.player.position
-	_view = _view.lerp(Vector3(hero.x * 0.5 + main.titan.center().x * 0.15, 0, hero.z + main.player.velocity.z * 6.0), 0.09)
+	_view = _view.lerp(Vector3(hero.x * 0.58 + main.titan.center().x * 0.15, 0, hero.z + main.player.velocity.z * 6.0), 0.09)
 	var blend := smoothstep(0.0, 1.0, title)
 	_vista = move_toward(_vista, 1.0 if main.titan.clinging() else 0.0, 0.022)
 	var high := smoothstep(0.0, 1.0, _vista)

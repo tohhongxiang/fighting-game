@@ -22,7 +22,7 @@ func _initialize() -> void:
 		"in his own body | neck in neck": func() -> void: _shift(0, _neck(1).joints[3] - _neck(0).joints[3]),
 		"in his own body | head in head": func() -> void:
 			main.titan.heads[0].skull.position = main.titan.heads[1].skull.position,
-		"in a building | neck": func() -> void: _shift(0, Vector3(-14, 0, 6)),
+		"in a building | neck": func() -> void: _shift(0, Vector3(-19, 0, 6)),
 		"in the road | head": func() -> void: main.titan.heads[4].skull.position = Vector3(8, -0.6, 4),
 		"in an object | head": func() -> void: main.titan.heads[4].skull.position = main.arena.cars[1].pos + Vector3.UP,
 		"jumps | neck": func() -> void: _shift(0, Vector3(0, 3.0 if referee.step % 40 > 20 else 0.0, 0)),
@@ -34,9 +34,8 @@ func _initialize() -> void:
 		"shakes | arm": func() -> void: main.titan._trunk.paws[0].pos.y += 0.5 * (referee.step % 2),
 		"stretches | arm": func() -> void: main.titan._trunk.paws[1].limb.lower.transform.basis.y *= 1.3,
 		"strike misses its circle": func() -> void:
-			if main.titan._attack.is_null():
-				main.titan._attack = main.titan._strike.bind(main.titan.heads[3])
-				main.titan._t = 0
+			if not main.titan.heads[3].deed.is_valid():
+				main.titan._begin(main.titan.heads[3], main.titan._strike)
 			if main.titan.heads[3].resting:
 				main.titan.heads[3].pos.x += 6.0,
 	}
@@ -63,6 +62,7 @@ func _shift(i: int, by: Vector3) -> void:
 func _run(fault: Callable, check: String, steps: int) -> bool:
 	main.restart(11)
 	main.titan._pause = 1 << 30
+	main.titan._solo_gap = 1 << 30
 	main._camera.title = 0.0
 	for i in 60:
 		main.step(Bot.idle())

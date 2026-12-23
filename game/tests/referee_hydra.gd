@@ -120,7 +120,7 @@ func _check_strikes() -> void:
 	for head: Node3D in main.titan.heads:
 		var lands: bool = head.resting and not _bit.get(head.id, false)
 		_bit[head.id] = head.resting
-		if lands and head.numb == 0 and (action() in ["strike", "chain"] or head.hunt >= 0):
+		if lands and head.numb == 0 and (action() == "chain" or head.deed.is_valid() and head.deed.get_method() == "_strike"):
 			_measure_strike("head", head.pos, head.size * JAW, head.title())
 	for paw: RefCounted in main.titan._trunk.paws:
 		var lands: bool = paw.resting and not _bit.get(paw.title(), false)
