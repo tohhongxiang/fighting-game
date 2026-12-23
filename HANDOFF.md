@@ -5,22 +5,49 @@ Date: 23 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 ## State in one minute
 
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
-- **Stage 0, Talos, is done.** The user said on 23 December: "We are done with talos."
-- **Stage 1 is in progress.** The Hydra fight is done. The other parts of stage 1 do not exist yet (see [Next work](#next-work)).
+- **Stage 0, Talos, is done.** **Stage 1 is in progress.** The Hydra fight exists. The other parts of stage 1 do not exist yet (see [Next work](#next-work)).
 - Double-click [play.cmd](play.cmd). On the start screen, A and D select the titan. After a win over Talos, Space opens the Hydra.
-- All work is on `main`. All 15 test suites passed there after the merge. The branch `hydra` has nothing more. There is no remote, so the only copy is on this computer.
-- On 23 December the user gave feedback on the first Hydra. The model, the attacks, the elements, the water and the ending were built again. The user played this second version and asked to merge it. The user said that the clipping of necks and heads is acceptable for now.
+- On 23 December the user played both fights and asked for a better experience of the gameplay. The branch `gameplay-pass` holds the answer: wider arenas, objects that decide a fight, a timer for each Hydra head, a heavy pistol, a larger cursor, calmer effects, and a new hero. See [The gameplay pass](#the-gameplay-pass).
+- The remote is `origin` on GitHub. Its branch is `master`. The local branch is `main`.
 
 ## First action in the new thread
 
-Get the answers to the three questions in [Decisions for the user](#decisions-for-the-user). Each one has a suggestion. The user can reply "go" to accept all three. Then start with part powers and inheritance.
+Ask the user how the gameplay pass feels in play. No agent can feel the weight of a swing or hear the pistol. Then get the answers to the three questions in [Decisions for the user](#decisions-for-the-user). Each one has a suggestion. The user can reply "go" to accept all three. Then start with part powers and inheritance.
 
-These questions are optional. The user played the second Hydra and asked to merge it, but did not answer them:
+**Answers of the user on 23 December**
 
-- Is the Hydra too hard? The bots take about 11 hits a minute. The first version was 7.6, and Talos is 2.6.
-- Is her rule clear without text: a cut head grows back as two, and fire on the stump stops it?
-- Talos: which tricks did you find without help? Cars, columns, water towers, or the ring on his gripping hand?
-- Talos: does the sword sound heavy enough? No agent can hear it.
+- The Hydra is a good fight with good difficulty.
+- The rule of the cut heads is clear. The user did not know how to set a stump on fire. The new cues answer this, but the user did not test them yet.
+- Talos: the tricks are good. It is good that there are no hints, so that the player discovers them.
+- The sword sound is good, and the audio is decent.
+
+## The gameplay pass
+
+| Request | Answer |
+|---|---|
+| The shake and the sudden color flash are too much | Shake and kick are about half as strong. The impact frame is a soft tint with speed lines that fades. It never inverts the picture. Large flashes are smaller and darker. |
+| The arenas feel cramped | Both places are about a third wider and a quarter deeper. The hero is 7% shorter. The fists of Talos are 17% larger, his arms and feet 10% and his chest 5%. The heads of the Hydra are 12% larger, and the attacks are 8 to 17% larger. The hero runs 9% faster. |
+| The arena is an open field | Talos: six wide columns, two fuel tankers, six cars, four water towers. Hydra: four brick chimneys, two trees, five tanks, two power poles. |
+| Objects do not swing the fight | See the table below |
+| The heads need their own timers | Each head has a wait, an attack and a clock of its own. Coordinated attacks use the timer of the body. |
+| The hero looks lacklustre, without weight | New model, rig and motion in code (see [The hero](#the-hero)) |
+| The pistol is a water gun | One heavy round each third of a second, 270 m/s, 2.5 times the old damage, recoil, tracer, hit mark, new sound |
+| The cursor gets lost | A larger white reticle whose ring shows the ammo, a dotted line from the hero, a ring at the feet of the hero with an arrow toward the cursor. The cursor stays inside the window. |
+
+**Objects that decide a fight**
+
+| Object | What it does |
+|---|---|
+| Column, Talos | His attack hits it while the hero is near: the column falls, the attack stops, he reels for 1.7 seconds and his ankle opens. The hero behind it is safe. Far from the hero (8 m) an arm does not break it, so that the stagger must be earned. A heavy strike drops it on him. |
+| Water tower | One shot. It falls on him from up to 34 m away, brings him down for 2.8 seconds and takes his fury. |
+| Car, tanker | A sword strike sends it to his nearest foot. The blast makes him reel. A tanker has a radius of 9 m. New cars fly in at half health, and one more after each leap. |
+| Chimney, Hydra | A bite, slam or sweep that hits it stops, and the head is stunned for 4 seconds. It also blocks the crown beam. |
+| Tank | A strike sends it to a stump, or to a head. The blast stuns heads. The wave and the dive bring new tanks, and one more comes each 8 seconds. |
+| Power pole | One shot at the transformer, or a heavy strike. It falls into the pond and stuns all heads for 3 seconds. |
+
+**Fire for a stump:** while a stump lives, each tank and tree glows orange, burns with a small flame and has the same orange ring as the stump. A fully charged blade burns, and it seals a stump or lights a tree.
+
+**Bosses do not waste objects.** They push cars and tanks aside. Only fire that touches a tank directly lights it. An idle head goes around a chimney.
 
 ## The Hydra in short
 
@@ -30,19 +57,20 @@ These questions are optional. The user played the second Hydra and asked to merg
 | Heads | Six: acid, lightning, crown (gold, in the middle), cold, fire, poison. She lies in a flooded pond, holds the stone ledge with her claws, and swims sideways after the hero. |
 | A head loses its health | It flies off. The stump lies on the bank for 4 seconds, with a flame and an orange ring that closes. |
 | Fire touches the stump | The neck is sealed for the whole fight, and she loses much health. |
-| No fire in 4 seconds | Two smaller heads burst out, and each one bites. A small head grows back as one. The most is nine heads. |
+| No fire in 4 seconds | Two smaller heads burst out, and each one bites. A small head grows back as one. The most is nine heads. More heads attack more often. |
 | A claw loses its health | It stays broken, and its attacks are gone. |
 | Full stagger | All necks drop. The crown lies on the bank, and a heavy hit on it is a finisher. |
-| Half health | The light turns warm. The crown beam comes first. Most attacks get a second part, and a free head bites between attacks. |
+| A cut | No head starts an attack for 2 seconds. This is the time to burn the stump. |
+| Half health | The light turns warm. The crown beam comes first. Most attacks get a second part, and each head waits less. |
 | Zero health | The crown hangs over the bank. One press: the hero leaps, strikes it and leaps back. The heads rear, then fall one by one and lie on the bank. The crown falls last. |
 
-**Sources of fire for a stump:** her own breath (stand behind the stump), the fire part of the prism breath and of the beam, a fuel tank, a burning tree, burning acid, and exploding gas.
+**Sources of fire for a stump:** her own breath (stand behind the stump), the fire part of the prism breath and of the beam, a fuel tank, a burning tree, burning acid, exploding gas, and a fully charged blade.
 
 **Attacks**
 
 | Attack | Head or part | What it does |
 |---|---|---|
-| Bite, snap chain | any head | The circle follows the hero until 22 frames before the hit, so the hero must roll |
+| Bite (own timer), snap chain | any head | The circle follows the hero until 22 frames before the hit, so the hero must roll |
 | Neck slam | three heads | Three lanes with gaps between them |
 | Neck sweep | acid or fire | One lane over the whole street |
 | Flame breath | fire (or crown) | A wide lane, then burning ground |
@@ -79,7 +107,7 @@ These questions are optional. The user played the second Hydra and asked to merg
 | Zero health | He kneels. The hero walks to a mark. One press fires the arrow. The shot throws him back, and he reels away from the hero. He stands tall, his knees give way, he reaches for the hero, his eyes go out, and he falls forward. His fist lands in front of the hero. |
 | Fatal hit on the hero | Slow motion, the color drains, and the blade lands beside the hero. Space retries at once. |
 
-PLAN section 6 has the full table of objects: car, column, water tower and tall building.
+PLAN section 6 has the full table of objects.
 
 ## What the user asked for
 
@@ -140,6 +168,9 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 | Audit: 100 random games, then pictures of the worst frame of each fault | `bash tools/audit.sh` |
 | Pictures of one scene | `bash tools/film.sh <scene> [columns] [width]` |
 | Audit of the Hydra | `BOSS=hydra bash tools/audit.sh` |
+| Pictures of the hero, close | `HERO=1 bash tools/film.sh <scene>`, with `VIEW=front`, `back`, `left` or `play` |
+| Video of all animations and tricks | `bash tools/showcase.sh` |
+| Build the hero after a change in `tools/blender/hero.py` | `bash tools/hero.sh`, or `bash tools/hero.sh look` for pictures only |
 | Pictures of the Hydra | `HYDRA=1 bash tools/film.sh <scene>`, with `FURY=1` for the second phase |
 | Export Talos, the plants and the small models after a change in `tools/assets` | `bash tools/export.sh` |
 | Build the Hydra after a change in `tools/blender` | `bash tools/hydra.sh`, or only one part: `Trunk Body Fire Cold Lightning Acid Poison Crown` |
@@ -147,7 +178,8 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 **Scenes for `film.sh`**
 
 - Attacks: `slam sweep back stomp rake leap hurl perch rage heavy combo`
-- Objects and the wound: `carslam tower column graze`
+- Objects and the wound: `carslam tower column graze rebuff`
+- The pistol and the arena: `shoot place`
 - Endings: `finale death`
 - Close views of the body: `climb legs angles`
 - The defeat in 29 steps: `fall` (camera of the game), `fallside` (camera at the side), `fallleft` (death at the left edge)
@@ -156,7 +188,7 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 
 - Attacks: `bite chain slam breath frost storm spit fumes prism beam claw swipe rend quarry toss tide sweep dive roar`
 - Close views: `body chest grip faces close water`
-- Other: `intro stand motion title cut kneel finale`
+- Other: `intro stand motion title cut kneel finale shock`
 - `play`: 24 pictures of a real bot fight. `SEED=7` selects another fight.
 
 The script prints the path of one sheet with all pictures. All output goes to `.work`, which git ignores. The first run installs `three` and `puppeteer-core` there. The scripts need `bun`, `node` and Chrome.
@@ -263,8 +295,25 @@ Two test limits are looser than before, because the old values needed fists and 
 | `tests/test_hydra.gd`, `tests/test_referee_hydra.gd` | The rules of the Hydra, and planted faults for her referee |
 | `tests/bot.gd` | A simple player for the full fights. It never uses the water towers. |
 
+## The hero
+
+| File | Job |
+|---|---|
+| `player.gd` | The rules: state, health, timing, lunge. It gives a clip name, an age and an aim to the rig. |
+| `hero_rig.gd` | The body: spine, legs and arms with two-bone IK, planted feet, blade, trail |
+| `hero_clips.gd` | The key poses of each action, as numbers |
+| `hero_cloth.gd` | Cloak, braid and hood tail: points with a fixed distance, stepped once in a frame |
+| `tests/test_hero.gd` | Joint ranges, planted feet, grip and cloth over 14 actions and 3 random fights |
+
+- An attack is the path of the blade. The IK finds the arms. Hips lead, then chest, arm and blade.
+- The upper arm never goes more than 40° behind the chest. The test checks it in each frame.
+- The hit frames are 8, 8, 11 and 9 (before: 5, 5, 7, 6), so that a wind-up is visible.
+
 **How the Hydra works**
 
+- `_tick_heads()` runs the attack of each head (`deed`, `clock`, `wait`, `aims`, `marks`). `_begin()` starts it and `_quit()` removes its warnings. At most two heads attack at the same time, three in the second phase, and two starts are 1 second apart. `_choose()` selects a coordinated attack. The beam, the wave, the dive and the prism wait until all heads are free (`ALONE`).
+- A head keeps `fury` from the start of its attack. Do not read `_fury` in the attack of a head.
+- `_hits_cover()` and `_brush_cover()` stun a head that hits an object. `arena.touched()` finds the columns that a limb touches, and `arena.nudge()` pushes cars and tanks aside.
 - The body is one mesh on a skeleton. The arms use two-bone IK (`Limb`). A neck is not made of bones: one mesh is bent along a curve in the shader. The last links of the curve go into the chest, and a collar bone in the chest turns with the neck.
 - `Neck.lay()` limits the turn at the chest, the turn at the skull and the bend of the curve. `_leashed()` keeps a head inside the cone of its socket. `_within_neck()` limits how far a skull looks back.
 - `_give_way()` keeps the goals of idle heads apart, and `_nudge()` pushes real positions apart with a soft spring. A head in a strike (`driven`) has priority.
@@ -279,6 +328,8 @@ Two test limits are looser than before, because the old values needed fists and 
 
 **How Talos works**
 
+- `rebuff()` stops an attack and starts `_recoil()`. `_hits_column()` calls it for a strike, and `_brush_columns()` for an arm that touches a column within 8 m of the hero (`LURED`) in an attack.
+- `_round_columns()` keeps his standing place 10 m from a column.
 - `main.step(input)` advances the whole game by one frame. Tests set `main.manual = true` and call it directly.
 - Hits use simple circles and spheres. There is no physics engine.
 - An attack is one function that receives its frame number and returns true at the end. `_choose()` selects it.
@@ -304,11 +355,12 @@ The lessons are in [the build-boss skill](.claude/skills/build-boss/SKILL.md). U
 
 ## Not checked
 
+- The pistol sounds are new mixes of sounds in the game (`tools/assets/gun.mjs`). Nobody heard them yet.
 - The Hydra uses the sounds and the music of Talos at another pitch. She has no own music, and zap, frost and scream are also old sounds.
 - Sounds by ear. Only levels and bass content were measured.
 - A real gamepad, and a weak graphics card. One 1080p frame takes about 2.3 ms of GPU time on an RTX 5070 Ti.
 - A browser build. The desktop game uses Forward+, and the web uses Compatibility, so it will look simpler.
-- Difficulty for a person. The bot cannot die, and the user did not say how hard the fights are.
+- Difficulty for a person after the gameplay pass. The bots take about 11 hits a minute from the Hydra (110 seconds) and 2.5 from Talos (90 seconds). These rates are the same as before the pass, when the user called the difficulty good.
 - During fast strikes an elbow can twist up to 26° in one frame, because the elbow cone turns with the arm. The test allows 45°. The elbow can leave its cone for a few frames.
 - During the wall climb Talos touches the wall on purpose. The building test skips those frames.
 

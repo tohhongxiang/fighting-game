@@ -8,11 +8,13 @@ const FLOOR_STEPS := 12
 var upper: Node3D
 var lower: Node3D
 var sizes: Array
+var thick := 1.0
 
 var _bend := Vector3.ZERO
 
 
-func _init(top: Node3D, bottom: Node3D, lengths: Array) -> void:
+func _init(top: Node3D, bottom: Node3D, lengths: Array, wide := 1.0) -> void:
+	thick = wide
 	upper = top
 	lower = bottom
 	sizes = lengths
@@ -76,7 +78,7 @@ func _fold(far: float) -> Vector2:
 func _lay(part: Node3D, from: Vector3, to: Vector3, size: float, side: Vector3) -> void:
 	var up := to - from
 	var y := up.normalized()
-	part.transform = Transform3D(Basis(side, y * up.length() / size, side.cross(y)), from)
+	part.transform = Transform3D(Basis(side * thick, y * up.length() / size, side.cross(y) * thick), from)
 
 
 static func opening(spread: float, sideways: float) -> float:

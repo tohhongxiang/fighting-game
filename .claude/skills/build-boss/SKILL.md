@@ -71,6 +71,18 @@ The Hydra gave these rules. The code is `game/neck.gd`.
 
 Solve the pose with numbers before you look at pictures. A small script searched the finger angles for "the tip ends 0.3 m below the road" and "no part of the finger is inside the ledge". The guessed angles needed three rounds and were still wrong.
 
+## Objects that decide a fight
+
+The user wants the arena to swing the fight. The gameplay pass gave these rules:
+
+- **An object gives the boss a stun, not only damage.** A bit of damage does not change what the player does.
+- **Contact is physical.** A strike that touches a column breaks it and stops. Test this with the objects at their real places. A test that first moves a column into the path hid that 27 of 28 columns broke for nothing.
+- **The boss does not waste objects.** Walk around columns, push cars aside, and bring some back.
+- **Struck objects find their target** inside a cone (`arena.aimed()`), or nobody uses them.
+- **Show the rule with the same sign on both things:** the stump and each fire source have the same orange ring.
+- Low, wide objects are better than tall ones. Tall columns went through shoulders and hid the fight.
+- A head or limb with its own timer keeps the values of the phase from its start. A change in the middle breaks its warning.
+
 ## Attacks that must be dodged
 
 - A circle that follows the hero until about 22 frames before the hit cannot be left by foot. A lane that is fixed at the start can.

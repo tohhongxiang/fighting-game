@@ -1,8 +1,8 @@
 extends Node3D
 
 const Build = preload("res://build.gd")
-const CARS := [["car_sedan", Vector3(-9.5, 0, 12.0), 0.35], ["car_taxi", Vector3(20.5, 0, 8.0), -0.25], ["car_hatchback", Vector3(-13.0, 0, -9.0), -0.3], ["car_police", Vector3(12.0, 0, -17.5), 2.9], ["car_stationwagon", Vector3(-33.0, 0, 4.0), 1.2], ["car_sedan", Vector3(32.0, 0, 13.0), -1.4], ["tanker", Vector3(-20.5, 0, 6.5), 0.5], ["tanker", Vector3(20.0, 0, -6.0), -0.7]]
-const COLUMNS := [Vector3(-13.0, 0, 3.0), Vector3(13.0, 0, 3.0), Vector3(-27.5, 0, -2.0), Vector3(27.5, 0, -2.0), Vector3(-18.0, 0, -8.5), Vector3(18.0, 0, -7.5)]
+const CARS := [["car_sedan", Vector3(-9.5, 0, 12.0), 0.35], ["car_taxi", Vector3(20.5, 0, 8.0), -0.25], ["car_hatchback", Vector3(-13.0, 0, -9.0), -0.3], ["car_police", Vector3(12.0, 0, -17.5), 2.9], ["car_stationwagon", Vector3(-33.0, 0, 4.0), 1.2], ["car_sedan", Vector3(32.0, 0, 13.0), -1.4], ["tanker", Vector3(-20.5, 0, 6.5), 0.5], ["tanker", Vector3(16.5, 0, -11.5), -0.5]]
+const COLUMNS := [Vector3(-13.0, 0, 3.0), Vector3(13.0, 0, 3.0), Vector3(-28.0, 0, 5.0), Vector3(28.0, 0, 3.5), Vector3(-21.0, 0, -5.0), Vector3(21.0, 0, -4.5)]
 const CAR_SIZE := 1.9
 const CAR_REACH := 1.7
 const SLIDE_SPEED := 0.72
