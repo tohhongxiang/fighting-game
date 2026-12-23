@@ -4,7 +4,7 @@ const Bot = preload("res://tests/bot.gd")
 const WildBot = preload("res://tests/wild_bot.gd")
 const LIMITS := {
 	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0,
-	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, blade_low = 0.05, blade_in_body = 0.07, wrist = 66.0, leg_stretch = 0.02,
+	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, blade_low = 0.05, blade_in_body = 0.07, wrist = 66.0, leg_stretch = 0.02,
 }
 const RARE := {arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 3, wrist = 60}
 const ACTS := ["idle", "run", "zigzag", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "death"]
@@ -13,6 +13,7 @@ var main: Node3D
 var worst := {}
 var failures := 0
 var tally := {}
+var act_ := ""
 var bad := {}
 
 var _last := {}
@@ -42,6 +43,7 @@ func _initialize() -> void:
 
 
 func _act(act: String) -> void:
+	act_ = act
 	main.restart(11)
 	seed(11)
 	main.titan._pause = 1 << 30
@@ -94,6 +96,7 @@ func _act(act: String) -> void:
 
 
 func _play(game: int) -> void:
+	act_ = ""
 	main.restart(40 + game)
 	seed(40 + game)
 	var bot := WildBot.new()
@@ -137,7 +140,7 @@ func _measure(when: String) -> void:
 		now["upper%d" % k] = into * upper
 		now["fore%d" % k] = into * fore
 		var foot: RefCounted = rig.feet[k]
-		var hip: Vector3 = rig.hips * Vector3(0.11 * side, 0, 0)
+		var hip: Vector3 = rig.hips * Vector3(rig.HIP * side, 0, 0)
 		var thigh: Vector3 = rig.knees[k] - hip
 		var ankle: Vector3 = rig.frame("foot" + rig.SIDES[k]) * rig.SOLE
 		var shin: Vector3 = ankle - rig.knees[k]
@@ -159,15 +162,24 @@ func _measure(when: String) -> void:
 		for part: String in ["upper0", "fore0", "upper1", "fore1", "thigh0", "shin0", "thigh1", "shin1"]:
 			if not (fresh and part[-1] == "1" and part[0] in "uf"):
 				_note("leg_spin" if part[0] in "ts" else "arm_spin", rad_to_deg(_last[part].angle_to(now[part])), "%s %s" % [when, part])
-	for point: Vector3 in rig.cloth.points:
-		_note("cloth_low", 0.03 - point.y, when)
+	if rig._hold > 0.99 and rig._clip in ["aim", "swing0", "swing1"]:
+		_note("left_grip", rig.palms[0].distance_to(rig.blade_at * rig.POMMEL.lerp(rig.FOREGRIP, rig._fore)), when)
+	var cape: PackedVector3Array = rig.sheets[0].cloth.points
+	for i in range(rig.CAPE.x, cape.size()):
+		for part: Array in [[rig._waist.origin, rig.chest * Vector3(0, 0.12, 0), 0.165], [rig.hips * Vector3(-0.1, 0, 0), rig.hips * Vector3(0.1, 0, 0), 0.165]]:
+			_note("cape_in_body", part[2] - Geometry3D.get_closest_point_to_segment(cape[i] - hero.position, part[0], part[1]).distance_to(cape[i] - hero.position), when)
+	if act_ in ["idle", "stop"] and hero.velocity.length() < 0.01:
+		_note("cape_rises", cape[-1].y - rig.chest.origin.y - hero.position.y, when)
+	for sheet: Node3D in rig.sheets:
+		for point: Vector3 in sheet.cloth.points:
+			_note("cloth_low", 0.03 - point.y, when)
 	if hero._blade.visible:
 		var root_: Vector3 = rig.blade_at * Vector3(0, 0.3, 0)
 		var tip: Vector3 = rig.blade_at * Vector3(0, rig.BLADE, 0)
 		_note("blade_low", -(tip.y + hero.position.y), when)
 		var parts := [[rig.hips.origin, rig.chest * Vector3(0, 0.25, 0), 0.13], [rig.head * Vector3(0, 0.1, 0), rig.head * Vector3(0, 0.3, 0), 0.17]]
 		for k in 2:
-			parts.append([rig.hips * Vector3(0.11 - 0.22 * k, 0, 0), rig.knees[k], 0.075])
+			parts.append([rig.hips * Vector3(rig.HIP * (1 - 2 * k), 0, 0), rig.knees[k], 0.075])
 			parts.append([rig.knees[k], rig.frame("foot" + rig.SIDES[k]).origin, 0.07])
 		for part: Array in parts:
 			var near := Geometry3D.get_closest_points_between_segments(root_, tip, part[0], part[1])

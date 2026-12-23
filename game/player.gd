@@ -225,6 +225,11 @@ func recoil(way: Vector3) -> void:
 		_knock -= Build.flat(way).normalized() * RECOIL
 
 
+func gust(from: Vector3, power: float) -> void:
+	var gap := position - from + Vector3.UP * 0.5
+	_model.blow(gap.normalized() * power / maxf(gap.length() * 0.12, 1.0))
+
+
 func choke() -> bool:
 	_fumes += 2
 	if _fumes < LUNGS or ills.has("poison"):
@@ -474,6 +479,8 @@ func _pose(scene := "", age := 0.0) -> void:
 			hue = hue.lerp(Build.hue(ill) * 1.3, 0.45)
 	for paint in _model.paints:
 		paint.set_shader_parameter("tint", Vector3(hue.r, hue.g, hue.b))
+	for sheet in _model.sheets:
+		sheet.paint.set_shader_parameter("tint", Vector3(hue.r, hue.g, hue.b))
 	visible = safe == 0 or safe > STAGGER or state == State.DEAD or (safe / 4) % 2 == 1
 
 

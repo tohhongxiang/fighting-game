@@ -45,7 +45,7 @@ func _film(folder: String, title: String, view: String) -> void:
 	eye = Camera3D.new()
 	main.add_child(eye)
 	eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	eye.fov = 34.0
+	eye.fov = float(OS.get_environment("FOV")) if OS.has_environment("FOV") else 34.0
 	var way: Vector3 = hero.facing
 	if view != "play":
 		eye.make_current()
