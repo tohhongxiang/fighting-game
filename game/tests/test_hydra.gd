@@ -338,6 +338,12 @@ func _a_pole_stuns_all_heads() -> void:
 		if hydra.kneel > 0:
 			break
 	_check(main.arena.towers.size() == 1 and hydra.kneel > 0 and hydra.health <= health - 100.0, "a power pole in the pond stuns the whole Hydra")
+	pole = main.arena.towers[0]
+	main.player.position = Build.flat(pole.pos) + Vector3(-1.2, 0, 2.0)
+	_play(20)
+	_play(1, {shoot = true, aim = pole.pos})
+	_play(12, {aim = pole.pos})
+	_check(main.arena.towers.is_empty(), "a shot from the foot of a pole hits its transformer")
 
 
 func _a_burning_blade_seals_a_stump() -> void:

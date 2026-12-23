@@ -23,6 +23,7 @@ const REACH := 2.9
 const MARK := 1.0
 const RECOIL := 0.08
 const NEAR_SHOT := 3.5
+const HIGH_SHOT := 3.0
 const LUNGE := 7.5
 const LUNGE_SPEED := 1.9
 const PUSH := [0.01, 0.02, 0.05, 0.15, 0.3]
@@ -360,7 +361,7 @@ func _try_shot(input: Dictionary, aim: Vector3) -> void:
 	_aiming = AIM_FRAMES
 	if aim.length() > 0.3:
 		facing = aim.normalized()
-	main.shoot(muzzle(), input.aim if aim.length() > NEAR_SHOT else input.aim + facing * NEAR_SHOT)
+	main.shoot(muzzle(), input.aim if aim.length() > NEAR_SHOT or input.aim.y > HIGH_SHOT else input.aim + facing * NEAR_SHOT)
 	_fired = true
 
 
