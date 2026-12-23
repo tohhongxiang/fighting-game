@@ -7,7 +7,7 @@ const FRONT := Vector3(-2.6, 1.6, 5.2)
 const BACK := Vector3(2.6, 3.4, -5.4)
 const SLOW := 0.25
 const ACTS := [
-	["idle", "Ready stance", FRONT, 110], ["run", "Run, turn, stop", SIDE, 190], ["roll", "Roll", SIDE, 100],
+	["idle", "Ready stance", FRONT, 110], ["run", "Run, turn, stop", SIDE, 190], ["roll", "Roll into the run", SIDE, 100], ["halt", "Roll into the ready stance", SIDE, 100],
 	["combo", "Three-hit combo", SIDE, 105], ["combo", "Three-hit combo", FRONT, 105], ["heavy", "Charge and heavy strike", SIDE, 150],
 	["gun", "Aim and shoot", FRONT, 80], ["rungun", "Run and shoot", SIDE, 110], ["hurt", "Hit", FRONT, 60],
 ]
@@ -31,10 +31,11 @@ func _initialize() -> void:
 	words.add_theme_color_override("font_outline_color", Color("0e0b1a"))
 	words.position = Vector2(48, 190)
 	main.add_child(words)
-	for act: Array in ACTS:
+	var only := OS.get_environment("ONLY").split(" ", false)
+	for act: Array in ACTS.filter(func(a: Array) -> bool: return only.is_empty() or a[0] in only):
 		for pace: float in [1.0, SLOW]:
 			await _close(act[0], act[1], act[2], act[3], pace)
-	for stage in 2:
+	for stage in 2 if only.is_empty() else 0:
 		main.travel(stage)
 		for near: bool in [false, true]:
 			await _fight(near)
@@ -82,7 +83,7 @@ func _step(input: Dictionary) -> void:
 func _close(title: String, label: String, view: Vector3, frames: int, pace: float) -> void:
 	words.text = label + ("" if pace == 1.0 else ", slow motion")
 	var aside := title in ["run", "rungun"]
-	_fresh(true, Vector3(-9, 0, 9) if aside else Vector3(0, 0, -2))
+	_fresh(true, Vector3(-9, 0, 9) if aside else Vector3(0, 0, -10 if title in ["roll", "halt"] else -2))
 	_hud(false)
 	main.player.facing = Vector3.RIGHT if aside else Vector3.BACK
 	for i in 40:
@@ -97,8 +98,8 @@ func _close(title: String, label: String, view: Vector3, frames: int, pace: floa
 		match title:
 			"run":
 				input.move = Vector2.RIGHT if i < 60 else Vector2(0.2, 1) if i < 85 else Vector2.LEFT if i < 140 else Vector2.ZERO
-			"roll":
-				input.move = Vector2.DOWN if i < 70 else Vector2.ZERO
+			"roll", "halt":
+				input.move = Vector2.DOWN if i < (90 if title == "roll" else 40) else Vector2.ZERO
 				input.roll = i == 25
 			"combo":
 				input.melee = i % 5 == 1 and i < 24

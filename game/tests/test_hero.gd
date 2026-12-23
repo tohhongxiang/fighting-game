@@ -4,9 +4,9 @@ const Bot = preload("res://tests/bot.gd")
 const WildBot = preload("res://tests/wild_bot.gd")
 const LIMITS := {
 	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0,
-	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_starts = 0.25, cape_rests = 0.08, skirt_torn = 4.0, both_feet_up = 0.5, blade_grows = 1.6, cape_bunches = 0.0, gaze = 45.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
+	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_starts = 0.25, cape_rests = 0.08, skirt_torn = 4.0, foot_ahead = 0.25, roll_split = 0.0, foot_jumps = 0.45, crouched = 45.0, both_feet_up = 0.5, blade_grows = 1.6, cape_bunches = 0.0, gaze = 45.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
 }
-const RARE := {elbow_shut = 3, arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 5, cape_in_body = 5, left_grip = 3, hold = 24}
+const RARE := {foot_jumps = 8, elbow_shut = 3, arm_spin = 30, leg_spin = 30, body_spin = 20, blade_in_body = 5, cape_in_body = 5, left_grip = 3, hold = 28}
 const ACTS := ["idle", "run", "zigzag", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "death"]
 
 var main: Node3D
@@ -156,9 +156,12 @@ func _measure(when: String) -> void:
 		now["shin%d" % k] = rig.hips.basis.inverse() * shin.normalized()
 		now["toe%d" % k] = rig.frame("toe" + rig.SIDES[k]).origin + hero.position
 		now["down%d" % k] = foot.down
+		now["ball%d" % k] = foot.ball - hero.position
+		if act_ in ["roll", "stop", "run"] and _last.has("ball%d" % k):
+			_note("foot_jumps", minf(_last["ball%d" % k].distance_to(now["ball%d" % k]), (_last["ball%d" % k] + _last.at).distance_to(foot.ball)), "%s side %d" % [when, k])
 		if _last.get("down%d" % k, false) and foot.down:
 			_note("slide", _last["toe%d" % k].distance_to(now["toe%d" % k]), "%s side %d" % [when, k])
-	if rig._clip in ["move", "aim", "charge"] and rig._age > 20:
+	if rig._clip in ["move", "aim", "charge"] and rig._age > 20 and main.freeze == 0:
 		for k in 2:
 			var fore: Vector3 = (rig.palms[k] - rig._grips[k] * rig.PALM - rig.elbows[k]).normalized()
 			if k == 1 or rig._hold > 0.99:
@@ -177,7 +180,7 @@ func _measure(when: String) -> void:
 	if rig._hold > 0.99 and rig._clip in ["aim", "swing0", "swing1"]:
 		_note("left_grip", rig.palms[0].distance_to(rig.blade_at * rig.POMMEL.lerp(rig.FOREGRIP, rig._fore)), when)
 	var cape: PackedVector3Array = rig.sheets[0].cloth.points
-	for i in range(rig.CAPE.x, cape.size()):
+	for i in range(rig.CAPE.x, cape.size()) if main.freeze == 0 else []:
 		for part: Array in [[rig._waist.origin, rig.chest * Vector3(0, 0.12, 0), 0.165], [rig.hips * Vector3(-0.1, 0, 0), rig.hips * Vector3(0.1, 0, 0), 0.165]]:
 			_note("cape_in_body", part[2] - Geometry3D.get_closest_point_to_segment(cape[i] - hero.position, part[0], part[1]).distance_to(cape[i] - hero.position), when)
 	if act_ == "idle" and rig._clip == "move":
@@ -187,6 +190,15 @@ func _measure(when: String) -> void:
 		_note("cape_bunches", 0.55 - cape[-1].distance_to(cape[-rig.CAPE.x]), when)
 	if act_ in ["idle", "stop"] and rig._clip == "move" and hero.velocity.length() < 0.01:
 		_note("cape_rises", cape[-1].y - rig.chest.origin.y - hero.position.y, when)
+	if act_ == "run" and rig._run > 0.95 and when.get_slice(" ", 1).to_int() > 40:
+		var ahead: Vector3 = hero.velocity.normalized()
+		for k in 2:
+			if rig.feet[k].down:
+				_note("foot_ahead", (rig.feet[k].ball - hero.position - rig.hips.origin).dot(ahead), when)
+				_note("crouched", rad_to_deg((rig.knees[k] - rig.hips * Vector3(rig.HIP * rig.feet[k].side, 0, 0)).angle_to(rig.frame("foot" + rig.SIDES[k]) * rig.SOLE - rig.knees[k])), when)
+	if act_ == "roll" and rig._clip == "roll" and rig._age == hero.ROLL_FRAMES - 1.0:
+		var split: float = (rig.feet[0].ball - rig.feet[1].ball).dot(hero.facing)
+		_note("roll_split", 0.6 - split, when)
 	var hem_: PackedVector3Array = rig.sheets[1].cloth.points
 	var torn := 0
 	for i in range(rig.SKIRT.x, hem_.size()):

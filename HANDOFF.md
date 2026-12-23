@@ -169,7 +169,7 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 | Pictures of one scene | `bash tools/film.sh <scene> [columns] [width]` |
 | Audit of the Hydra | `BOSS=hydra bash tools/audit.sh` |
 | Pictures of the hero, close | `HERO=1 bash tools/film.sh <scene>`, with `VIEW=front`, `back`, `left` or `play` |
-| Video of all animations and tricks | `bash tools/showcase.sh` |
+| Video of all animations and both fights | `bash tools/showcase.sh`. For some actions only: `NAME=run_and_roll ONLY="run roll halt" bash tools/showcase.sh` |
 | Build the hero after a change in `tools/blender/hero.py` | `bash tools/hero.sh`, or `bash tools/hero.sh look` for pictures only |
 | Pictures of the Hydra | `HYDRA=1 bash tools/film.sh <scene>`, with `FURY=1` for the second phase |
 | Export Talos, the plants and the small models after a change in `tools/assets` | `bash tools/export.sh` |
@@ -304,6 +304,8 @@ Two test limits are looser than before, because the old values needed fists and 
 - The hit frames are 8, 8, 11 and 9 (before: 5, 5, 7, 6), so that a wind-up is visible.
 - The user wants 2B (NieR: Automata) for the body and the flow, Dark Souls 3 for the weight, and Valorant or Call of Duty for the shooting. The motion uses measured motion capture (CMU 35_17 for the run) and a [video analysis of 2B](https://youtu.be/lULakQhDEIc) from the user.
 - `tall()` in `tools/blender/hero.py` gives the proportions: long legs, short trunk, small head, about 7.5 heads. `hero_rig.gd` repeats these lengths (`LEG`, `LOINS`, `RIBS`, `NAPE`).
+- The run is a sprint: the hips go ahead of the feet (`HIPS_AHEAD`), the foot lands almost under the hips on a nearly straight leg, and it pushes off far behind. The user called the old run, with the hips behind the foot, "sneaking". Tests: `foot_ahead` and `crouched`.
+- The roll lands with the right foot first and the left foot in front. `_stride()` starts from the foot that is already planted, so the run continues from any pose. The roll ends at `ROLL_OUT`, not at zero speed. When she slows down, the feet stay planted (`_gains`).
 - `_elbow()` chooses the elbow with the lowest cost: the handle at 90° to the forearm, no contact with the body, not behind the chest.
 - `_look()` turns the head to the target at the start of a swing and to the blade at its end.
 - The smear is the blade drawn along its path for 2.4 frames (`smear.gdshader`), then the red trail follows.

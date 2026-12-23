@@ -13,6 +13,7 @@ const ROLL_FRAMES := 24
 const ROLL_SAFE := 14
 const ROLL_PERFECT := 6
 const ROLL_DISTANCE := 6.2
+const ROLL_OUT := 0.1
 const BUFFER := 9
 const HEAVY_HOLD := 12
 const CHARGE_READY := 16
@@ -169,7 +170,7 @@ func tick(input: Dictionary) -> void:
 				_turn(move)
 			_try_actions(input, move, aim)
 		State.ROLL:
-			position += _roll_dir * (2.0 * ROLL_DISTANCE / ROLL_FRAMES) * (1.0 - (_t - 0.5) / ROLL_FRAMES)
+			position += _roll_dir * (ROLL_OUT + 2.0 * (ROLL_DISTANCE / ROLL_FRAMES - ROLL_OUT) * (1.0 - (_t - 0.5) / ROLL_FRAMES))
 			if _t >= ROLL_FRAMES:
 				_enter(State.MOVE)
 		State.SWING:
@@ -339,7 +340,7 @@ func _try_actions(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 		ills.erase("fire")
 		_roll_dir = move.normalized() if move.length() > 0.2 else facing
 		facing = _roll_dir
-		_speed = _roll_dir * RUN
+		_speed = _roll_dir * ROLL_OUT
 		_perfect = false
 		_enter(State.ROLL)
 		main.hazards.spray("step_dust", position, 1.4)
