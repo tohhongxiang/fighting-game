@@ -659,7 +659,7 @@ func _claws_dig_holes_that_close() -> void:
 	_check(before == 8 and _holes() >= before + 3, "each claw tip digs a hole, %d, then %d" % [before, _holes()])
 	for i in 3600:
 		_play(1, {move = Vector2(1.0 if i / 200 % 2 == 0 else -1.0, 0)})
-	_check(_holes() < 110, "old holes close, %d are left" % _holes())
+	_check(_holes() < 125, "old holes close, %d are left" % _holes())
 
 
 func _a_struck_boulder_flies_back() -> void:

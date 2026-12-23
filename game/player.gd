@@ -7,7 +7,7 @@ const Rig = preload("res://hero_rig.gd")
 const MAX_HEALTH := 5
 const MAX_AMMO := 6
 const RADIUS := 0.35
-const RUN := 10.5 / 60.0
+const RUN := 11.4 / 60.0
 const GRIP := 0.32
 const ROLL_FRAMES := 24
 const ROLL_SAFE := 14
@@ -21,16 +21,18 @@ const CHARGE_LIMIT := 74
 const COUNTER_FRAMES := 60
 const REACH := 2.9
 const LUNGE := 7.5
-const LUNGE_SPEED := 1.25
-const SHOT_GAP := 10
+const LUNGE_SPEED := 1.9
+const PUSH := [0.01, 0.02, 0.05, 0.15, 0.3]
+const STEP := 0.55
+const SHOT_GAP := 20
 const AIM_FRAMES := 22
 const HEAVY := 3
 const TILTS := [0.35, -0.25, 0.9, 1.45]
 const SWINGS := [
-	{hit = 6, free = 8, end = 18, damage = 10.0, freeze = 7},
-	{hit = 6, free = 8, end = 18, damage = 10.0, freeze = 7},
-	{hit = 9, free = 12, end = 27, damage = 16.0, freeze = 12},
-	{hit = 7, free = 25, end = 43, damage = 42.0, freeze = 14},
+	{hit = 8, free = 10, end = 21, damage = 10.0, freeze = 7},
+	{hit = 8, free = 10, end = 21, damage = 10.0, freeze = 7},
+	{hit = 11, free = 14, end = 30, damage = 16.0, freeze = 12},
+	{hit = 9, free = 27, end = 45, damage = 42.0, freeze = 14},
 ]
 
 const ILLS := {cold = 200, fire = 96, lightning = 34, poison = 359, acid = 300}
@@ -72,6 +74,10 @@ var _model: Rig
 var _blade: Node3D
 var _blaze: StandardMaterial3D
 var _gather: GPUParticles3D
+var _fire: ShaderMaterial
+var _flames: Array[Node3D] = []
+var _embers: GPUParticles3D
+var _burn := 0.0
 var _glow: OmniLight3D
 var _auras := {}
 var _fumes := 0
@@ -101,6 +107,15 @@ func _ready() -> void:
 	_gather.emitting = false
 	_gather.position = Vector3(0, 1.1, 0)
 	_blade.add_child(_gather)
+	_fire = Build.ramp(preload("res://shaders/blaze.gdshader"), "fire")
+	for i in 6:
+		var size := 0.75 + 0.3 * sin(i * 2.4)
+		_flames.append(Build.add(_blade, QuadMesh.new(), _fire, Vector3(0, 0.62 + 0.25 * i, 0.06 * sin(i * 1.7))))
+		_flames[i].scale = Vector3(size * 0.72, size, 1)
+	_embers = Particles.make("embers", 0.35)
+	_embers.position = Vector3(0, 1.3, 0)
+	_embers.emitting = false
+	_blade.add_child(_embers)
 	_glow = OmniLight3D.new()
 	_glow.light_color = Color("ff5a70")
 	_glow.omni_range = 9.0
@@ -182,6 +197,10 @@ func lunge() -> float:
 
 func muzzle() -> Vector3:
 	return _model.muzzle(_gaze)
+
+
+func burning() -> bool:
+	return charge() >= 1.0 or (state == State.SWING and _swing == HEAVY and _power >= 1.0)
 
 
 func rattle(amount: float) -> void:
@@ -359,6 +378,7 @@ func _start_charge() -> void:
 func _start_swing(index: int, aim: Vector3) -> void:
 	_buffer.melee = 0
 	_swing = index
+	_aiming = 0
 	_enter(State.SWING)
 	var target: Dictionary = main.lock(position, aim)
 	if not target.is_empty() and Build.flat(target.pos - position).length() > 0.2:
@@ -381,7 +401,11 @@ func _tick_swing(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 		var gap: float = Build.flat(target.pos - position).length() - target.radius - 1.1 if not target.is_empty() else 0.0
 		if not target.is_empty() and gap > 0.1:
 			facing = Build.flat(target.pos - position).normalized()
-		position += facing * clampf(gap / (s.hit - _t + 1), 0.3 if _swing == HEAVY else 0.08, LUNGE_SPEED * (1.5 if _swing == HEAVY else 1.0))
+		var left: int = s.hit - _t
+		var part: float = 1.0 / maxf(left, 1.0) if left < 4 else PUSH[clampi(_t - 1, 0, 4)]
+		position += facing * clampf(gap * part, (2.4 if _swing == HEAVY else STEP) / s.hit, LUNGE_SPEED * (1.4 if _swing == HEAVY else 1.0))
+	elif _t <= s.hit + 4:
+		position += facing * 0.05 * (s.hit + 5 - _t) / 4.0
 	if _t == s.hit:
 		var heavy := _swing == HEAVY
 		var damage: float = s.damage * (2.0 if counter > 0 else 1.0) * (1.0 + _power if heavy else 1.0)
@@ -395,7 +419,7 @@ func _tick_swing(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 		return
 	elif _swing != HEAVY and _held >= HEAVY_HOLD:
 		_start_charge()
-	elif _buffer.melee > 0 and _t >= s.free + 2 and _swing < 2:
+	elif _buffer.melee > 0 and _t >= s.free + 1 and _swing < 2:
 		_start_swing(_swing + 1, aim)
 	elif _t >= s.end or (move.length() > 0.2 and _t >= s.free + 5 and _held == 0):
 		_enter(State.MOVE)
@@ -409,6 +433,13 @@ func _pose() -> void:
 	var hot := full if state == State.CHARGE else (_power if striking and _t < SWINGS[HEAVY].free else 0.0)
 	_blade.scale = _blade.scale.lerp(Vector3.ONE * (1.0 + 0.3 * hot), 0.35)
 	_blaze.albedo_color.a = lerpf(_blaze.albedo_color.a, hot * 0.85, 0.3)
+	if burning():
+		_gather.emitting = false
+	_embers.emitting = burning()
+	_burn = move_toward(_burn, float(burning()), 0.12)
+	_fire.set_shader_parameter("power", _burn)
+	for flame in _flames:
+		flame.visible = _burn > 0.0
 	_glow.light_energy = lerpf(_glow.light_energy, hot * 5.0, 0.3)
 	_model.paint_trail(Build.ACT if counter > 0 else Build.CRIMSON, _power if striking else 0.0)
 	_model.position = Vector3.ZERO
@@ -436,7 +467,7 @@ func _clip() -> String:
 		State.ROLL:
 			return "roll"
 		State.SWING:
-			return "swing%d" % _swing
+			return "aim" if _aiming > 0 and _t >= SWINGS[_swing].free else "swing%d" % _swing
 		State.CHARGE:
 			return "charge"
 		State.DEAD:

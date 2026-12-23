@@ -4,7 +4,7 @@ const Bot = preload("res://tests/bot.gd")
 const VIEWS := {side = Vector3(-6.4, 1.5, 0.0), front = Vector3(-1.6, 1.8, 6.2), back = Vector3(1.8, 4.6, -5.2), left = Vector3(6.4, 1.5, 0.0)}
 const SCENES := {
 	idle = [240, 20, 12], run = [70, 2, 18], start = [2, 3, 16], stop = [44, 3, 14], turn = [40, 3, 18], combo = [1, 2, 30], heavy = [54, 2, 24], charge = [1, 5, 16],
-	swing = [1, 2, 24], roll = [30, 2, 16], shot = [20, 1, 16], runshot = [40, 2, 20], back = [40, 2, 18], hurt = [20, 2, 14], death = [2, 5, 24], first = [1, 1, 12], air = [1, 1, 48], airheavy = [44, 1, 36],
+	swing = [1, 2, 24], roll = [30, 2, 16], shot = [20, 1, 16], runshot = [40, 2, 20], back = [40, 2, 18], hurt = [20, 2, 14], death = [2, 5, 24], first = [1, 1, 12], burn = [72, 3, 8], air = [1, 1, 48], airheavy = [44, 1, 36],
 }
 
 var main: Node3D
@@ -32,7 +32,7 @@ func _film(folder: String, title: String, view: String) -> void:
 		main.step(Bot.idle())
 	var hero: Node3D = main.player
 	var foot: Vector3 = main.titan.feet[0].pos
-	hero.position = {run = Vector3(10, 0, 9), turn = Vector3(8, 0, 6), runshot = Vector3(12, 0, 8), stop = Vector3(6, 0, 8), back = Vector3(0, 0, -2)}.get(title, foot + Vector3(1.0, 0, 6.5) if title in ["combo", "swing", "heavy", "charge", "first"] else Vector3(2, 0, 8))
+	hero.position = {run = Vector3(10, 0, 9), turn = Vector3(8, 0, 6), runshot = Vector3(12, 0, 8), stop = Vector3(6, 0, 8), back = Vector3(0, 0, -2)}.get(title, foot + Vector3(1.0, 0, 6.5) if title in ["combo", "swing", "heavy", "charge", "burn", "first"] else Vector3(2, 0, 8))
 	if title.begins_with("air"):
 		hero.position = Vector3(0, 0, 0)
 	hero.facing = Vector3.BACK if title.begins_with("air") else Vector3.LEFT if title in ["run", "runshot", "stop", "turn", "start"] else Vector3.FORWARD
@@ -65,7 +65,7 @@ func _film(folder: String, title: String, view: String) -> void:
 			eye.look_at_from_position(spot + turn * VIEWS[view], spot)
 		await physics_frame
 		if i >= plan[0] and (i - plan[0]) % plan[1] == 0 and shot < plan[2]:
-			await _snap("%s/%s_%d.png" % [folder, title, shot], view != "play" or title != "play", view)
+			await _snap("%s/%s_%d.png" % [folder, title, shot], view)
 			shot += 1
 	eye.free()
 	main._camera.make_current()
@@ -92,7 +92,7 @@ func _input(title: String, i: int, foot: Vector3) -> Dictionary:
 			input.aim = Vector3(0, 0, 100)
 		"swing", "first":
 			input.melee = i == 1
-		"heavy", "charge":
+		"heavy", "charge", "burn":
 			input.melee = i == 1
 			input.melee_held = i < (66 if title == "heavy" else 200)
 		"roll":
@@ -112,7 +112,7 @@ func _input(title: String, i: int, foot: Vector3) -> Dictionary:
 	return input
 
 
-func _snap(path: String, _close: bool, view: String) -> void:
+func _snap(path: String, view: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var picture := root.get_texture().get_image()

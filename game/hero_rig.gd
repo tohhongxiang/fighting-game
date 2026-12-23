@@ -9,17 +9,25 @@ const TRAIL = preload("res://shaders/trail.gdshader")
 
 const ARM := Vector2(0.44, 0.4)
 const PALM := 0.095
+const FORE := Vector2(0.44, 0.485)
 const LEG := Vector2(0.5402, 0.5406)
 const BLADE := 2.06
 const MUZZLE := Vector3(0, 1.32, -0.085)
 const POMMEL := -0.26
 const STRIDE := Vector2(0.95, 2.5)
-const CONTACT := Vector2(0.62, 1.1)
+const CONTACT := Vector2(0.62, 1.08)
+const BACKWARD := deg_to_rad(110.0)
+const BACK := 0.14
+const MOST_BACK := 0.58
+const TOP_SPEED := 0.19
 const FAR := 2.4
 const TRAIL_LIFE := 8.0
 const SLICES := 5
 const SIDES := ["_l", "_r"]
-const HEEL := deg_to_rad(62.0)
+const HEEL := deg_to_rad(66.0)
+const SOLE := Vector3(0, 0.09, -0.17)
+const LEG_REACH := 1.077
+const LEG_FOLD := 0.36
 
 
 class Foot:
@@ -27,6 +35,7 @@ class Foot:
 	var ball := Vector3.ZERO
 	var turn := Basis.IDENTITY
 	var down := true
+	var loose := false
 	var u := 1.0
 	var rate := 0.1
 	var high := 0.1
@@ -36,6 +45,7 @@ class Foot:
 
 	func rise(at: Vector3, to: Vector3, angle: float, frames: float, height: float) -> void:
 		down = false
+		loose = false
 		u = 0.0
 		rate = 1.0 / maxf(frames, 1.0)
 		high = height
@@ -43,6 +53,8 @@ class Foot:
 		goal = to
 		yaw = angle
 
+
+static var _hung := PackedVector3Array()
 
 var stride := 0.0
 var landed := false
@@ -68,6 +80,7 @@ var _blade_was := Transform3D.IDENTITY
 var _bent := 0
 var _joints := {}
 var _pose: Array[Vector3] = []
+var _aim: Array[Vector3] = []
 var _rate: Array[Vector3] = []
 var _off: Array[Vector3] = []
 var _push: Array[Vector3] = []
@@ -77,10 +90,18 @@ var _heading := 0.0
 var _at := Vector3.ZERO
 var _speed := Vector3.ZERO
 var _lean := Vector3.ZERO
+var _lean_rate := Vector3.ZERO
+var _drag := Vector2.ZERO
+var _drag_rate := Vector2.ZERO
+var _skid := 0.0
+var _brake := 0.0
+var _pace := Vector3.ZERO
 var _run := 0.0
 var _way := 0.0
+var _legs := 0.0
 var _nod := Vector2.ZERO
-var _grips := [Vector3.FORWARD, Vector3.FORWARD]
+var _bends: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
+var _grips: Array[Vector3] = [Vector3.FORWARD, Vector3.FORWARD]
 var _clock := 0.0
 var _slip := 0.0
 var _cuts: Array[Dictionary] = []
@@ -185,10 +206,20 @@ func step(clip: String, age: float, at: Vector3, facing: Vector3, gaze: Vector3)
 	_heading += turned
 	_off[Clips.TURN].y -= turned
 	_off[Clips.BLADE].x -= turned
+	_pose[Clips.TURN].y -= turned
+	_pose[Clips.BLADE].x -= turned
+	_way -= turned
+	_legs -= turned
 	_lead(facing)
 	var goal := _goal(clip, age, gaze)
 	if clip != _clip or age < _age:
 		_change(clip, age, goal, gaze)
+	elif clip not in Clips.CLIPS:
+		for i: int in [Clips.TURN, Clips.CHEST, Clips.BLADE]:
+			var jump := goal[i] - _aim[i]
+			if jump.length() > 0.3:
+				_off[i] -= jump
+	_aim = goal
 	_age = age
 	_soften(Clips.CLIPS[clip].pace if clip in Clips.CLIPS else 0.34 if clip == "aim" else 0.2)
 	var last := _pose
@@ -217,7 +248,7 @@ func drift(amount: float) -> void:
 
 func kick(gaze: Vector3) -> void:
 	for i in 6:
-		_off[i] *= 0.3
+		_off[i] *= 0.55 if i == Clips.TURN else 0.3
 		_push[i] = Vector3.ZERO
 	var back := (Basis.from_euler(_pose[Clips.TURN]) * Basis.from_euler(_pose[Clips.CHEST])).inverse() * Basis(Vector3.UP, _pose[Clips.BLADE].x).z
 	_push[Clips.GRIP] = back * -0.3 + Vector3(0, 0.36, 0)
@@ -236,8 +267,8 @@ func muzzle(gaze: Vector3) -> Vector3:
 	return _at + _body(_aimed(Clips.rest(Clips.AIM), gaze))[2] * MUZZLE
 
 
-func spot(title: String) -> Vector3:
-	return (_now[_bones[title]] * _fix[_bones[title]].affine_inverse()).origin
+func frame(title: String) -> Transform3D:
+	return _now[_bones[title]] * _fix[_bones[title]].affine_inverse()
 
 
 func _begin(at: Vector3, facing: Vector3) -> void:
@@ -245,6 +276,7 @@ func _begin(at: Vector3, facing: Vector3) -> void:
 	_at = at
 	_clip = "move"
 	_pose = Clips.rest(Clips.IDLE)
+	_aim = _pose
 	for i in 7:
 		_rate.append(Vector3.ZERO)
 		_off.append(Vector3.ZERO)
@@ -254,24 +286,37 @@ func _begin(at: Vector3, facing: Vector3) -> void:
 		foot.ball = at + foot.goal
 		foot.turn = Basis(Vector3.UP, foot.yaw)
 	_solve("move", Vector3.INF)
-	cloth.settle(_pins())
-	for i in 90:
-		_hang()
+	if _hung.is_empty():
+		cloth.settle(_pins(), 0.0)
+		for i in 90:
+			_hang()
+		var home := Transform3D(Basis(Vector3.UP, _heading), at).affine_inverse()
+		for point in cloth.points:
+			_hung.append(home * point)
+	cloth.settle(Transform3D(Basis(Vector3.UP, _heading), at) * _hung, 90.0)
+	_hang()
 	_was = _now.duplicate()
 	_blade_was = blade_at
 
 
 func _lead(facing: Vector3) -> void:
 	var fast := _speed.length()
-	_run = lerpf(_run, clampf(fast / 0.175, 0.0, 1.0), 0.35)
+	var flat := Build.flat(_speed) if fast < 0.4 else Vector3.ZERO
+	_run = lerpf(_run, clampf(fast / TOP_SPEED, 0.0, 1.0), 0.35)
 	if fast > 0.02:
-		var way := wrapf(atan2(_speed.x, _speed.z) - _heading, -PI, PI)
-		_way = lerp_angle(_way, way, 0.4)
+		_way = lerp_angle(_way, wrapf(atan2(_speed.x, _speed.z) - _heading, -PI, PI), 0.4)
 	elif _run < 0.05:
 		_way = 0.0
-	var gain := Basis(Vector3.UP, _heading).inverse() * _speed
-	var want := Vector3((gain.z - _lean.y) * 1.6, gain.z, clampf(-gain.x * 1.2, -0.3, 0.3))
-	_lean = _lean.lerp(want, 0.22)
+	_way = wrapf(_way, -PI, PI)
+	_legs = wrapf(lerp_angle(_legs, _way + PI if absf(_way) > BACKWARD else _way, 0.25), -PI, PI)
+	var push := Basis(Vector3.UP, _heading).inverse() * (flat - _pace)
+	_skid = maxf(_skid * 0.92, minf((_pace.length() - flat.length()) * 9.0 + _skid * 0.92, 1.0))
+	_brake = lerpf(_brake, _skid, 0.25)
+	_pace = flat
+	_lean_rate += (Vector3(push.z * 9.0, 0, -push.x * 9.0) - _lean) * 0.05 - _lean_rate * 0.3
+	_lean = (_lean + _lean_rate).limit_length(0.4)
+	_drag_rate += (Vector2(push.x, push.z) * -14.0 - _drag) * 0.03 - _drag_rate * 0.16
+	_drag = (_drag + _drag_rate).limit_length(0.7)
 
 
 func _goal(clip: String, age: float, gaze: Vector3) -> Array[Vector3]:
@@ -291,19 +336,28 @@ func _goal(clip: String, age: float, gaze: Vector3) -> Array[Vector3]:
 		var go := Clips.rest(Clips.RUN)
 		var beat := TAU * stride
 		var twist := cos(beat - 0.35)
-		var back := absf(_way) > deg_to_rad(110.0)
-		var turn := wrapf(_way + PI, -PI, PI) if back else _way
-		go[Clips.TURN] += Vector3(_lean.x, turn * 0.8 - 0.24 * twist, _lean.z - 0.05 * sin(beat))
+		var back := absf(_way) > BACKWARD
+		var turn := clampf(_legs, -1.7, 1.7)
+		var bob := cos(2.0 * (beat - TAU * _duty() * 0.45))
+		go[Clips.TURN] += Vector3(-0.03 * bob, turn * 0.8 - 0.19 * twist, -0.07 * sin(beat))
 		if back:
 			go[Clips.TURN].x = -0.05
-		go[Clips.CHEST] += Vector3(0.03 * cos(beat * 2.0), 0.52 * twist - turn * 0.5, 0.04 * sin(beat))
-		go[Clips.HIPS] += Vector3(0.02 * sin(beat), -0.05 * cos(2.0 * (beat - TAU * _duty() * 0.5)), 0)
-		go[Clips.GRIP] += Vector3(-0.02 * twist, 0.03 * sin(beat * 2.0), 0.1 * twist)
-		go[Clips.BLADE] += Vector3(0.1 * twist, 0.05 * sin(beat * 2.0 + 0.6), 0)
-		go[Clips.LEFT] += Vector3(-0.1 * maxf(-twist, 0.0), 0.16 * maxf(-twist, 0.0), -0.36 * twist)
+		go[Clips.CHEST] += Vector3(0.05 * bob, 0.5 * twist - turn * 0.5, 0.06 * sin(beat))
+		go[Clips.HIPS] += Vector3(0.03 * sin(beat), -0.062 * bob, 0)
+		go[Clips.GRIP] += Vector3(-0.02 * twist, -0.035 * cos(2.0 * beat - 1.6), 0.1 * twist)
+		go[Clips.BLADE] += Vector3(0.12 * twist, 0.06 * cos(2.0 * beat - 2.4), 0)
+		go[Clips.LEFT] += Vector3(-0.12 * maxf(-twist, 0.0), 0.18 * maxf(-twist, 0.0), -0.34 * twist)
 		var part := smoothstep(0.0, 0.8, _run)
 		for i in 7:
 			pose[i] = still[i].lerp(go[i], part)
+	var brake := Clips.rest(Clips.BRAKE)
+	for i in 7:
+		pose[i] += brake[i] * _brake
+	pose[Clips.TURN] += _lean
+	pose[Clips.HIPS].y -= 0.25 * _lean.length()
+	pose[Clips.CHEST].y += 0.35 * _drag.x
+	pose[Clips.GRIP] += Vector3(_drag.x * 0.12, 0, _drag.y * 0.12)
+	pose[Clips.BLADE] += Vector3(_drag.x * 1.1, _drag.y * 0.35, 0)
 	return _aimed(pose, gaze) if clip == "aim" else pose
 
 
@@ -325,25 +379,20 @@ func _aimed(pose: Array[Vector3], gaze: Vector3) -> Array[Vector3]:
 
 func _change(clip: String, age: float, goal: Array[Vector3], gaze: Vector3) -> void:
 	var next := _goal(clip, age + 1.0, gaze)
-	var wind := roundf((_pose[Clips.TURN].y - goal[Clips.TURN].y) / TAU) * TAU
+	var turns := func(channel: int, axis: int) -> float: return roundf((_pose[channel][axis] - goal[channel][axis]) / TAU) * TAU
+	var wind: float = turns.call(Clips.TURN, 1)
+	_pose[Clips.TURN] -= Vector3(turns.call(Clips.TURN, 0), wind, 0)
+	_pose[Clips.BLADE].x -= wind
+	if absf(_pose[Clips.BLADE].y - goal[Clips.BLADE].y - turns.call(Clips.BLADE, 1)) > PI * 0.5:
+		var blade_now := _pose[Clips.BLADE]
+		_pose[Clips.BLADE] = Vector3(blade_now.x + (PI if blade_now.x < goal[Clips.BLADE].x else -PI), PI - blade_now.y, blade_now.z + PI)
+		_rate[Clips.BLADE].y *= -1.0
+	_pose[Clips.BLADE] -= Vector3(0, turns.call(Clips.BLADE, 1), turns.call(Clips.BLADE, 2))
 	for i in 7:
-		_push[i] = _rate[i] - (next[i] - goal[i])
+		_push[i] = _rate[i].limit_length(0.45) - (next[i] - goal[i]).limit_length(0.45)
 		_off[i] = _pose[i] - goal[i] + _push[i]
-	_off[Clips.TURN].y -= wind
-	_off[Clips.BLADE].x -= wind
-	_off[Clips.TURN].x -= roundf(_off[Clips.TURN].x / TAU) * TAU
-	_off[Clips.BLADE].y -= roundf(_off[Clips.BLADE].y / TAU) * TAU
-	_off[Clips.BLADE].z -= roundf(_off[Clips.BLADE].z / TAU) * TAU
-	if absf(_off[Clips.BLADE].y) > PI * 0.6:
-		_off[Clips.BLADE] = _flipped(_off[Clips.BLADE], goal[Clips.BLADE])
 	_clip = clip
 	_swings += 1
-
-
-func _flipped(off: Vector3, goal: Vector3) -> Vector3:
-	var now := off + goal
-	var other := Vector3(now.x - PI, PI - now.y, now.z + PI) - goal
-	return Vector3(wrapf(other.x, -PI * 1.3, PI * 0.7), wrapf(other.y, -PI, PI), wrapf(other.z, -PI, PI))
 
 
 func _soften(pace: float) -> void:
@@ -366,10 +415,11 @@ func _body(pose: Array[Vector3]) -> Array[Transform3D]:
 	var low := Transform3D(way * Basis.from_euler(pose[Clips.TURN]), way * pose[Clips.HIPS])
 	var middle := Transform3D(low.basis * Basis.from_euler(pose[Clips.CHEST] * 0.5), low * Vector3(0, 0.2, 0))
 	var top := Transform3D(low.basis * Basis.from_euler(pose[Clips.CHEST]), middle * Vector3(0, 0.22, 0))
-	var shoulder := top * Vector3(-0.225, 0.31, -0.01)
-	var grip := top * (Vector3(0, 0.31, 0) + pose[Clips.GRIP])
-	var arm := grip - shoulder
-	grip = shoulder + arm.normalized() * clampf(arm.length(), 0.3, 0.9)
+	var lift := maxf(0.2 - _at.y - minf(minf((top * Vector3(0, 0.62, 0)).y, (top * Vector3(0, 0.25, 0)).y), low.origin.y), 0.0)
+	low.origin.y += lift
+	middle.origin.y += lift
+	top.origin.y += lift
+	var grip := top * (Vector3(0, 0.31, 0) + _within(pose[Clips.GRIP], -1.0))
 	grip.y = maxf(grip.y, 0.12 - _at.y)
 	var aim := pose[Clips.BLADE]
 	var across := Basis(Vector3.UP, _heading + aim.x)
@@ -382,13 +432,20 @@ func _body(pose: Array[Vector3]) -> Array[Transform3D]:
 	return [low, top, _frame(grip, tip, edge), middle]
 
 
+static func _within(hand: Vector3, side: float) -> Vector3:
+	var from := hand - Vector3(0.225 * side, 0, 0)
+	var low := smoothstep(0.34, 0.1, hand.y)
+	from.z = maxf(from.z, lerpf(-BACK, 0.3, smoothstep(0.0, 0.3, -from.x * side) * low))
+	return Vector3(0.225 * side, 0, 0) + from.normalized() * clampf(from.length(), 0.42, 0.86)
+
+
 func _duty() -> float:
 	return lerpf(CONTACT.x, CONTACT.y, _run) / (2.0 * lerpf(STRIDE.x, STRIDE.y, _run))
 
 
 func _stand(foot: Foot) -> void:
 	var guard: Vector3 = Clips.GUARD.left if foot.side > 0.0 else Clips.GUARD.right
-	foot.goal = Basis(Vector3.UP, _heading) * Vector3(guard.x, 0, guard.z)
+	foot.goal = Basis(Vector3.UP, _heading) * Vector3(guard.x, 0, guard.z) + _pace.normalized() * 0.25 * _brake
 	foot.yaw = _heading + deg_to_rad(guard.y)
 
 
@@ -408,7 +465,7 @@ func _walk(clip: String, age: float) -> void:
 		if not step_.is_empty() and age >= step_[1] and age < step_[1] + 1.0:
 			var to: Vector3 = step_[3]
 			foot.rise(_at, Basis(Vector3.UP, _heading) * Vector3(to.x, 0, to.z), _heading + deg_to_rad(to.y), step_[2] - step_[1], step_[4])
-		elif age >= air[0] and age < air[1] and (step_.is_empty() or age < step_[1]):
+		elif table.has("air") and (age >= air[0] or not foot.down) and age < (air[1] if step_.is_empty() else step_[1]):
 			_tuck(foot, table.left if foot.side > 0.0 else table.right)
 			continue
 		if foot.down:
@@ -418,16 +475,42 @@ func _walk(clip: String, age: float) -> void:
 				var gap := (foot.ball - _at).distance_to(foot.goal)
 				if gap > 0.3 or absf(angle_difference(atan2(foot.turn.z.x, foot.turn.z.z), foot.yaw)) > 0.9:
 					foot.rise(_at, foot.goal, foot.yaw, 8.0, 0.1)
-			_reach(foot, table.is_empty())
+			_reach(foot, step_)
+		elif foot.loose:
+			_settle(foot, step_)
 		if not foot.down:
 			_fly(foot)
 
 
-func _reach(foot: Foot, _free: bool) -> void:
-	var hip := _at + _body(_pose)[0] * Vector3(0.11 * foot.side, 0, 0)
-	if hip.distance_to(foot.ball) > 1.22:
-		_stand(foot)
-		foot.rise(_at, foot.goal, foot.yaw, 5.0, 0.12)
+func _reach(foot: Foot, step_: Array) -> void:
+	if not _planted(foot, _at + _body(_pose)[0] * Vector3(0.11 * foot.side, 0, 0))[2]:
+		_settle(foot, step_)
+
+
+func _settle(foot: Foot, step_: Array) -> void:
+	_stand(foot)
+	if not step_.is_empty() and _age >= step_[1]:
+		foot.goal = Basis(Vector3.UP, _heading) * Vector3(step_[3].x, 0, step_[3].z)
+		foot.yaw = _heading + deg_to_rad(step_[3].y)
+	foot.rise(_at, foot.goal, foot.yaw, 5.0, 0.08)
+
+
+func _planted(foot: Foot, hip: Vector3) -> Array:
+	var turn := foot.turn
+	var ball := foot.ball + Vector3.UP * 0.03
+	var ankle := ball + turn * SOLE
+	var lift := 0.0
+	while hip.distance_to(ankle) > LEG_REACH and lift < HEEL:
+		lift += 0.05
+		turn = foot.turn * Basis(Vector3.RIGHT, lift)
+		ankle = ball + turn * SOLE
+	return [ankle, turn, hip.distance_to(ankle) <= LEG_REACH + 0.001]
+
+
+func _tread(foot: Foot) -> void:
+	foot.down = false
+	foot.loose = true
+	foot.from = foot.ball - _at
 
 
 func _fly(foot: Foot) -> void:
@@ -439,18 +522,23 @@ func _fly(foot: Foot) -> void:
 	var flat := Basis(Vector3.UP, foot.yaw) * Basis(Vector3.RIGHT, 0.7 * sin(PI * foot.u) * (1.0 - foot.u))
 	foot.turn = foot.turn.orthonormalized().slerp(flat, foot.u)
 	if foot.u >= 1.0:
-		foot.down = true
-		foot.ball.y = 0.0
 		foot.turn = Basis(Vector3.UP, foot.yaw)
+		foot.ball.y = 0.0
+		foot.down = _planted(foot, _at + _body(_pose)[0] * Vector3(0.11 * foot.side, 0, 0))[2]
+		foot.u = 0.9
 
 
 func _tuck(foot: Foot, at: Vector3) -> void:
 	foot.down = false
+	foot.loose = true
 	var low := _body(_pose)[0]
-	var to := low * at
+	var kept := hips.affine_inverse() * (foot.ball - _at + _speed)
+	var leg := Vector3(0.11 * foot.side, 0, 0)
+	var spot := leg + (kept - leg).normalized().slerp((at - leg).normalized(), 0.3) * lerpf((kept - leg).length(), (at - leg).length(), 0.3)
+	var to := low * spot
 	to.y = maxf(to.y, 0.03 - _at.y)
-	foot.ball = _at + (foot.ball - _at + _speed).lerp(to, 0.5)
-	foot.turn = foot.turn.orthonormalized().slerp(low.basis * Basis(Vector3.RIGHT, 0.7), 0.5)
+	foot.ball = _at + to
+	foot.turn = low.basis * (hips.basis.inverse() * foot.turn).orthonormalized().slerp(Basis(Vector3.RIGHT, 0.7), 0.3)
 
 
 func _stride() -> void:
@@ -460,7 +548,7 @@ func _stride() -> void:
 	stride = fposmod(stride + _speed.length() / (2.0 * step_long), 1.0)
 	var way := _speed.normalized()
 	var side := Vector3.UP.cross(way)
-	var back := absf(_way) > deg_to_rad(110.0)
+	var back := absf(_way) > BACKWARD
 	var yaw := atan2(way.x, way.z) + (PI if back else 0.0)
 	for foot in feet:
 		var u := fposmod(stride + (0.0 if foot.side > 0.0 else 0.5), 1.0)
@@ -473,12 +561,10 @@ func _stride() -> void:
 				landed = true
 			var roll := smoothstep(0.35, 1.0, u / duty) * 0.95
 			foot.turn = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.0 if back else roll)
-			var hip := _at + _body(_pose)[0].origin
-			if Vector2(hip.x - foot.ball.x, hip.z - foot.ball.z).length() < 0.95:
+			if _planted(foot, _at + _body(_pose)[0] * Vector3(0.11 * foot.side, 0, 0))[2]:
 				continue
 		if foot.down:
-			foot.down = false
-			foot.from = foot.ball - _at
+			_tread(foot)
 		var v := clampf((u - duty) / (1.0 - duty), 0.0, 1.0)
 		var start := foot.from
 		var keys := [
@@ -510,11 +596,10 @@ func _solve(clip: String, gaze: Vector3) -> void:
 	_look(clip, gaze)
 	for k in 2:
 		_leg(k)
-	_arm(1, blade_at.origin, blade_at.basis.y)
+	_arm(1, blade_at.origin, blade_at.basis.y, 1.0)
 	var hold := clampf(_pose[Clips.LOOK].z, 0.0, 1.0)
-	var free := chest * (Vector3(0, 0.31, 0) + _pose[Clips.LEFT])
-	var rest := (chest.basis * Vector3(-0.25, 0.25, 1)).normalized()
-	_arm(0, free.lerp(blade_at * Vector3(0, POMMEL, 0), hold), rest.lerp(blade_at.basis.y, hold))
+	var free := chest * (Vector3(0, 0.31, 0) + _within(_pose[Clips.LEFT], 1.0))
+	_arm(0, free.lerp(blade_at * Vector3(0, POMMEL, 0), hold), blade_at.basis.y, hold)
 
 
 func _look(clip: String, gaze: Vector3) -> void:
@@ -546,20 +631,19 @@ static func _bent_joint(from: Vector3, to: Vector3, sizes: Vector2, pole: Vector
 func _leg(k: int) -> void:
 	var foot := feet[k]
 	var hip := hips * Vector3(0.11 * foot.side, 0, 0)
-	var ball := foot.ball - _at + Vector3.UP * 0.03
-	var most := LEG.x + LEG.y - 0.004
 	var turn := foot.turn
-	var ankle := ball + turn * Vector3(0, 0.09, -0.17)
-	var lift := 0.0
-	while hip.distance_to(ankle) > most and lift < HEEL and foot.down:
-		lift += 0.06
-		turn = foot.turn * Basis(Vector3.RIGHT, lift)
-		ankle = ball + turn * Vector3(0, 0.09, -0.17)
-	if hip.distance_to(ankle) > most:
-		ankle = hip + (ankle - hip).normalized() * most
-	var pole := turn.z * 0.6 + hips.basis.z * 1.0 + hips.basis.x * 0.12 * foot.side
+	var ankle := foot.ball - _at + Vector3.UP * 0.03 + turn * SOLE
 	if foot.down:
-		pole = Basis(Vector3.UP, atan2(foot.turn.z.x, foot.turn.z.z)).z * 0.8 + hips.basis.z * 0.8 + Vector3.UP * 0.2
+		var stand := _planted(foot, _at + hip)
+		ankle = stand[0] - _at
+		turn = stand[1]
+		if not stand[2]:
+			_tread(foot)
+	var gap := ankle - hip
+	var pole := gap.normalized().cross(hips.basis.x) + hips.basis.x * 0.12 * foot.side
+	if foot.down:
+		pole += foot.turn.z * maxf(foot.turn.z.dot(hips.basis.z), 0.0) * 0.6
+	ankle = hip + gap.normalized() * clampf(gap.length(), 0.2 if foot.down else LEG_FOLD, LEG_REACH)
 	var knee := _bent_joint(hip, ankle, LEG, pole)
 	var bend := knee - hip.lerp(ankle, 0.5)
 	if bend.length() < 0.02:
@@ -567,41 +651,59 @@ func _leg(k: int) -> void:
 	knees[k] = knee
 	_put("thigh" + SIDES[k], _frame(hip, knee - hip, bend))
 	_put("shin" + SIDES[k], _frame(knee, ankle - knee, bend))
-	var sole := Transform3D(turn, ankle - turn * Vector3(0, 0.09, -0.17))
+	var sole := Transform3D(turn, ankle - turn * SOLE)
 	_put("foot" + SIDES[k], sole)
 	_put("toe" + SIDES[k], Transform3D(Basis(Vector3.UP, atan2(turn.z.x, turn.z.z)), sole.origin) if foot.down else sole)
 
 
-func _arm(k: int, palm: Vector3, rod: Vector3) -> void:
+func _arm(k: int, palm: Vector3, rod: Vector3, hold: float) -> void:
 	var side: float = [1.0, -1.0][k]
 	var root := chest * Vector3(0.225 * side, 0.31, -0.01)
+	root += chest.basis * (chest.basis.inverse() * (palm - root) * Vector3(0.0, 0.08, 0.08)).limit_length(0.05)
 	var reach := palm - root
-	root += chest.basis * (chest.basis.inverse() * reach * Vector3(0.0, 0.08, 0.08)).limit_length(0.05)
-	reach = palm - root
-	palm = root + reach.normalized() * minf(reach.length(), ARM.x + ARM.y + PALM - 0.02)
-	rod = rod.normalized()
-	var pole := chest.basis * Vector3(0.35 * side, -0.7, -0.75)
-	var out: Vector3 = _grips[k]
-	var elbow := root
-	var wrist := palm
-	for i in 3:
-		var fore := (palm - (root if i == 0 else elbow)).slide(rod)
-		if fore.length() > 0.04:
-			out = out.slide(rod).normalized().lerp(fore.normalized(), 0.75).normalized()
-		wrist = palm - out * PALM
-		var gap := wrist - root
-		wrist = root + gap.normalized() * minf(gap.length(), ARM.x + ARM.y - 0.002)
-		elbow = _bent_joint(root, wrist, ARM, pole)
+	palm = root + reach.normalized() * clampf(reach.length(), 0.0 if hold >= 1.0 else 0.36, ARM.x + ARM.y + PALM - 0.03)
+	var elbow := _elbow(k, root, palm, side)
+	var fore := (palm - elbow).normalized()
+	var held := rod.normalized()
+	if hold < 1.0:
+		held = (chest.basis * Vector3(-0.3 * side, 0.8, 0.6)).slide(fore).normalized().slerp(held, hold).normalized()
+	var flat := fore.slide(held)
+	var out := (flat if flat.length() > 0.12 else _grips[k].slide(held)).normalized()
+	var bent := out.angle_to(fore)
+	if bent > 0.01:
+		var cant := Basis(out.cross(fore).normalized(), minf(bent * 0.6, 0.7))
+		out = cant * out
+		held = cant * held
+	var wrist := palm - out * PALM
 	_grips[k] = out
 	var bend := elbow - root.lerp(wrist, 0.5)
 	if bend.length() < 0.02:
-		bend = pole
+		bend = chest.basis * Vector3(0.5 * side, -0.85, -0.22)
 	shoulders[k] = root
 	elbows[k] = elbow
 	palms[k] = wrist + out * PALM
 	_put("upper" + SIDES[k], _frame(root, elbow - root, bend))
 	_put("fore" + SIDES[k], _frame(elbow, wrist - elbow, bend))
-	_put("hand" + SIDES[k], _frame(wrist + out * PALM, rod, out))
+	_put("hand" + SIDES[k], _frame(palms[k], held, out))
+
+
+func _elbow(k: int, root: Vector3, palm: Vector3, side: float) -> Vector3:
+	var axis := (palm - root).normalized()
+	var bend := (chest.basis * Vector3(0.4 * side, -0.7, -0.5)).slide(axis).normalized()
+	var last := (chest.basis * _bends[k]).slide(axis)
+	if last.length() > 0.2:
+		bend = bend.rotated(axis, clampf(bend.signed_angle_to(last, axis) * 0.35, -0.6, 0.6))
+	var free := bend
+	var swivel := free.signed_angle_to((chest.basis * Vector3(side, -0.3, 0.6)).slide(axis), axis)
+	var elbow := root
+	for i in 13:
+		bend = free.rotated(axis, swivel * i / 12.0)
+		elbow = _bent_joint(root, palm, FORE, bend)
+		var at := chest.basis.inverse() * (elbow - root)
+		if at.z > -ARM.x * MOST_BACK and (at.x * side > -0.06 or at.z > 0.1):
+			break
+	_bends[k] = chest.basis.inverse() * bend
+	return elbow
 
 
 func _pins() -> PackedVector3Array:
@@ -612,7 +714,7 @@ func _pins() -> PackedVector3Array:
 		if i < Cloth.COLS * Cloth.ROWS:
 			pins.append(top * _joints["cloak%d%d" % [i % Cloth.COLS, i / Cloth.COLS]])
 		elif i < Cloth.COLS * Cloth.ROWS + Cloth.BRAID:
-			pins.append(skull * (_joints.braid0 + Vector3(0.012, -0.135, 0.01) * (i - Cloth.COLS * Cloth.ROWS)))
+			pins.append(skull * (_joints.braid0 + Vector3(0.016, -0.14, 0.012) * (i - Cloth.COLS * Cloth.ROWS)))
 		else:
 			pins.append(skull * (_joints.tail0 + Vector3(0, -0.12, -0.075) * (i - Cloth.COLS * Cloth.ROWS - Cloth.BRAID)))
 	return pins

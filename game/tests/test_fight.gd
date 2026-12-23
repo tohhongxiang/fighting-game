@@ -129,7 +129,7 @@ func _sword_lunges_to_target() -> void:
 	main.player.position = foot + Vector3(0, 0, 8.5)
 	main.player.ammo = 0
 	_tap({melee = true, aim = foot})
-	_play(6, {aim = foot})
+	_play(8, {aim = foot})
 	_check(main.player.position.distance_to(foot) < 5.0, "the hero closes the gap, now %.1f m" % main.player.position.distance_to(foot))
 	_check(main.player.ammo == 1, "the lunge ends in a hit")
 
@@ -1048,12 +1048,11 @@ func _aim_and_victory_stay_still() -> void:
 
 
 func _hand_travel(frames: int) -> float:
-	var hand: Node3D = main.player._model.find_child("handslot_r", true, false)
 	var low := Vector3.INF
 	var high := -Vector3.INF
 	for i in frames:
 		_play(1)
-		var spot: Vector3 = hand.global_position - main.player.position
+		var spot: Vector3 = main.player._model.palms[1]
 		low = low.min(spot)
 		high = high.max(spot)
 	return low.distance_to(high)

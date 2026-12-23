@@ -4,10 +4,10 @@ const COLS := 6
 const ROWS := 7
 const BRAID := 9
 const TAIL := 5
-const FALL := Vector3(0, -0.008, 0)
+const FALL := Vector3(0, -0.0105, 0)
 const FLOOR := 0.05
 const PASSES := 2
-const STIFF := 0.045
+const STIFF := 0.065
 
 var points := PackedVector3Array()
 
@@ -44,29 +44,31 @@ func shift(by: Vector3) -> void:
 		_last[i] += by
 
 
-func settle(pins: PackedVector3Array) -> void:
-	points = pins.duplicate()
-	_last = pins.duplicate()
+func settle(at: PackedVector3Array, clock: float) -> void:
+	points = at.duplicate()
+	_last = at.duplicate()
+	_clock = clock
 
 
 func step(pins: PackedVector3Array, body: Array, chest: Basis, speed: float) -> void:
 	_clock += 1.0
-	var back := -chest.z
+	var back := -Vector3(chest.z.x, chest.z.y * clampf(1.2 - 1.6 * chest.y.y, 0.0, 1.0), chest.z.z)
 	var gust := Vector3(0.0011, 0, 0.0004) * (1.0 + 0.8 * sin(_clock * 0.021))
 	var side := back.cross(Vector3.UP)
+	var upright := Basis(Vector3.UP, atan2(-back.x, -back.z))
 	for i in points.size():
 		if above(i) < 0:
 			_last[i] = points[i]
-			points[i] = pins[i]
+			points[i] = Vector3(pins[i].x, maxf(pins[i].y, FLOOR), pins[i].z)
 			continue
 		var cloak := i < COLS * ROWS
 		var low := float(i / COLS) / ROWS if cloak else 0.5
-		var drag := 0.89 if cloak else 0.94
+		var drag := 0.87 if cloak else 0.88
 		var flap := sin(_clock * (0.075 + 0.9 * speed) - low * 6.0 + (i % COLS) * 1.1) * (0.0008 + 0.011 * speed) * low
 		var move := (points[i] - _last[i]) * drag
 		_last[i] = points[i]
 		points[i] += move.limit_length(0.6) + FALL + gust * low + (Vector3.UP * flap + side * flap * 0.5 if cloak else Vector3.ZERO)
-		points[i] = points[i].lerp(points[above(i)] + chest * _cut[i], STIFF if cloak else STIFF * 0.5)
+		points[i] = points[i].lerp(points[above(i)] + upright * _cut[i], STIFF * maxf(chest.y.y, 0.0) if cloak else STIFF * 0.5)
 	for pass_ in PASSES:
 		for i in range(COLS, points.size()):
 			var parent := above(i)
@@ -84,9 +86,13 @@ func step(pins: PackedVector3Array, body: Array, chest: Basis, speed: float) -> 
 					var push := across * (0.5 * (want / width - 1.0))
 					points[i] += push
 					points[i - 1] -= push
+		if pass_ < PASSES - 1:
+			continue
 		for i in range(COLS, points.size()):
 			if above(i) >= 0:
-				points[i] = _outside(points[i], body, back if i < COLS * ROWS else Vector3.ZERO)
+				var free := _outside(points[i], body, back if i < COLS * ROWS else Vector3.ZERO)
+				_last[i] += (free - points[i]) * 0.9
+				points[i] = free
 	for i in range(COLS, points.size()):
 		var parent := above(i)
 		if parent >= 0:
