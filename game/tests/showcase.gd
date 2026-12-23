@@ -58,7 +58,7 @@ func _step(input: Dictionary) -> void:
 
 func _close(title: String) -> void:
 	words.text = {idle = "Idle", run = "Run, turn, stop", roll = "Roll", combo = "Three-hit combo", combo_front = "Three-hit combo, front", heavy = "Charge, burning blade, heavy strike", gun = "Pistol, standing and running"}[title]
-	_fresh(Vector3(-8, 0, 9) if title in ["run", "gun"] else Vector3(0, 0, -2), true)
+	_fresh(Vector3(-8, 0, 9) if title in ["run", "gun"] else Vector3(0, 0, -12 if title == "roll" else -2), true)
 	main.player.facing = Vector3.RIGHT if title in ["run", "gun"] else Vector3.BACK
 	for i in 40:
 		main.step(Bot.idle())

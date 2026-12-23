@@ -1495,7 +1495,7 @@ func execute() -> void:
 
 
 func ankle() -> Vector3:
-	return feet[0].stand * Vector3(0.95, 2.35, 1.15)
+	return feet[0].stand * (Vector3(0.95, 2.35, 1.15) * FOOT_BULK)
 
 
 func _copy(part: Node3D) -> Node3D:
@@ -1552,7 +1552,7 @@ func _pose() -> void:
 		_grip_halo.position = _grip_hand.pos
 		_grip_halo.scale = Vector3.ONE * (1.0 + 0.12 * sin(_clock * 0.3))
 	_gash.visible = bleed > 0 or _gush.emitting
-	_gash.transform = Transform3D((feet[0].stand.basis * Basis(Vector3.UP, 0.3)).scaled(Vector3.ONE * (1.0 + 0.12 * sin(_clock * 0.2))), feet[0].stand * Vector3(0.95, 2.35, 1.5))
+	_gash.transform = Transform3D((feet[0].stand.basis * Basis(Vector3.UP, 0.3)).scaled(Vector3.ONE * (1.0 + 0.12 * sin(_clock * 0.2))), feet[0].stand * (Vector3(0.95, 2.35, 1.5) * FOOT_BULK))
 	for smoke in _smoke:
 		smoke.amount_ratio = 1.0 if strong or _heat > 0.5 else 0.4
 	for hand in hands:
