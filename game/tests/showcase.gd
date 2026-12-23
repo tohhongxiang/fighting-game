@@ -60,6 +60,11 @@ func _cast(shown: bool) -> void:
 	main.arena.visible = shown
 
 
+func _pace(speed: float) -> void:
+	Engine.time_scale = speed
+	Engine.physics_ticks_per_second = roundi(60.0 * speed)
+
+
 func _hud(shown: bool) -> void:
 	for node: Node in main.get_children():
 		if node is Control and node != words and node.get_script():
@@ -70,6 +75,7 @@ func _step(input: Dictionary) -> void:
 	main.on_gamepad = true
 	main.step(input)
 	main.player.health = 5
+	main.player.visible = main.player.visible or eye.current
 	await physics_frame
 
 
@@ -84,7 +90,7 @@ func _close(title: String, label: String, view: Vector3, frames: int, pace: floa
 	var way: Vector3 = main.player.facing
 	var turn := Basis(Vector3.UP, atan2(way.x, way.z))
 	var spot: Vector3 = main.player.position + Vector3.UP * 1.2
-	Engine.time_scale = pace
+	_pace(pace)
 	for i in frames if pace == 1.0 else mini(frames, 100):
 		var input := Bot.idle()
 		input.aim = main.player.position + way * 30.0
@@ -109,11 +115,10 @@ func _close(title: String, label: String, view: Vector3, frames: int, pace: floa
 			main.hit_point(main.player.position + way, 3.0, "test")
 		main.player._mark.scale = Vector3.ONE * 0.001
 		await _step(input)
-		main.player.visible = true
-		Engine.time_scale = pace
+		_pace(pace)
 		spot = spot.lerp(main.player.position * Vector3(1, 0.5, 1) + Vector3.UP * 1.2, 0.2)
 		eye.look_at_from_position(spot + turn * view, spot)
-	Engine.time_scale = 1.0
+	_pace(1.0)
 
 
 func _fight(near: bool) -> void:
@@ -162,7 +167,7 @@ func _duel() -> void:
 		input.melee_held = i >= 135 and i < 188
 		main.titan.kneel = maxi(main.titan.kneel, 60) if i < 180 else main.titan.kneel
 		await _step(input)
-		Engine.time_scale = SLOW if slow else 1.0
+		_pace(SLOW if slow else 1.0)
 		spot = spot.lerp(main.player.position, 0.14)
 		_chase(spot)
-	Engine.time_scale = 1.0
+	_pace(1.0)
