@@ -35,6 +35,10 @@ func aims() -> bool:
 	return false
 
 
+func greet() -> void:
+	pass
+
+
 func quench() -> void:
 	pass
 

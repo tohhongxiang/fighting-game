@@ -34,6 +34,13 @@ const SWINGS := [
 	{hit = 6, free = 24, end = 42, damage = 42.0, freeze = 14, clip = "2H_Melee_Attack_Chop", from = 0.62, pace = 2.4},
 ]
 
+const ILLS := {cold = 200, fire = 96, lightning = 34, poison = 359, acid = 300}
+const POISON_BEAT := 180
+const POISON_CURE := 60
+const CHILL := 0.55
+const SKID := 0.045
+const LUNGS := 44
+
 enum State { MOVE, ROLL, SWING, CHARGE, DEAD }
 
 var main: Node3D
@@ -44,6 +51,7 @@ var velocity := Vector3.ZERO
 var facing := Vector3.FORWARD
 var safe := 0
 var counter := 0
+var ills := {}
 
 var _t := 0
 var _swing := 0
@@ -66,6 +74,9 @@ var _blade: Node3D
 var _blaze: StandardMaterial3D
 var _gather: GPUParticles3D
 var _glow: OmniLight3D
+var _skin: StandardMaterial3D
+var _auras := {}
+var _fumes := 0
 
 
 func _ready() -> void:
@@ -74,6 +85,12 @@ func _ready() -> void:
 	add_child(_model)
 	var skin := Build.paint(Color(1.12, 1.12, 1.12), false, Color.WHITE, 0.035)
 	skin.albedo_texture = preload("res://assets/hero/hero_texture.png")
+	_skin = skin
+	for ill: String in ILLS:
+		_auras[ill] = Particles.make("aura", 1.0, Build.hue(ill))
+		_auras[ill].position = Vector3.UP
+		_auras[ill].emitting = false
+		add_child(_auras[ill])
 	var behind := ShaderMaterial.new()
 	behind.shader = preload("res://shaders/behind.gdshader")
 	skin.next_pass.next_pass = behind
@@ -132,9 +149,15 @@ func tick(input: Dictionary) -> void:
 	var before := position
 	var move := Vector3(input.move.x, 0, input.move.y).limit_length()
 	var aim: Vector3 = Build.flat(input.aim - position)
+	_suffer()
+	if ills.has("lightning"):
+		move = Vector3.ZERO
 	match state:
+		State.MOVE when ills.has("lightning"):
+			_speed = Vector3.ZERO
 		State.MOVE:
-			_speed = _speed.lerp(move * RUN * main.footing(position), GRIP)
+			var icy: bool = not main.hazards.pools("ice", position, 0.0).is_empty()
+			_speed = _speed.lerp(move * RUN * (CHILL if ills.has("cold") else 1.0), SKID if icy else GRIP)
 			position += _speed
 			if _aiming > 0 and aim.length() > 0.3:
 				_turn(aim)
@@ -182,11 +205,38 @@ func rattle(amount: float) -> void:
 	_model.position += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * amount
 
 
+func choke() -> bool:
+	_fumes += 2
+	if _fumes < LUNGS or ills.has("poison"):
+		return false
+	_fumes = 0
+	return true
+
+
+func shake_off() -> void:
+	if ills.has("poison"):
+		ills.poison -= POISON_CURE
+		if ills.poison <= 0:
+			ills.erase("poison")
+
+
+func _suffer() -> void:
+	_fumes = maxi(_fumes - 1, 0)
+	for ill: String in ills.keys():
+		ills[ill] -= 1
+		if ill == "poison" and ills.poison % POISON_BEAT == 0:
+			main.wither("Poison", ill)
+		elif ill == "fire" and ills.fire == 0:
+			main.wither("Burns", ill)
+		if ills[ill] <= 0:
+			ills.erase(ill)
+
+
 func is_untouchable() -> bool:
 	return safe > 0 or (state == State.ROLL and _t <= ROLL_SAFE)
 
 
-func hurt(from: Vector3) -> bool:
+func hurt(from: Vector3, element := "") -> bool:
 	if state == State.DEAD:
 		return false
 	if is_untouchable():
@@ -195,8 +245,12 @@ func hurt(from: Vector3) -> bool:
 			counter = COUNTER_FRAMES
 			main.perfect_dodge()
 		return false
-	health -= 1
+	health = maxi(health - (0 if element == "poison" else 2 if ills.has("acid") else 1), 0)
 	safe = 60
+	if element == "fire":
+		ills.erase("cold")
+	if element != "":
+		ills[element] = ILLS[element]
 	_knock = (Build.flat(position - from).normalized() if position.distance_to(from) > 0.1 else -facing) * 0.5
 	_speed = Vector3.ZERO
 	_enter(State.DEAD if health <= 0 else State.MOVE)
@@ -231,6 +285,17 @@ func vault(from: Vector3, to: Vector3, u: float) -> void:
 	_pose()
 
 
+func land(from: Vector3, to: Vector3, u: float) -> void:
+	if state == State.SWING:
+		_enter(State.MOVE)
+		_play("Jump_Idle", 0.1)
+	position = from.lerp(to, u) + Vector3.UP * 6.0 * u * (1.0 - u)
+	facing = Build.flat(from - to).normalized()
+	velocity = Vector3.ZERO
+	_aiming = AIM_FRAMES
+	_pose()
+
+
 func drop_blade() -> void:
 	var copy: Node3D = _blade.duplicate()
 	main.hazards.blade(copy, _blade.global_transform, position + Vector3(2.4, 0.9, 0.8))
@@ -256,6 +321,7 @@ func _turn(way: Vector3) -> void:
 func _try_actions(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 	if _buffer.roll > 0:
 		_buffer.roll = 0
+		ills.erase("fire")
 		_roll_dir = move.normalized() if move.length() > 0.2 else facing
 		facing = _roll_dir
 		_speed = _roll_dir * RUN
@@ -392,6 +458,12 @@ func _pose() -> void:
 				main.hazards.spray("step_dust", position, 0.7)
 		else:
 			_play("Idle", 0.1)
+	var hue := Color(1.12, 1.12, 1.12)
+	for ill: String in _auras:
+		_auras[ill].emitting = ills.has(ill) and state != State.DEAD
+		if ills.has(ill):
+			hue = hue.lerp(Build.hue(ill) * 1.3, 0.45)
+	_skin.albedo_color = hue
 	_anim.advance(1.0 / 60.0)
 	var s: Dictionary = SWINGS[_swing]
 	var age: float = (_t - s.hit + 2) / 11.0

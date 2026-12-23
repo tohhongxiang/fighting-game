@@ -71,6 +71,11 @@ func _bait(main: Node3D) -> Variant:
 	return main.clamp_to_street(stump + Build.flat(stump - Vector3(from.x, 0, -5.0)).normalized() * 4.0)
 
 
+static func near_ray(main: Node3D, me: Vector3) -> float:
+	var king: Node3D = main.titan.crown()
+	return Build.flat(me - Geometry3D.get_closest_point_to_segment(me, Build.flat(main.titan._muzzle(king)), Build.flat(main.titan._reach(king)))).length()
+
+
 func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 	for item: Dictionary in main.hazards._items:
 		var gap: Vector3 = Build.flat(me - item.node.position)
@@ -79,12 +84,22 @@ func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 			if absf(gap.length() - radius) < 1.6 and gap.length() > radius - 0.4:
 				input.roll = rng.randf() < skill
 				return -gap.normalized()
+		elif item.kind == "pool":
+			var state: Dictionary = item.node.get_meta("state")
+			if (state.kind in ["acid", "gas"] or state.live > 0) and gap.length() < state.wide + 0.6 and rng.randf() < skill:
+				return gap.normalized() if gap.length() > 0.1 else Vector3.BACK
+		elif item.kind == "tide" and absf(gap.z - main.hazards.tide_bulge(me.x) - 1.5) < 2.0:
+			input.roll = rng.randf() < skill
+			return Vector3.FORWARD
+		elif item.kind == "sweep" and near_ray(main, me) < 3.0:
+			input.roll = rng.randf() < skill
+			return Vector3.LEFT if main.titan.crown().look.x > 0.0 else Vector3.RIGHT
 		elif item.kind == "trench" and gap.length() < 2.8:
 			return gap.normalized() if gap.length() > 0.1 else Vector3.BACK
 		elif item.node.has_meta("rake"):
 			var along: Vector3 = item.node.get_meta("rake")
 			var off := gap - along * gap.dot(along)
-			if off.length() < 2.9 and rng.randf() < skill:
+			if off.length() < maxf(2.9, item.node.get_meta("half").y + 0.8) and rng.randf() < skill:
 				return off.normalized() if off.length() > 0.1 else along.cross(Vector3.UP)
 		elif item.kind in ["warning", "step", "rock", "blast", "topple", "stray", "fire"]:
 			if rng.randf() > skill:
@@ -95,6 +110,6 @@ func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 					input.roll = main.titan.get("hands" if "hands" in main.titan else "heads").any(func(h) -> bool: return h.pos.y < 3.4 and h.pos.distance_to(me) < 5.0)
 					return Vector3(0, 0, 1.0 if gap.z > 0.0 and me.z < 12.0 or me.z < -20.0 else -1.0)
 			elif gap.length() < half.x + 0.9:
-				input.roll = gap.length() < half.x - 2.5
+				input.roll = gap.length() < half.x - (2.5 if item.node.get_meta("paint").get_shader_parameter("fill") < 0.55 else 0.0)
 				return gap.normalized() if gap.length() > 0.1 else Vector3.BACK
 	return Vector3.ZERO

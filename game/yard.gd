@@ -1,10 +1,14 @@
 extends "res://arena.gd"
 
-const TANKS := [[Vector3(-13.5, 0, 3.0), 0.5], [Vector3(13.5, 0, 2.5), -0.4], [Vector3(-11.0, 0, 11.0), 0.2], [Vector3(9.5, 0, 10.5), -0.3], [Vector3(0, 0, -2.0), 0.0]]
+const TANKS := [[Vector3(-13.5, 0, 3.0), 0.5], [Vector3(13.5, 0, 2.5), -0.4], [Vector3(-11.0, 0, 11.0), 0.2], [Vector3(9.5, 0, 10.5), -0.3], [Vector3(6.5, 0, -2.4), 0.3]]
 const TREES := [Vector3(-19.6, 0, 2.5), Vector3(19.6, 0, 2.5), Vector3(-19.6, 0, 9.0), Vector3(19.6, 0, 9.0)]
+
+const PUDDLES := [[Vector3(-6.5, 0, 0.5), 3.4], [Vector3(6.0, 0, 7.0), 3.8], [Vector3(13.5, 0, -1.5), 2.8], [Vector3(-14.5, 0, 7.5), 3.2]]
 
 
 func _ready() -> void:
+	for spot: Array in PUDDLES:
+		main.hazards.patch("water", spot[0], spot[1], 1 << 30)
 	for tank: Array in TANKS:
 		_place("tank", main.street.tank(), tank[0], tank[1], cars)
 		cars[-1].merge({fuse = -1, push = Vector3.ZERO})

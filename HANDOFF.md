@@ -8,15 +8,17 @@ Date: 23 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 - **Stage 0, Talos, is done.** The user said on 23 December: "We are done with talos."
 - **Stage 1 is in progress.** The Hydra fight is complete and playable. The other parts of stage 1 do not exist yet (see [Next work](#next-work)).
 - Double-click [play.cmd](play.cmd). On the start screen, A and D select the titan. After a win over Talos, Space opens the Hydra.
-- The Hydra work is on the branch `hydra`. There is no remote.
+- The Hydra work is on the branch `hydra`. `main` does not have it yet. Ask the user before you merge. There is no remote.
+- On 23 December the user gave feedback on the first Hydra. The model, the attacks, the elements, the water and the ending were built again. This second version is committed on `hydra`. The user said that the clipping of necks and heads is acceptable for now.
 
 ## First action in the new thread
 
-Ask the user to play the Hydra once and to answer these questions:
+Ask the user to play the Hydra again and to answer these questions:
 
-1. Does she look like a threat now? The user called the first model "a stuffed animal", so it was replaced.
-2. Is the rule clear without text: a cut head grows back as two, and fire stops it?
-3. Does the difficulty feel right after Talos?
+1. Is the fight too hard now? The bots take about 11 hits a minute. The first version was 7.6, and Talos is 2.6.
+2. Is the rule clear without text: a cut head grows back as two, and fire on the stump stops it? The stump has an orange ring and a flame.
+
+Then ask for the decisions in [Next work](#next-work), before you build the powers.
 
 These old questions about Talos have no answer yet:
 
@@ -27,23 +29,48 @@ These old questions about Talos have no answer yet:
 
 | Moment | What happens |
 |---|---|
-| Start | Five heads: two fangs, one marsh, one flame, and the gold crown in the middle. She lies in a flooded pond and swims sideways after the hero. |
-| A head loses its health | It flies off. The stump lies on the bank for 4 seconds, and a cyan ring closes around it. |
-| Fire touches the stump | The neck is sealed, and she loses much health |
-| No fire in 4 seconds | The stump swells. Two smaller heads burst out at the hero, and each one bites. A small head grows back as one. The most is nine heads. |
+| Start | Each head screams in its colour, then the gold head screams at the hero. Space skips it. |
+| Heads | Six: acid, lightning, crown (gold, in the middle), cold, fire, poison. She lies in a flooded pond, holds the stone ledge with her claws, and swims sideways after the hero. |
+| A head loses its health | It flies off. The stump lies on the bank for 4 seconds, with a flame and an orange ring that closes. |
+| Fire touches the stump | The neck is sealed for the whole fight, and she loses much health. |
+| No fire in 4 seconds | Two smaller heads burst out, and each one bites. A small head grows back as one. The most is nine heads. |
+| A claw loses its health | It stays broken, and its attacks are gone. |
 | Full stagger | All necks drop. The crown lies on the bank, and a heavy hit on it is a finisher. |
-| Half health | The light turns warm. Most attacks get a second part, and a free head bites between attacks. |
-| Zero health | The crown lies on the bank. One press: the hero jumps and cuts it off. The necks fall one by one. The last neck breaks a rock from a house, and the rock buries the crown, as in the myth. |
+| Half health | The light turns warm. The crown beam comes first. Most attacks get a second part, and a free head bites between attacks. |
+| Zero health | The crown hangs over the bank. One press: the hero leaps, strikes it and leaps back. The heads rear, then fall one by one and lie on the bank. The crown falls last. |
 
-**Colours:** fang is violet, marsh is green, flame is red and orange, the crown is gold. The neck, eyes, throat and drool of a head have the colour of its power.
+**Sources of fire for a stump:** her own breath (stand behind the stump), the fire part of the prism breath and of the beam, a fuel tank, a burning tree, burning acid, and exploding gas.
 
-**Between attacks:** every 45 to 100 frames a free head acts. It lunges and stops, snaps at its neighbour, or rears. This does no damage.
+**Attacks**
 
-**Attacks:** bite, snap chain (one bite for each head), neck slam, flame breath, marsh spit, neck sweep, dive, roar.
+| Attack | Head or part | What it does |
+|---|---|---|
+| Bite, snap chain | any head | The circle follows the hero until 22 frames before the hit, so the hero must roll |
+| Neck slam | three heads | Three lanes with gaps between them |
+| Neck sweep | acid or fire | One lane over the whole street |
+| Flame breath | fire (or crown) | A wide lane, then burning ground |
+| Frost breath | cold | A circle, then a ring of ice that the hero must roll through |
+| Storm | lightning | Bolts that aim at the hero and at water |
+| Spit, fumes | acid, poison | Acid pools, or clouds of gas |
+| Prism breath | crown | Five lanes, one for each element |
+| Crown beam | crown | Crosses the whole street twice |
+| Claw slam, swipe, rend | claws | A circle, a lane at the shore, or three cracks through the road |
+| Boulder | acid or fire | The head takes a stone out of a hole in a house and spits it. The hero can strike it back. |
+| Tank throw | claws | She throws a fuel tank |
+| Tidal wave | body | The hero must roll through the crest |
+| Dive | body | She sinks and comes up under the shore |
 
-**Sources of fire:** her own breath (stand behind the stump), a fuel tank, and a burning tree. When no flame head is left, the crown breathes fire, so a stump can always burn.
+**Elements on the hero**
 
-**More rules:** A head that bites a fuel tank is stunned. Mud from the marsh head slows the hero, and fire dries it.
+| Element | Effect |
+|---|---|
+| Cold | Slow for 3.3 seconds. Fire removes it. |
+| Fire | One more hit after 1.6 seconds. A roll puts it out. |
+| Lightning | Cannot move for 0.6 seconds |
+| Poison | Loses 2 health in 6 seconds, never the last one. Hits on the boss shake it off. |
+| Acid | The next hit counts double for 5 seconds |
+
+**Elements on the ground** (`hazards.react()`): fire lights acid. Fire or lightning explodes gas. Lightning charges water, and the charge runs from puddle to puddle. Cold turns water to ice, which is slippery, and puts out fire. Fire melts ice to water. Charged water and gas also stun her heads.
 
 ## The Talos fight in short
 
@@ -88,7 +115,13 @@ PLAN section 6 has the full table of objects: car, column, water tower and tall 
 | The heavy attack is a light tap | A held charge, a leap, 14 to 23 frames of hitstop, double damage at full charge |
 | Attacks need better telegraphs | Raise, heat, glint, strike |
 | The sweep arrows pointed the wrong way | The chevrons in `zone.gdshader` point the way that the fist moves. A test checks the direction value. Check the shape in the `sweep` and `back` pictures. |
-| The Hydra looked like a stuffed animal | A new model from Blender: scales, armour, horns, wet mouths, claws, eyes with lids. Each neck has the colour of its power. Two judges scored it in four rounds, from 7 to 9 of 10. The user asked for 9.5 or no more useful feedback. The artist had no more feedback. The last two points of the player judge are done, but the judge did not see them. |
+| The Hydra looked like a stuffed animal, then like a high-poly model in a low-poly world, with scales like pimples | A low-poly model with armour plates, an ink edge and one design for each element. The user gave three pictures as reference. |
+| Necks did not come out of the chest, and a lump showed at the joint | Sockets on the front of the chest, belly plates that run from neck to chest, and a collar bone for each neck |
+| The claws went through the ledge | The fingers pass over the ledge, and the tips dig holes in the road |
+| The player walked out of the head chain | Larger circles that follow the hero until 22 frames before the hit |
+| The tidal wave looked flat, with a hard edge | A Gerstner wave with a curved front that breaks, foam at the edges, and water that drains |
+| A boulder fell through the dead head | The boulder is gone. All heads fall and rest on the bank. |
+| Should she have wings? | My answer was no: six heads already fill the screen, and she lives in water. The user did not answer yet. |
 | Random boulders | Talos tears each boulder from a building and throws it. The hero can strike it back. |
 | More of the myth | Boulders, ankle wound, Keres, glowing ichor, last pistol shot. See PLAN section 6. |
 | Talos looked like oxidized copper | Bronze colors in `parts.js` and `bronze.gdshader` |
@@ -112,7 +145,7 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 | Audit of the Hydra | `BOSS=hydra bash tools/audit.sh` |
 | Pictures of the Hydra | `HYDRA=1 bash tools/film.sh <scene>`, with `FURY=1` for the second phase |
 | Export Talos, the plants and the small models after a change in `tools/assets` | `bash tools/export.sh` |
-| Build the Hydra after a change in `tools/blender` | `bash tools/hydra.sh`, or only one part: `Trunk Fang Marsh Flame Crown` |
+| Build the Hydra after a change in `tools/blender` | `bash tools/hydra.sh`, or only one part: `Trunk Body Fire Cold Lightning Acid Poison Crown` |
 
 **Scenes for `film.sh`**
 
@@ -124,8 +157,9 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 
 **Scenes for the Hydra**
 
-- Attacks: `bite chain slam breath spit sweep dive roar`
-- Other: `stand motion faces close title cut kneel finale`
+- Attacks: `bite chain slam breath frost storm spit fumes prism beam claw swipe rend quarry toss tide sweep dive roar`
+- Close views: `body chest grip faces close water`
+- Other: `intro stand motion title cut kneel finale`
 - `play`: 24 pictures of a real bot fight. `SEED=7` selects another fight.
 
 The script prints the path of one sheet with all pictures. All output goes to `.work`, which git ignores. The first run installs `three` and `puppeteer-core` there. The scripts need `bun`, `node` and Chrome.
@@ -155,18 +189,20 @@ The Hydra has her own referee ([referee_hydra.gd](game/tests/referee_hydra.gd)) 
 
 ### Faults of the Hydra that are still open
 
-These values are the mean frames in a minute of play, over 230 games on 23 December.
+These values are the mean frames in a minute of play, over 230 games on 23 December, after the second version.
 
 | Fault | Frames a minute | What you see |
 |---|---|---|
-| A neck or head in another one | 290 for all necks together | Necks that cross during an attack, or two heads that bite the same place |
-| A head or neck in a tree or tank | 31 | A neck goes through a tree top during a sweep or a bite at the side |
-| A neck jumps or spins | 22 | Mostly when she comes out of the water |
-| A neck bends too far | 11 | A tight curve when the head is near the body |
-| The hero inside a head or neck | 5 | A head that lands on him |
-| A head in a house | 0.6 | A bite in a corner of the arena |
+| Necks and heads in each other | 176 | Heads cross for a moment in an attack, most in the crown beam |
+| An arm in a neck or head | 176 | The outer necks pass close to the shoulders, most in the sweep |
+| The hero inside a neck, head or arm | 103 | A neck or claw that lands on him |
+| A head, neck or arm in a tree or tank | 24 | A bite or slam beside a tank |
+| A neck, head or arm jumps or spins | 10 | Mostly in the claw attacks |
+| A part in the road | 10 | Mostly a claw that digs, and the wave |
+| A head bent too far from its neck | 2 | The poison head, when a claw attack passes it |
+| A head in a house | 0.6 | Rare |
 
-The list still holds two rare rows: a hit without a warning, and a strike that misses its circle. They came from a head that did two attacks at once. That bug is fixed, and both rows were gone in the last 100 games.
+The audit does not count the head that is inside a house during the boulder attack, because that is its purpose.
 
 ### Faults of Talos that are still open
 
@@ -203,10 +239,12 @@ Two test limits are looser than before, because the old values needed fists and 
 |---|---|
 | `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input. `STAGES` lists each titan with its place, objects and camera scenes. `travel()` changes the stage. |
 | `boss.gd` | The parts that each titan shares: health, stagger, attack state, flash on a hit |
-| `hydra.gd` | The Hydra: stumps, attack choice, attacks, death |
+| `hydra.gd` | The attacks of the Hydra and the choice of the next attack |
+| `hydra_body.gd` | The rest of the Hydra: heads, stumps, damage, idle motion, necks that keep apart, claws, kneel, death |
+| `hydra_paw.gd` | One arm: two-bone IK, fingers, claw tips, health |
 | `hydra_head.gd` | One head with its neck, stump and lights. `pose()` draws it. |
-| `hydra_trunk.gd` | The body, the two arms that step after the body, and the tail |
-| `hide.gd` | The colours of each head (`LOOKS`) and the materials. `wear()` selects the shader from the end of the mesh name. |
+| `hydra_trunk.gd` | The skeleton: hips, spine, chest, collars, arms, fingers. Also the tail. |
+| `hide.gd` | The colours of each head (`LOOKS`), the materials and the ink edge. The end of the mesh name selects the shader. |
 | `spine.gd` | One mesh that a shader bends along a neck or the tail. It interpolates between physics frames. |
 | `neck.gd` | One neck. `lay()` calculates the whole curve from the root and the head in each frame. It has no memory. |
 | `suburb.gd`, `yard.gd` | The place of the Hydra (extends `street.gd`) and its fuel tanks and trees (extends `arena.gd`) |
@@ -215,7 +253,7 @@ Two test limits are looser than before, because the old values needed fists and 
 | `titan.gd` | Talos: walking, body springs, poses, attacks, joint limits, building keep-outs. It has about 1640 lines. |
 | `hazards.gd` | Warnings, boulders, flames, ground fire, mud, furnace beam, trench, shock ring, bullets, the last arrow. Extends `effects.gd`. |
 | `effects.gd` | Sprays, flashes, craters, flying objects |
-| `particles.gd` | One table of 19 particle looks with cached materials |
+| `particles.gd` | One table of particle looks with cached materials |
 | `limb.gd` | One arm or leg with two bones. The bend stays inside a hinge cone and turns at most 7° in a frame, so a joint cannot snap over. |
 | `arena.gd` | Cars, columns and water towers |
 | `camera.gd` | Fight camera, shake, wide view for the climb, change to a scene |
@@ -230,13 +268,16 @@ Two test limits are looser than before, because the old values needed fists and 
 
 **How the Hydra works**
 
-- A head has one owner for its position in each frame. `_rest()` sets the idle goal, the attack replaces it, and `_settle()` moves the head. A strike sets `driven` and writes `pos` directly, so the head is exactly on its circle.
-- `_give_way()` moves an idle head away from a neck that attacks. It reads goals, not positions of the last frame, so it cannot shake.
-- The neck is one mesh of 40 m. `neck.gdshader` puts each point on the curve through `spine`. The spare length ends in the body.
-- `_bare()` keeps the face up in each wind-up, so the player sees the open mouth.
-- `Head.hunt` is a bite outside the main attack: the free head in the second phase, and each new twin.
-- `Head.low()` gives the height at which a snout touches the ground for its pitch.
-- `main.burn(at, radius)` is the only entry for fire. It seals stumps and lights tanks and trees.
+- The body is one mesh on a skeleton. The arms use two-bone IK (`Limb`). A neck is not made of bones: one mesh is bent along a curve in the shader. The last links of the curve go into the chest, and a collar bone in the chest turns with the neck.
+- `Neck.lay()` limits the turn at the chest, the turn at the skull and the bend of the curve. `_leashed()` keeps a head inside the cone of its socket. `_within_neck()` limits how far a skull looks back.
+- `_give_way()` keeps the goals of idle heads apart, and `_nudge()` pushes real positions apart with a soft spring. A head in a strike (`driven`) has priority.
+- A head has one owner for its position in each frame. `_rest()` sets the idle goal, the attack replaces it, and `_settle()` moves the head.
+- `Paw.GRIP`, `LEDGE` and `REST_Z` are solved together: the fingers pass over the ledge without contact, and the claw tips end below the road. `_dig()` makes a hole at each tip. Test: `_claws_hold_the_ledge`.
+- `main.touch(element, at, radius)` is the entry for each element. For fire it calls `main.burn()`, which seals stumps and lights tanks and trees.
+- `hazards.patch()` makes a pool of acid, water, ice or gas. `hazards.react()` changes it.
+- `player.ills` holds the frames that are left for each effect.
+- The list `LIVE` in `hydra_body.gd` names the hazards that stop when an attack is broken. Add each new hazard that hurts.
+- `street.ripple()` starts a wave in the pond. `water.gdshaderinc` has the shared water code.
 - Each titan needs these functions: `weak_spot()`, `execute()`, `targets()`, `solids()`, `gauges()`, `take()`, `flinch()`, `doomed()`, `tick()`, `idle()`, `loom()`, `aims()`, and the constants that `main.gd` and `hud.gd` read (`MAX_HEALTH`, `KNEEL_FRAMES`, `MAX_STAGGER`, `FALL_FRAMES`, `TOPPLE`, `BLOCK`, `TINT`, `BLOOD`, `BAR`, `LAST_WORD`).
 
 **How Talos works**
@@ -266,7 +307,7 @@ The lessons are in [the build-boss skill](.claude/skills/build-boss/SKILL.md). U
 
 ## Not checked
 
-- The Hydra uses the sounds and the music of Talos at another pitch. She has no own music.
+- The Hydra uses the sounds and the music of Talos at another pitch. She has no own music, and zap, frost and scream are also old sounds.
 - Sounds by ear. Only levels and bass content were measured.
 - A real gamepad, and a weak graphics card. One 1080p frame takes about 2.3 ms of GPU time on an RTX 5070 Ti.
 - A browser build. The desktop game uses Forward+, and the web uses Compatibility, so it will look simpler.
@@ -278,10 +319,36 @@ The lessons are in [the build-boss skill](.claude/skills/build-boss/SKILL.md). U
 ## Next work
 
 1. Fix what the user finds when they play the Hydra.
-2. Build the rest of stage 1 (PLAN section 13), in this order: part powers and inheritance (the hook of the game), six powers, the furnace link, then the scythe and rifle.
-3. The hero's climb on the arm of Talos does not exist. Ask the user if they still want it, because they closed Talos.
+2. Build the rest of stage 1 (PLAN section 13), in this order. First part powers and inheritance, the hook of the game. Then six powers, the furnace link, and the scythe and rifle.
 
-Open question from PLAN section 15: mythical creatures only, or half machine?
+**The gate of stage 1:** two runs lead the user to break different parts for a reason. The user turns a boss's own link against it once.
+
+### Start of part powers and inheritance
+
+Read PLAN sections 5 and 6 first. The rule: break a part, and the boss loses that attack. After the win, the hero takes the power of one broken part. The next boss inherits the attack of one part that is not broken.
+
+**What the code has now**
+
+| Need | Now |
+|---|---|
+| A part breaks | `main.part_broken(at)` counts it in `main.broken` and shows the effect. It receives no part name. Talos calls it for a fist, and the Hydra calls it for each cut head. |
+| Talos loses an attack | A broken fist stays broken, and `_ready_hands()` removes its attacks. The furnace and the heel are not breakable. |
+| The Hydra loses an attack | `_choose()` offers each element attack only when its head is ready. Breath stays, because the crown takes it over so that a stump can always burn. |
+| Triggers for powers | `main.perfect_dodge()`, `main.finisher()` and `main.part_broken()` exist. `main.wreck()` runs when a car, tank or boulder bursts, and `main.column_falls()` when a column or tree falls. The third melee hit and the last bullet have no such function. |
+| Fire on a stump | `main.burn(at, radius)`. The furnace link can call it, so that the beam seals stumps. |
+| The next fight | `travel()` and `restart()` build a new round. No state goes from one titan to the next, except the best time. |
+| The choice after a win | Does not exist. The end screen only offers the next titan. |
+
+**Conflicts between the plan and the game**
+
+- PLAN says that a broken part removes its attack for the whole fight. A cut Hydra head grows back as two. My suggestion: only a sealed stump counts as a broken part.
+- With two titans, only the step from Talos to the Hydra can show inheritance. The furnace link is that step.
+
+**Decisions for the user**
+
+1. Does a Hydra part count as broken only when fire seals it?
+2. Do they still want the hero's climb on the arm of Talos? It is in stage 1, but it does not exist, and they closed Talos.
+3. PLAN section 15: is the scythe and rifle an unlock or a start weapon? Are the titans only mythical creatures, or half machine?
 
 ## Assets
 
@@ -303,11 +370,10 @@ Open question from PLAN section 15: mythical creatures only, or half machine?
 
 ### The Hydra model
 
-- The scripts in [tools/blender](tools/blender) sculpt the Hydra with Blender 5.3 and no hand work. Install it with `winget install BlenderFoundation.Blender`.
-- `sculpt.py` has the tools: smooth shapes from distance fields, reptile scales, horns, and the bake of normals and masks.
-- `head.py` makes the four heads from `KINDS`. `trunk.py` makes the neck, tail, body, arms and stump. `build.py` makes one part.
-- `look.py` renders one head in 4 views in 12 seconds. Use it before you build.
-- The mask picture has three channels: light, armour and glow. The colours are in `hide.gd`, so a color change needs no new build.
+- The scripts in [tools/blender](tools/blender) make the Hydra with Blender 5.3 and no hand work. Install it with `winget install BlenderFoundation.Blender`. A full build takes 25 seconds.
+- The style is low-poly: flat facets, a thin ink edge and no textures. A vertex colour holds shade, kind (skin, belly, armour, horn) and glow. The colours are in `hide.gd`, so a colour change needs no new build.
+- `sculpt.py` has the tools: distance fields, armour plates, rows of plates, horns and frills. `head.py` makes the six heads from `KINDS`. `trunk.py` makes the necks, the body with its skeleton, the tail and the stump. `build.py` makes one part.
+- `look.py` renders one head in 4 views. Use it before you build.
 
 ## Working rules of the user
 
@@ -315,6 +381,8 @@ The global `CLAUDE.md` applies. In short:
 
 - Write replies for a reader with ADHD. Write documents in Simplified Technical English.
 - Write the minimum code, with no comments.
+- Use the `build-boss` skill for each boss, attack, pose and death. Make a boss model in Blender from the start.
+- For a boss model, two judges score the films: a 3D artist and a player. Stop when each score is 9.5, or when they have no more useful feedback. Continue the same judges in each round.
 - Use the `audit-game` skill for each new feature of the game.
-- After an implementation, two Opus reviewers check it until each score is 9 or more.
+- After an implementation, two Opus reviewers check it until each score is 9 or more, or until they have no more useful feedback.
 - Prove results with real output, not with "it compiles".

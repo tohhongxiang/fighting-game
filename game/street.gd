@@ -6,6 +6,7 @@ const GROUND = preload("res://shaders/ground.gdshader")
 const CITY := "res://assets/city/"
 const HAZE := Color("8d94ab")
 const FRONT := 17.4
+const WATER_LAYER := 4
 const BLOCK := 6.6
 const CORNER_Z := -9.0
 const LEDGE := Vector3(2.6, 32.5, 13.0)
@@ -117,6 +118,10 @@ func mood(fury: float) -> void:
 
 
 func stir(_at: Vector3, _sunk: float) -> void:
+	pass
+
+
+func ripple(_at: Vector3, _strength: float) -> void:
 	pass
 
 

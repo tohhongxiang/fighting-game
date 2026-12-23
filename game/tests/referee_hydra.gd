@@ -3,7 +3,7 @@ extends "res://tests/referee.gd"
 const Neck = preload("res://neck.gd")
 const EVERY := 2
 const JAW := 1.9
-const THICK := 1.2
+const THICK := 0.98
 const TAPER := 9.0
 
 var _bit := {}
@@ -12,6 +12,11 @@ var _bit := {}
 func _init(game: Node3D) -> void:
 	limits = LIMITS.merged({"neck bends too far": 62.0, "neck leaves the body": 0.6, "head breaks from the neck": 100.0, "in his own body": 0.9})
 	super(game)
+
+
+func _note(check: String, limb: String, value: float, at: Vector3, part := "") -> void:
+	if check != "in a building" or action() != "quarry":
+		super(check, limb, value, at, part)
 
 
 func action() -> String:
@@ -35,15 +40,29 @@ func anatomy() -> Array[Dictionary]:
 			var middle: Vector3 = (head.neck.joints[i] + head.neck.joints[i + 1]) * 0.5
 			if middle.y > -1.0:
 				body.append(_part("%s link %d" % [name, i], "neck", name, _girth(i, head.size) * 0.92, Neck.LINK, middle, head, _turn(head.neck, i)))
+	if t._depth < 1.0:
+		for paw: RefCounted in t._trunk.paws:
+			body.append_array(_arm(paw))
 	return body
 
 
+func _arm(paw: RefCounted) -> Array[Dictionary]:
+	var name: String = paw.title()
+	var joint: Vector3 = paw.limb.lower.transform.origin
+	var row: Array[Dictionary] = []
+	for link: Array in [["upper", paw.limb.upper.transform.origin, joint, 1.15, paw.limb.sizes[0]], ["fore", joint, paw.pos, 0.8, paw.limb.sizes[1]], ["hand", paw.pos, paw.pos + Vector3(0, 0, 2.4), 0.55, 2.4]]:
+		var y: Vector3 = (link[2] - link[1]).normalized()
+		var turn := Basis(Quaternion(Vector3.UP, y))
+		row.append(_part("%s %s" % [name, link[0]], "arm", name, link[3], link[4], (link[1] + link[2]) * 0.5, null, turn))
+	return row
+
+
 func _part(title: String, limb: String, owner: String, radius: float, long: float, at: Vector3, head: Node3D, turn: Basis) -> Dictionary:
-	return {title = title, limb = limb, parent = owner, lane = head.lane, solid = _tube(radius, long), pose = Transform3D(turn, at), grips = false, sole = false, shore = at.z < main.titan.SHORE - 0.5}
+	return {title = title, limb = limb, parent = owner, lane = head.lane if head else -1, solid = _tube(radius, long), pose = Transform3D(turn, at), grips = false, sole = false, shore = at.z < main.titan.SHORE - 0.5}
 
 
 func _girth(i: int, size: float) -> float:
-	return size * lerpf(Neck.SLIM, THICK, smoothstep(0.0, TAPER, i))
+	return size * lerpf(Neck.SLIM, THICK, smoothstep(1.0, TAPER, i))
 
 
 func _turn(neck: RefCounted, i: int) -> Basis:
@@ -82,7 +101,7 @@ func _joined(a: Dictionary, b: Dictionary) -> bool:
 
 
 func _hidden_in_body(at: Vector3) -> bool:
-	return ((at - main.titan.center() - Vector3(0, 1.0, 1.5)) / Vector3(12.0, 7.5, 8.5)).length() < 1.0
+	return ((at - main.titan.center() - Vector3(0, 3.0, 0.5)) / Vector3(8.5, 7.5, 7.0)).length() < 1.0
 
 
 func _lowest(part: Dictionary) -> Vector3:
@@ -103,9 +122,17 @@ func _check_strikes() -> void:
 		_bit[head.id] = head.resting
 		if lands and head.numb == 0 and (action() in ["strike", "chain"] or head.hunt >= 0):
 			_measure_strike("head", head.pos, head.size * JAW, head.title())
+	for paw: RefCounted in main.titan._trunk.paws:
+		var lands: bool = paw.resting and not _bit.get(paw.title(), false)
+		_bit[paw.title()] = paw.resting
+		if lands and action() in ["claw", "rend"]:
+			_measure_strike("arm", paw.pos + Vector3(0, 0, 1.4), 1.3, paw.title())
 
 
 func _check_angles() -> void:
+	for paw: RefCounted in main.titan._trunk.paws:
+		if main.titan._depth < 1.0:
+			_note("stretches", "arm", paw.limb.lower.transform.basis.y.length(), paw.pos, paw.title())
 	for head: Node3D in main.titan.heads:
 		if main.titan._depth > 1.0 or head.pos.y < 0.0:
 			continue

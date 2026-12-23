@@ -15,6 +15,8 @@ func _init(part: Node3D) -> void:
 func bend(neck: RefCounted) -> void:
 	_was = [neck.joints, neck.backs] if _now.is_empty() else _now
 	_now = [neck.joints, neck.backs]
+	for paint: ShaderMaterial in [material_override, material_override.next_pass]:
+		paint.set_shader_parameter("root", neck.length)
 	_bent = Engine.get_physics_frames()
 
 
@@ -26,4 +28,5 @@ func _process(_delta: float) -> void:
 		var mixed := PackedVector3Array()
 		for k: int in _now[i].size():
 			mixed.append(_was[i][k].lerp(_now[i][k], part))
-		material_override.set_shader_parameter(["spine", "backs"][i], mixed)
+		for paint: ShaderMaterial in [material_override, material_override.next_pass]:
+			paint.set_shader_parameter(["spine", "backs"][i], mixed)

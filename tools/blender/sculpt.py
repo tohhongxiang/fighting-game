@@ -1,6 +1,6 @@
 import math, random
 import bpy, numpy as np, openvdb
-from mathutils import Vector, kdtree
+from mathutils import Vector, bvhtree
 
 V = lambda *a: np.array(a, np.float32)
 
@@ -71,189 +71,121 @@ def make(name, pts, faces):
     return ob
 
 
-def coords(ob):
-    a = np.empty(len(ob.data.vertices) * 3, np.float32)
-    ob.data.vertices.foreach_get('co', a)
-    return a.reshape(-1, 3)
-
-
-def normals(ob):
-    a = np.empty(len(ob.data.vertices) * 3, np.float32)
-    ob.data.vertex_normals.foreach_get('vector', a)
-    return a.reshape(-1, 3)
-
-
-def place(ob, pts):
-    ob.data.vertices.foreach_set('co', np.asarray(pts, np.float32).ravel())
-    ob.data.update()
-
-
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
 
 
-def noise(p, scale, seed=0):
-    q = p * scale + seed * 17.31
-    i = np.floor(q).astype(np.int64)
-    f = (q - i).astype(np.float32)
-    f = f * f * (3 - 2 * f)
-    def h(o):
-        n = (i[:, 0] + o[0]) * 374761393 + (i[:, 1] + o[1]) * 668265263 + (i[:, 2] + o[2]) * 2147483647
-        n = (n ^ (n >> 13)) * 1274126177
-        return ((n ^ (n >> 16)) & 0xffff).astype(np.float32) / 65535.0
-    out = 0
-    for o in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0), (0, 0, 1), (1, 0, 1), (0, 1, 1), (1, 1, 1)):
-        w = 1
-        for k in range(3):
-            w = w * (f[:, k] if o[k] else 1 - f[:, k])
-        out = out + w * h(o)
-    return out
-
-
-def scales(pts, nrm, size, flow, seed=1, count=26000):
-    """Reptile scales: cells from seeds with a local size, domed, keeled and shingled along the flow."""
-    rnd = np.random.default_rng(seed)
-    pick = pts[rnd.integers(0, len(pts), count)]
-    want = size(pick)
-    cell = float(want.max())
-    grid, seeds = {}, []
-    for q, r in zip(pick, want):
-        key = tuple((q // cell).astype(int))
-        near = False
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                for dz in (-1, 0, 1):
-                    for s, sr in grid.get((key[0] + dx, key[1] + dy, key[2] + dz), ()):
-                        if (q[0] - s[0]) ** 2 + (q[1] - s[1]) ** 2 + (q[2] - s[2]) ** 2 < (min(r, sr) * 0.92) ** 2:
-                            near = True
-                            break
-        if not near:
-            grid.setdefault(key, []).append((q, r))
-            seeds.append((q, r))
-    centre = np.array([s[0] for s in seeds], np.float32)
-    big = np.array([s[1] for s in seeds], np.float32)
-    tree = kdtree.KDTree(len(seeds))
-    for i, c in enumerate(centre):
-        tree.insert(c, i)
-    tree.balance()
-    a = np.empty(len(pts), np.int32)
-    d1 = np.empty(len(pts), np.float32)
-    d2 = np.empty(len(pts), np.float32)
-    find = tree.find_n
-    for i, p in enumerate(pts.tolist()):
-        r = find(p, 2)
-        a[i], d1[i], d2[i] = r[0][1], r[0][2], r[1][2]
-    r = big[a]
-    edge = np.clip((d2 - d1) / r, 0, 1)
-    way = flow(pts)
-    way = way - nrm * (way * nrm).sum(1, keepdims=True)
-    way /= np.linalg.norm(way, axis=1, keepdims=True) + 1e-6
-    side = np.cross(way, nrm)
-    off = pts - centre[a]
-    along = (off * way).sum(1) / r
-    across = (off * side).sum(1) / r
-    dome = smooth(0.0, 0.42, edge)
-    keel = np.exp(-(across * 7.0) ** 2) * smooth(0.0, 0.5, edge)
-    tone = rnd.random(len(seeds)).astype(np.float32)[a]
-    return dict(edge=edge, dome=dome, keel=keel, along=along, r=r, tone=tone)
-
-
-def paint(ob, name, rgb):
-    at = ob.data.color_attributes.new(name, 'FLOAT_COLOR', 'POINT')
-    buf = np.ones((len(ob.data.vertices), 4), np.float32)
-    buf[:, :3] = rgb
-    at.data.foreach_set('color', buf.ravel())
-
-
-def low_copy(ob, name, tris, mirror=True):
-    lo = ob.copy()
-    lo.data = ob.data.copy()
-    lo.name = name
-    bpy.context.collection.objects.link(lo)
-    pick(lo)
-    m = lo.modifiers.new('d', 'DECIMATE')
-    m.ratio = tris / max(sum(len(p.vertices) - 2 for p in lo.data.polygons), 1)
+def low_copy(ob, tris, mirror=True):
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    m = ob.modifiers.new('d', 'DECIMATE')
+    m.ratio = tris / max(sum(len(p.vertices) - 2 for p in ob.data.polygons), 1)
     m.use_symmetry = mirror
     m.symmetry_axis = 'X'
     bpy.ops.object.modifier_apply(modifier='d')
-    lo.data.shade_smooth()
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.004)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    return lo
+    return ob
 
 
-def pick(ob, *more):
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in more:
-        o.select_set(True)
-    ob.select_set(True)
-    bpy.context.view_layer.objects.active = ob
+class Bits:
+    """Loose geometry with one colour for each face corner: (shade, kind, glow) on hide, or a tone from root to tip."""
+    def __init__(self):
+        self.pts, self.faces, self.rgb, self.owner = [], [], [], []
+        self.count = 0
+
+    def put(self, part, mirror=False):
+        for side in ((1, -1) if mirror else (1,)):
+            base = len(self.pts)
+            pts, faces, rgb = part
+            self.pts += [Vector((p[0] * side, p[1], p[2])) for p in pts]
+            self.faces += [tuple(base + i for i in (f if side > 0 else f[::-1])) for f in faces]
+            self.rgb += [c if side > 0 else c[::-1] for c in rgb]
+            self.owner += [self.count] * len(pts)
+            self.count += 1
+        return self
+
+    def skin(self, ob, colour):
+        """Takes the facets of a sculpted mesh. colour(centre, normal) gives the colour of one facet."""
+        faces = [tuple(p.vertices) for p in ob.data.polygons]
+        base = len(self.pts)
+        self.pts += [v.co.copy() for v in ob.data.vertices]
+        self.owner += [-1] * len(ob.data.vertices)
+        self.faces += [tuple(base + i for i in f) for f in faces]
+        self.rgb += [[colour(p.center, p.normal)] * len(p.vertices) for p in ob.data.polygons]
+        bpy.data.objects.remove(ob)
+        return self
+
+    def mesh(self, name):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([tuple(p) for p in self.pts], [], self.faces)
+        me.update()
+        at = me.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER')
+        at.data.foreach_set('color', [x for face in self.rgb for c in face for x in (*c, 1.0)])
+        me.shade_smooth()
+        ob = bpy.data.objects.new(name, me)
+        bpy.context.collection.objects.link(ob)
+        return ob
 
 
-def bake(high, low, size, path, cage, attr='mask'):
-    sc = bpy.context.scene
-    sc.render.engine = 'CYCLES'
-    prefs = bpy.context.preferences.addons['cycles'].preferences
-    prefs.compute_device_type = 'OPTIX'
-    prefs.refresh_devices()
-    for d in prefs.devices:
-        d.use = d.type == 'OPTIX'
-    sc.cycles.device = 'GPU'
-    mat = bpy.data.materials.new('bake')
-    mat.use_nodes = True
-    nt = mat.node_tree
-    tex = nt.nodes.new('ShaderNodeTexImage')
-    low.data.materials.clear()
-    low.data.materials.append(mat)
-    glow = bpy.data.materials.new('mask')
-    glow.use_nodes = True
-    gt = glow.node_tree
-    gt.nodes.clear()
-    out, em, at = gt.nodes.new('ShaderNodeOutputMaterial'), gt.nodes.new('ShaderNodeEmission'), gt.nodes.new('ShaderNodeVertexColor')
-    at.layer_name = attr
-    gt.links.new(at.outputs['Color'], em.inputs['Color'])
-    gt.links.new(em.outputs[0], out.inputs[0])
-    high.data.materials.clear()
-    high.data.materials.append(glow)
-    sc.render.bake.use_selected_to_active = True
-    sc.render.bake.cage_extrusion = cage
-    sc.render.bake.max_ray_distance = cage * 2.5
-    sc.render.bake.margin = 12
-    got = {}
-    for kind, samples in (('NORMAL', 4), ('EMIT', 4), ('AO', 64)):
-        im = bpy.data.images.new(kind + low.name, size, size, float_buffer=True, is_data=True)
-        tex.image = im
-        nt.nodes.active = tex
-        sc.cycles.samples = samples
-        pick(low, high)
-        bpy.ops.object.bake(type=kind)
-        a = np.empty(size * size * 4, np.float32)
-        im.pixels.foreach_get(a)
-        got[kind] = a.reshape(size, size, 4)
-        bpy.data.images.remove(im)
-    mask = got['EMIT']
-    mask[:, :, 0] *= 0.25 + 0.75 * got['AO'][:, :, 0]
-    save(got['NORMAL'], path + '_n.png')
-    save(mask, path + '_m.png')
+SKIN, BELLY, ARMOUR, HORN = 0.0, 1 / 3, 2 / 3, 1.0
 
 
-def save(a, path):
-    h, w = a.shape[:2]
-    im = bpy.data.images.new('out', w, h, is_data=True)
-    b = np.ones((h, w, 4), np.float32)
-    b[:, :, :3] = np.clip(a[:, :, :3], 0, 1)
-    im.pixels.foreach_set(b.ravel())
-    im.filepath_raw = path
-    im.file_format = 'PNG'
-    im.save()
-    bpy.data.images.remove(im)
+def plate(at, normal, back, long, wide, lift=0.25, ridge=0.2, shade=0.6, kind=ARMOUR, glow=0.0):
+    """One armour scale: a ridged kite that points along back and stands off the skin at its tip."""
+    n = Vector(normal).normalized()
+    u = Vector(back)
+    u = (u - n * u.dot(n)).normalized()
+    s = u.cross(n)
+    at = Vector(at)
+    pts = [at - u * long * 0.42, at + s * wide * 0.5 + u * long * 0.02, at + u * long * 0.62 + n * long * lift, at - s * wide * 0.5 + u * long * 0.02, at + u * long * 0.24 + n * long * (ridge + lift * 0.4), at - n * long * 0.12 + u * long * 0.1]
+    faces, rgb = [], []
+    for i in range(4):
+        j = (i + 1) % 4
+        faces.append((i, j, 4))
+        lit = shade * (1.12 if i in (1, 2) else 0.82) + (0.05 if i in (0, 1) else -0.05)
+        rgb.append([(lit, kind, 0.0)] * 3)
+        faces.append((j, i, 5))
+        rgb.append([(shade * 0.35, SKIN, glow)] * 3)
+    return pts, faces, rgb
 
 
-def tube(path, radii, sides=8, rings=0.0, ring_count=9):
-    """A curved spike: horns, teeth and spines. Returns points, faces and a value from 0 at the root to 1 at the tip."""
+class Surface:
+    def __init__(self, ob):
+        self.tree = bvhtree.BVHTree.FromPolygons([v.co for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons])
+
+    def hit(self, axis, way, far=30.0):
+        """The outermost surface point seen from the axis along way."""
+        way = Vector(way).normalized()
+        at, normal, _, _ = self.tree.ray_cast(Vector(axis) + way * far, -way, far)
+        return (at, normal) if at else (None, None)
+
+
+def shingles(bits, surface, a, b, rows, angles, size, up=(0, 1, 0), keep=None, lift=0.25, ridge=0.2, shade=0.6, grow=1.0, seed=1):
+    """Rows of overlapping scales around the axis from a to b. They point toward b, and each second row is staggered."""
+    rnd = random.Random(seed)
+    a, b, up = Vector(a), Vector(b), Vector(up)
+    way = (b - a).normalized()
+    top = (up - way * up.dot(way)).normalized()
+    side = top.cross(way)
+    low, high, count = angles
+    for i in range(rows):
+        u = i / max(rows - 1, 1)
+        centre = a.lerp(b, u)
+        step = (high - low) / count
+        for j in range(count + i % 2):
+            w = low + step * (j + (0.0 if i % 2 else 0.5))
+            at, normal = surface.hit(centre, top * math.cos(w) + side * math.sin(w))
+            if at is None or keep and not keep(at):
+                continue
+            girth = max((at - centre).length * step, 0.05)
+            long = size * (1.0 + (grow - 1.0) * u) * rnd.uniform(0.9, 1.12)
+            bits.put(plate(at, normal, way, long, min(girth * 1.12, long * 1.15), lift, ridge, shade * rnd.uniform(0.82, 1.15)))
+    return bits
+
+
+def tube(path, radii, sides=6, twist=0.0):
+    """A curved spike: horns, teeth and spines. The tone runs from 0 at the root to 1 at the tip."""
     path = [Vector(p) for p in path]
     n = len(path)
     pts, faces, tone = [], [], []
@@ -263,22 +195,37 @@ def tube(path, radii, sides=8, rings=0.0, ring_count=9):
         a = (a - t * a.dot(t)).normalized() if a else t.orthogonal().normalized()
         b = t.cross(a)
         u = i / (n - 1)
-        r = radii(u) * (1 + rings * (0.5 + 0.5 * math.cos(u * ring_count * math.tau)) * (1 - u))
         for k in range(sides):
-            w = k / sides * math.tau
-            pts.append(c + (a * math.cos(w) + b * math.sin(w)) * r)
+            w = k / sides * math.tau + twist * i
+            pts.append(c + (a * math.cos(w) + b * math.sin(w)) * radii(u))
             tone.append(u)
         if i:
             for k in range(sides):
                 j = (k + 1) % sides
                 q = (i - 1) * sides
                 faces.append((q + k, q + j, q + sides + j, q + sides + k))
-    pts.append(path[-1] + (path[-1] - path[-2]) * 0.4)
+    pts.append(path[-1] + (path[-1] - path[-2]) * 0.5)
     tone.append(1.0)
     top = (n - 1) * sides
-    for k in range(sides):
-        faces.append((top + k, top + (k + 1) % sides, len(pts) - 1))
-    return pts, faces, tone
+    faces += [(top + k, top + (k + 1) % sides, len(pts) - 1) for k in range(sides)]
+    return toned(pts, faces, tone)
+
+
+def toned(pts, faces, tone):
+    return pts, faces, [[(tone[i],) * 3 for i in f] for f in faces]
+
+
+def horn(points, thick, n=9, sides=6, rings=0.0, twist=0.0):
+    """rings above 0 gives each segment a raised edge, as on the horn of a ram."""
+    if rings:
+        path, wide = [], []
+        smooth_path = curve(points, n)
+        for i, p in enumerate(smooth_path[:-1]):
+            r = thick * (1 - i / (n - 1)) ** 0.7
+            path += [p, p.lerp(smooth_path[i + 1], 0.8)]
+            wide += [r, r * (1 + rings)]
+        return tube(path, lambda u: wide[round(u * (len(path) - 1))] + 0.006, sides, twist)
+    return tube(curve(points, n), lambda u: thick * (1 - u) ** 0.8 + 0.006, sides, twist)
 
 
 def curve(points, n):
@@ -295,20 +242,23 @@ def curve(points, n):
     return out
 
 
-class Bits:
-    def __init__(self):
-        self.pts, self.faces, self.tone = [], [], []
-
-    def put(self, part, mirror=False):
-        for side in ((1, -1) if mirror else (1,)):
-            base = len(self.pts)
-            pts, faces, tone = part
-            self.pts += [Vector((p[0] * side, p[1], p[2])) for p in pts]
-            self.faces += [tuple(base + i for i in (f if side > 0 else f[::-1])) for f in faces]
-            self.tone += tone
-        return self
-
-    def mesh(self, name):
-        ob = make(name, self.pts, self.faces)
-        paint(ob, 'Color', np.repeat(np.array(self.tone, np.float32)[:, None], 3, 1))
-        return ob
+def fan(ribs, notch=0.35, steps=5):
+    """Torn skin between ribs. Each edge is cut back between two ribs, so the spikes stand free."""
+    ribs = [curve(r, steps + 1) for r in ribs]
+    pts, faces, tone = [], [], []
+    for a, b in zip(ribs, ribs[1:]):
+        base = len(pts)
+        for i in range(steps + 1):
+            u = i / steps
+            for j in range(3):
+                v = j / 2
+                reach = u * (1 - notch * (1.0 if j == 1 else 0.28))
+                k = min(int(reach * steps), steps - 1)
+                f = reach * steps - k
+                pts.append(a[k].lerp(a[k + 1], f).lerp(b[k].lerp(b[k + 1], f), v))
+                tone.append(u)
+        for i in range(steps):
+            for j in range(2):
+                q = base + i * 3 + j
+                faces += [(q, q + 1, q + 4), (q, q + 4, q + 3)]
+    return toned(pts, faces, tone)

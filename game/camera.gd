@@ -12,6 +12,7 @@ var cine := 0.0
 var zoom := 0.0
 var title := 1.0
 
+var _leaving := false
 var _clock := 0
 var _view := START
 var _shake := 0.0
@@ -26,7 +27,12 @@ func _ready() -> void:
 	_noise.frequency = 0.09
 
 
+func leave() -> void:
+	_leaving = shot.is_valid()
+
+
 func reset() -> void:
+	_leaving = false
 	_view = START
 	shot = Callable()
 	cine = 0.0
@@ -38,6 +44,7 @@ func reset() -> void:
 
 func cut(to: Callable) -> void:
 	shot = to
+	_leaving = false
 	cine = 1.0
 	tick()
 
@@ -58,16 +65,19 @@ func tick() -> void:
 	var blend := smoothstep(0.0, 1.0, title)
 	_vista = move_toward(_vista, 1.0 if main.titan.clinging() else 0.0, 0.022)
 	var high := smoothstep(0.0, 1.0, _vista)
-	var place := Transform3D(Basis.from_euler(Vector3(lerpf(TILT, -0.19, high), 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
+	var place := Transform3D(Basis.from_euler(Vector3(lerpf(TILT, -0.19, high), 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT * main.stage.get("back", 1.0)).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
 	var wide := lerpf(FOV + 16.0 * high + zoom - 5.0 * main.player.charge(), 52.0, blend)
 	var calm := 1.0
 	if shot.is_valid():
-		cine = move_toward(cine, 1.0, 1.0 / BLEND_FRAMES)
+		cine = move_toward(cine, 0.0 if _leaving else 1.0, 1.0 / BLEND_FRAMES)
 		var scene: Dictionary = shot.call()
 		var part := smoothstep(0.0, 1.0, cine)
 		place = place.interpolate_with(Transform3D(Basis.looking_at(scene.to - scene.from), scene.from), part)
 		wide = lerpf(wide, scene.fov + zoom * 0.4, part)
 		calm = 1.0 - 0.72 * part
+		if _leaving and cine <= 0.0:
+			shot = Callable()
+			_leaving = false
 	if main.full_effects:
 		var power := _shake * _shake * calm
 		var sway := Vector3(_noise.get_noise_2d(_clock * 9.0, 0), _noise.get_noise_2d(_clock * 9.0, 90), _noise.get_noise_2d(_clock * 9.0, 180))

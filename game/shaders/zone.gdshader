@@ -5,6 +5,9 @@ uniform vec2 half_size = vec2(4.0);
 uniform bool lane = false;
 uniform float way = 1.0;
 uniform float fill : hint_range(0.0, 1.0) = 0.0;
+uniform float veil : hint_range(0.0, 1.0) = 1.0;
+uniform vec3 hue : source_color = vec3(1.0, 0.58, 0.05);
+uniform float bleach = 0.4;
 uniform vec3 ember_color = vec3(1.0, 0.45, 0.05);
 uniform float cooled : hint_range(0.0, 1.0) = 0.0;
 varying vec2 local;
@@ -48,13 +51,14 @@ void fragment() {
 	float rim = smoothstep(mix(0.91, 0.8, urgent), mix(0.97, 0.9, urgent), edge) * inside;
 	float hot = 1.0 - smoothstep(fill - 0.05, fill + 0.01, edge);
 	float vein = 1.0 - smoothstep(0.02, 0.13, gap);
-	vec3 ember = mix(vec3(1.0, 0.5, 0.0), vec3(1.0, 0.58, 0.05), hot);
-	vec3 color = mix(ember, vec3(1.0, 0.95, 0.72), max(vein * hot, rim));
+	vec3 ember = pow(hue, vec3(1.0 / 2.2)) * mix(vec3(1.0, 0.86, 1.0), vec3(1.0), hot);
+	vec3 pale = mix(ember, vec3(1.0, 0.97, 0.85), 0.82);
+	vec3 color = mix(ember, pale, max(vein * hot, rim));
 	float strength = max(mix(0.5, 0.88, hot), max(rim, vein * 0.75));
 	if (lane) {
 		float pulse = fract((local.x * way) * 0.16 + abs(local.y) * 0.22 - TIME * 1.8);
 		float arrow = smoothstep(0.78, 0.84, pulse) * (1.0 - smoothstep(0.93, 0.99, pulse));
-		color = mix(color, vec3(1.0, 0.95, 0.72), arrow);
+		color = mix(color, pale, arrow);
 		strength = max(strength, arrow * 0.9);
 	}
 	if (!lane) {
@@ -63,9 +67,9 @@ void fragment() {
 		color = mix(color, vec3(0.16, 0.03, 0.04), shade * (1.0 - vein * hot));
 		strength = max(strength, shade);
 	}
-	color = mix(color, vec3(1.0, 0.97, 0.82), urgent * 0.4);
+	color = mix(color, vec3(1.0, 0.97, 0.82), urgent * bleach);
 	vec3 scorched = mix(vec3(0.17, 0.16, 0.22), ember_color, vein * (1.0 - smoothstep(0.0, 0.45, cooled)));
 	float scar = (0.38 + vein * 0.5) * (1.0 - smoothstep(0.45, 1.0, edge)) * (1.0 - smoothstep(0.7, 1.0, cooled));
 	ALBEDO = cooled > 0.0 ? pow(scorched, vec3(2.2)) : pow(color, vec3(2.2)) * (1.0 + 0.7 * max(vein * hot, rim));
-	ALPHA = inside * (cooled > 0.0 ? scar : strength);
+	ALPHA = inside * (cooled > 0.0 ? scar : strength * veil);
 }

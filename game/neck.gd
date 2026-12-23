@@ -3,33 +3,73 @@ extends RefCounted
 const LINK := 2.0
 const COUNT := 20
 const STEPS := 24
-const EASE := 14
-const SLIM := 0.6
+const EASE := 4
+const EASE_MOST := 40
+const BEND := 0.62
+const ROOT_SHARE := 0.6
+const ROOT_TURN := 0.9
+const SKULL_SHARE := 0.8
+const SKULL_TURN := 1.25
+const SLIM := 0.68
 
 var joints := PackedVector3Array()
 var backs := PackedVector3Array()
+var length := 40.0
+var base := Vector3.UP
 
 
-func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float) -> void:
-	var far := root.distance_to(nape)
-	var from := root + rise * lerpf(clampf(far * 0.55, 6.0, 13.0), far * 0.33, flat) + bow
-	var to := nape - way * lerpf(clampf(far * 0.45, 5.0, 11.0), far * 0.33, flat) - bow
+func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3) -> void:
+	var gap := nape - root
+	var far := gap.length()
+	var straight := gap / maxf(far, 0.01)
+	var out := toward(rise, straight, ROOT_SHARE, ROOT_TURN)
+	base = out
+	var back := toward(way, straight, SKULL_SHARE, SKULL_TURN)
+	var from := root + out * far * 0.36 + bow * (1.0 - flat)
+	var to := nape - back * far * 0.36 - bow * (1.0 - flat)
 	var curve := PackedVector3Array()
 	for i in STEPS + 1:
 		curve.append(nape.bezier_interpolate(to, from, root, float(i) / STEPS))
-	for pass_ in EASE:
+	for pass_ in EASE_MOST:
+		if pass_ >= EASE and _sharpest(curve) < BEND / LINK:
+			break
 		var rough := curve.duplicate()
 		for i in range(1, STEPS):
 			curve[i] = (rough[i - 1] + rough[i] * 2.0 + rough[i + 1]) * 0.25
+	length = 0.0
+	for i in STEPS:
+		length += curve[i].distance_to(curve[i + 1])
+	curve.append(root.lerp(core, 0.5))
+	curve.append(core)
 	follow(curve, up, way)
+	var last := clampi(roundi(length / LINK), 1, COUNT - 1)
+	var y := (joints[last] - joints[last + 1]).normalized()
+	var turn := backs[last].signed_angle_to(seat.slide(y).normalized(), y)
+	for i in backs.size():
+		var here := (joints[mini(i, COUNT - 1)] - joints[mini(i, COUNT - 1) + 1]).normalized()
+		backs[i] = backs[i].rotated(here, turn * smoothstep(0.0, last, i))
+
+
+static func toward(way: Vector3, goal: Vector3, share: float, most: float) -> Vector3:
+	var turn := way.angle_to(goal)
+	if turn < 0.01 or turn > PI - 0.01:
+		return way
+	return way.rotated(way.cross(goal).normalized(), minf(turn * share, most))
+
+
+static func _sharpest(curve: PackedVector3Array) -> float:
+	var worst := 0.0
+	for i in range(1, curve.size() - 1):
+		var a := curve[i] - curve[i - 1]
+		var b := curve[i + 1] - curve[i]
+		worst = maxf(worst, a.angle_to(b) / maxf((a.length() + b.length()) * 0.5, 0.05))
+	return worst
 
 
 func follow(path: PackedVector3Array, up: Vector3, way: Vector3) -> void:
 	var curve := path.duplicate()
-	var down := (path[-1] - path[-2]).normalized()
 	for i in COUNT:
-		down = (down + Vector3.DOWN).normalized()
-		curve.append(curve[-1] + down * LINK)
+		curve.append(curve[-1] + Vector3.DOWN * LINK)
 	joints = PackedVector3Array([curve[0]])
 	var last := curve[0]
 	var left := LINK

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Build = preload("res://build.gd")
+const Bot = preload("res://tests/bot.gd")
 
 const LIMITS := {
 	"in a building": 0.5, "in the road": 0.35, "in an object": 0.6, "in his own body": 0.8,
@@ -25,6 +26,7 @@ const LENS := 1.5
 const SHAKE := 0.25
 const FIST_ON_ROAD := 2.2
 const DASH := 3.0
+const SLOW_HURTS := ["Burns", "Poison"]
 const TRENCH := 1.7
 
 var main: Node3D
@@ -287,7 +289,7 @@ func _check_damage() -> void:
 		if is_instance_valid(item.node) and item.t >= WARNING_MIN and _covers(item, at):
 			_warned = _awake
 	if main.player.health < _health:
-		_note("hit without a warning", main.cause, 0.0 if _awake - _warned <= WARNING_MEMORY else 1.0, at)
+		_note("hit without a warning", main.cause, 0.0 if main.cause in SLOW_HURTS or _awake - _warned <= WARNING_MEMORY else 1.0, at)
 		var title: String = "hit: " + main.cause
 		seen[title] = seen.get(title, 0) + 1
 	_health = main.player.health
@@ -296,6 +298,13 @@ func _check_damage() -> void:
 func _covers(item: Dictionary, at: Vector3) -> bool:
 	if item.kind == "ring":
 		return item.node.visible and Build.flat(at - item.node.position).length() < item.node.get_meta("radius") + 4.0
+	if item.kind == "pool":
+		var state: Dictionary = item.node.get_meta("state")
+		return (state.kind in ["acid", "gas"] or state.live > 0) and Build.flat(at - item.node.position).length() < state.wide + DASH
+	if item.kind == "tide":
+		return absf(at.z - item.node.position.z) < 5.0
+	if item.kind == "sweep":
+		return Bot.near_ray(main, at) < 2.0 * DASH
 	if item.kind == "trench":
 		return Build.flat(at - item.node.position).length() < TRENCH + DASH
 	if item.kind == "bit" or not item.node.has_meta("half"):

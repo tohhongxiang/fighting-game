@@ -6,6 +6,11 @@ const ACT := Color("7ff4ff")
 const INK := Color("0d0a18")
 const ICHOR := Color("ffd36a")
 const MOLTEN := Color(2.6, 1.6, 0.35)
+const ELEMENTS := {
+	fire = [Color("fff0a0"), Color("ff8a12"), Color("d62406")], cold = [Color("ffffff"), Color("a6dcff"), Color("4a86d8")],
+	lightning = [Color("ffffff"), Color("6aa8ff"), Color("2a48e8")], acid = [Color("f4ffb0"), Color("bdf01c"), Color("5c8a06")],
+	poison = [Color("f6c8ff"), Color("b545f2"), Color("5a1696")],
+}
 const GASH := Color(2.4, 0.12, 0.4)
 
 
@@ -24,6 +29,18 @@ static func paint(color: Color, glow := false, outline := Color.TRANSPARENT, wid
 		edge.grow = true
 		edge.grow_amount = width
 		m.next_pass = edge
+	return m
+
+
+static func hue(element: String) -> Color:
+	return ELEMENTS[element][1] if element != "" else DANGER
+
+
+static func ramp(shader: Shader, element: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	for i in 3:
+		m.set_shader_parameter(["core", "body", "edge"][i], ELEMENTS[element][i])
 	return m
 
 

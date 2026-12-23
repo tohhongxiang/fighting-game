@@ -321,7 +321,7 @@ Six tags connect everything. Bosses, player powers and the environment all share
 | Titan | Setup part | Payoff part | Third part |
 |---|---|---|---|
 | Talos | Fists: drop armor plates, leave metal | Furnace: a beam that heats all metal | Heel: a shock ring |
-| Hydra | Marsh head: floods the floor, leaves water | Fang head: bites faster along water | Flame head: a cone of fire |
+| Hydra | Lightning head: charges water | Acid head: pools that fire can light | Fire head: a lane of fire |
 | Medusa | Gaze: makes statues, leaves rubble | Tail: sweeps all rubble at you | Hair: venom shots that follow you |
 | Minotaur | Axe: splits the floor, leaves rubble | Horns: a charge that pushes all rubble ahead | Hooves: shake the pillars down |
 | Scylla and Charybdis | Jaws: drop cars, leave metal | Whirlpool: pulls all metal and rubble through you | Fins: waves, leave water |
@@ -333,7 +333,7 @@ Six tags connect everything. Bosses, player powers and the environment all share
 |---|---|---|
 | Medusa's gaze | Scylla and Charybdis | The whirlpool drags stone statues through you |
 | Minotaur's horns | Medusa | A charge throws her own statues at you |
-| Hydra's marsh head | Typhon | His fingers strike along the flooded roof |
+| Hydra's lightning head | Typhon | His fingers strike along the flooded roof |
 | Talos's furnace | Hydra | The beam burns the jungle, but it also burns the stumps **for you** |
 
 The last example is the goal. A part that you leave can hurt you or help you, and a skilled player plans for it.
@@ -437,7 +437,7 @@ In order of value for effort:
 - The user found Talos a little easy. This is correct for the first stage.
 - Each later stage must be harder than the stage before it.
 - Make a boss harder with shorter wind-ups, more attacks with a second part, smaller safe gaps and more attacks at the same time. Do not only add health, because more health only makes a fight longer.
-- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 23 December 2026: 2.6 hits a minute and 61 to 104 seconds. Hydra: 7.6 hits a minute and 64 to 207 seconds.
+- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 23 December 2026: 2.6 hits a minute and 61 to 104 seconds. Hydra, second version: 11 hits a minute and 111 to 173 seconds (first version: 7.6 hits).
 
 **Endless mode**
 

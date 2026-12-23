@@ -3,6 +3,15 @@ extends "res://cinema.gd"
 const ROOM := 3.5
 
 var _turn := 0.0
+var _scream := 0
+
+
+func scream() -> Dictionary:
+	_scream += 1
+	var hero: Vector3 = main.player.position
+	var king: Node3D = main.titan.crown()
+	var u := smoothstep(0.0, 1.0, clampf(_scream / 105.0, 0.0, 1.0))
+	return {from = hero + Vector3(lerpf(2.6, 1.7, u), lerpf(1.3, 1.9, u), lerpf(6.4, 5.0, u)), to = Vector3(king.pos.x * 0.5, lerpf(5.0, 10.0, u), -9.0), fov = lerpf(66.0, 68.0, u)}
 
 
 func aim() -> Dictionary:

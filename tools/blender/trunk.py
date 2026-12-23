@@ -3,243 +3,261 @@ import bpy, numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from sculpt import *
 
-TILE = 6.0
 LONG = 40.0
-BELLY = 0.62
+ROW = 1.0
+SHOULDER, ELBOW, WRIST = (7.2, 3.9, -1.2), (11.4, 5.4, 1.2), (10.4, 1.05, 6.4)
+THUMB = (9.3, 0.85, 6.7)
+FINGERS = [(-1.05, 9.3), (-0.35, 10.0), (0.4, 10.1), (1.1, 9.5)]
+SOCKETS = [((0, 8.2, 0.4), (0, 1, 0.45), 2.0), ((3.7, 6.7, 1.7), (0.4, 0.8, 0.6), 1.6), ((5.5, 4.0, 2.4), (0.75, 0.3, 0.8), 1.6), ((0, 4.4, 3.6), (0, 0.15, 1), 1.6)]
+BONES = {
+    'hips': ((0, 0.5, -7.0), (0, 1.6, -4.4), 4.2), 'spine': ((0, 1.6, -4.4), (0, 3.4, -2.2), 4.0), 'chest': ((0, 3.4, -2.2), (0, 6.6, 0.6), 4.4),
+    'upper': (SHOULDER, ELBOW, 1.5), 'fore': (ELBOW, WRIST, 1.2), 'hand': (WRIST, (10.4, 0.95, 7.2), 0.9), 'thumb': (THUMB, (8.3, 0.45, 8.2), 0.5),
+}
+PARENTS = {'spine': 'hips', 'chest': 'spine', 'upper': 'chest', 'fore': 'upper', 'hand': 'fore', 'thumb': 'hand'}
+MIDDLE = ('hips', 'spine', 'chest', 'top', 'low')
+COLLARS = ('top', 'inner', 'outer', 'low')
+for title, (at, way, r) in zip(COLLARS, SOCKETS):
+    w = Vector(way).normalized()
+    BONES[title] = (tuple(Vector(at) - w * 0.3), tuple(Vector(at) + w * 1.2), r * 0.95)
+    PARENTS[title] = 'chest'
+NECKS = {
+    'Fire': dict(tall=0.8, fin=0.0, lean=0.7), 'Cold': dict(tall=0.95, fin=0.0, lean=1.2), 'Lightning': dict(tall=0.7, fin=0.0, lean=0.5),
+    'Acid': dict(tall=1.15, fin=0.8, lean=0.7), 'Poison': dict(tall=1.0, fin=0.8, lean=0.9), 'Crown': dict(tall=0.9, fin=0.0, lean=0.8), 'Tail': dict(tall=1.0, fin=0.0, lean=0.8),
+}
 
 
-def hide_tile(size):
-    """Neck hide as a height field over angle and length: keeled scales, a row of back plates and belly plates with glowing seams."""
-    u = (np.arange(size, dtype=np.float32) + 0.5) / size
-    a, y = np.meshgrid((u - 0.5) * math.tau, u * TILE)
-    ab = np.abs(a)
-    pts = np.stack([np.cos(a) * 1.0, np.sin(a) * 1.0, 0 * a], -1).reshape(-1, 3)
-    def wrap_noise(k, seed):
-        w = y / TILE * math.tau
-        q = np.stack([np.cos(a) * 1.2, np.sin(a) * 1.2, np.cos(w) * 1.6 + np.sin(w) * 0.7 + 3], -1).reshape(-1, 3)
-        q[:, 0] += (np.sin(w) * 1.6).ravel()
-        return noise(q.astype(np.float32), k, seed).reshape(size, size)
-    cols, pitch = 30, TILE / 16
-    warp = 0.05 * (wrap_noise(2.0, 3) - 0.5)
-    best = np.full((size, size), 9.0, np.float32)
-    second = best.copy()
-    lx, ly, tone = best * 0, best * 0, best * 0
-    rnd = np.random.default_rng(4).random((64, 64)).astype(np.float32)
-    cu, cv = (a / math.tau + 0.5) * cols + warp * 6, y / pitch + warp * 4
-    for row in range(-1, 2):
-        r = np.floor(cv) + row
-        shift = 0.5 * np.mod(r, 2)
-        for col in range(-1, 2):
-            c = np.floor(cu - shift) + col
-            dx, dy = cu - (c + 0.5 + shift), cv - (r + 0.5)
-            d = np.sqrt((dx * 1.05) ** 2 + (dy * 0.82) ** 2) + 0.18 * np.abs(dx)
-            new = d < best
-            second = np.where(new, best, np.minimum(second, d))
-            ix = np.mod(c, cols).astype(int) % 64
-            iy = np.mod(r, 16).astype(int) % 64
-            lx, ly, tone = np.where(new, dx, lx), np.where(new, dy, ly), np.where(new, rnd[iy, ix], tone)
-            best = np.minimum(best, d)
-    edge = np.clip(second - best, 0, 1)
-    dome = smooth(0.0, 0.3, edge)
-    keel = np.exp(-(lx * 8.0) ** 2) * smooth(0.02, 0.4, edge)
-    big = 0.7 + 0.6 * smooth(1.2, 3.0, ab)
-    height = 0.05 * big * (0.55 * dome + 0.7 * keel + 0.75 * ly * dome)
-    glow = smooth(0.12, 0.02, edge) * smooth(0.6, 0.78, wrap_noise(1.5, 6)) * 0.6
-    shade = 0.3 + 0.45 * dome + 0.25 * keel + 0.25 * (tone - 0.5)
-    s = np.mod((y + 0.42 * ab) / (TILE / 10), 1.0)
-    front = smooth(BELLY + 0.05, BELLY - 0.05, ab)
-    lip = smooth(0.0, 0.1, s) * smooth(1.0, 0.93, s)
-    scute = 0.09 * (0.3 + 0.7 * s) * lip - 0.03 * smooth(BELLY - 0.12, BELLY, ab)
-    height = height * (1 - front) + scute * front
-    shade = shade * (1 - front) + (0.35 + 0.45 * s * lip + 0.12 * wrap_noise(5.0, 2)) * front
-    seam = smooth(0.13, 0.03, np.minimum(s, 1 - s)) * smooth(BELLY + 0.04, BELLY - 0.16, ab)
-    glow = np.maximum(glow * (1 - front), seam * front)
-    back = np.pi - ab
-    p = np.mod(y / (TILE / 6), 1.0)
-    wide = 0.32 * (1 - 0.75 * p) + 0.05
-    plate = smooth(wide, wide - 0.05, back) * smooth(0.0, 0.06, p)
-    height = np.maximum(height, plate * (0.1 + 0.16 * p + 0.1 * np.exp(-(back * 14) ** 2)))
-    shade = np.where(plate > 0.5, 0.35 + 0.5 * p + 0.2 * wrap_noise(9, 7), shade)
-    fine = wrap_noise(9.0, 1) * 0.5 + wrap_noise(23.0, 5) * 0.5
-    height += 0.012 * (fine - 0.5)
-    folds = np.abs(wrap_noise(1.7, 9) - 0.5)
-    height -= 0.03 * smooth(0.04, 0, folds) * (1 - front)
-    gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * math.tau / size)
-    gy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / (2 * TILE / size)
-    n = np.stack([-gx, -gy, np.ones_like(gx)], -1)
-    n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    return height, n * 0.5 + 0.5, np.stack([np.clip(shade, 0, 1), plate, np.clip(glow, 0, 1)], -1)
+def ring(a, y, r):
+    return Vector((math.sin(a) * r, y, -math.cos(a) * r))
 
 
-def neck(height, name, radius, spines):
-    rings, sides = 160, 36
-    size = height.shape[0]
-    pts, uvs, faces = [], [], []
-    for i in range(rings + 1):
-        y = i / rings * LONG
-        for j in range(sides + 1):
-            t = j / sides
-            a = (t - 0.5) * math.tau
-            h = float(height[int(y / TILE * size) % size, int(t * size) % size])
-            r = radius(y) * (1.0 + 0.06 * math.cos(2 * a) + 0.03 * math.cos(6 * a)) + h * 1.1
-            pts.append((math.sin(a) * r, y, -math.cos(a) * r * 1.04))
-            uvs.append((t, y / TILE))
-    k = sides + 1
-    for i in range(rings):
-        for j in range(sides):
-            faces.append((i * k + j, i * k + k + j, i * k + k + j + 1, i * k + j + 1))
-    bone = Bits()
-    for i in range(int(LONG)):
-        y = i + 0.75
-        r = radius(y)
-        if r < 0.12:
-            continue
-        long = r * (1.0 if i % 2 else 0.66) * spines
-        bone.put(horn_at((0, y, r * 0.95), (0, 0.55, 1), long, 0.2 * r))
-        for s in (0.75, 1.35):
-            if (i + int(s > 1)) % 2 == 0:
-                bone.put(horn_at((math.sin(s) * r * 0.95, y, math.cos(s) * r * 0.95), (math.sin(s), 0.75, math.cos(s)), long * 0.45, 0.11 * r), True)
-    base = len(pts)
-    pts += [tuple(p) for p in bone.pts]
-    faces += [tuple(base + v for v in f) for f in bone.faces]
-    ob = make(name, pts, faces)
-    lay = ob.data.uv_layers.new(name='UVMap')
-    idx = np.empty(len(ob.data.loops), np.int32)
-    ob.data.loops.foreach_get('vertex_index', idx)
-    uv = np.array(uvs + [(0.02, 0.02)] * len(bone.pts), np.float32)[idx]
-    lay.data.foreach_set('uv', uv.ravel())
-    col = np.zeros((len(pts), 3), np.float32)
-    col[base:, 0] = 1
-    col[base:, 1] = bone.tone
-    paint(ob, 'Color', col)
+def neck(kind, radius):
+    """A neck of 40 m along y. Angle 0 is the belly: wide scutes. Shield plates cover the sides, and spikes or a fin run along the back."""
+    k, b, rnd = NECKS[kind], Bits(), random.Random(9)
+    rows, sides = int(LONG / ROW), 10
+    for i in range(rows):
+        y, r, far = i * ROW, radius(i * ROW), radius((i + 1) * ROW)
+        pts = [ring(j / sides * math.tau, y, r * 0.93) for j in range(sides)] + [ring(j / sides * math.tau, y + ROW, far * 0.93) for j in range(sides)]
+        faces = [(j, (j + 1) % sides + sides, (j + 1) % sides) for j in range(sides)] + [(j, j + sides, (j + 1) % sides + sides) for j in range(sides)]
+        b.put((pts, faces, [[(0.3 + 0.12 * ((j + i) % 3), SKIN, 0.0)] * 3 for j in list(range(sides)) * 2]))
+        arc = [-0.72, -0.26, 0.26, 0.72]
+        front = [ring(a, y - 0.05, r * 0.98) for a in arc]
+        lip = [ring(a, y + ROW * 1.12, far * (1.13 if abs(a) < 0.5 else 1.04)) for a in arc]
+        root = [ring(a, y + ROW * 1.05, far * 0.92) for a in arc]
+        faces = [(j, 4 + j, 5 + j, j + 1) for j in range(3)] + [(4 + j, 8 + j, 9 + j, 5 + j) for j in range(3)]
+        b.put((front + lip + root, faces, [[(0.62 + 0.16 * (j == 1), BELLY, 0.0)] * 4 for j in range(3)] + [[(0.3, SKIN, 1.0)] * 4] * 3))
+        for a in ((1.12, 1.78, 2.42) if i % 2 else (1.42, 2.1, 2.72)):
+            for side in (1, -1):
+                turn = a * side
+                out = ring(turn, 0, 1)
+                b.put(plate(ring(turn, y + ROW * 0.45, (r + far) * 0.47), out, (0, 1, 0), 1.75 * rnd.uniform(0.92, 1.1), r * 0.95, 0.2, 0.17, rnd.uniform(0.5, 0.72)))
+        if i % 2 or k['fin']:
+            tall = r * k['tall'] * (1.0 if i % 4 < 2 else 0.72)
+            foot = Vector((0, y + 0.35, r * 0.85))
+            t = horn([foot, foot + Vector((0, 0.32 * tall * k['lean'], tall * 0.75)), foot + Vector((0, tall * k['lean'], tall * 1.35))], 0.2 * r, 4, 5)
+            b.put((t[0], t[1], [[(c[0] * 0.9 + 0.1, HORN, 0.0) for c in face] for face in t[2]]))
+        if k['fin'] and i < rows - 1:
+            tall = r * k['tall'] * k['fin']
+            pts = [Vector((0, y + 0.35, r * 0.8)), Vector((0, y + 0.35 + tall * k['lean'] * 0.8, r * 0.85 + tall * 1.15)), Vector((0, y + 0.35 + ROW * 0.6 + tall * k['lean'] * 0.4, r * 0.85 + tall * 0.6)), Vector((0, y + 0.35 + ROW, far * 0.8)), Vector((0, y + 0.35 + ROW + tall * k['lean'] * 0.8, far * 0.85 + tall * 1.15))]
+            faces = [(0, 1, 2), (0, 2, 3), (3, 2, 4)]
+            b.put((pts, faces + [f[::-1] for f in faces], [[(0.5, SKIN, 0.3)] * 3] * 6))
+    return b
+
+
+def finger(x, z):
+    """Root, raised knuckle and end of one long finger."""
+    return (10.4 + x * 0.8, 0.95, 7.2), (10.4 + x * 1.25, 1.55, 0.5 * 7.2 + 0.5 * z), (10.4 + x * 1.5, 0.82, z)
+
+
+for i, spot in enumerate(FINGERS):
+    root, joint, end = finger(*spot)
+    BONES[f'digit{i}'] = (root, joint, 0.36)
+    BONES[f'tip{i}'] = (joint, end, 0.32)
+    PARENTS[f'digit{i}'] = 'hand'
+    PARENTS[f'tip{i}'] = f'digit{i}'
+
+
+def torso(step):
+    f = Field((-14.5, -3.4, -12.0), (14.5, 11.5, 11.6), step)
+    f.add(f.ball((0, -0.4, -7.0), (4.4, 3.4, 4.4)))
+    f.add(f.ball((0, 1.4, -3.6), (4.9, 4.2, 4.2)), 1.2)
+    f.add(f.ball((0, 4.0, -0.9), (6.2, 4.4, 4.0)), 1.4)
+    f.add(f.ball((2.3, 3.2, 1.9), (2.7, 3.0, 1.9)), 0.7)
+    f.add(f.cone((0, -2.6, 1.0), (0, 3.0, 2.4), 2.6, 2.4), 1.2)
+    f.add(f.cone((1.6, 7.0, -1.6), (6.6, 4.9, -1.6), 1.5, 1.6), 0.9)
+    f.add(f.cone((0, 7.6, -1.4), (0, 1.6, -9.6), 1.5, 1.1), 1.4)
+    f.add(f.ball((4.6, -0.6, -7.2), (2.7, 3.2, 3.6)), 0.8)
+    for at, way, r in SOCKETS:
+        a, w = V(*at), V(*way) / np.linalg.norm(way)
+        f.add(f.cone(tuple(a - w * 3.2), tuple(a - w * 0.9), r * 1.3, r * 0.72), 1.0)
+    f.add(f.ball((7.4, 4.3, -1.2), (2.2, 2.0, 2.1)), 0.6)
+    f.add(f.cone(SHOULDER, ELBOW, 1.75, 1.15), 0.5)
+    f.add(f.ball((9.2, 5.1, -0.1), (1.7, 1.35, 1.5)), 0.4)
+    f.add(f.ball(ELBOW, 1.15), 0.3)
+    f.add(f.cone((11.3, 5.0, 1.7), (10.9, 2.9, 4.2), 1.3, 1.2), 0.4)
+    f.add(f.cone((10.9, 2.9, 4.2), WRIST, 1.15, 0.72), 0.3)
+    f.add(f.cone((10.4, 1.0, 6.5), (10.4, 0.85, 7.4), 0.8, 0.88, (1.3, 0.68, 1)), 0.35)
+    for x, z in FINGERS:
+        root, k, end = finger(x, z)
+        f.add(f.cone(root, k, 0.33, 0.27), 0.14)
+        f.add(f.ball(k, 0.31), 0.06)
+        f.add(f.cone(k, end, 0.27, 0.19), 0.06)
+    f.add(f.cone(THUMB, (8.65, 1.0, 7.5), 0.34, 0.26), 0.14)
+    f.add(f.cone((8.65, 1.0, 7.5), (8.3, 0.62, 8.2), 0.26, 0.18), 0.06)
+    return f
+
+
+def torso_hide(step):
+    ob = low_copy(torso(step).mesh('high'), 4400)
+    seen, b = Surface(ob), Bits()
+
+    def colour(c, n):
+        shade = 0.44 + 0.26 * n.y + 0.1 * n.z + 0.07 * math.sin(c.x * 3.1 + c.y * 2.3 + c.z * 2.7)
+        return (shade, SKIN, 0.0)
+
+    b.skin(ob, colour)
+    open_ = lambda q: all((q - Vector((math.copysign(1, q.x) * a[0], a[1], a[2])) - Vector(w).normalized() * 0.6).length > r * 1.12 for a, w, r in SOCKETS)
+    core = Vector((0, 2.6, -4.0))
+
+    def scutes(path, wide, rows, side=1):
+        """Belly plates along a path on the skin. Each one lies over the next, down to the keel."""
+        line = curve(path, rows + 1)
+        for i in range(rows):
+            here, far = line[i], line[i + 1]
+            flow = (far - here).normalized()
+            w = wide[0] + (wide[1] - wide[0]) * i / max(rows - 1, 1)
+            across = flow.cross((here - core).normalized()).normalized()
+            n = 5
+            strip = lambda q, out: [skin_at(q + across * w * (j / (n - 1) * 2 - 1), out * (1.0 if 0 < j < n - 1 else 0.6)) for j in range(n)]
+            pts = strip(here - flow * 0.05, 0.12) + strip(here.lerp(far, 1.18), 0.4) + strip(here.lerp(far, 1.08), 0.0)
+            faces = [(j, n + j, n + j + 1, j + 1) for j in range(n - 1)] + [(n + j, 2 * n + j, 2 * n + j + 1, n + j + 1) for j in range(n - 1)]
+            rgb = [[(0.74 - 0.09 * abs(j - 1.5) + 0.05 * (i % 2), BELLY, 0.0)] * 4 for j in range(n - 1)] + [[(0.3, SKIN, 0.0)] * 4] * (n - 1)
+            if ((pts[n] - pts[0]).cross(pts[1] - pts[0])).dot(pts[0] - core) < 0:
+                faces = [f[::-1] for f in faces]
+            b.put((pts, faces, rgb), side < 0)
+
+    def skin_at(q, out):
+        at = seen.tree.ray_cast(core, (q - core).normalized())[0]
+        return at + (q - core).normalized() * out if at else q
+
+    scutes([(0, 2.7, 4.6), (0, 1.4, 5.0), (0, 0.0, 4.6), (0, -1.6, 3.4)], (2.5, 3.0), 5)
+    scutes([(0, 7.3, 3.0), (0, 6.6, 3.8), (0, 6.0, 4.4)], (1.3, 1.1), 2)
+    scutes([(3.3, 5.7, 3.2), (2.7, 4.4, 4.2), (2.3, 3.2, 4.6), (1.9, 2.2, 4.8)], (1.15, 1.25), 4, -1)
+    scutes([(5.3, 2.7, 3.2), (4.5, 1.9, 3.8), (3.3, 1.2, 4.4), (2.3, 0.6, 4.8)], (1.15, 1.3), 4, -1)
+    shingles(b, seen, (0, 6.0, -0.8), (0, -0.4, -8.6), 11, (-1.5, 1.5, 7), 1.75, keep=open_, lift=0.26, ridge=0.2, shade=0.6, grow=0.85)
+    for s in (1, -1):
+        side = lambda q: Vector((q[0] * s, q[1], q[2]))
+        shingles(b, seen, side((4.8, 4.6, -1.2)), side(ELBOW), 8, (-1.7, 1.7, 5), 1.35, up=(0, 1, -0.2), keep=open_, lift=0.3, shade=0.62)
+        shingles(b, seen, side((11.3, 4.8, 1.8)), side((10.4, 1.2, 6.2)), 9, (-1.9, 1.9, 5), 1.15, up=(0.35, 0.7, 0.7), lift=0.28, shade=0.6, grow=0.65)
+        shingles(b, seen, side((10.4, 0.8, 6.3)), side((10.4, 0.8, 7.8)), 3, (-1.0, 1.0, 4), 0.8, lift=0.22, shade=0.58)
+        for (a, w, r) in SOCKETS:
+            if a[0] == 0 and s < 0:
+                continue
+            w = Vector(w).normalized()
+            a = Vector(a)
+            top = w.orthogonal().normalized()
+            for i in range(11):
+                turn = i / 11 * math.tau
+                out = top * math.cos(turn) + w.cross(top) * math.sin(turn)
+                b.put(plate(side(a - w * 0.35 + out * r * 1.02), side(out), side(-w - out * 0.15), 1.6, r * 0.72, 0.2, 0.2, 0.56 + 0.1 * (i % 2)))
+    return b
+
+
+def claw(points, thick):
+    pts, faces, tone = tube(curve(points, 8), lambda u: thick * (1 - u) ** 1.05 + 0.003, 5)
+    return pts, faces, [[(0.4 + 0.6 * c[0],) * 3 for c in face] for face in tone]
+
+
+def bones():
+    b = Bits()
+    for i in range(8):
+        z = -1.2 - i * 1.15
+        y = 7.4 - 0.78 * i
+        b.put(horn([(0, y - 0.9, z), (0, y + 0.7, z - 0.7), (0, y + 1.9 - 0.12 * i, z - 2.3)], 0.55, 5, 5))
+        b.put(horn([(2.0 + 0.1 * i, y - 1.6, z), (2.5 + 0.1 * i, y - 0.2, z - 0.7), (2.8 + 0.1 * i, y + 0.6, z - 1.9)], 0.38, 5, 5), True)
+    for x, y, z, l in ((7.0, 5.9, -1.6, 2.4), (8.3, 6.0, -1.0, 2.0), (6.0, 6.3, -2.6, 2.0), (11.6, 6.0, 0.7, 2.1)):
+        b.put(horn([(x, y - 0.5, z), (x + 0.35 * l, y + 0.45 * l, z - 0.3 * l), (x + 0.5 * l, y + 0.75 * l, z - 0.95 * l)], 0.42, 6, 5), True)
+    for x, y, z in ((11.75, 4.3, 3.0), (11.6, 3.2, 4.3), (11.3, 2.2, 5.3)):
+        b.put(horn([(x - 0.3, y, z), (x + 0.5, y + 0.5, z - 0.2), (x + 1.0, y + 0.6, z - 0.9)], 0.26, 5, 5), True)
+    for x, z in FINGERS:
+        _, joint, end = map(Vector, finger(x, z))
+        way = (end - joint).normalized()
+        b.put(claw([end - way * 0.2, end + way * 0.45 + Vector((0, -0.02, 0)), end + way * 0.88 + Vector((0, -0.17, 0)), end + way * 1.2 + Vector((0, -0.45, 0))], 0.3), True)
+    end, way = Vector((8.3, 0.62, 8.2)), Vector((-0.35, -0.38, 0.7)).normalized()
+    b.put(claw([end - way * 0.2, end + way * 0.5, end + way * 0.95 + Vector((0, -0.12, 0)), end + way * 1.25 + Vector((0, -0.36, 0))], 0.25), True)
+    return b
+
+
+def rig(bits):
+    """One mesh on a skeleton. A plate or a claw follows one place, so armour stays stiff and the skin below it bends."""
+    names, ends = [], []
+    for title, (a, z, r) in BONES.items():
+        for side in ((1,) if title in MIDDLE else (1, -1)):
+            names.append(title if title in MIDDLE else title + ('_l' if side < 0 else '_r'))
+            ends.append((Vector((a[0] * side, *a[1:])), Vector((z[0] * side, *z[1:])), r))
+
+    def weights(p):
+        w = []
+        for i, (a, z, r) in enumerate(ends):
+            d = z - a
+            t = min(max((p - a).dot(d) / d.dot(d), 0), 1)
+            w.append(((1.0 / max((p - a - d * t).length / r, 0.12)) ** 5, i))
+        best = sorted(w, reverse=True)[:3]
+        total = sum(x for x, _ in best)
+        return [(i, x / total) for x, i in best if x / total > 0.03]
+
+    anchor = {}
+    for p, o in zip(bits.pts, bits.owner):
+        anchor.setdefault(o, p)
+    return names, ends, [weights(p if o < 0 else anchor[o]) for p, o in zip(bits.pts, bits.owner)]
+
+
+def skeleton(ends, names):
+    data = bpy.data.armatures.new('Rig')
+    ob = bpy.data.objects.new('Rig', data)
+    bpy.context.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode='EDIT')
+    for name, (a, z, _) in zip(names, ends):
+        bone = data.edit_bones.new(name)
+        bone.head, bone.tail = a, z
+        title, _, side = name.partition('_')
+        parent = PARENTS.get(title)
+        if parent:
+            bone.parent = data.edit_bones[parent if parent in MIDDLE else f'{parent}_{side}']
+    bpy.ops.object.mode_set(mode='OBJECT')
     return ob
 
 
-def horn_at(at, way, long, thick):
-    a, w = Vector(at), Vector(way).normalized()
-    path = curve([a - w * thick, a + w * long * 0.4, a + w * long * 0.8 + Vector((0, long * 0.14, 0)), a + w * long + Vector((0, long * 0.34, 0))], 6)
-    return tube(path, lambda u: thick * (1 - u) ** 0.8 + 0.004, 6)
-
-
-ROOTS = [(0, 3.2, 2.6, 2.35), (3.6, 2.6, 2.4, 1.8), (7.0, 1.6, 1.4, 1.75)]
-
-
-def body(step):
-    f = Field((-12.5, -2.6, -11.0), (12.5, 8.6, 8.2), step)
-    f.add(f.ball((0, -1.2, -1.8), (8.6, 5.4, 6.4), False))
-    f.add(f.cone((0, -3.0, 3.6), (0, 3.2, 2.0), 3.3, 2.7, (1.1, 1, 1)), 1.4)
-    f.add(f.ball((6.9, -0.4, 1.8), (3.3, 2.9, 3.0)), 1.2)
-    f.add(f.ball((3.0, 0.6, 3.6), (2.2, 2.6, 1.6)), 1.0)
-    f.add(f.cone((2.0, 3.6, 2.4), (5.6, 1.4, 3.6), 0.9, 0.7), 0.8)
-    f.add(f.cone((0, 3.8, -2.0), (0, 0.6, -9.4), 1.7, 1.2), 1.4)
-    f.add(f.ball((4.8, -1.0, -5.6), (3.2, 3.0, 3.4)), 1.2)
-    for x, y, z, r in ROOTS:
-        f.add(f.cone((x * 0.8, y - 2.2, z - 1.4), (x * 1.06, y + 1.9, z + 0.5), r * 1.2, r * 0.86), 1.7)
-    for x, y, z, r in ROOTS:
-        for k in (-0.5, 0.5):
-            f.add(f.cone((x + k * r, y + 1.5, z + 1.3), (x * 0.35 + k * 0.5, -0.6, 5.0), 0.42, 0.2), 0.5)
-    return f
-
-
-def dress_body(ob):
-    p, n = coords(ob), normals(ob)
-    ax = np.abs(p[:, 0])
-    chest = smooth(3.4, 2.4, ax + 0.18 * p[:, 1]) * smooth(0.15, 0.45, n[:, 2]) * smooth(5.0, 3.6, p[:, 1])
-    def size(q):
-        return 0.27 + 0.5 * smooth(3.4, 5.2, q[:, 1]) * smooth(0.5, -1.5, q[:, 2]) + 0.12 * smooth(-1, -6, q[:, 2])
-    s = scales(p, n, size, lambda q: np.stack([0.3 * np.sign(q[:, 0]), -np.ones(len(q)), -0.8 * np.ones(len(q))], 1).astype(np.float32), 11, 160000)
-    rough = noise(p, 0.9, 1) * 0.4 + noise(p, 2.4, 2) * 0.3 + noise(p, 6.0, 3) * 0.3
-    top = smooth(3.0, 5.2, p[:, 1]) * smooth(1.0, -1.5, p[:, 2])
-    height = s['r'] * (0.12 * s['dome'] + 0.22 * s['keel'] + 0.26 * np.clip(s['along'], -1, 1) * s['dome'])
-    v = np.mod((p[:, 1] + 0.55 * ax) / 1.05 + 0.12 * (rough - 0.5), 1.0)
-    lip = smooth(0.0, 0.12, v) * smooth(1.0, 0.92, v)
-    height = height * (1 - chest) + 0.34 * (0.25 + 0.75 * (1 - v)) * lip * chest
-    crease = np.abs(noise(p, 0.45, 8) - 0.5)
-    height += 0.1 * (rough - 0.5) - 0.12 * smooth(0.04, 0, crease) * (1 - chest)
-    place(ob, p + n * height[:, None])
-    seam = smooth(0.12, 0.02, np.minimum(v, 1 - v)) * chest * smooth(0.2, 0.9, ax + 0.4)
-    crack = smooth(0.14, 0.02, s['edge']) * smooth(0.55, 0.75, noise(p, 0.5, 5)) * smooth(4.5, 0.5, p[:, 1]) * (1 - chest)
-    shade = np.clip((0.3 + 0.5 * s['dome'] + 0.25 * s['keel'] + 0.2 * (s['tone'] - 0.5)) * (1 - chest) + (0.3 + 0.55 * (1 - v) * lip) * chest + 0.3 * (rough - 0.5), 0, 1)
-    paint(ob, 'mask', np.stack([shade, np.clip(top, 0, 1), np.clip(seam + 0.14 * crack, 0, 1)], 1))
-
-
-def body_bones():
-    b = Bits()
-    for i in range(7):
-        z = -0.6 - i * 1.35
-        y = 5.1 - 0.62 * i
-        b.put(horn_at2((0, y - 0.8, z), (0, 1, -0.75), 2.9 - 0.22 * i, 0.5))
-        b.put(horn_at2((1.9 + 0.12 * i, y - 1.2, z + 0.5), (0.5, 1, -0.7), 1.9 - 0.15 * i, 0.36), True)
-        b.put(horn_at2((4.2 + 0.1 * i, y - 2.4, z + 0.8), (0.8, 1, -0.6), 1.3, 0.28), True)
-    for i in range(4):
-        b.put(horn_at2((8.4 + 0.45 * i, 1.4 - 0.5 * i, 1.6 - 0.8 * i), (1, 0.9, -0.3), 1.6, 0.34), True)
-    return b
-
-
-def horn_at2(at, way, long, thick):
-    a, w = Vector(at), Vector(way).normalized()
-    path = curve([a, a + w * long * 0.4, a + w * long * 0.8 + Vector((0, 0, -long * 0.1)), a + w * long + Vector((0, 0.04 * long, -long * 0.3))], 9)
-    return tube(path, lambda u: thick * (1 - u) ** 0.8 + 0.01, 8, 0.12, 6)
-
-
-FINGERS = [(-1.05, 7.7), (-0.35, 8.35), (0.4, 8.4), (1.1, 7.9)]
-
-
-def arm(step):
-    f = Field((5.0, -1.6, -0.5), (13.6, 6.4, 9.6), step)
-    c = lambda *a, k=0.4: f.add(f.cone(*a, mirror=False), k)
-    c((7.0, 0.4, 2.0), (10.9, 4.0, 4.0), 1.9, 1.25)
-    c((8.2, 2.2, 2.6), (10.4, 3.2, 3.6), 1.5, 1.3)
-    c((10.9, 4.0, 4.0), (10.7, 1.3, 6.6), 1.15, 0.75)
-    c((11.1, 3.6, 4.4), (10.9, 2.2, 5.6), 1.15, 0.85)
-    f.add(f.ball((11.1, 4.35, 3.75), (0.8, 0.8, 0.8), False), 0.4)
-    c((10.7, 1.3, 6.6), (10.7, 0.85, 7.3), 0.85, 0.75)
-    for x, z in FINGERS:
-        k = (10.7 + x * 1.15, 1.35, 0.5 * (7.0 + z))
-        c((10.7 + x * 0.7, 0.95, 7.0), k, 0.46, 0.4, k=0.25)
-        c(k, (10.7 + x * 1.35, 0.5, z), 0.4, 0.27, k=0.12)
-    c((10.0, 0.9, 6.9), (9.2, 0.6, 7.4), 0.4, 0.3, k=0.2)
-    return f
-
-
-def dress_arm(ob):
-    p, n = coords(ob), normals(ob)
-    s = scales(p, n, lambda q: 0.3 - 0.12 * smooth(4.5, 7.5, q[:, 2]), lambda q: np.stack([0 * q[:, 0], -0.7 * np.ones(len(q)), np.ones(len(q))], 1).astype(np.float32), 21, 40000)
-    rough = noise(p, 1.6, 1) * 0.5 + noise(p, 5.0, 2) * 0.5
-    crease = np.abs(noise(p, 0.8, 8) - 0.5)
-    place(ob, p + n * (s['r'] * (0.2 * s['dome'] + 0.2 * s['keel'] + 0.18 * np.clip(s['along'], -1, 1) * s['dome']) + 0.07 * (rough - 0.5) - 0.07 * smooth(0.04, 0, crease))[:, None])
-    glow = smooth(0.14, 0.02, s['edge']) * smooth(0.6, 0.8, noise(p, 0.7, 5))
-    paint(ob, 'mask', np.stack([np.clip(0.3 + 0.5 * s['dome'] + 0.25 * s['keel'] + 0.25 * (s['tone'] - 0.5), 0, 1), smooth(0.9, 1.0, noise(p, 1, 3)), glow * 0.2], 1))
-
-
-def arm_bones():
-    b = Bits()
-    for x, z in FINGERS + [(-1.6, 7.45)]:
-        at = Vector((10.7 + x * 1.35 if z != 7.45 else 9.15, 0.55, z - 0.12))
-        b.put(tube(curve([at, at + Vector((0, 0.28, 0.5)), at + Vector((0, 0.05, 1.0)), at + Vector((0, -0.55, 1.3))], 8), lambda u: 0.3 * (1 - u) ** 0.75 + 0.01, 8))
-    for i in range(4):
-        b.put(horn_at2((10.9 + 0.1 * i, 4.4 - 0.55 * i, 3.5 + 0.7 * i), (0.35, 0.9, -0.5 + 0.1 * i), 1.5 - 0.22 * i, 0.3 - 0.03 * i))
-    return b
+def dressed(bits, name, rigged):
+    names, _, weights = rig(bits)
+    ob = bits.mesh(name)
+    groups = [ob.vertex_groups.new(name=n) for n in names]
+    for v, row in enumerate(weights):
+        for i, w in row:
+            groups[i].add([v], w, 'REPLACE')
+    ob.parent = rigged
+    ob.modifiers.new('rig', 'ARMATURE').object = rigged
+    return ob
 
 
 def stump():
     flesh, bone = Bits(), Bits()
     pts, faces, tone = [Vector((0, 0.16, 0))], [], [1.0]
-    n = 20
-    for ring, (r, h, t) in enumerate(((0.3, 0.05, 0.9), (0.62, 0.12, 0.5), (0.92, -0.05, 0.1), (1.0, -0.4, 0.0))):
+    n = 12
+    for r_, (r, h, t) in enumerate(((0.35, 0.05, 0.8), (0.8, 0.1, 0.35), (1.0, -0.4, 0.0))):
         for j in range(n):
             w = j / n * math.tau
-            q = r * (1 + 0.08 * math.sin(j * 5.0 + ring))
-            pts.append(Vector((math.cos(w) * q, h + 0.09 * math.sin(j * 3.7 + ring * 2), math.sin(w) * q)))
+            q = r * (1 + 0.08 * math.sin(j * 5.0 + r_))
+            pts.append(Vector((math.cos(w) * q, h + 0.09 * math.sin(j * 3.7 + r_ * 2), math.sin(w) * q)))
             tone.append(t)
         for j in range(n):
             k = (j + 1) % n
-            o = 1 + ring * n
-            faces.append((0, o + k, o + j) if ring == 0 else (o - n + j, o - n + k, o + k, o + j))
-    flesh.put((pts, faces, tone))
-    bone.put(tube([Vector((0, -0.2, 0.12)), Vector((0, 0.2, 0.12)), Vector((0.03, 0.42, 0.14))], lambda u: 0.24 - 0.08 * u, 8))
-    for j in range(11):
-        w = j / 11 * math.tau
+            o = 1 + r_ * n
+            faces.append((0, o + k, o + j) if r_ == 0 else (o - n + j, o - n + k, o + k, o + j))
+    flesh.put(toned(pts, faces, tone))
+    bone.put(tube([Vector((0, -0.2, 0.12)), Vector((0, 0.25, 0.12)), Vector((0.03, 0.55, 0.14))], lambda u: 0.26 - 0.08 * u, 6))
+    for j in range(9):
+        w = j / 9 * math.tau
         o = Vector((math.cos(w), 0, math.sin(w)))
-        flesh.put(tube(curve([o * 0.95 + Vector((0, -0.25, 0)), o * 0.98 + Vector((0, 0.15, 0)), o * (0.8 + 0.3 * math.sin(j * 2.3)) + Vector((0, 0.35 + 0.3 * abs(math.sin(j * 1.7)), 0))], 5), lambda u: 0.17 * (1 - u) + 0.01, 5))
+        flesh.put(horn([o * 0.92 + Vector((0, -0.3, 0)), o * 0.98 + Vector((0, 0.15, 0)), o * (0.85 + 0.3 * math.sin(j * 2.3)) + Vector((0, 0.4 + 0.35 * abs(math.sin(j * 1.7)), 0))], 0.22, 4, 4))
     return flesh, bone

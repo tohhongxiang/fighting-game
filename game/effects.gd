@@ -6,7 +6,11 @@ const ZONE = preload("res://shaders/zone.gdshader")
 const STAR = preload("res://assets/fx/star_08.png")
 const FLARE = preload("res://assets/fx/flare_01.png")
 const FALL := 0.022
+const VAST := 6.0
+const SCRATCH_FRAMES := 900
 const SLOWED := ["warning", "rock", "boulder"]
+
+static var CLOD := Build.stone(Color("6f665b"))
 
 var main: Node3D
 var _items: Array[Dictionary] = []
@@ -166,6 +170,45 @@ func crater(pos: Vector3, radius: float, ember := Color(1.0, 0.45, 0.05)) -> Nod
 	return node
 
 
+func scratch(at: Vector3, way: Vector3, long: float, wide := 3.0) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/scratch.gdshader")
+	paint.set_shader_parameter("seed", randf() * 50.0)
+	paint.render_priority = -1
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(wide, long)
+	var node := Build.add(self, sheet, paint, Build.flat(at) + Vector3.UP * (0.03 + randf() * 0.015), Vector3(0, atan2(way.x, way.z), 0))
+	spray("step_dust", at, 1.6)
+	_track("bit", node, func(t: int, _node: Node3D) -> bool:
+		paint.set_shader_parameter("left", clampf((SCRATCH_FRAMES - t) / 90.0, 0.0, 1.0))
+		return t >= SCRATCH_FRAMES)
+
+
+func hole(at: Vector3, size: float, held: Callable) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/hole.gdshader")
+	paint.set_shader_parameter("seed", randf() * 50.0)
+	paint.render_priority = 1
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2.ONE * size * 2.0
+	var node := Node3D.new()
+	Build.add(node, sheet, paint)
+	node.position = Build.flat(at) + Vector3.UP * (0.045 + randf() * 0.015)
+	for i in 7:
+		var a := TAU * (i + randf() * 0.6) / 7.0
+		var clod := Build.add(node, _rocks.pick_random(), CLOD, Vector3(cos(a), 0.0, sin(a)) * size * randf_range(0.66, 0.86), Vector3(randf() * TAU, a, 0.4))
+		clod.scale = Vector3.ONE * size * randf_range(0.12, 0.27)
+	rocks(at, 3, 0.16, 0.45)
+	spray("step_dust", at, 1.2)
+	var state := {left = SCRATCH_FRAMES, held = true}
+	_track("bit", node, func(_t: int, _node: Node3D) -> bool:
+		state.held = state.held and held.call()
+		state.left -= int(not state.held)
+		paint.set_shader_parameter("left", clampf(state.left / 90.0, 0.0, 1.0))
+		node.scale.y = clampf(state.left / 90.0, 0.05, 1.0)
+		return state.left <= 0)
+
+
 func fissure(at: Vector3, way: Vector3, power: float) -> void:
 	var steps := 3 + int(5.0 * power)
 	_track("bit", Node3D.new(), func(t: int, _node: Node3D) -> bool:
@@ -185,13 +228,18 @@ func fissure(at: Vector3, way: Vector3, power: float) -> void:
 		return true)
 
 
-func _zone(pos: Vector3, half: Vector2, lane: bool) -> Node3D:
+func _zone(pos: Vector3, half: Vector2, lane: bool, element := "") -> Node3D:
 	var node := Node3D.new()
 	node.position = Build.flat(pos) + Vector3(0, 0.06 + randf() * 0.02, 0)
 	var paint := ShaderMaterial.new()
 	paint.shader = ZONE
 	paint.set_shader_parameter("half_size", half)
 	paint.set_shader_parameter("lane", lane)
+	if element != "":
+		paint.set_shader_parameter("hue", Build.hue(element))
+		paint.set_shader_parameter("bleach", 0.08)
+	paint.set_shader_parameter("fill", 0.0)
+	paint.set_shader_parameter("veil", 0.42 if lane and half.y > VAST else 1.0)
 	var sheet := PlaneMesh.new()
 	sheet.size = half * 2.0
 	Build.add(node, sheet, paint)

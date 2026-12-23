@@ -48,6 +48,8 @@ The first Hydra came from boxes and cones, and the user called it "a stuffed ani
 - **One mesh for a bending part.** Links in a row look like a toy.
 - **Look at the face from the play camera.** A head that looks down at the hero shows only its skull. Keep the chin up at rest and in each wind-up.
 - **A small act every second.** A boss that only sways is a statue.
+- **Match the world.** The game is low-poly with flat facets. A baked, smooth model with fine scales looked out of place, and its scales looked like pimples. Use facets, large armour plates and an ink edge.
+- **Hide each joint inside a socket.** A limb or neck runs deep into the body, the skin ends in a collar of plates, and a collar bone turns with the limb.
 - **Judge in rounds.** Two agents judge films: one as a 3D artist, one as a player. Fix their list, and send it back to the same agents. The Hydra went from 7 to 9 in three rounds.
 
 ## Necks and tails
@@ -61,6 +63,20 @@ The Hydra gave these rules. The code is `game/neck.gd`.
 - **The neck does not arrive exactly behind the head.** Half of the turn belongs to the joint at the skull.
 - **Give each neck its own lane.** An idle head gives way to a neck that attacks, and it reads goals, not positions of the last frame.
 - **A head on the ground needs a height for its pitch** (`Head.low()`). Else the snout goes into the road.
+
+- **Limit both ends of a neck.** Limit the turn at the chest, the turn at the skull and the place of the head (a cone and a least length). Smoothing alone hid the bends and did not remove them.
+- **Two steps keep heads apart:** first part the goals, then a soft spring on the real positions. Goals alone cut the overlap by half, both together by 70%.
+
+## Hands on an object
+
+Solve the pose with numbers before you look at pictures. A small script searched the finger angles for "the tip ends 0.3 m below the road" and "no part of the finger is inside the ledge". The guessed angles needed three rounds and were still wrong.
+
+## Attacks that must be dodged
+
+- A circle that follows the hero until about 22 frames before the hit cannot be left by foot. A lane that is fixed at the start can.
+- Clear every live hazard when an attack is broken. A beam that burns on after a knockdown punishes the player for success.
+- Test four things for each attack: it hits a hero who stands still, it can be dodged with rolls, it hits only inside its warning, and it stops when she falls.
+- Draw attacks from a shuffled bag. With pure chance, some attacks did not appear in eight fights.
 
 ## Motion
 

@@ -1,19 +1,24 @@
 extends RefCounted
 
+const Build = preload("res://build.gd")
 const Spine = preload("res://spine.gd")
-const FOLDER := "res://assets/hydra/"
 const HIDE = preload("res://shaders/hide.gdshader")
 const NECK = preload("res://shaders/neck.gdshader")
+const NECK_INK = preload("res://shaders/neck_ink.gdshader")
 const HORN = preload("res://shaders/horn.gdshader")
 const FLESH = preload("res://shaders/flesh.gdshader")
 const EYE = preload("res://shaders/eye.gdshader")
+const INK := 0.042
 const KINDS := ["Hide", "Eyes", "Flesh", "Web", "Bone", "Horn"]
+const ELEMENTS := ["acid", "lightning", "cold", "fire", "poison"]
 const LOOKS := {
-	fang = {deep = Color("030408"), skin = Color("252e40"), armour = Color("6f7685"), horn = Color("d8cfba"), glow = Color("a44bff")},
-	marsh = {deep = Color("010503"), skin = Color("17382a"), armour = Color("3f5a35"), horn = Color("8f9f63"), glow = Color("7dff2a")},
-	flame = {deep = Color("060101"), skin = Color("45170c"), armour = Color("241a1a"), horn = Color("3a2a28"), glow = Color("ff6a10")},
-	crown = {deep = Color("0d0512"), skin = Color("94661d"), armour = Color("f0b440"), horn = Color("ffc552"), glow = Color("ffc861")},
-	trunk = {deep = Color("030306"), skin = Color("1f1e2e"), armour = Color("3a3748"), horn = Color("b5ab98"), glow = Color("9443ff")},
+	fire = {deep = Color("3a0b10"), skin = Color("a32a1c"), armour = Color("c9a46a"), belly = Color("e8b06a"), horn = Color("dcc48e"), glow = Color("ff6a10"), mail = Color("c23c22")},
+	cold = {deep = Color("4a5f7c"), skin = Color("a9bccd"), armour = Color("e6eef4"), belly = Color("cfe2ee"), horn = Color("d8f0ff"), glow = Color("8fdcff")},
+	lightning = {deep = Color("0e1c46"), skin = Color("2352a8"), armour = Color("4d8ae0"), belly = Color("c9bd95"), horn = Color("d6c192"), glow = Color("4aa0ff")},
+	acid = {deep = Color("0a0a12"), skin = Color("2a2b3a"), armour = Color("555a70"), belly = Color("a8b07a"), horn = Color("cfc6a6"), glow = Color("c4ff1a")},
+	poison = {deep = Color("0a2616"), skin = Color("1f7f42"), armour = Color("5db84e"), belly = Color("b9c77a"), horn = Color("ddd6a2"), glow = Color("b03cff")},
+	crown = {deep = Color("2a1024"), skin = Color("6e2f48"), armour = Color("e0b552"), belly = Color("ecd090"), horn = Color("f2e2b4"), glow = Color("ffd070"), mail = Color("8f3d57")},
+	trunk = {deep = Color("171628"), skin = Color("3d3f62"), armour = Color("6a6d96"), belly = Color("c4ad84"), horn = Color("d2c3a0"), glow = Color("9443ff")},
 }
 
 var paints: Array[ShaderMaterial] = []
@@ -24,38 +29,39 @@ func _init(kind: String) -> void:
 	_look = LOOKS[kind]
 
 
-func wear(part: Node3D, bends := false) -> void:
+func wear(part: Node3D, bends := false, ink := INK) -> void:
 	for mesh: MeshInstance3D in part.find_children("*", "MeshInstance3D", false, false):
 		var kind: String = KINDS.filter(func(k: String) -> bool: return mesh.name.ends_with(k))[0]
 		var paint := ShaderMaterial.new()
-		match kind:
-			"Hide":
-				paint.shader = NECK if bends else HIDE
-				var file := "neck" if bends else String(mesh.name).trim_suffix(kind).to_lower()
-				paint.set_shader_parameter("normal_map", load(FOLDER + file + "_n.png"))
-				paint.set_shader_parameter("mask_map", load(FOLDER + file + "_m.png"))
-				paint.set_shader_parameter("trunk_deep", LOOKS.trunk.deep)
-				paint.set_shader_parameter("trunk_skin", LOOKS.trunk.skin)
-			"Eyes":
-				paint.shader = EYE
-			"Flesh", "Web":
-				paint.shader = FLESH
-				paint.set_shader_parameter("base", 0.7 if kind == "Flesh" else 0.16)
-				paint.set_shader_parameter("wet", 1.0 if kind == "Flesh" else 0.0)
-				if kind == "Web":
-					paint.set_shader_parameter("meat", _look.skin)
-			_:
-				paint.shader = HORN
-				paint.set_shader_parameter("ridges", 1.0 if kind == "Horn" else 0.0)
+		paint.shader = {Hide = NECK if bends else HIDE, Eyes = EYE, Flesh = FLESH, Web = FLESH}.get(kind, HORN)
 		for title: String in _look:
 			paint.set_shader_parameter(title, _look[title])
-		paint.set_shader_parameter("gold", 1.0 if _look == LOOKS.crown and kind != "Bone" else 0.0)
-		if kind == "Bone":
-			paint.set_shader_parameter("horn", Color("e6dcc4"))
-			paint.set_shader_parameter("deep", Color("4a3527"))
+		if bends:
+			paint.set_shader_parameter("armour", _look.get("mail", _look.armour))
+		if kind == "Hide":
+			for title: String in ["deep", "skin", "armour", "belly"]:
+				paint.set_shader_parameter("trunk_" + title, LOOKS.trunk[title])
+		elif kind == "Web":
+			paint.set_shader_parameter("meat", _look.skin)
+			paint.set_shader_parameter("web", 1.0)
+			paint.set_shader_parameter("base", 0.5)
+		elif kind == "Bone":
+			paint.set_shader_parameter("horn", Color("f1e8cf"))
+			paint.set_shader_parameter("deep", Color("6a5238"))
+		if kind in ["Hide", "Horn"]:
+			paint.next_pass = _ink(bends, ink)
 		mesh.material_override = paint
 		mesh.layers = 3
 		paints.append(paint)
+
+
+func _ink(bends: bool, width: float) -> Material:
+	if not bends:
+		return Build.paint(Color.WHITE, false, Build.INK, width).next_pass
+	var ink := ShaderMaterial.new()
+	ink.shader = NECK_INK
+	ink.set_shader_parameter("width", width)
+	return ink
 
 
 func string(parent: Node3D, part: Node3D, size: float) -> Spine:
@@ -64,7 +70,8 @@ func string(parent: Node3D, part: Node3D, size: float) -> Spine:
 	holder.add_child(spine)
 	parent.add_child(holder)
 	wear(holder, true)
-	spine.material_override.set_shader_parameter("size", size)
+	for paint: ShaderMaterial in [spine.material_override, spine.material_override.next_pass]:
+		paint.set_shader_parameter("size", size)
 	return spine
 
 

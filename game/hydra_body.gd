@@ -1,0 +1,862 @@
+extends "res://boss.gd"
+
+const Head = preload("res://hydra_head.gd")
+const Trunk = preload("res://hydra_trunk.gd")
+const Paw = preload("res://hydra_paw.gd")
+const MODELS := ["trunk", "acid", "lightning", "crown", "cold", "fire", "poison"]
+const Life = Head.Life
+const MAX_HEALTH := 2000.0
+const MAX_STAGGER := 100.0
+const KNEEL_FRAMES := 220
+const RISE_FRAMES := 26
+const FALL_FRAMES := 380
+const TOPPLE := 0
+const LAST_WORD := "Strike"
+const BLOCK := 1.9
+const TINT := Color("8b2fd0")
+const BLOOD := Color("c58cff")
+const BAR := [[Color("c79bff"), Color("6a1fae")], [Color("ffe2ff"), Color("b53cff")]]
+const GLINT_FRAMES := 16
+const HOME := Vector3(0, 0, -15.0)
+const SHORE := -5.5
+const WANDER := 5.0
+const LANES := [
+	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-5.5, 4.0, 2.4), way = Vector3(-0.75, 0.3, 0.8), home = Vector3(-14.6, 9.2, 7.5)},
+	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 6.7, 1.7), way = Vector3(-0.4, 0.8, 0.6), home = Vector3(-8.8, 12.6, 7.0)},
+	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 8.2, 0.4), way = Vector3(0, 1, 0.45), home = Vector3(0, 12.8, 6.4)},
+	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 6.7, 1.7), way = Vector3(0.4, 0.8, 0.6), home = Vector3(8.8, 12.6, 7.0)},
+	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(5.5, 4.0, 2.4), way = Vector3(0.75, 0.3, 0.8), home = Vector3(14.6, 9.2, 7.5)},
+	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 4.4, 3.6), way = Vector3(0, 0.15, 1), home = Vector3(-3.8, 4.8, 11.3)},
+]
+const SINGLE := {size = 1.6, health = 110.0, sear = 170.0}
+const TWIN := {size = 1.15, health = 65.0, sear = 95.0}
+const CROWN_SIZE := 2.1
+const GROW_FRAMES := Head.GROW_FRAMES
+const NUMB_FRAMES := 260
+const MAX_HEADS := 9
+const SCRAPE := Vector3(0, 0, 3.6)
+const MAIM_STAGGER := 45.0
+const LIVE := ["warning", "glob", "beam", "sweep", "rend"]
+const DEATH_FRAMES := 46
+const LAST_FALL := 236
+const SIDE_FURY := 240
+const ACT_FRAMES := 44
+const CHIN := -0.16
+const APART_TURNS := 3
+const SKULL_ROOM := 1.25
+const NECK_ROOM := 0.95
+const ARM_ROOM := 1.0
+const NECK_CONE := 1.25
+const NECK_LEAST := 4.5
+const NECK_AHEAD := 2.0
+const SPRING := 0.09
+const SKULL_CONE := 1.55
+const WALL_ROOM := 20.5
+const CORE := Vector3(0.3, 0.5, 0.0)
+const EDGE := 18.0
+
+var heads: Array[Head] = []
+
+var _parts := {}
+var _count := 0
+var _body := HOME
+var _depth := 0.0
+var _depth_to := 0.0
+var _trunk := Trunk.new()
+var _marks: Array[Node3D] = []
+var _hands: Array[Paw] = []
+var _forth := 0.0
+var _forth_to := 0.0
+var _brace := 0.0
+var _brace_to := 0.0
+var _team: Array[Head] = []
+var _power := 0.0
+var _slain := false
+var _side_wait := 200
+var _shoved := -1
+var _shove := 0.0
+var _halo: MeshInstance3D
+var _lean := Vector3.ZERO
+var _push := Vector3.ZERO
+var _swell := 0.0
+var _greeting := false
+
+
+func _init() -> void:
+	health = MAX_HEALTH
+
+
+func _ready() -> void:
+	for file: String in MODELS:
+		_parts.merge(Build.parts("res://assets/hydra/%s.glb" % file))
+	add_child(_trunk)
+	_trunk.build(_parts)
+	_trunk.hold(_body, 0.0, _lean, 0.0)
+	for paw in _trunk.paws:
+		paw.pos = paw.home()
+		paw.was = paw.pos
+	for i in LANES.size():
+		_grow(i, 0.0, SINGLE if LANES[i].kind != "crown" else {size = CROWN_SIZE, health = INF, sear = 0.0})
+	_halo = Build.add(self, Build.hoop(0.9, 1.0), Build.paint(Color(Build.ACT, 0.9), true))
+	_halo.visible = false
+	for head in heads:
+		head.goal = _home(head)
+		head.pos = head.goal
+		head.was = head.pos
+	_pose()
+
+
+func _exit_tree() -> void:
+	for title: String in _parts:
+		if is_instance_valid(_parts[title]) and not _parts[title].is_inside_tree():
+			_parts[title].free()
+
+
+func _grow(lane: int, twin: float, build: Dictionary, at := -1) -> Head:
+	var head := Head.new()
+	head.id = _count
+	_count += 1
+	head.lane = lane
+	head.twin = twin
+	head.kind = LANES[lane].kind
+	head.size = build.size
+	head.health = build.health
+	head.sear = build.sear
+	add_child(head)
+	head.build(_parts)
+	heads.insert(heads.size() if at < 0 else at, head)
+	return head
+
+
+func furious() -> bool:
+	return health <= MAX_HEALTH * 0.5
+
+
+func doomed() -> bool:
+	return health <= 0.0 and not _slain
+
+
+func center() -> Vector3:
+	return _body
+
+
+func crown() -> Head:
+	return heads.filter(func(h: Head) -> bool: return h.kind == "crown")[0]
+
+
+func weak_spot() -> Vector3:
+	return crown().brow()
+
+
+func greet() -> void:
+	_greeting = true
+	_pause = 14
+	main._camera.shot = main.cinema.scream
+
+
+func execute() -> void:
+	main.vault()
+
+
+func whole() -> Array[Head]:
+	return heads.filter(func(h: Head) -> bool: return h.life == Life.WHOLE)
+
+
+func stumps() -> Array[Head]:
+	return heads.filter(func(h: Head) -> bool: return h.life == Life.STUMP)
+
+
+func gauges() -> Array:
+	var burnt := heads.filter(func(h: Head) -> bool: return h.life == Life.BURNT).size()
+	return [["Heads: %d" % whole().size(), whole().size() / float(MAX_HEADS)], ["Burned: %d" % burnt, burnt / (heads.size() - 1.0)]]
+
+
+func targets() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	if _slain or _depth > 6.0:
+		return []
+	var boss := crown()
+	if doomed():
+		return [{part = "plug", pos = boss.brow(), radius = 2.2}]
+	for head in whole():
+		var exposed := kneel > 0 and head == boss
+		list.append({part = "plug" if exposed else head.title(), pos = _touch(head), radius = 1.45 * head.size})
+	for paw in _trunk.paws:
+		if paw.able():
+			list.append({part = paw.title(), pos = paw.pos + Vector3(0, 0, 1.4), radius = 1.7})
+	list.append({part = "body", pos = _body + Vector3(0, 3.0 - _depth, 1.5), radius = 5.5})
+	return list
+
+
+func _touch(head: Head) -> Vector3:
+	if not head.resting:
+		return head.pos
+	var best := head.pos
+	for joint: Vector3 in head.neck.joints:
+		if joint.y < 3.0 and joint.z > SHORE and joint.distance_to(main.player.position) < best.distance_to(main.player.position):
+			best = joint
+	return best
+
+
+func solids() -> Array[Vector3]:
+	var list: Array[Vector3] = []
+	for head in heads:
+		if not head.resting:
+			continue
+		for along: float in [-1.4, 0.0, 1.2]:
+			list.append(Build.flat(head.pos + head.look * along * head.size))
+		if head.flat > 0.5:
+			for joint: Vector3 in head.neck.joints:
+				if joint.y < 3.0:
+					list.append(Build.flat(joint))
+	for paw in _trunk.paws:
+		if paw.pos.y < 2.5:
+			list.append(Build.flat(paw.pos + Vector3(0, 0, 1.2)))
+	return list
+
+
+func flinch(part: String, way: Vector3, force: float) -> void:
+	for head in heads:
+		if head.title() == part or part == "plug" and head.kind == "crown":
+			if head.driven:
+				head.look = (head.look + way * 0.3 * force).normalized()
+			else:
+				head.speed += (way * 0.5 + Vector3(0, 0.25, 0)) * force
+	for paw in _trunk.paws:
+		if paw.title() == part and not paw.driven:
+			paw.speed += (way * 0.35 + Vector3(0, 0.3, 0)) * force
+
+
+func take(part: String, damage: float, push: float, heavy: bool) -> void:
+	if health <= 0.0 or main.player.health <= 0:
+		return
+	_lit[part] = 4
+	var share := 0.4
+	match part:
+		"burn":
+			share = 1.0
+		"crown":
+			share = 1.0 if whole().size() == 1 else 0.6
+		"body":
+			share = 0.3
+		"plug":
+			share = 1.2
+			if heavy:
+				share = 3.0
+				kneel = mini(kneel, RISE_FRAMES + 6)
+				main.finisher(weak_spot())
+	for head in whole():
+		if head.title() == part and head.kind != "crown":
+			share = 0.62
+			head.health -= damage
+			if head.health <= 0.0:
+				_sever(head)
+	for paw in _trunk.paws:
+		if paw.title() == part and paw.able():
+			share = 0.5
+			paw.health -= damage
+			if not paw.able():
+				_maim(paw)
+	health = maxf(health - damage * share, 0.0)
+	if health <= 0.0:
+		_fall()
+	elif kneel == 0 and _depth < 1.0:
+		if _shoved != _clock:
+			_shove = 0.0
+		_shoved = _clock
+		stagger += maxf(push - _shove, 0.0)
+		_shove = maxf(_shove, push)
+		if stagger >= MAX_STAGGER:
+			_start_kneel()
+
+
+func _maim(paw: Paw) -> void:
+	paw.release()
+	main.part_broken(paw.pos)
+	main.hazards.spray("ichor", paw.pos, 1.9, BLOOD)
+	stagger += MAIM_STAGGER
+	if paw in _hands:
+		main.hazards.clear(LIVE)
+		_stop()
+		_pause = 30
+
+
+func numb(part: String) -> void:
+	for head in whole():
+		if head.title() == part:
+			head.numb = NUMB_FRAMES
+			_drop(head)
+
+
+func sear(at: Vector3, radius: float) -> void:
+	for head in stumps():
+		if health > 0.0 and Build.flat(head.pos - at).length() < radius + 1.6 * head.size:
+			head.life = Life.BURNT
+			head.age = 0
+			main.seared(head.pos, head.sear / SINGLE.sear)
+			take("burn", head.sear, 30.0, false)
+
+
+func _sever(head: Head) -> void:
+	_drop(head)
+	var loose := _severed_copy(head)
+	head.life = Life.STUMP
+	head.age = 0
+	head.health = 0.0
+	head.flat_to = 0.0
+	head.bed = Vector3(clampf(head.pos.x, -EDGE + 3.0, EDGE - 3.0), 0, clampf(head.pos.z, SHORE + 3.0, SHORE + 8.5))
+	main.part_broken(head.pos)
+	main.hazards.spray("ichor", head.pos, 1.9, head.glow())
+	main.hazards.toss(loose, Vector3(rng.randf_range(-0.16, 0.16), 0.55, 0.12), Vector3(0.13, 0.07, 0.1), 110)
+
+
+func _severed_copy(head: Head) -> Node3D:
+	var loose: Node3D = head.skull.duplicate()
+	main.hazards.add_child(loose)
+	loose.get_node(Head.DROOL).emitting = false
+	for mesh: MeshInstance3D in loose.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = mesh.material_override.duplicate()
+	return loose
+
+
+func _drop(head: Head) -> void:
+	if head.hunt >= 0:
+		_side_wait = SIDE_FURY
+	elif head in _team and not _doing(["_chain", "_slam"]):
+		main.hazards.clear(LIVE)
+		_stop()
+		_pause = 24
+	head.release()
+
+
+func _regrow(head: Head) -> void:
+	main.regrown(head.pos)
+	if head.twin != 0.0 or heads.filter(func(h: Head) -> bool: return h.life != Life.BURNT).size() >= MAX_HEADS:
+		head.life = Life.GROWING
+		head.age = 0
+		head.health = TWIN.health
+		return
+	var at := heads.find(head)
+	heads.erase(head)
+	for side: float in [-1.0, 1.0]:
+		var twin := _grow(head.lane, side, TWIN, at + int(side > 0.0))
+		twin.life = Life.GROWING
+		twin.pos = head.pos + Vector3(side * 0.6, 0, 0)
+		twin.was = twin.pos
+		twin.look = head.look
+	head.queue_free()
+
+
+func _start_kneel() -> void:
+	stagger = 0.0
+	kneel = KNEEL_FRAMES
+	_call_off()
+	_stop()
+	_pause = 26
+	_depth_to = 0.0
+	main.hazards.clear(LIVE + ["stray"])
+	main.felled(Build.flat(weak_spot()))
+
+
+func _fall() -> void:
+	_call_off()
+	_stop()
+	kneel = 0
+	_depth_to = 0.0
+	main.hazards.clear_all()
+	main.last_stand(_mourning_spot())
+	for tank: Dictionary in main.arena.cars:
+		tank.node.visible = false
+	main.arena.cars.clear()
+	for tree: Dictionary in main.arena.columns:
+		tree.node.find_child("*Line", true, false).visible = false
+
+
+func shot_down() -> void:
+	_slain = true
+	main.slain(weak_spot())
+
+
+func _stop() -> void:
+	_attack = Callable()
+	_team.clear()
+	_hands.clear()
+	_marks.clear()
+	for head in heads:
+		if head.hunt < 0:
+			head.release()
+	for paw in _trunk.paws:
+		paw.release()
+
+
+func loom() -> void:
+	_clock += 1
+	_call_off()
+	_stop()
+	_depth_to = 0.0
+	for head in heads:
+		_rest(head)
+		head.jaw_to = 0.3 + 0.2 * sin(_clock * 0.06 + head.id)
+	_settle()
+
+
+func idle() -> void:
+	_clock += 1
+	for head in heads:
+		_rest(head)
+	_settle()
+
+
+func _home(head: Head) -> Vector3:
+	var lane: Dictionary = LANES[head.lane]
+	var apart := Vector3(head.twin * 1.9, 1.8 * head.twin * signf(lane.home.x), 0)
+	var sway := Vector3(1.5 * sin(_clock * (0.02 + 0.004 * (head.id % 4)) + head.id * 1.9), 1.2 * sin(_clock * (0.029 + 0.005 * (head.id % 3)) + head.id * 2.7), 1.3 * sin(_clock * (0.016 + 0.003 * (head.id % 5)) + head.id))
+	var carried: Vector3 = _trunk.chest * (lane.root as Vector3) - _body - lane.root + Vector3(0, _depth, 0)
+	if head.kind == "poison":
+		sway *= 0.5
+		sway.z -= _forth
+	return _body + lane.home + apart + sway + carried * 0.7 - Vector3(0, _depth * 1.7, 0)
+
+
+func _rest(head: Head) -> void:
+	head.gain = 1.0
+	head.goal = _home(head)
+	head.look_to = _toward(head, main.player.position + Vector3(0, 1.5, 0))
+	head.look_to = Vector3(head.look_to.x, maxf(head.look_to.y, CHIN), head.look_to.z).normalized()
+	if not stumps().is_empty() and head.kind == "fire":
+		head.look_to = _toward(head, stumps()[0].pos)
+		head.heat = maxf(head.heat, 0.45 + 0.2 * sin(_clock * 0.2))
+	head.jaw_to = 0.24 + 0.34 * pow(maxf(sin(_clock * 0.028 + head.id * 1.7), 0.0), 3.0)
+	if not head.busy:
+		head.flat_to = 0.0
+	if head.kind == "poison":
+		head.goal += Vector3(0, 3.0, -4.0) * smoothstep(7.0, 0.0, main.player.position.z)
+	match head.life:
+		Life.STUMP:
+			var beat := _clock * 0.13 + head.id
+			head.goal = head.bed + Vector3(0.8 * sin(beat), 2.3 + 0.7 * sin(beat * 1.7), 0.5 * cos(beat))
+			head.look_to = Vector3(0.35 * sin(beat * 0.7), -0.25 + 0.2 * sin(beat), 1.0).normalized()
+			head.gain = 1.6
+		Life.BURNT:
+			head.goal = _body + LANES[head.lane].root * Vector3(1.6, 0, 0) + Vector3(head.twin * 2.0, 1.3 - _depth * 1.7, 9.6 + 0.5 * absf(head.twin))
+			head.look_to = Vector3(0.1 * signf(LANES[head.lane].root.x), -0.35, 1.0).normalized()
+			head.gain = 0.5
+		Life.GROWING:
+			var burst := sin(PI * minf(head.age / float(GROW_FRAMES), 1.0))
+			head.goal = head.goal.lerp(main.player.position + Vector3(4.0 * head.twin, 5.5, -5.0), 0.75 * burst)
+			head.gain = 3.0
+			head.jaw_to = 0.95
+			head.look_to.y = 0.05
+		_:
+			if heads.any(func(h: Head) -> bool: return h.life == Life.GROWING) and not head.busy:
+				head.goal += Vector3(0, 1.0, -3.0)
+			elif _attack.is_valid() and not head.busy:
+				head.goal.z += 1.6
+			if head.act >= 0:
+				_act_out(head)
+			if head.numb > 0:
+				head.goal = Vector3(head.goal.x, head.low(0.3) + 0.2 * sin(_clock * 0.1 + head.id), SHORE + 3.5)
+				head.look_to = Vector3(0.2 * sin(_clock * 0.07), -0.3, 1.0).normalized()
+				head.jaw_to = 0.5
+				head.resting = Build.flat(head.goal - head.pos).length() < 2.0
+
+
+func _toward(head: Head, at: Vector3) -> Vector3:
+	var way := (at - head.pos).normalized()
+	way.z = maxf(way.z, 0.25)
+	way.y = clampf(way.y, -0.8, 0.5)
+	return way.normalized()
+
+
+func _bare(head: Head, at: Vector3, chin := 0.12) -> Vector3:
+	var way := _toward(head, at)
+	return Vector3(way.x, chin, way.z).normalized()
+
+
+func _settle() -> void:
+	var drift := clampf(main.player.position.x * 0.5, -WANDER, WANDER)
+	if fallen == 0 and kneel == 0 and _depth < 1.0 and not _doing(["_slam", "_claw", "_swipe", "_toss"]):
+		_body.x += clampf((drift - _body.x) * 0.02, -0.07, 0.07)
+	_depth = lerpf(_depth, _depth_to, 0.05)
+	_forth = lerpf(_forth, _forth_to, 0.1)
+	_brace = move_toward(_brace, _brace_to, 0.05)
+	_body.z = HOME.z + _forth
+	_give_way()
+	_nudge()
+	for head in heads:
+		if head.driven:
+			head.speed = head.pos - head.was
+		else:
+			if head.has_skull() and health > 0.0 and kneel == 0 and _depth < 1.0:
+				head.goal = _leashed(head, head.goal)
+			head.goal.x = clampf(head.goal.x, -EDGE, EDGE)
+			head.speed += (head.goal - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
+			head.speed = head.speed.limit_length(1.3)
+			head.pos = head.was + head.speed
+		if head.life == Life.WHOLE and head.pos.z > SHORE and _depth < 1.0:
+			head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
+		head.was = head.pos
+		head.look = head.look.slerp(_within_neck(head), 0.14).normalized()
+		head.jaw = lerpf(head.jaw, head.jaw_to, 0.25)
+		head.flat = lerpf(head.flat, head.flat_to, 0.16)
+	_sway()
+	for paw in _trunk.paws:
+		_move_paw(paw)
+	_pose()
+
+
+func _sway() -> void:
+	var want := Vector3(0.025 * sin(_clock * 0.021), clampf((main.player.position.x - _body.x) * 0.012, -0.2, 0.2), 0) + _push
+	for head in heads:
+		if head.busy and head.life == Life.WHOLE:
+			var pull := head.pos - _home(head)
+			want += Vector3(pull.z * 0.016 - pull.y * 0.014, pull.x * 0.011, -pull.x * 0.006)
+	_lean = _lean.lerp(want.clamp(Vector3(-0.3, -0.35, -0.18), Vector3(0.38, 0.35, 0.18)), 0.11)
+	_push = Vector3.ZERO
+
+
+func _move_paw(paw: Paw) -> void:
+	if not paw.busy:
+		_stand(paw)
+	if paw.driven:
+		paw.speed = paw.pos - paw.was
+	else:
+		paw.speed += (paw.goal - paw.pos) * 0.05 * paw.gain - paw.speed * 0.42 * sqrt(paw.gain)
+		paw.pos = paw.was + paw.speed
+	var root := paw.shoulder(_trunk.chest)
+	paw.pos = root + (paw.pos - root).limit_length(Paw.ARM)
+	paw.pos.x = clampf(paw.pos.x, -WALL_ROOM, WALL_ROOM)
+	if paw.pos.z > SHORE - 0.6 and paw.pos.y < Paw.PALM:
+		paw.pos.y = Paw.PALM
+		paw.speed.y = 0.0
+	paw.was = paw.pos
+	paw.curl = lerpf(paw.curl, paw.curl_to, 0.2)
+	paw.tilt = lerpf(paw.tilt, paw.tilt_to, 0.2)
+
+
+func _dig(paw: Paw, size: float) -> void:
+	paw.dug = true
+	for tip in paw.tips:
+		if tip.y < 0.5 and tip.z > SHORE + 0.3:
+			main.hazards.hole(tip, size, func() -> bool: return paw.dug)
+
+
+func _stand(paw: Paw) -> void:
+	paw.gain = 1.6
+	paw.heat = 0.0
+	if not paw.able():
+		paw.dug = false
+		paw.goal = _trunk.chest * Vector3(9.2 * paw.side, 1.6, 4.6)
+		paw.curl_to = 1.0
+		paw.tilt_to = 0.6
+		return
+	var still: bool = _trunk.paws.all(func(p: Paw) -> bool: return p.step >= Paw.STEP_FRAMES)
+	if still and absf(_body.x - paw.stand) > Paw.STRIDE and _depth < 1.0 and fallen == 0:
+		paw.step = 0
+		paw.stand_from = paw.stand
+		paw.stand_to = _body.x + signf(_body.x - paw.stand) * Paw.STRIDE * 0.7
+		main.hazards.scratch(paw.home() + SCRAPE, Vector3(0.25 * signf(_body.x - paw.stand), 0, 1), 1.8)
+	if _depth > 2.0:
+		paw.stand = _body.x
+		paw.step = Paw.STEP_FRAMES
+	if paw.step < Paw.STEP_FRAMES:
+		paw.step += 1
+		paw.stand = lerpf(paw.stand_from, paw.stand_to, smoothstep(0.0, 1.0, paw.step / float(Paw.STEP_FRAMES)))
+		if paw.step == Paw.STEP_FRAMES:
+			main.jolt(0.12)
+			main.hazards.spray("step_dust", paw.home(), 2.0)
+	var lift := 1.8 * sin(PI * paw.step / float(Paw.STEP_FRAMES)) + 12.0 * maxf(-_lean.x - 0.07, 0.0) + 3.4 * sin(PI * _brace)
+	paw.goal = paw.home() + Vector3(1.3 * paw.side * _brace, lift - _depth, 0.5 * lift)
+	if kneel > RISE_FRAMES or doomed() or fallen > 0:
+		paw.dug = false
+		paw.goal = Vector3(_body.x + 12.5 * paw.side, -1.2, -12.5)
+	paw.curl_to = -0.3 if lift > 0.8 else Paw.GRIP
+	if paw.dug and (lift > 0.3 or _depth > 1.0 or paw.speed.length() > 0.1):
+		paw.dug = false
+	elif not paw.dug and lift < 0.1 and paw.speed.length() < 0.02 and paw.curl > Paw.GRIP - 0.08 and _depth < 0.5 and health > 0.0:
+		_dig(paw, 0.62)
+	paw.tilt_to = -0.12 * lift
+
+
+func _give_way() -> void:
+	if kneel > 0 or health <= 0.0:
+		return
+	var free := heads.filter(func(h: Head) -> bool: return h.life == Life.WHOLE and not h.busy and not h.resting)
+	for head: Head in free:
+		if _doing(["_sweep"]) and head.lane in [0, 4]:
+			head.goal += Vector3(0, 6.0, -3.0)
+		for paw in _hands:
+			var close := smoothstep(-6.0, 3.0, LANES[head.lane].home.x * paw.side)
+			head.goal += Vector3(-3.0 * paw.side * float(absf(LANES[head.lane].home.x) < 1.0), 2.5, -2.5) * close
+			if LANES[head.lane].home.x * paw.side > 12.0:
+				head.goal += Vector3(1.0 * paw.side, 2.0, -6.0)
+			head.goal = _clear(head, paw.shoulder(_trunk.chest), paw.goal, 3.0 + 1.7 * head.size, signf(LANES[head.lane].home.x * 1.1 - paw.goal.x + 0.01))
+	for turn in APART_TURNS:
+		for i in heads.size():
+			for k in range(i + 1, heads.size()):
+				_part_ways(heads[i], heads[k], heads[i] in free, heads[k] in free)
+		for head: Head in free:
+			for paw in _trunk.paws:
+				_off_arm(head, paw)
+			head.goal = _leashed(head, head.goal)
+
+
+func _off_arm(head: Head, paw: Paw) -> void:
+	var joint: Vector3 = paw.limb.lower.transform.origin
+	var arm := [paw.shoulder(_trunk.chest).lerp(joint, 0.5), joint, paw.pos]
+	var line := _lines(head)
+	for i in line.size() - 1:
+		for k in 2:
+			var room := (SKULL_ROOM if i == 0 else NECK_ROOM) * head.size + ARM_ROOM
+			var near := Geometry3D.get_closest_points_between_segments(line[i], line[i + 1], arm[k], arm[k + 1])
+			var gap := near[0] - near[1]
+			if gap.length() < room:
+				head.goal += (gap.normalized() + Vector3(0, 0.9, 0.3)).normalized() * (room - gap.length())
+				line = _lines(head)
+
+
+func _part_ways(a: Head, b: Head, a_free: bool, b_free: bool) -> void:
+	if not (a_free or b_free) or a.life == Life.BURNT and b.life == Life.BURNT:
+		return
+	var push := _overlap(a, b, _lines(a), _lines(b)) * (0.5 if a_free and b_free else 1.0)
+	if a_free:
+		a.goal += push
+	if b_free:
+		b.goal -= push
+
+
+func _overlap(a: Head, b: Head, one: PackedVector3Array, two: PackedVector3Array) -> Vector3:
+	var most := 0.0
+	var push := Vector3.ZERO
+	for i in one.size() - 1:
+		for k in two.size() - 1:
+			if i > 1 and k > 1:
+				continue
+			var room := (SKULL_ROOM if i == 0 else NECK_ROOM) * a.size + (SKULL_ROOM if k == 0 else NECK_ROOM) * b.size
+			var near := Geometry3D.get_closest_points_between_segments(one[i], one[i + 1], two[k], two[k + 1])
+			var gap := near[0] - near[1]
+			if room - gap.length() > most:
+				most = room - gap.length()
+				push = (gap.normalized() * Vector3(1, 1, 0.5) + Vector3(0.35 * _side_of(a, b), 0, 0)).normalized() * most
+	return push
+
+
+func _within_neck(head: Head) -> Vector3:
+	var reach := head.nape() - _root(head)
+	var turn := reach.angle_to(head.look_to)
+	if not head.has_skull() or turn <= SKULL_CONE or turn > PI - 0.05:
+		return head.look_to
+	return head.look_to.rotated(head.look_to.cross(reach).normalized(), turn - SKULL_CONE)
+
+
+func _nudge() -> void:
+	var loose := heads.filter(func(h: Head) -> bool: return h.has_skull() and not h.driven)
+	var lines := {}
+	for head in heads:
+		lines[head] = _lines(head, true)
+	for i in heads.size():
+		for k in range(i + 1, heads.size()):
+			var a := heads[i]
+			var b := heads[k]
+			if not (a in loose or b in loose):
+				continue
+			var push := _overlap(a, b, lines[a], lines[b]) * SPRING * (0.5 if a in loose and b in loose else 1.0)
+			if a in loose:
+				a.speed += push
+			if b in loose:
+				b.speed -= push
+	for head: Head in loose:
+		if health > 0.0 and kneel == 0 and _depth < 1.0:
+			head.speed += (_leashed(head, head.pos) - head.pos) * SPRING
+
+
+func _lines(head: Head, drawn := false) -> PackedVector3Array:
+	var at := head.pos if head.driven or drawn else head.goal
+	var root := _root(head)
+	var way: Vector3 = _trunk.chest.basis * (LANES[head.lane].way as Vector3).normalized()
+	var nape := at - head.look * 1.5 * head.size
+	var out := root + way * minf(5.0, 0.4 * root.distance_to(nape))
+	return PackedVector3Array([at + head.look * 1.7 * head.size, nape, (nape + out) * 0.5 + Vector3.UP * 0.6, out])
+
+
+func _leashed(head: Head, at: Vector3) -> Vector3:
+	var root := _root(head)
+	var way: Vector3 = _trunk.chest.basis * (LANES[head.lane].way as Vector3).normalized()
+	var skull := head.look * 1.5 * head.size
+	var gap := at - skull - root
+	var turn := way.angle_to(gap)
+	if turn > NECK_CONE:
+		gap = gap.rotated(gap.cross(way).normalized(), turn - NECK_CONE)
+	gap = gap.normalized() * maxf(gap.length(), NECK_LEAST)
+	var ahead := Build.flat(head.look).normalized()
+	return root + gap + ahead * maxf(NECK_AHEAD - gap.dot(ahead), 0.0) + skull
+
+
+func _clear(head: Head, from: Vector3, to: Vector3, room: float, side: float) -> Vector3:
+	var gap := (head.goal - Geometry3D.get_closest_point_to_segment(head.goal, from, to)) * Vector3(1, 1, 0.3)
+	if gap.length() >= room:
+		return head.goal
+	return head.goal + (gap.normalized() + Vector3(side, 0.4, 0)).normalized() * (room - gap.length())
+
+
+func _side_of(head: Head, other: Head) -> float:
+	return signf(LANES[head.lane].home.x - LANES[other.lane].home.x + 0.1 * (head.twin - other.twin) + 0.01)
+
+
+func _doing(names: Array) -> bool:
+	return _attack.is_valid() and _attack.get_method() in names
+
+
+func _call_off() -> void:
+	for head in heads:
+		head.hunt = -1
+		head.act = -1
+
+
+func _hunting() -> bool:
+	return heads.any(func(h: Head) -> bool: return h.hunt >= 0)
+
+
+func _act_out(head: Head) -> void:
+	var out := smoothstep(0.0, 9.0, head.act) * (1.0 - smoothstep(22.0, ACT_FRAMES, head.act))
+	var hero: Vector3 = main.player.position + Vector3.UP * 2.0
+	var side := signf(LANES[head.lane].home.x + 0.1)
+	head.gain = 2.6
+	match head.mood:
+		0:
+			head.goal += (hero - head.goal).normalized() * 5.0 * out
+			head.look_to = Vector3(head.look_to.x, 0.02, head.look_to.z).normalized()
+		1:
+			head.goal += Vector3(-side * 1.6, 0.6, 1.2) * out
+			head.look_to = Vector3(-side * out * 1.3, 0.05, 1.0).normalized()
+		_:
+			head.goal += Vector3(0.5 * sin(head.act * 0.9), 2.2, -0.6) * out
+			head.look_to = Vector3(0.22 * sin(head.act * 0.7), 0.55 * out, 1.0).normalized()
+	head.jaw_to = lerpf(head.jaw_to, 0.95, out)
+	if head.act == 8 and head.mood != 1:
+		main.sfx.play("hiss")
+
+
+func _muzzle(head: Head) -> Vector3:
+	return head.pos + head.look * 1.5 * head.size
+
+
+func ankle() -> Vector3:
+	return _pitcher().pos
+
+
+func graze(_power: float) -> void:
+	var head := _pitcher()
+	take(head.title(), 90.0, 45.0, false)
+	numb(head.title())
+
+
+func _pitcher() -> Head:
+	var ready := whole()
+	ready.sort_custom(func(a: Head, b: Head) -> bool: return absf(a.pos.x - main.player.position.x) < absf(b.pos.x - main.player.position.x))
+	return ready[0]
+
+
+func _tick_kneel() -> void:
+	kneel -= 1
+	var down := kneel > RISE_FRAMES
+	_push.x += 0.34 if down else 0.0
+	for head in whole():
+		if not down:
+			head.resting = false
+			continue
+		var home: Vector3 = LANES[head.lane].home
+		var king := head.kind == "crown"
+		head.goal = Vector3(_bank(head), head.low(0.34), SHORE + (7.0 if king else 3.2 - head.twin))
+		head.gain = 1.5
+		head.look_to = Vector3(home.x * 0.03, -0.28 + 0.06 * sin(_clock * 0.09 + head.id), 1.0).normalized()
+		head.jaw_to = 0.5 + 0.12 * sin(_clock * 0.12 + head.id)
+		head.resting = head.pos.y < head.low() + 1.0
+
+
+func _bank(head: Head) -> float:
+	return clampf(_body.x * 0.5 + LANES[head.lane].bank + head.twin * 2.2, -EDGE, EDGE)
+
+
+func _mourning_spot() -> Vector3:
+	return Vector3(clampf(_body.x, -8.0, 8.0), 0, 0.5)
+
+
+func _tick_doomed() -> void:
+	for head in whole():
+		if head.kind == "crown":
+			head.goal = _mourning_spot() + Vector3(0, 3.0 + 0.25 * sin(_clock * 0.06), 0)
+			head.gain = 1.2
+			head.look_to = (_toward(head, main.player.position + Vector3(0, 1.0, 0)) + Vector3(0.05 * sin(_clock * 0.05), 0, 0)).normalized()
+			head.jaw_to = 0.4 + 0.2 * sin(_clock * 0.09)
+		else:
+			head.goal = _home(head) + Vector3(signf(LANES[head.lane].home.x) * 3.0, -4.5, -1.0)
+			head.jaw_to = 0.3
+
+
+func _tick_fall() -> void:
+	fallen += 1
+	var king := crown()
+	var others := heads.filter(func(h: Head) -> bool: return h != king)
+	for i in others.size():
+		var head: Head = others[i]
+		_die(head, 60 + 120 * i / others.size(), Vector3(_bank(head), 0.72 * head.size, SHORE + (0.6 if head.life == Life.BURNT else 3.6 - 1.4 * absf(head.twin))))
+	_die(king, LAST_FALL - DEATH_FRAMES, Vector3(clampf(_body.x, -8.0, 8.0) + 1.0, 0.72 * CROWN_SIZE, 3.5))
+	_push.x += 0.38 * smoothstep(LAST_FALL - 30.0, LAST_FALL, fallen)
+	if fallen == LAST_FALL:
+		_depth_to = 1.0
+		main.landing(Build.flat(king.pos), 5.0, "")
+		main.sfx.play("fallen")
+		main.plunge(_body + Vector3(0, 0, 4.0), 5.0, 1.0)
+
+
+func _die(head: Head, at: int, spot: Vector3) -> void:
+	if fallen < at:
+		if head.life == Life.BURNT and head.kind != "crown":
+			return
+		var rage := smoothstep(0.0, 30.0, fallen)
+		head.goal = _home(head) + Vector3(2.4 * sin(fallen * 0.13 + head.id * 2.0), (3.5 if head.kind == "crown" else 1.5) * rage, 3.0)
+		head.look_to = Vector3(0.7 * sin(fallen * 0.17 + head.id), 0.35, 0.8).normalized()
+		head.jaw_to = 0.95
+		head.gain = 1.6
+		return
+	var u := minf((fallen - at) / float(DEATH_FRAMES), 1.0)
+	if fallen == at:
+		head.from = head.pos
+		main.sfx.play("groan")
+	head.driven = true
+	head.pos = head.from.lerp(spot, pow(u, 2.2)) + Vector3(0, 2.0 * sin(PI * u) * (1.0 - u), 0)
+	head.look_to = Vector3(0.45 * signf(spot.x - _body.x), lerpf(0.3, -0.2, u), 1.0).normalized()
+	head.jaw_to = 0.3
+	head.gleam = 1.0 - u
+	if u == 1.0 and fallen == at + DEATH_FRAMES and head.kind != "crown":
+		main.jolt(0.55, Vector3.DOWN * 0.6)
+		main.sfx.play("land")
+		main.hazards.crater(spot, 1.8 * head.size)
+		main.hazards.rocks(Build.flat(spot), 5, 0.25, 0.9)
+		main.hazards.spray("dust_ring", spot, 1.6)
+
+
+func _root(head: Head) -> Vector3:
+	return _trunk.chest * (LANES[head.lane].root + Vector3(head.twin * 0.9, 0, 0))
+
+
+func _pose() -> void:
+	var strong := _enraged or health <= 0.0
+	_power = move_toward(_power, 1.0 if strong else 0.0, 0.03)
+	main.street.mood(_power)
+	main.street.stir(_body, _depth)
+	var life := 1.0 - smoothstep(60.0, LAST_FALL, fallen)
+	_trunk.hold(_body, _depth, _lean, 0.012 * life * sin(_clock * 0.05) + _swell)
+	_trunk.pose(_body, _depth, _clock, life, {fury = _power, gleam = life, heat = 0.5 * crown().heat, lit = float(_lit.has("body"))})
+	for head in heads:
+		head.pose(_root(head), (_trunk.chest.basis * (LANES[head.lane].way as Vector3)).normalized(), _trunk.chest * (LANES[head.lane].root * CORE - Vector3(0, 1.0, 2.0)), _trunk.chest.basis * Vector3(0, 1.0, -0.8), _power, health > 0.0, _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug"))
+	for i in LANES.size():
+		var out := Vector3.ZERO
+		for head in heads:
+			if head.lane == i:
+				out += head.neck.base
+		_trunk.collar(LANES[i].collar, LANES[i].root, LANES[i].way, out)
+	var king := crown()
+	_halo.visible = kneel > RISE_FRAMES or doomed()
+	_halo.transform = Transform3D(Basis(Quaternion(Vector3.UP, king.look)).scaled(Vector3.ONE * king.size * (1.35 + 0.12 * sin(_clock * 0.3))), king.nape())

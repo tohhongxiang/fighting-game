@@ -31,6 +31,8 @@ func _initialize() -> void:
 		"neck bends too far": func() -> void: _neck(0).joints[3] += Vector3(0, 0, 7),
 		"neck leaves the body": func() -> void: _shift(2, Vector3(0, 0, 9)),
 		"head breaks from the neck": func() -> void: main.titan.heads[2].look = Vector3(0, -0.2, -1).normalized(),
+		"shakes | arm": func() -> void: main.titan._trunk.paws[0].pos.y += 0.5 * (referee.step % 2),
+		"stretches | arm": func() -> void: main.titan._trunk.paws[1].limb.lower.transform.basis.y *= 1.3,
 		"strike misses its circle": func() -> void:
 			if main.titan._attack.is_null():
 				main.titan._attack = main.titan._strike.bind(main.titan.heads[3])

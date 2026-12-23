@@ -1,5 +1,12 @@
 extends "res://street.gd"
 
+const Particles = preload("res://particles.gd")
+const RIPPLES := 12
+const WAKE_EVERY := 9
+const CALM_EVERY := 80
+const BED := -6.5
+const HOLE := Vector3(0, 7.4, -1.0)
+const HOLE_SIZE := 2.9
 const MIST := Color("44575f")
 const DUSK := Color("2c2d3d")
 const WATER_Z := -5.9
@@ -11,13 +18,36 @@ const GROWTH := [["bush", 8.0], ["bench", 5.0], ["bush", 9.0], ["streetlight", 5
 
 var _plants: Dictionary
 var _pond: ShaderMaterial
+var _ripples := PackedVector4Array()
+var _next := 0
+var _clock := 0
+var _last := Vector3.INF
+var _moved := 0.0
+var _wash := Particles.make("wash")
+var _pour := Particles.make("pour")
 
 
 func _build() -> void:
 	_env.fog_depth_begin = 46.0
 	_env.fog_depth_end = 118.0
 	_sheet(preload("res://shaders/mud.gdshader"), Vector2(150, 60), Vector3(0, 0, 24.0 + WATER_Z + 6.0))
-	_pond = _sheet(preload("res://shaders/pond.gdshader"), Vector2(190, 130), Vector3(0, 0.02, WATER_Z - 65.0))
+	_pond = _sheet(preload("res://shaders/pond.gdshader"), Vector2(190, 130), Vector3(0, 0.02, WATER_Z - 65.0), Vector2i(210, 150))
+	_ripples.resize(RIPPLES)
+	var bed := PlaneMesh.new()
+	bed.size = Vector2(190, 130)
+	Build.add(self, bed, Build.paint(Color("5b6a52")), Vector3(0, BED, WATER_Z - 65.0))
+	Build.add(self, Build.box(Vector3(190, -BED, 0.4)), Build.paint(Color("6d756f")), Vector3(0, BED * 0.5, WATER_Z + 0.2))
+	var mirror := ReflectionProbe.new()
+	mirror.position = Vector3(0, 6, -40)
+	mirror.size = Vector3(200, 80, 160)
+	mirror.max_distance = 110.0
+	mirror.reflection_mask = WATER_LAYER
+	mirror.cull_mask = 1
+	mirror.update_mode = ReflectionProbe.UPDATE_ALWAYS
+	add_child(mirror)
+	for spray: GPUParticles3D in [_wash, _pour]:
+		spray.emitting = false
+		add_child(spray)
 	_plants = Build.parts("res://assets/hydra/suburb.glb")
 	for title: String in _plants:
 		for mesh: MeshInstance3D in _plants[title].get_children():
@@ -32,7 +62,7 @@ func _build() -> void:
 	edge.rotation_degrees = Vector3(-24, 152, 0)
 	add_child(edge)
 	for i in 12:
-		Build.add(self, Build.box(Vector3(3.9, 0.55, 0.9)), Build.paint(Color("9aa19c")), Vector3(-21.5 + i * 3.92, 0.08, WATER_Z + 0.06 * sin(i * 5.0)), Vector3(0.05 * sin(i * 3.1), 0.03 * sin(i * 7.0), 0.03 * cos(i * 4.0)))
+		Build.add(self, Build.box(Vector3(3.86, 2.3, 1.1)), Build.stone(Color("9aa19c")), Vector3(-21.5 + i * 3.92, 0.19 + 0.04 * sin(i * 2.3), WATER_Z - 0.12 + 0.05 * sin(i * 5.0)), Vector3(0.04 * sin(i * 3.1), 0.03 * sin(i * 7.0), 0.025 * cos(i * 4.0)))
 	var town := RandomNumberGenerator.new()
 	town.seed = 12
 	for side: float in [-1.0, 1.0]:
@@ -40,6 +70,8 @@ func _build() -> void:
 			var z: float = row[2]
 			while z > row[3]:
 				z -= _house(HOUSES[town.randi() % HOUSES.size()], side, row[0], z, row[1] * town.randf_range(0.94, 1.1), 1.0).x
+	for side: float in [-1.0, 1.0]:
+		_breach(Vector3(SIDE * side, HOLE.y, HOLE.z), side)
 	for spot: Array in DROWNED:
 		var house := _piece(spot[0] + "_withoutBase", spot[1], spot[2], _wall)
 		house.rotation = Vector3(0.05 * sin(spot[1].x), spot[3], 0.07 * cos(spot[1].z))
@@ -51,6 +83,27 @@ func _build() -> void:
 	for i in 15:
 		var x := -23.0 + i * 3.3
 		_plant("Reeds", Vector3(x, 0, WATER_Z - 0.5 - 0.9 * absf(sin(i * 2.3))), 0.55 + 0.25 * absf(cos(i * 1.7)), i * 1.3, self)
+
+
+func _breach(at: Vector3, side: float) -> void:
+	var disc := CylinderMesh.new()
+	disc.top_radius = HOLE_SIZE
+	disc.bottom_radius = HOLE_SIZE
+	disc.height = 0.5
+	disc.radial_segments = 11
+	Build.add(self, disc, Build.paint(Color("07060c"), true), at + Vector3(-0.1 * side, 0, 0), Vector3(0, 0, PI / 2.0))
+	var bits := Build.parts("res://assets/city/street_bits.glb")
+	var brick := Build.stone(Color("8b918f"))
+	for i in 17:
+		var a := TAU * i / 17.0
+		var rim := at + Vector3(-0.25 * side, cos(a) * HOLE_SIZE * (1.0 + 0.08 * sin(i * 5.0)), sin(a) * HOLE_SIZE * (1.0 + 0.08 * cos(i * 3.0)))
+		var lump := Build.add(self, bits["Rock%d" % (i % 3)].get_child(0).mesh, brick, rim, Vector3(i, i * 2.0, i * 0.7))
+		lump.scale = Vector3.ONE * (0.8 + 0.35 * sin(i * 2.7))
+	for i in 7:
+		var lump := Build.add(self, bits["Rock%d" % (i % 3)].get_child(0).mesh, brick, Vector3(at.x - (0.6 + 0.35 * (i % 3)) * side, 0.15, at.z - 2.4 + 0.8 * i), Vector3(i, i * 1.3, i * 2.0))
+		lump.scale = Vector3.ONE * (0.7 + 0.4 * absf(sin(i * 1.9)))
+	for title: String in bits:
+		bits[title].free()
 
 
 func _exit_tree() -> void:
@@ -67,15 +120,42 @@ func tank() -> Node3D:
 
 
 func stir(at: Vector3, sunk: float) -> void:
-	_pond.set_shader_parameter("beast", Vector3(at.x, 1.0 - clampf(sunk / 8.0, 0.0, 1.0), at.z))
+	_clock += 1
+	var here := Vector3(at.x, -sunk, at.z)
+	var speed := here - _last if _last != Vector3.INF else Vector3.ZERO
+	_last = here
+	var pace := speed.length()
+	_moved = lerpf(_moved, clampf(pace * 6.0, 0.0, 1.0), 0.12 if pace * 6.0 > _moved else 0.03)
+	if _clock % WAKE_EVERY == 0 and pace > 0.015:
+		ripple(at + Build.flat(speed).normalized() * 5.0, clampf(pace * 3.0, 0.08, 0.5))
+	elif _clock % CALM_EVERY == 0:
+		ripple(at, 0.09)
+	_wash.position = Vector3(at.x, 0.1, at.z + 0.5)
+	_wash.emitting = _moved > 0.3
+	_wash.amount_ratio = clampf(_moved, 0.05, 1.0)
+	_pour.position = Vector3(at.x, 6.0 - sunk, at.z)
+	_pour.emitting = speed.y > 0.05 and sunk < 9.0
+	_pond.set_shader_parameter("clock", _clock / 60.0)
+	_pond.set_shader_parameter("beast", Vector3(at.x, _moved, at.z))
+	_pond.set_shader_parameter("ripples", _ripples)
 
 
-func _sheet(shader: Shader, size: Vector2, at: Vector3) -> ShaderMaterial:
+func ripple(at: Vector3, strength: float) -> void:
+	_ripples[_next] = Vector4(at.x, at.z, _clock / 60.0, strength)
+	_next = (_next + 1) % RIPPLES
+
+
+func _sheet(shader: Shader, size: Vector2, at: Vector3, cuts := Vector2i.ZERO) -> ShaderMaterial:
 	var sheet := PlaneMesh.new()
 	sheet.size = size
+	sheet.subdivide_width = cuts.x
+	sheet.subdivide_depth = cuts.y
 	var paint := ShaderMaterial.new()
 	paint.shader = shader
-	Build.add(self, sheet, paint, at)
+	var node := Build.add(self, sheet, paint, at)
+	if cuts != Vector2i.ZERO:
+		node.layers = WATER_LAYER
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return paint
 
 

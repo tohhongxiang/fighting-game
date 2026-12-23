@@ -19,16 +19,29 @@ func _initialize() -> void:
 	_fresh(Vector3(3, 0, 6))
 	var h: Node3D = main.titan
 	var plans := {
-		bite = [[8, 24, 36, 42, 45, 60], func() -> Callable: return h._strike.bind(h.heads[3])],
-		chain = [[20, 38, 44, 60, 90, 130], func() -> Callable: return h._chain],
+		bite = [[8, 24, 36, 42, 46, 60], func() -> Callable: return h._strike.bind(h.heads[4])],
+		chain = [[20, 38, 46, 60, 77, 90, 108, 130, 160], func() -> Callable: return h._chain],
 		slam = [[10, 34, 52, 56, 60, 90], func() -> Callable: return h._slam],
-		breath = [[12, 40, 58, 66, 72, 100], func() -> Callable: return h._breath.bind(h.heads[3])],
-		spit = [[14, 30, 48, 62, 76, 110], func() -> Callable: return h._spit.bind(h.heads[1])],
+		breath = [[12, 40, 60, 66, 74, 84, 100, 130, 160], func() -> Callable: return h._breath.bind(h.heads[4])],
+		spit = [[14, 30, 48, 64, 78, 110], func() -> Callable: return h._spit.bind(h.heads[0])],
+		fumes = [[14, 30, 48, 64, 90, 110], func() -> Callable: return h._fumes.bind(h.heads[5])],
+		frost = [[14, 34, 50, 56, 70, 90, 100, 110, 130], func() -> Callable: return h._frost.bind(h.heads[3])],
+		storm = [[14, 40, 64, 80, 82, 97, 114, 130, 146], func() -> Callable: return h._storm.bind(h.heads[1])],
+		prism = [[14, 40, 70, 77, 84, 92, 100, 112, 130], func() -> Callable: return h._prism.bind(h.heads[2])],
+		claw = [[14, 30, 46, 50, 54, 60, 90, 125, 150], func() -> Callable: return h._claw.bind(h._trunk.paws[1])],
+		rend = [[14, 34, 50, 55, 58, 64, 70, 78, 110], func() -> Callable: return h._rend.bind(h._trunk.paws[0])],
+		beam = [[14, 50, 70, 78, 90, 100, 118, 130, 150, 165, 190], func() -> Callable: return h._beam.bind(h.heads[2])],
+		swipe = [[14, 34, 48, 54, 58, 62, 68, 74, 100], func() -> Callable: return h._swipe.bind(h._trunk.paws[1])],
+		tide = [[14, 50, 74, 82, 92, 104, 116, 130, 150], func() -> Callable: return h._tide],
+		quarry = [[20, 36, 42, 54, 64, 68, 90, 122, 130, 138, 148, 154], func() -> Callable: return h._quarry.bind(h.heads[4])],
+		toss = [[14, 28, 32, 46, 56, 62, 72, 80, 86, 100], func() -> Callable: return h._toss.bind(h._trunk.paws[1], main.arena.cars[4])],
 		sweep = [[14, 40, 56, 68, 80, 110], func() -> Callable: return h._sweep.bind(h.heads[4])],
 		dive = [[14, 36, 70, 112, 122, 170], func() -> Callable: return h._dive],
 		roar = [[12, 26, 32, 44, 60, 74], func() -> Callable: return h._roar],
 	}
 	if plans.has(scene):
+		if scene in ["claw", "swipe"]:
+			main.player.position = Vector3(3, 0, -1)
 		await _hold(120)
 		if OS.get_environment("FURY"):
 			h.health = 900.0
@@ -72,9 +85,54 @@ func _stand() -> void:
 		await _snap()
 
 
-func _close() -> void:
+func _body() -> void:
+	await _look([[Vector3(0, 2.5, 3), Vector3(0, 4, -12), 60.0], [Vector3(20, 12, 4), Vector3(2, 5, -13), 50.0], [Vector3(-8, 3, 1), Vector3(-2, 4, -12), 60.0], [Vector3(18, 16, -32), Vector3(0, 5, -15), 50.0], [Vector3(6, 3.5, 0), Vector3(10.5, 1, -7), 50.0], [Vector3(0, 30, -14), Vector3(0, 5, -13), 60.0]])
+
+
+func _intro() -> void:
+	main.travel(1)
+	main.phase = main.Phase.START
+	main.player.visible = false
+	main._camera.title = 1.0
+	await _hold(30)
+	var input := Bot.idle()
+	input.roll = true
+	main.step(input)
+	main.player.visible = true
+	for wait: int in [14, 16, 14, 14, 14, 10, 6, 10, 14, 14, 20, 30]:
+		await _hold(wait)
+		await _snap()
+
+
+func _grip() -> void:
+	await _look([[Vector3(5, 3.6, 1), Vector3(10.5, 0.8, -6), 46.0], [Vector3(16, 2.2, -1.5), Vector3(10.4, 1.0, -6), 46.0], [Vector3(10.4, 6.5, -0.5), Vector3(10.4, 0.5, -5.6), 46.0]])
+
+
+func _water() -> void:
 	await _hold(60)
-	for view: Array in [[Vector3(6, 14, 6), Vector3(0, 13, -9), 50.0], [Vector3(-14, 8, 6), Vector3(-9, 9, -8), 46.0], [Vector3(17, 11, 4), Vector3(9, 11, -8), 46.0], [Vector3(24, 8, -8), Vector3(0, 8, -13), 60.0], [Vector3(0, 5, 4), Vector3(0, 6, -13), 70.0], [Vector3(0, 40, -8), Vector3(0, 5, -13), 60.0]]:
+	main._camera.shot = func() -> Dictionary: return {from = Vector3(17, 7, 1), to = Vector3(2, 0, -14), fov = 52.0}
+	main._camera.cine = 1.0
+	await _hold(6)
+	await _snap()
+	main.titan._attack = main.titan._dive
+	main.titan._t = 0
+	for wait: int in [14, 10, 14, 30, 30, 16, 12, 12, 14, 20, 40]:
+		await _hold(wait)
+		await _snap()
+
+
+func _chest() -> void:
+	main.player.position = Vector3(2, 0, -4)
+	await _look([[Vector3(1, 4, 5), Vector3(0, 4.5, -10), 50.0], [Vector3(9, 6, 2), Vector3(0, 5, -12), 50.0], [Vector3(-10, 3, 0), Vector3(-1, 4.5, -12), 50.0]])
+
+
+func _close() -> void:
+	await _look([[Vector3(6, 14, 6), Vector3(0, 13, -9), 50.0], [Vector3(-14, 8, 6), Vector3(-9, 9, -8), 46.0], [Vector3(17, 11, 4), Vector3(9, 11, -8), 46.0], [Vector3(24, 8, -8), Vector3(0, 8, -13), 60.0], [Vector3(0, 5, 4), Vector3(0, 6, -13), 70.0], [Vector3(0, 40, -8), Vector3(0, 5, -13), 60.0]])
+
+
+func _look(views: Array) -> void:
+	await _hold(60)
+	for view: Array in views:
 		main._camera.shot = func() -> Dictionary: return {from = view[0], to = view[1], fov = view[2]}
 		main._camera.cine = 1.0
 		await _hold(8)
