@@ -262,7 +262,7 @@ def hair(b):
 def hood(b):
     """Arches from the rim over the face to the back of the head, then a point that hangs down."""
     H, n = {'head': 1.0}, 11
-    slices = [(0.142, 0.176, 2.52, 2.13, 0.9), (0.08, 0.2, 2.575, 2.06, 1.0), (-0.01, 0.216, 2.595, 2.0, 1.0), (-0.11, 0.214, 2.575, 1.96, 1.0), (-0.2, 0.188, 2.51, 1.94, 0.95), (-0.27, 0.136, 2.39, 1.93, 0.9), (-0.31, 0.055, 2.25, 1.96, 0.9)]
+    slices = [(0.186, 0.172, 2.515, 2.08, 0.9), (0.1, 0.202, 2.57, 2.02, 1.0), (0.0, 0.222, 2.585, 1.98, 1.0), (-0.1, 0.224, 2.56, 1.95, 1.0), (-0.19, 0.206, 2.49, 1.92, 0.95), (-0.27, 0.166, 2.36, 1.9, 0.9), (-0.325, 0.09, 2.2, 1.91, 0.9)]
     pts, bones, faces, rgb = [], [], [], []
     for inner in (0, 1):
         for z, wide, top, low, square in slices:
@@ -275,9 +275,11 @@ def hood(b):
                     v = (abs(a) - math.pi / 2) / math.radians(38)
                     x, y = math.copysign(wide * s * (1 - 0.16 * v), a), mid + (low - mid) * v
                 down = min(max((2.34 - y) / 0.3, 0), 1) ** 1.3
-                deep = z + (-0.04 - z) * (0.12 if z < 0 else 0.16) * down
+                deep = z + (-0.04 - z) * (0.0 if z < 0 else 0.3) * down
+                x *= 1.0 + 0.24 * down * (z < 0.05)
                 pts.append((x, y, deep + 0.035 * math.cos(a) * (z > 0.1) - inner * 0.01 * (z > 0.1)))
-                bones.append(H)
+                hang = min(max((2.16 - y) / 0.2, 0), 1)
+                bones.append({'head': 1 - 0.8 * hang, 'chest': 0.8 * hang})
     m = len(slices)
     for inner in (0, 1):
         for i in range(m - 1):
@@ -296,6 +298,29 @@ def hood(b):
         rgb.append([shade(GOLD, 0.95)] * 4)
     b.sew((pts, faces, rgb, bones))
     b.sew(rows([(2.0, 0.1, 0.1, -0.03, {'chest': 0.5, 'head': 0.5}), (2.1, 0.125, 0.115, -0.05, H), (2.24, 0.14, 0.12, -0.085, H), (2.4, 0.11, 0.09, -0.12, H)], 10, shade(CRIMSON, 0.7)))
+
+
+def cowl(b):
+    """Folds of the hood that hang around the throat and drape low in front."""
+    C = {'chest': 0.8, 'head': 0.2}
+    for rx, rz, y, drop, thick, z in ((0.165, 0.145, 2.07, 0.05, 0.036, 0.02), (0.205, 0.175, 2.02, 0.085, 0.042, 0.012), (0.235, 0.19, 1.985, 0.13, 0.036, 0.004)):
+        n, m, pts, faces, rgb = 20, 6, [], [], []
+        for k in range(n):
+            a = k / n * math.tau
+            front = max(math.cos(a), 0) ** 1.5
+            at = Vector((math.sin(a) * rx, y - drop * front, z + math.cos(a) * (rz + 0.02 * front)))
+            out = Vector((math.sin(a), 0, math.cos(a)))
+            r = thick * (1 + 0.22 * math.sin(a * 5 + y * 40))
+            for j in range(m):
+                w = j / m * math.tau
+                pts.append(at + out * math.cos(w) * r + Vector((0, 1, 0)) * math.sin(w) * r * 1.25)
+        for k in range(n):
+            for j in range(m):
+                p, q, s, t = k * m + j, k * m + (j + 1) % m, (k + 1) % n * m + (j + 1) % m, (k + 1) % n * m + j
+                faces += [(p, q, s), (p, s, t)]
+                c = shade(CRIMSON, 0.98 if 1 <= j <= 2 else 0.8, 0.08)
+                rgb += [[c] * 3, [tuple(x * 0.94 for x in c)] * 3]
+        b.sew((pts, faces, rgb, [C] * len(pts)))
 
 
 def mantle(b):
@@ -327,7 +352,7 @@ def mantle(b):
         faces.append((4 * n + k, 9 * n + k, 9 * n + j, 4 * n + j))
         rgb.append([GOLD] * 4)
     b.sew((pts, faces, rgb, bones))
-    at = place((0, 1.985, 0.178), (1, 0, 0), (0, 1, -0.45))
+    at = place((0, 1.87, 0.232), (1, 0, 0), (0, 1, -0.2))
     b.sew(slab([(0, 0.075), (0.05, 0.0), (0, -0.1), (-0.05, 0.0)], 0.01, at, GOLD, {'chest': 1.0}, BRASS, 0.026))
     b.sew(slab([(0, 0.036), (0.022, 0.0), (0, -0.046), (-0.022, 0.0)], 0.03, at, tint('ff3a50'), {'chest': 1.0}, None, 0.012))
 
@@ -379,7 +404,7 @@ def gunblade():
 
 def dress():
     body = Cloth()
-    for part in (torso, legs, arms, head, hair, hood, mantle):
+    for part in (torso, legs, arms, head, hair, hood, cowl, mantle):
         part(body)
     return body
 

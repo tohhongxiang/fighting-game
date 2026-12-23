@@ -10,6 +10,8 @@ const FLOOR := 0.04
 const SKIN := 0.03
 const FASTEST := 0.9
 const STRETCH := 1.02
+const SPREAD := 0.72
+const STAY := 0.3
 const GALE := 0.24
 const BRISK := 0.2
 const HEAVE := 0.8
@@ -29,6 +31,8 @@ var _b := PackedInt32Array()
 var _long := PackedFloat32Array()
 var _hard := PackedFloat32Array()
 var _drop := PackedFloat32Array()
+var _ribs: Array[Vector2i] = []
+var _open := PackedFloat32Array()
 var _clock := 0.0
 var _pace := Vector3.ZERO
 
@@ -55,6 +59,10 @@ func _init(rest: PackedVector3Array, wide: int, closed: bool) -> void:
 				_tie(rest, i - cols * 2, i, 0.12)
 			if c + 2 < cols:
 				_tie(rest, i, i + 2, 0.08)
+			for far: int in [cols / 2, cols - 1] if not loop else []:
+				if c + far < cols:
+					_ribs.append(Vector2i(i, i + far))
+					_open.append(rest[i].distance_to(rest[i + far]) * SPREAD)
 
 
 func _tie(rest: PackedVector3Array, a: int, b: int, hard: float) -> void:
@@ -105,6 +113,14 @@ func step(pins: PackedVector3Array, body: Array, wind: Vector3, front: Plane, tu
 				gap *= 0.5
 				points[a] += gap
 				points[b] -= gap
+		for k in _ribs.size():
+			var rib := _ribs[k]
+			var span := points[rib.y] - points[rib.x]
+			var width := span.length()
+			if width < _open[k] and width > 0.001:
+				span *= (_open[k] / width - 1.0) * 0.5 * STAY
+				points[rib.x] -= span
+				points[rib.y] += span
 		for i in range(cols, count):
 			var top := points[i % cols]
 			var hang := points[i] - top

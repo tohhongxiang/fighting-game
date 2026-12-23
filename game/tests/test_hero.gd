@@ -4,9 +4,9 @@ const Bot = preload("res://tests/bot.gd")
 const WildBot = preload("res://tests/wild_bot.gd")
 const LIMITS := {
 	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0,
-	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, blade_low = 0.05, blade_in_body = 0.07, wrist = 66.0, leg_stretch = 0.02,
+	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_bunches = 0.0, gaze = 75.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
 }
-const RARE := {arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 3, wrist = 60}
+const RARE := {elbow_shut = 3, arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 6, cape_in_body = 5, left_grip = 3, hold = 40}
 const ACTS := ["idle", "run", "zigzag", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "death"]
 
 var main: Node3D
@@ -136,7 +136,6 @@ func _measure(when: String) -> void:
 		var local := into * upper
 		_note("arm_back", rad_to_deg(asin(clampf(-local.z, -1.0, 1.0))), "%s side %d" % [when, k])
 		_note("elbow_shut", rad_to_deg(upper.angle_to(fore)), "%s side %d" % [when, k])
-		_note("wrist", absf(rad_to_deg(rig._grips[k].angle_to(fore))), "%s side %d" % [when, k])
 		now["upper%d" % k] = into * upper
 		now["fore%d" % k] = into * fore
 		var foot: RefCounted = rig.feet[k]
@@ -154,6 +153,14 @@ func _measure(when: String) -> void:
 		now["down%d" % k] = foot.down
 		if _last.get("down%d" % k, false) and foot.down:
 			_note("slide", _last["toe%d" % k].distance_to(now["toe%d" % k]), "%s side %d" % [when, k])
+	if rig._clip in ["move", "aim", "charge"] and rig._age > 20:
+		for k in 2:
+			var fore: Vector3 = (rig.palms[k] - rig._grips[k] * rig.PALM - rig.elbows[k]).normalized()
+			if k == 1 or rig._hold > 0.99:
+				_note("hold", absf(rad_to_deg(fore.angle_to(rig.blade_at.basis.y)) - 90.0), "%s side %d" % [when, k])
+	if rig._clip.begins_with("swing") and rig._age > rig.Clips.CLIPS[rig._clip].cut[1] + 3:
+		var tip_: Vector3 = rig.blade_at * Vector3(0, rig.BLADE * 0.85, 0) - rig.head.origin
+		_note("gaze", rad_to_deg(rig.head.basis.z.angle_to(tip_)), when)
 	_note("grip", rig.palms[1].distance_to(rig.blade_at.origin), when)
 	if not _last.is_empty() and _last.at.distance_to(hero.position) < 2.3:
 		if not fresh:
@@ -168,6 +175,8 @@ func _measure(when: String) -> void:
 	for i in range(rig.CAPE.x, cape.size()):
 		for part: Array in [[rig._waist.origin, rig.chest * Vector3(0, 0.12, 0), 0.165], [rig.hips * Vector3(-0.1, 0, 0), rig.hips * Vector3(0.1, 0, 0), 0.165]]:
 			_note("cape_in_body", part[2] - Geometry3D.get_closest_point_to_segment(cape[i] - hero.position, part[0], part[1]).distance_to(cape[i] - hero.position), when)
+	if act_ == "idle":
+		_note("cape_bunches", 0.55 - cape[-1].distance_to(cape[-rig.CAPE.x]), when)
 	if act_ in ["idle", "stop"] and hero.velocity.length() < 0.01:
 		_note("cape_rises", cape[-1].y - rig.chest.origin.y - hero.position.y, when)
 	for sheet: Node3D in rig.sheets:

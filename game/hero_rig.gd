@@ -21,13 +21,14 @@ const CONTACT := Vector2(0.62, 1.08)
 const BACKWARD := deg_to_rad(110.0)
 const BACK := 0.14
 const MOST_BACK := 0.58
+const EFFORT := 0.05
 const TOP_SPEED := 0.19
 const FAR := 2.4
 const HIP := 0.125
 const SHOULDER := Vector2(0.235, 0.276)
 const LOINS := 0.184
 const RIBS := 0.2024
-const NAPE := 0.4232
+const NAPE := Vector3(0, 0.375, 0.062)
 const TRAIL_LIFE := 9.0
 const SMEAR_LIFE := 2.4
 const REACHED := 1.16
@@ -49,6 +50,8 @@ const NIGHT := Color(0.03, 0.026, 0.05)
 const DUSK := Color(0.085, 0.07, 0.13)
 const SETTLE := 70
 const SWISH := 0.3
+const STEADY := 0.35
+const QUICK := 0.76
 const LEASH := 0.09
 const PADDING := 0.05
 
@@ -298,10 +301,10 @@ func kick(gaze: Vector3) -> void:
 		_off[i] *= 0.55 if i == Clips.TURN else 0.3
 		_push[i] = Vector3.ZERO
 	var back := (Basis.from_euler(_pose[Clips.TURN]) * Basis.from_euler(_pose[Clips.CHEST])).inverse() * Basis(Vector3.UP, _pose[Clips.BLADE].x).z
-	_push[Clips.GRIP] = back * -0.12 + Vector3(0, 0.05, 0)
-	_push[Clips.BLADE] = Vector3(-0.05, 0.17, 0.04)
-	_push[Clips.CHEST] = Vector3(-0.2, -0.16, 0)
-	_push[Clips.TURN] = Vector3(-0.14, -0.1, 0)
+	_push[Clips.GRIP] = back * -0.07 + Vector3(0, 0.02, 0)
+	_push[Clips.BLADE] = Vector3(-0.03, 0.1, 0.03)
+	_push[Clips.CHEST] = Vector3(-0.13, -0.13, 0)
+	_push[Clips.TURN] = Vector3(-0.09, -0.08, 0)
 	_push[Clips.HIPS] = Vector3(0, -0.04, -0.13)
 	_off[Clips.LOOK] = Vector3.ZERO
 	_push[Clips.LOOK] = Vector3.ZERO
@@ -429,8 +432,12 @@ func _aimed(pose: Array[Vector3], gaze: Vector3) -> Array[Vector3]:
 	aim[Clips.TURN].y = lerpf(aim[Clips.TURN].y, pose[Clips.TURN].y, _run)
 	aim[Clips.TURN].x = lerpf(aim[Clips.TURN].x, pose[Clips.TURN].x * 0.4, _run)
 	aim[Clips.TURN].z = pose[Clips.TURN].z
-	aim[Clips.HIPS] = aim[Clips.HIPS].lerp(pose[Clips.HIPS], _run)
-	aim[Clips.GRIP] = (Basis.from_euler(aim[Clips.TURN]) * Basis.from_euler(aim[Clips.CHEST])).inverse() * Basis(Vector3.UP, aim[Clips.BLADE].x) * aim[Clips.GRIP]
+	var level := Clips.rest(Clips.RUN)[Clips.HIPS]
+	aim[Clips.HIPS] = aim[Clips.HIPS].lerp(level + (pose[Clips.HIPS] - level) * STEADY - Vector3(0, 0.07, 0), _run)
+	var trunk := Basis.from_euler(aim[Clips.TURN]) * Basis.from_euler(aim[Clips.CHEST])
+	var level_ := Basis(Vector3.UP, aim[Clips.BLADE].x)
+	var pivot := level_.inverse() * trunk * Vector3(-SHOULDER.x, 0, 0)
+	aim[Clips.GRIP] = trunk.inverse() * level_ * (pivot + Basis(Vector3.RIGHT, -aim[Clips.BLADE].y) * (aim[Clips.GRIP] - pivot))
 	return aim
 
 
@@ -493,7 +500,7 @@ static func _within(hand: Vector3, side: float) -> Vector3:
 	var from := hand - Vector3(SHOULDER.x * side, 0, 0)
 	var low := smoothstep(0.34, 0.1, hand.y)
 	from.z = maxf(from.z, lerpf(-BACK, 0.3, smoothstep(0.0, 0.3, -from.x * side) * low))
-	return Vector3(SHOULDER.x * side, 0, 0) + from.normalized() * clampf(from.length(), 0.42, 0.86)
+	return Vector3(SHOULDER.x * side, 0, 0) + from.normalized() * clampf(from.length(), 0.31, 0.86)
 
 
 func _duty() -> float:
@@ -604,8 +611,9 @@ func _tuck(foot: Foot, at: Vector3) -> void:
 
 
 func _stride() -> void:
-	var step_long := lerpf(STRIDE.x, STRIDE.y, _run)
-	var contact := lerpf(CONTACT.x, CONTACT.y, _run)
+	var brisk := lerpf(1.0, QUICK, _fore)
+	var step_long := lerpf(STRIDE.x, STRIDE.y, _run) * brisk
+	var contact := lerpf(CONTACT.x, CONTACT.y, _run) * brisk
 	var duty := contact / (2.0 * step_long)
 	stride = fposmod(stride + _speed.length() / (2.0 * step_long), 1.0)
 	var way := _speed.normalized()
@@ -630,8 +638,8 @@ func _stride() -> void:
 		var v := clampf((u - duty) / (1.0 - duty), 0.0, 1.0)
 		var start := foot.from
 		var keys := [
-			Vector4(0.0, start.dot(way), start.y, 1.2), Vector4(0.2, -contact * 0.62, 0.6 * _run + 0.08, 1.9), Vector4(0.45, -0.1, 0.58 * _run + 0.1, 1.15),
-			Vector4(0.7, contact * 0.42, 0.44 * _run + 0.06, 0.15), Vector4(0.87, contact * 0.64, 0.2 * _run + 0.03, -0.1), Vector4(1.0, contact * 0.42, 0.0, 0.0),
+			Vector4(0.0, start.dot(way), start.y, 1.2), Vector4(0.2, -contact * 0.62, 0.6 * _run * brisk * brisk + 0.08, 1.9), Vector4(0.45, -0.1, 0.58 * _run * brisk * brisk + 0.1, 1.15),
+			Vector4(0.7, contact * 0.42, 0.44 * _run * brisk * brisk + 0.06, 0.15), Vector4(0.87, contact * 0.64, 0.2 * _run + 0.03, -0.1), Vector4(1.0, contact * 0.42, 0.0, 0.0),
 		]
 		var i := 0
 		while i < keys.size() - 2 and v > keys[i + 1].x:
@@ -663,7 +671,7 @@ func _solve(clip: String, gaze: Vector3) -> void:
 	_hold = move_toward(_hold, clampf(_pose[Clips.LOOK].z, 0.0, 1.0), 0.16)
 	var hold := _hold
 	var free := chest * (Vector3(0, SHOULDER.y, 0) + _within(_pose[Clips.LEFT], 1.0))
-	_fore = move_toward(_fore, float(clip == "aim"), 0.2)
+	_fore = move_toward(_fore, float(clip == "aim"), 0.12)
 	_arm(0, free.lerp(blade_at * POMMEL.lerp(FOREGRIP, _fore), hold), blade_at.basis.y, hold)
 
 
@@ -677,11 +685,18 @@ func _look(clip: String, gaze: Vector3) -> void:
 		var gap := gaze - _at - Vector3.UP * 2.0
 		to = atan2(gap.x, gap.z)
 		want.y -= clampf(atan2(gap.y, maxf(Build.flat(gap).length(), 1.0)), -0.3, 0.4)
-	want.x = clampf(wrapf(to + want.x - yaw, -PI, PI), -1.15, 1.15)
-	_nod = _nod.lerp(want, 0.3)
+	var span: Array = Clips.CLIPS[clip].get("cut", []) if clip in Clips.CLIPS else []
+	if not span.is_empty():
+		var eye := chest * NAPE + Vector3.UP * 0.15
+		var foe := Basis(Vector3.UP, _heading) * Vector3(0, 1.3, 3.2)
+		var sight := foe.lerp(blade_at * Vector3(0, BLADE * 0.85, 0), smoothstep(span[1] - 5.0, span[1] + 1.0, _age)) - eye
+		to = atan2(sight.x, sight.z)
+		want = Vector2(0, clampf(-atan2(sight.y, maxf(Build.flat(sight).length(), 0.3)), -0.6, 0.75))
+	want.x = clampf(wrapf(to + want.x - yaw, -PI, PI), -1.25, 1.25)
+	_nod = _nod.lerp(want, 0.42 if not span.is_empty() else 0.3)
 	var free := Basis(Vector3.UP, yaw + _nod.x) * Basis(Vector3.RIGHT, _nod.y)
 	var bound := chest.basis * Basis(Vector3.RIGHT, _nod.y)
-	head = Transform3D(bound.slerp(free, upright * lerpf(0.85, 0.55, _run)), chest * Vector3(0, NAPE, 0))
+	head = Transform3D(bound.slerp(free, upright * lerpf(0.85, 0.55, _run)), chest * NAPE)
 	_put("head", head)
 
 
@@ -727,18 +742,13 @@ func _arm(k: int, palm: Vector3, rod: Vector3, hold: float) -> void:
 	root += chest.basis * (chest.basis.inverse() * (palm - root) * Vector3(0.0, 0.08, 0.08)).limit_length(0.05)
 	var reach := palm - root
 	palm = root + reach.normalized() * clampf(reach.length(), 0.0 if hold >= 1.0 else 0.36, ARM.x + ARM.y + PALM - 0.03)
-	var elbow := _elbow(k, root, palm, side)
+	var elbow := _elbow(k, root, palm, side, rod if hold > 0.5 else Vector3.ZERO)
 	var fore := (palm - elbow).normalized()
 	var held := rod.normalized()
 	if hold < 1.0:
 		held = (chest.basis * Vector3(-0.3 * side, 0.8, 0.6)).slide(fore).normalized().slerp(held, hold).normalized()
 	var flat := fore.slide(held)
 	var out := (flat if flat.length() > 0.12 else _grips[k].slide(held)).normalized()
-	var bent := out.angle_to(fore)
-	if bent > 0.01:
-		var cant := Basis(out.cross(fore).normalized(), minf(bent * 0.6, 0.7))
-		out = cant * out
-		held = cant * held
 	var wrist := palm - out * PALM
 	_grips[k] = out
 	var bend := elbow - root.lerp(wrist, 0.5)
@@ -752,23 +762,30 @@ func _arm(k: int, palm: Vector3, rod: Vector3, hold: float) -> void:
 	_put("hand" + SIDES[k], _frame(palms[k], held, out))
 
 
-func _elbow(k: int, root: Vector3, palm: Vector3, side: float) -> Vector3:
+func _elbow(k: int, root: Vector3, palm: Vector3, side: float, rod: Vector3) -> Vector3:
 	var axis := (palm - root).normalized()
-	var bend := (chest.basis * Vector3(lerpf(0.22, 0.5, smoothstep(0.0, 0.5, (palm - root).dot(chest.basis.y))) * side, -0.75, -0.48)).slide(axis).normalized()
+	var free := (chest.basis * Vector3(0.22 * side, -0.8, -0.45)).slide(axis).normalized()
+	var swivel := free.signed_angle_to((chest.basis * Vector3(side, 0.1, 0.5)).slide(axis), axis)
+	var best := INF
+	var bend := free
+	for i in 13:
+		var way := free.rotated(axis, swivel * i / 12.0)
+		var elbow := _bent_joint(root, palm, FORE, way)
+		var at := chest.basis.inverse() * (elbow - root)
+		var bent := absf((palm - elbow).angle_to(rod) - PI * 0.5) if rod != Vector3.ZERO else 0.0
+		var cost := bent + i * EFFORT + (4.0 if at.z < -ARM.x * MOST_BACK or at.x * side < -0.06 and at.z < 0.1 else 0.0)
+		if cost < best:
+			best = cost
+			bend = way
 	var last := (chest.basis * _bends[k]).slide(axis)
 	if last.length() > 0.2:
-		bend = bend.rotated(axis, clampf(bend.signed_angle_to(last, axis) * 0.35, -0.6, 0.6))
-	var free := bend
-	var swivel := free.signed_angle_to((chest.basis * Vector3(side, -0.3, 0.6)).slide(axis), axis)
-	var elbow := root
-	for i in 13:
-		bend = free.rotated(axis, swivel * i / 12.0)
-		elbow = _bent_joint(root, palm, FORE, bend)
-		var at := chest.basis.inverse() * (elbow - root)
-		if at.z > -ARM.x * MOST_BACK and (at.x * side > -0.06 or at.z > 0.1):
+		bend = last.normalized().rotated(axis, clampf(last.signed_angle_to(bend, axis) * 0.5, -0.5, 0.5))
+	for i in 9:
+		if (_bent_joint(root, palm, FORE, bend) - root).dot(chest.basis.z) > -ARM.x * MOST_BACK:
 			break
+		bend = (bend + chest.basis.z * 0.5).slide(axis).normalized()
 	_bends[k] = chest.basis.inverse() * bend
-	return elbow
+	return _bent_joint(root, palm, FORE, bend)
 
 
 func _frames() -> Array[Transform3D]:
@@ -788,6 +805,7 @@ func _hang(clip: String, age: float) -> void:
 		[sword * Vector3(0, 0.2, 0.05), sword * Vector3(0, BLADE, 0.05), 0.1, Vector3.ZERO], [knees[0], feet[0].ball - _at + up, 0.09, Vector3.ZERO], [knees[1], feet[1].ball - _at + up, 0.09, Vector3.ZERO],
 		[elbows[0], palms[0], 0.07, Vector3.ZERO], [elbows[1], palms[1], 0.07, Vector3.ZERO], [shoulders[0], elbows[0], 0.085, Vector3.ZERO], [shoulders[1], elbows[1], 0.085, Vector3.ZERO],
 		[head * Vector3(0, 0.12, -0.03), head * Vector3(0, 0.3, -0.03), 0.2, back], [chest * Vector3(-0.14, 0.24, 0), chest * Vector3(0.14, 0.24, 0), 0.125, back], [_waist.origin, chest * Vector3(0, 0.12, 0), 0.165, back],
+		[hips * Vector3(0, -0.1, 0), hips * Vector3(0, -0.36, 0), 0.27, back * 2.5],
 	]
 	var body := []
 	for i in parts.size():
@@ -806,7 +824,7 @@ func _hang(clip: String, age: float) -> void:
 	var turn := angle_difference(_faced, yaw)
 	_faced = yaw
 	var ahead := Basis(Vector3.UP, yaw).z
-	sheets[0].cloth.step(sheets[0].pins(frames[0]), body + [body[0], body[12], _padded(body[1]), _padded(body[2]), _padded(body[0])], wind, Plane(ahead, ahead.dot(_at + chest.origin) + 0.12), turn)
+	sheets[0].cloth.step(sheets[0].pins(frames[0]), body + [body[0], body[12], _padded(body[1]), _padded(body[2]), _padded(body[0]), body[13]], wind, Plane(ahead, ahead.dot(_at + chest.origin) + 0.12), turn)
 	sheets[1].cloth.step(sheets[1].pins(frames[1]), [body[0].slice(0, 5) + [Vector3.ZERO], body[1], body[2]], wind, Plane(), turn, sheets[1].whole(Transform3D(hips.basis.slerp(_waist.basis, 0.4), frames[1].origin)), LEASH)
 	for sheet in sheets:
 		sheet.keep()
