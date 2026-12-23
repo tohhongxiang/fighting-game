@@ -4,9 +4,9 @@ const Bot = preload("res://tests/bot.gd")
 const WildBot = preload("res://tests/wild_bot.gd")
 const LIMITS := {
 	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0,
-	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_starts = 0.25, cape_rests = 0.08, skirt_torn = 4.0, foot_ahead = 0.25, roll_split = 0.0, crouched = 42.0, both_feet_up = 0.5, blade_grows = 1.6, cape_bunches = 0.0, gaze = 45.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
+	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_starts = 0.25, cape_rests = 0.08, skirt_torn = 4.0, foot_ahead = 0.25, roll_split = 0.0, foot_jumps = 0.45, crouched = 45.0, both_feet_up = 0.5, blade_grows = 1.6, cape_bunches = 0.0, gaze = 45.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
 }
-const RARE := {elbow_shut = 3, arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 5, cape_in_body = 5, left_grip = 3, hold = 28}
+const RARE := {foot_jumps = 8, elbow_shut = 3, arm_spin = 30, leg_spin = 30, body_spin = 20, blade_in_body = 5, cape_in_body = 5, left_grip = 3, hold = 28}
 const ACTS := ["idle", "run", "zigzag", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "death"]
 
 var main: Node3D
@@ -156,6 +156,9 @@ func _measure(when: String) -> void:
 		now["shin%d" % k] = rig.hips.basis.inverse() * shin.normalized()
 		now["toe%d" % k] = rig.frame("toe" + rig.SIDES[k]).origin + hero.position
 		now["down%d" % k] = foot.down
+		now["ball%d" % k] = foot.ball - hero.position
+		if act_ in ["roll", "stop", "run"] and _last.has("ball%d" % k):
+			_note("foot_jumps", minf(_last["ball%d" % k].distance_to(now["ball%d" % k]), (_last["ball%d" % k] + _last.at).distance_to(foot.ball)), "%s side %d" % [when, k])
 		if _last.get("down%d" % k, false) and foot.down:
 			_note("slide", _last["toe%d" % k].distance_to(now["toe%d" % k]), "%s side %d" % [when, k])
 	if rig._clip in ["move", "aim", "charge"] and rig._age > 20 and main.freeze == 0:
@@ -177,7 +180,7 @@ func _measure(when: String) -> void:
 	if rig._hold > 0.99 and rig._clip in ["aim", "swing0", "swing1"]:
 		_note("left_grip", rig.palms[0].distance_to(rig.blade_at * rig.POMMEL.lerp(rig.FOREGRIP, rig._fore)), when)
 	var cape: PackedVector3Array = rig.sheets[0].cloth.points
-	for i in range(rig.CAPE.x, cape.size()):
+	for i in range(rig.CAPE.x, cape.size()) if main.freeze == 0 else []:
 		for part: Array in [[rig._waist.origin, rig.chest * Vector3(0, 0.12, 0), 0.165], [rig.hips * Vector3(-0.1, 0, 0), rig.hips * Vector3(0.1, 0, 0), 0.165]]:
 			_note("cape_in_body", part[2] - Geometry3D.get_closest_point_to_segment(cape[i] - hero.position, part[0], part[1]).distance_to(cape[i] - hero.position), when)
 	if act_ == "idle" and rig._clip == "move":

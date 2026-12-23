@@ -5,7 +5,7 @@ const TALL := 1.1
 enum { HIPS, TURN, CHEST, GRIP, BLADE, LEFT, LOOK }
 
 const IDLE := [Vector3(-0.05, 1.06, -0.04), Vector3(4, -30, 3), Vector3(2, -10, -3), Vector3(-0.06, -0.46, 0.4), Vector3(-34, 54, 270), Vector3(0.36, -0.78, 0.1), Vector3(0, 6, 1)]
-const RUN := [Vector3(0, 1.16, 0.04), Vector3(18, -8, 0), Vector3(4, -8, 0), Vector3(-0.06, -0.37, 0.47), Vector3(-36, 60, 270), Vector3(0.27, -0.46, 0.12), Vector3(0, 8, 1)]
+const RUN := [Vector3(0, 1.16, 0.04), Vector3(18, -8, 0), Vector3(4, -8, 0), Vector3(-0.06, -0.37, 0.47), Vector3(-36, 60, 270), Vector3(0.27, -0.46, 0.12), Vector3(0, 3, 1)]
 const BRAKE := [Vector3(0.02, -0.17, -0.2), Vector3(-20, -8, 0), Vector3(8, -6, 0), Vector3(0.02, -0.03, 0.04), Vector3(0, -10, 0), Vector3(0.2, 0.3, 0.1), Vector3(0, 6, 0)]
 const AIM := [Vector3(-0.02, 1.03, -0.03), Vector3(7, -28, 0), Vector3(5, -14, 0), Vector3(-0.19, 0.0, 0.13), Vector3(0, 0, 270), Vector3(0.36, -0.62, -0.12), Vector3(0, 3, 1)]
 const GUARD := {left = Vector3(0.22, 8, 0.36), right = Vector3(-0.28, -58, -0.32)}
@@ -91,11 +91,11 @@ const CLIPS := {
 			[3, Vector3(0, 0.8, 0.12), Vector3(66, 0, 0), Vector3(30, 0, 0), Vector3(-0.42, -0.3, 0.36), Vector3(-104, 4, 250), Vector3(0.24, 0.0, 0.6), Vector3(0, 30, 0)],
 			[7, Vector3(0, 0.62, 0.1), Vector3(140, 0, 0), Vector3(48, 0, 0), Vector3(-0.44, -0.4, 0.3), Vector3(-98, 5, 180), Vector3(0.16, -0.42, 0.42), Vector3(0, 40, 0)],
 			[11, Vector3(0, 0.46, 0.02), Vector3(226, 0, 0), Vector3(52, 0, 0), Vector3(-0.44, -0.44, 0.28), Vector3(-98, 6, 90), Vector3(0.16, -0.46, 0.4), Vector3(0, 40, 0)],
-			[15, Vector3(0, 0.5, -0.04), Vector3(308, 0, 0), Vector3(44, 0, 0), Vector3(-0.46, -0.48, 0.2), Vector3(-104, 4, 0), Vector3(0.2, -0.46, 0.36), Vector3(0, 20, 0)],
-			[19, Vector3(0, 0.8, 0.08), Vector3(364, 0, 0), Vector3(22, 0, 0), Vector3(-0.38, -0.46, 0.3), Vector3(-78, 14, -78), Vector3(0.3, -0.5, 0.26), Vector3(0, 0, 0)],
-			[24, Vector3(0, 0.98, 0.16), Vector3(380, 0, 0), Vector3(8, 0, 0), Vector3(-0.22, -0.42, 0.42), Vector3(-44, 44, -90), Vector3(0.34, -0.5, 0.2), Vector3(0, 8, 0.8)],
+			[15, Vector3(0, 0.4, -0.02), Vector3(308, 0, 0), Vector3(44, 0, 0), Vector3(-0.46, -0.48, 0.2), Vector3(-104, 4, 0), Vector3(0.2, -0.46, 0.36), Vector3(0, 20, 0)],
+			[19, Vector3(0, 0.7, 0.08), Vector3(364, 0, 0), Vector3(22, 0, 0), Vector3(-0.38, -0.46, 0.3), Vector3(-78, 14, -78), Vector3(0.3, -0.5, 0.26), Vector3(0, 0, 0)],
+			[24, Vector3(0, 0.9, 0.08), Vector3(380, 0, 0), Vector3(8, 0, 0), Vector3(-0.22, -0.42, 0.42), Vector3(-44, 44, -90), Vector3(0.34, -0.5, 0.2), Vector3(0, 8, 0.8)],
 		],
-		steps = [["right", 13, 16.5, Vector3(-0.1, 0, 0.5), 0], ["left", 17, 23, Vector3(0.1, 0, 0.46), 0.12]],
+		steps = [["right", 13, 17, Vector3(-0.1, 0, 0.66), 0], ["left", 17, 23, Vector3(0.1, 0, 0.56), 0.1]],
 	},
 	hurt = {
 		pace = 0.8,

@@ -172,7 +172,6 @@ func tick(input: Dictionary) -> void:
 		State.ROLL:
 			position += _roll_dir * (ROLL_OUT + 2.0 * (ROLL_DISTANCE / ROLL_FRAMES - ROLL_OUT) * (1.0 - (_t - 0.5) / ROLL_FRAMES))
 			if _t >= ROLL_FRAMES:
-				_speed = _roll_dir * ROLL_OUT
 				_enter(State.MOVE)
 		State.SWING:
 			_tick_swing(input, move, aim)
@@ -341,7 +340,7 @@ func _try_actions(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 		ills.erase("fire")
 		_roll_dir = move.normalized() if move.length() > 0.2 else facing
 		facing = _roll_dir
-		_speed = _roll_dir * RUN
+		_speed = _roll_dir * ROLL_OUT
 		_perfect = false
 		_enter(State.ROLL)
 		main.hazards.spray("step_dust", position, 1.4)
