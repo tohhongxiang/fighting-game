@@ -1,23 +1,32 @@
 # Handoff
 
-Date: 23 December 2026. Read this file first, then [PLAN.md](PLAN.md).
+Date: 24 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
 ## State in one minute
 
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
 - **Stage 0, Talos, is done.** **Stage 1 is in progress.** The Hydra fight exists. The other parts of stage 1 do not exist yet (see [Next work](#next-work)).
 - Double-click [play.cmd](play.cmd). On the start screen, A and D select the titan. After a win over Talos, Space opens the Hydra.
-- On 23 December the user played both fights and asked for a better experience of the gameplay. The answer is merged: wider arenas, objects that decide a fight, a timer for each Hydra head, a heavy pistol, a larger cursor, calmer effects, and a new hero. See [The gameplay pass](#the-gameplay-pass).
+- The gameplay pass (23 December) is merged: wider arenas, objects that decide a fight, a timer for each Hydra head, a heavy pistol, a larger cursor and calmer effects. See [The gameplay pass](#the-gameplay-pass).
+- The new hero is merged too: model, motion, real cloth, and a new run and roll. The user saw the video on 24 December and said: "Cool i think its okay". See [The hero](#the-hero).
+- All 17 test suites passed on the last code change. There is no unfinished work.
 - The local branch is `main`. It goes to `master` on the remote `origin` (GitHub): `git push origin main:master`.
 
 ## First action in the new thread
 
-Ask the user how the gameplay pass feels in play. No agent can feel the weight of a swing or hear the pistol. Then get the answers to the three questions in [Decisions for the user](#decisions-for-the-user). Each one has a suggestion. The user can reply "go" to accept all three. Then start with part powers and inheritance.
+Get the answers to the three questions in [Decisions for the user](#decisions-for-the-user). Each one has a suggestion. The user can reply "go" to accept all three. Then start with [part powers and inheritance](#start-of-part-powers-and-inheritance).
+
+These questions are optional. Only the user can answer them, because they need a person who plays:
+
+- Did you find how to set a Hydra stump on fire without help?
+- Do the columns, tankers, chimneys and power poles change how you fight?
+- Does the pistol sound like a heavy gun?
+- Does the roll still feel safe? She travels 11% less in the safe frames than before.
 
 **Answers of the user on 23 December**
 
 - The Hydra is a good fight with good difficulty.
-- The rule of the cut heads is clear. The user did not know how to set a stump on fire. The new cues answer this, but the user did not test them yet.
+- The rule of the cut heads is clear. The user did not know how to set a stump on fire. The new cues answer this. The user did not say yet if they work.
 - Talos: the tricks are good. It is good that there are no hints, so that the player discovers them.
 - The sword sound is good, and the audio is decent.
 
@@ -26,7 +35,7 @@ Ask the user how the gameplay pass feels in play. No agent can feel the weight o
 | Request | Answer |
 |---|---|
 | The shake and the sudden color flash are too much | Shake and kick are about half as strong. The impact frame is a soft tint with speed lines that fades. It never inverts the picture. Large flashes are smaller and darker. |
-| The arenas feel cramped | Both places are about a third wider and a quarter deeper. The hero is 7% shorter. The fists of Talos are 17% larger, his arms and feet 10% and his chest 5%. The heads of the Hydra are 12% larger, and the attacks are 8 to 17% larger. The hero runs 9% faster. |
+| The arenas feel cramped | Both places are about a third wider and a quarter deeper. The hero became 7% shorter in this pass. Her proportions changed again later, and nobody measured the height again. The fists of Talos are 17% larger, his arms and feet 10% and his chest 5%. The heads of the Hydra are 12% larger, and the attacks are 8 to 17% larger. The hero runs 9% faster. |
 | The arena is an open field | Talos: six wide columns, two fuel tankers, six cars, four water towers. Hydra: four brick chimneys, two trees, five tanks, two power poles. |
 | Objects do not swing the fight | See the table below |
 | The heads need their own timers | Each head has a wait, an attack and a clock of its own. Coordinated attacks use the timer of the body. |
@@ -311,7 +320,11 @@ Two test limits are looser than before, because the old values needed fists and 
 - The smear is the blade drawn along its path for 2.4 frames (`smear.gdshader`), then the red trail follows.
 - Cloth: the wind comes from her speed, from the swing (`SWISH`, away from the blade) and from impacts (`player.gust()`). `_settle_down()` keeps it calm at rest. In a roll and after a hit a leash (`CLING`) holds the cape near its rest shape.
 - Do not scale `blade` directly. Use `swell`. A scale that was read back made the blade 12 times longer in the hitstop.
-- Still weak: when a roll interrupts another move, the blade can go up to 11 cm into her body for one frame. The cape is almost level when she runs and shoots.
+- Judge motion as the user does: film it, and compare it with a real reference. These faults came back most often: a foot that jumps when one move becomes another, a joint past its human range, an upper body that is frozen while the legs move, a head that does not follow the blade, and cloth that clips or stands up.
+- Film each frame of a change from one move to another. Pictures two frames apart hid a jump of almost 1 m.
+- Give the user a video with normal speed and slow motion after a change of motion.
+- Still weak, cape: it bunches at her shoulders after the first hit of the combo. It is almost level when she runs and shoots. It blows forward under the gun when she backs away and shoots.
+- Still weak, roll: when a roll interrupts another move, the blade can go up to 11 cm into her body for one frame. A roll in a new direction turns her whole body in one frame.
 
 **How the Hydra works**
 
@@ -364,7 +377,8 @@ The lessons are in [the build-boss skill](.claude/skills/build-boss/SKILL.md). U
 - Sounds by ear. Only levels and bass content were measured.
 - A real gamepad, and a weak graphics card. One 1080p frame takes about 2.3 ms of GPU time on an RTX 5070 Ti.
 - A browser build. The desktop game uses Forward+, and the web uses Compatibility, so it will look simpler.
-- Difficulty for a person after the gameplay pass. The bots take about 11 hits a minute from the Hydra (110 seconds) and 2.5 from Talos (90 seconds). These rates are the same as before the pass, when the user called the difficulty good.
+- One new rare fault of the Hydra: a neck goes up to 2.8 m into a building, 1.4 frames in each minute of play. The audit found it on 24 December on the final code (100 games). It is not in the list of known faults, so the audit of the Hydra ends with exit code 1. Nobody looked at its pictures. All other rows are known. The audit of Talos has no new rows.
+- Difficulty for a person after the gameplay pass. On 24 December the bots took 13.4 hits a minute from the Hydra (128 seconds) and 1.2 from Talos (84 seconds), over eight fights each. Before the pass it was 11 and 2.6, and the user called the difficulty good.
 - During fast strikes an elbow can twist up to 26° in one frame, because the elbow cone turns with the arm. The test allows 45°. The elbow can leave its cone for a few frames.
 - During the wall climb Talos touches the wall on purpose. The building test skips those frames.
 
@@ -389,7 +403,7 @@ Read PLAN sections 5 and 6 first. The rule: break a part, and the boss loses tha
 |---|---|
 | A part breaks | `main.part_broken(at)` counts it in `main.broken` and shows the effect. It receives no part name. Talos calls it for a fist, and the Hydra calls it for each cut head and each broken claw. |
 | Talos loses an attack | A broken fist stays broken, and `_ready_hands()` removes its attacks. The furnace and the heel are not breakable. |
-| The Hydra loses an attack | `_choose()` offers each element attack only when its head is ready. A broken claw stays broken, and its attacks are gone. Breath stays, because the crown takes it over so that a stump can always burn. |
+| The Hydra loses an attack | Each head starts its own element attack (`_own_deed()`), so a sealed head takes its attack away. A broken claw stays broken, and its attacks are gone. Fire breath can stay, because the crown can take it over when the fire head is gone. |
 | Triggers for powers | `main.perfect_dodge()`, `main.finisher()` and `main.part_broken()` exist. `main.wreck()` runs when a car, tank or boulder bursts, and `main.column_falls()` when a column or tree falls. The third melee hit and the last bullet have no such function. |
 | Fire on a stump | `main.burn(at, radius)`. The furnace link can call it, so that the beam seals stumps. |
 | The next fight | `travel()` and `restart()` build a new round. No state goes from one titan to the next, except the best time. |
