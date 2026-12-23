@@ -109,6 +109,7 @@ func _close(title: String, label: String, view: Vector3, frames: int, pace: floa
 			main.hit_point(main.player.position + way, 3.0, "test")
 		main.player._mark.scale = Vector3.ONE * 0.001
 		await _step(input)
+		main.player.visible = true
 		Engine.time_scale = pace
 		spot = spot.lerp(main.player.position * Vector3(1, 0.5, 1) + Vector3.UP * 1.2, 0.2)
 		eye.look_at_from_position(spot + turn * view, spot)

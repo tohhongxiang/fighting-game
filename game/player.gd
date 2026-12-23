@@ -22,7 +22,6 @@ const COUNTER_FRAMES := 60
 const REACH := 2.9
 const MARK := 1.0
 const REEL := 3.0
-const RECOIL := 0.08
 const NEAR_SHOT := 3.5
 const HIGH_SHOT := 3.0
 const LUNGE := 7.5
@@ -219,11 +218,6 @@ func muzzle() -> Vector3:
 func rattle(amount: float) -> void:
 	_model.drift(0.03)
 	_model.position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * amount
-
-
-func recoil(way: Vector3) -> void:
-	if velocity.length() < RECOIL:
-		_knock -= Build.flat(way).normalized() * RECOIL
 
 
 func gust(from: Vector3, power: float) -> void:

@@ -15,7 +15,7 @@ const STRETCH := 1.02
 const SPREAD := 0.72
 const STAY := 0.3
 const GALE := 0.3
-const FLUTTER := 0.3
+const FLUTTER := 0.55
 const BRISK := 0.2
 const HEAVE := 0.8
 const TWIRL := 0.1
@@ -145,7 +145,8 @@ func step(pins: PackedVector3Array, body: Array, wind: Vector3, front: Plane, tu
 					points[i] -= front.normal * over * 0.5
 					_last[i] = _last[i].lerp(points[i], STILL)
 		_collide(body, u)
-	_settle_down(start, CREEP + stir * 1.6)
+	if home.is_empty():
+		_settle_down(start, CREEP + stir * 1.6)
 
 
 func _settle_down(start: PackedVector3Array, most: float) -> void:

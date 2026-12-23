@@ -626,7 +626,6 @@ func shoot(from: Vector3, to: Vector3) -> void:
 	hazards.spray("sparks", from, 0.7, Color("ffd9a0"), way)
 	hazards.spray("step_dust", from + way * 0.5, 1.1, Color.WHITE, way)
 	hazards.spray("casing", from, 1.0, Color.WHITE, Vector3.UP + player.facing.cross(Vector3.UP))
-	player.recoil(way)
 	player.gust(from, 0.12)
 	kicked = 1.0
 	jolt(0.3, Build.flat(-way).normalized() * 0.8)

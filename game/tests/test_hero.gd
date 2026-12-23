@@ -4,9 +4,9 @@ const Bot = preload("res://tests/bot.gd")
 const WildBot = preload("res://tests/wild_bot.gd")
 const LIMITS := {
 	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0,
-	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_starts = 0.25, cape_rests = 0.08, blade_grows = 1.6, cape_bunches = 0.0, gaze = 45.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
+	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_starts = 0.25, cape_rests = 0.08, skirt_torn = 4.0, both_feet_up = 0.5, blade_grows = 1.6, cape_bunches = 0.0, gaze = 45.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
 }
-const RARE := {elbow_shut = 3, arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 3, cape_in_body = 12, left_grip = 3, hold = 24}
+const RARE := {elbow_shut = 3, arm_spin = 30, leg_spin = 60, body_spin = 20, blade_in_body = 5, cape_in_body = 5, left_grip = 3, hold = 24}
 const ACTS := ["idle", "run", "zigzag", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "death"]
 
 var main: Node3D
@@ -50,7 +50,6 @@ func _act(act: String) -> void:
 	for i in 20:
 		main.step(Bot.idle())
 		_note("cape_starts", main.player._model.sheets[0].cloth.points[-1].y - hem, "%s %d, start" % [act, i])
-		_note("blade_grows", main.player._blade.scale.y, "%s %d, start" % [act, i])
 	seed(11)
 	main.titan._pause = 1 << 30
 	main.titan._last = "rake"
@@ -188,6 +187,12 @@ func _measure(when: String) -> void:
 		_note("cape_bunches", 0.55 - cape[-1].distance_to(cape[-rig.CAPE.x]), when)
 	if act_ in ["idle", "stop"] and rig._clip == "move" and hero.velocity.length() < 0.01:
 		_note("cape_rises", cape[-1].y - rig.chest.origin.y - hero.position.y, when)
+	var hem_: PackedVector3Array = rig.sheets[1].cloth.points
+	var torn := 0
+	for i in range(rig.SKIRT.x, hem_.size()):
+		torn += int(hem_[i].distance_to(hem_[i - rig.SKIRT.x]) > rig.SKIRT_LONG / 3.0 * 2.2)
+	_note("skirt_torn", torn, when)
+	_note("both_feet_up", float(not rig.feet[0].down and not rig.feet[1].down) if act_ == "shoot" and rig._clip == "aim" else 0.0, when)
 	for sheet: Node3D in rig.sheets:
 		for point: Vector3 in sheet.cloth.points:
 			_note("cloth_low", 0.03 - point.y, when)

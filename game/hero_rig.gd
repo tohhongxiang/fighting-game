@@ -56,6 +56,8 @@ const LEASH := 0.09
 const PADDING := 0.05
 const CLING := 0.1
 const GUTS := 0.17
+const TUCK := 8.0
+const DRAFT := {ahead = 0.12, aim = 0.35, back = 0.6}
 
 
 class Foot:
@@ -790,8 +792,10 @@ func _elbow(k: int, root: Vector3, palm: Vector3, side: float, rod: Vector3) -> 
 		var elbow := _bent_joint(root, palm, FORE, way)
 		var at := chest.basis.inverse() * (elbow - root)
 		var bent := absf((palm - elbow).angle_to(rod) - PI * 0.5) if rod != Vector3.ZERO else 0.0
-		var high := maxf(at.y + 0.2, 0.0) * 6.0 if _clip == "aim" and k == 1 else 0.0
-		var cost := bent + i * EFFORT + high + 8.0 * maxf(GUTS - _belly(elbow, palm), 0.0) + (4.0 if at.z < -ARM.x * MOST_BACK or at.x * side < -0.06 and at.z < 0.1 else 0.0)
+		var high := maxf(at.y + 0.2, 0.0) * 6.0 if _clip == "aim" and k == 1 or k == 0 and _hold < 0.5 else 0.0
+		if _clip == "aim" and k == 1:
+			high += maxf(-at.x * side, 0.0) * TUCK
+		var cost := bent + i * EFFORT + high + 20.0 * maxf(GUTS - _belly(elbow, palm), 0.0) + (4.0 if at.z < -ARM.x * MOST_BACK or at.x * side < -0.06 and at.z < 0.1 else 0.0)
 		if cost < best:
 			best = cost
 			bend = way
@@ -836,19 +840,21 @@ func _hang(clip: String, age: float) -> void:
 	var wind := _gale + Vector3(0.012, 0, 0.005) * (1.0 + 0.8 * sin(_clock * 0.021))
 	wind -= Build.flat(_speed) * 0.3 * sin(2.0 * TAU * stride)
 	_gale *= 0.86
+	wind += Build.flat(_speed) * (DRAFT.back if _speed.dot(chest.basis.z) < 0.0 else DRAFT.aim if clip == "aim" else DRAFT.ahead)
 	var span: Array = Clips.cut(clip)
 	if not span.is_empty() and age > span[0]:
 		var way := Build.flat(blade_at.basis.y).normalized()
-		wind += (Vector3.DOWN * 0.12 - way * SWISH) * clampf(1.0 - (age - span[1]) / 16.0, 0.0, 1.0)
+		var share: float = Clips.CLIPS[clip].get("swish", 1.0)
+		wind += (Vector3.DOWN * 0.12 / share - way * SWISH * share) * clampf(1.0 - (age - span[1]) / 16.0, 0.0, 1.0)
 	var frames := _frames()
 	var yaw := atan2(chest.basis.z.x, chest.basis.z.z) if chest.basis.y.y > 0.4 else _faced
 	var turn := angle_difference(_faced, yaw)
 	_faced = yaw
 	var ahead := Basis(Vector3.UP, yaw).z
 	var legs: Vector3 = ((knees[0] + knees[1]) * 0.5 - hips.origin).normalized()
-	var lap := Basis(Quaternion.IDENTITY.slerp(Quaternion(-hips.basis.y, legs), 0.6)) * hips.basis
-	sheets[0].cloth.step(sheets[0].pins(frames[0]), body.values() + [body.seat, body.waist, _padded(body.thigh_l), _padded(body.thigh_r), _padded(body.seat), body.skirt], wind, Plane(ahead, ahead.dot(_at + chest.origin) + 0.12), turn, sheets[0].whole(frames[0]) if clip == "roll" else PackedVector3Array(), CLING)
-	sheets[1].cloth.step(sheets[1].pins(frames[1]), [body.seat.slice(0, 5) + [Vector3.ZERO], body.thigh_l, body.thigh_r], wind, Plane(), turn, sheets[1].whole(Transform3D(lap, frames[1].origin)), LEASH)
+	var lap := Basis(Quaternion.IDENTITY.slerp(Quaternion(-hips.basis.y, legs), 0.45 if clip == "roll" and age < 19.0 else 0.15)) * hips.basis
+	sheets[0].cloth.step(sheets[0].pins(frames[0]), body.values() + [body.seat, body.waist, _padded(body.thigh_l), _padded(body.thigh_r), _padded(body.seat), body.skirt], wind, Plane(ahead, ahead.dot(_at + chest.origin) + 0.12), turn, sheets[0].whole(frames[0]) if clip in ["roll", "hurt"] else PackedVector3Array(), CLING)
+	sheets[1].cloth.step(sheets[1].pins(frames[1]), [body.seat.slice(0, 5) + [Vector3.ZERO], body.thigh_l, body.thigh_r, body.fore_l, body.fore_r], wind, Plane(), turn, sheets[1].whole(Transform3D(lap, frames[1].origin)), LEASH)
 	for sheet in sheets:
 		sheet.keep(_at)
 
