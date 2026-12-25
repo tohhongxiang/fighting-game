@@ -22,12 +22,12 @@ const HOME := Vector3(0, 0, -15.0)
 const SHORE := -5.5
 const WANDER := 7.0
 const LANES := [
-	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-5.5, 4.0, 2.4), way = Vector3(-0.75, 0.3, 0.8), home = Vector3(-16.9, 11.0, 7.5)},
-	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 6.7, 1.7), way = Vector3(-0.4, 0.8, 0.6), home = Vector3(-10.2, 13.6, 7.0)},
-	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 8.2, 0.4), way = Vector3(0, 1, 0.45), home = Vector3(0.0, 13.8, 6.4)},
-	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 6.7, 1.7), way = Vector3(0.4, 0.8, 0.6), home = Vector3(10.2, 13.6, 7.0)},
-	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(5.5, 4.0, 2.4), way = Vector3(0.75, 0.3, 0.8), home = Vector3(16.9, 11.0, 7.5)},
-	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 4.4, 3.6), way = Vector3(0, 0.15, 1), home = Vector3(-0.6, 7.4, 12.4)},
+	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-4.6, 4.9, 3.7), way = Vector3(-0.35, 0.1, 1), home = Vector3(-13.6, 10.6, 12.0)},
+	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 8.2, 3.3), way = Vector3(-0.25, 0.35, 1), home = Vector3(-8.2, 14.6, 10.6)},
+	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 10.0, 2.6), way = Vector3(0, 0.6, 1), home = Vector3(0.0, 16.0, 9.8)},
+	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 8.2, 3.3), way = Vector3(0.25, 0.35, 1), home = Vector3(8.2, 14.6, 10.6)},
+	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(4.6, 4.9, 3.7), way = Vector3(0.35, 0.1, 1), home = Vector3(13.6, 10.6, 12.0)},
+	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 5.6, 4.8), way = Vector3(0, 0.05, 1), home = Vector3(-0.6, 7.6, 14.0)},
 ]
 const SINGLE := {size = 1.8, health = 110.0, sear = 170.0}
 const TWIN := {size = 1.35, health = 65.0, sear = 95.0}

@@ -6,8 +6,8 @@ const STEPS := 24
 const EASE := 4
 const EASE_MOST := 40
 const BEND := 0.62
-const ROOT_SHARE := 0.6
-const ROOT_TURN := 0.9
+const ROOT_SHARE := 0.25
+const ROOT_TURN := 0.45
 const SKULL_SHARE := 0.8
 const SKULL_TURN := 1.25
 const SLIM := 0.68
@@ -16,6 +16,7 @@ const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.1]
 const EASE_AWAY := 0.22
 const FOOT := 1.5
 const SIDE := 27.0
+const TUCK := 3.0
 const COIL := 7.0
 
 var joints := PackedVector3Array()
@@ -35,7 +36,7 @@ func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3,
 	var out := toward(rise, straight, ROOT_SHARE, ROOT_TURN)
 	base = out
 	var back := toward(way, straight, SKULL_SHARE, SKULL_TURN)
-	var from := root + out * (far * 0.36 + COIL * 0.6 * coil) + bow * (1.0 - flat) + flex * 0.5
+	var from := root + out * (far * 0.45 + COIL * 0.6 * coil) + bow * (1.0 - flat) + flex * 0.5
 	var to := nape - back * (far * 0.36 + COIL * coil) - bow * (1.0 - flat) + flex
 	curve = PackedVector3Array()
 	for i in STEPS + 1:
@@ -79,7 +80,9 @@ func close(shore: float, thick: float) -> void:
 		length += curve[i].distance_to(curve[i + 1])
 	curve.append(root.lerp(core, 0.5))
 	curve.append(core)
-	follow(curve, _ends[2], way)
+	var link := maxf(LINK, (length + TUCK) / COUNT)
+	length *= LINK / link
+	follow(curve, _ends[2], way, link)
 	var last := clampi(roundi(length / LINK), 1, COUNT - 1)
 	var y := (joints[last] - joints[last + 1]).normalized()
 	var turn := backs[last].signed_angle_to((_ends[4] as Vector3).slide(y).normalized(), y)
@@ -104,13 +107,13 @@ static func _sharpest(curve: PackedVector3Array) -> float:
 	return worst
 
 
-func follow(path: PackedVector3Array, up: Vector3, way: Vector3) -> void:
+func follow(path: PackedVector3Array, up: Vector3, way: Vector3, link := LINK) -> void:
 	var curve := path.duplicate()
 	for i in COUNT:
-		curve.append(curve[-1] + Vector3.DOWN * LINK)
+		curve.append(curve[-1] + Vector3.DOWN * link)
 	joints = PackedVector3Array([curve[0]])
 	var last := curve[0]
-	var left := LINK
+	var left := link
 	for i in range(1, curve.size()):
 		var next := curve[i]
 		var gap := last.distance_to(next)
@@ -118,7 +121,7 @@ func follow(path: PackedVector3Array, up: Vector3, way: Vector3) -> void:
 			last = last.move_toward(next, left)
 			joints.append(last)
 			gap = last.distance_to(next)
-			left = LINK
+			left = link
 		left -= gap
 		last = next
 	backs = PackedVector3Array()
