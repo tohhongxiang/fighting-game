@@ -28,7 +28,6 @@ const SPLAY := 0.6
 const LEVEL := 0.08
 const LEAN_AWAY := 5.0
 const COVER_ROOM := 0.35
-const COVER_PUSH := 0.2
 const COVER_FADE := 2.0
 const LEASH_PULL := 0.6
 const INDOORS := 3.5
@@ -83,6 +82,7 @@ const LOW_NECK := 2.6
 const BED_ROOM := 1.25
 const BED_TURNS := 12
 const SPRING := 0.3
+const SOFT := 0.35
 const BRUSH_EVERY := 2
 const SKULL_CONE := 1.35
 const CORE := Vector3(0.3, 0.5, 0.0)
@@ -708,6 +708,7 @@ func _move_head(head: Head) -> void:
 	var seat := _root(head)
 	if head.driven:
 		head.speed = head.pos - head.was
+		head.steer = head.pos
 	else:
 		if not head.resting and head.seat != Vector3.ZERO:
 			head.was += (seat - head.seat) * CARRY
@@ -715,9 +716,8 @@ func _move_head(head: Head) -> void:
 			head.goal = _leashed(head, head.goal)
 		if Coast.at(head.goal) > 8.0:
 			head.goal = main.clamp_to_street(head.goal, INDOORS) + Vector3.UP * head.goal.y
-		head.speed += (head.goal - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
-		if head.has_skull() and health > 0.0 and not _greeting and _depth < 1.0:
-			head.speed += (_off_cover(head, head.pos) - head.pos) * COVER_PUSH
+		head.steer = head.goal if head.steer == Vector3.INF else head.steer.lerp(head.goal, SOFT)
+		head.speed += (head.steer - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
 		head.speed = head.speed.limit_length(1.3)
 		head.pos = head.was + head.speed
 		if head.has_skull() and health > 0.0 and not _greeting and _depth < 1.0:
@@ -1007,6 +1007,9 @@ func _along_neck(head: Head) -> Vector3:
 func _nudge() -> void:
 	if _greeting or _depth > SUNK:
 		return
+	var pushes := {}
+	for head in heads:
+		pushes[head] = _off_cover(head, head.pos) - head.pos if head.has_skull() and health > 0.0 else Vector3.ZERO
 	var lines := {}
 	for head in heads:
 		lines[head] = _lines(head, true)
@@ -1019,8 +1022,11 @@ func _nudge() -> void:
 			if one + two == 0.0:
 				continue
 			var push := _overlap(a, b, lines[a], lines[b]) / (one + two)
-			a.speed += push * one * SPRING
-			b.speed -= push * two * SPRING
+			pushes[a] += push * one
+			pushes[b] -= push * two
+	for head in heads:
+		head.shove = head.shove.lerp(pushes[head], SOFT)
+		head.speed += head.shove * SPRING
 
 
 func _lines(head: Head, drawn := false) -> PackedVector3Array:

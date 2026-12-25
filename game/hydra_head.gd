@@ -36,6 +36,8 @@ var span := STUMP_FRAMES
 var numb := 0
 var bed := Vector3.ZERO
 var seat := Vector3.ZERO
+var shove := Vector3.ZERO
+var steer := Vector3.INF
 
 var pos := Vector3.ZERO
 var was := Vector3.ZERO
