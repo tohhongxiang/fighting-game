@@ -536,8 +536,7 @@ func _fall() -> void:
 	for tank: Dictionary in main.arena.cars:
 		tank.node.visible = false
 	main.arena.cars.clear()
-	for i in range(-2, 2):
-		main.arena.drop_columns(_shored(0.5 * EDGE * i, 0, 9.0), _shored(0.5 * EDGE * (i + 1), 0, 9.0), 5.0)
+	main.arena.drop_columns(Coast.HUB, Coast.HUB, 2.0 * Coast.RADIUS)
 	for tree: Dictionary in main.arena.columns:
 		tree.node.find_child("*Line", true, false).visible = false
 
@@ -896,12 +895,13 @@ func _give_way() -> void:
 				head.goal += _frame.basis * Vector3((-5.0 if _doing(["_claw"]) else 1.0) * paw.side, 2.0, 0)
 			head.goal = _clear(head, paw.shoulder(_trunk.chest), paw.goal, 3.0 + 1.7 * head.size, signf(LANES[head.lane].home.x * (0.9 if _doing(["_claw"]) else 1.1) - (paw.goal * _frame).x + 0.01))
 	var hero: Vector3 = main.player.position + Vector3.UP
+	var eye: Vector3 = main._camera.position if _clock > 1 else hero
 	for head: Head in free:
 		for other in heads:
 			if other.busy and not other.waits and other.life == Life.WHOLE:
 				var apart: float = absf(LANES[head.lane].home.x - LANES[other.lane].home.x)
 				head.goal += _frame.basis.x * _side_of(head, other) * LEAN_AWAY * smoothstep(22.0, 6.0, apart)
-		head.goal = _clear(head, hero, hero.lerp(main._camera.position, SIGHT), 2.6 * head.size, _side_from(head, hero))
+		head.goal = _clear(head, hero, hero.lerp(eye, SIGHT), 2.6 * head.size, _side_from(head, hero))
 	for turn in APART_TURNS:
 		for i in heads.size():
 			for k in range(i + 1, heads.size()):
