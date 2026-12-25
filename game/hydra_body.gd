@@ -25,7 +25,7 @@ const HUB := Vector3(0, 0, SHORE - Coast.RADIUS)
 const TURN_MOST := 0.85
 const SIGHT := 0.6
 const SPLAY := 0.6
-const LEVEL := 0.08
+const LEVEL := 0.04
 const LEAN_AWAY := 5.0
 const COVER_ROOM := 0.35
 const COVER_FADE := 2.0
@@ -714,8 +714,7 @@ func _move_head(head: Head) -> void:
 			head.was += _carried(head, seat, seat - head.seat)
 		if head.has_skull() and health > 0.0 and kneel <= RISE_FRAMES and _depth < 1.0:
 			head.goal = _leashed(head, head.goal)
-		if Coast.at(head.goal) > 8.0:
-			head.goal = main.clamp_to_street(head.goal, INDOORS) + Vector3.UP * head.goal.y
+		head.goal = _outdoors(head.goal)
 		head.steer = head.goal if head.steer == Vector3.INF else head.steer.lerp(head.goal, SOFT)
 		head.speed += (head.steer - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
 		head.speed = head.speed.limit_length(1.3)
@@ -731,6 +730,10 @@ func _move_head(head: Head) -> void:
 	head.flow()
 	head.jaw = lerpf(head.jaw, head.jaw_to, 0.25)
 	head.flat = lerpf(head.flat, head.flat_to, 0.16)
+
+
+func _outdoors(at: Vector3) -> Vector3:
+	return main.clamp_to_street(at, INDOORS) + Vector3.UP * at.y if Coast.at(at) > 8.0 else at
 
 
 func _carried(head: Head, seat: Vector3, far: Vector3) -> Vector3:
@@ -1016,7 +1019,7 @@ func _nudge() -> void:
 		return
 	var pushes := {}
 	for head in heads:
-		pushes[head] = _off_cover(head, head.pos) - head.pos if head.has_skull() and health > 0.0 else Vector3.ZERO
+		pushes[head] = _off_cover(head, _outdoors(head.pos)) - head.pos if head.has_skull() and health > 0.0 else Vector3.ZERO
 	var lines := {}
 	for head in heads:
 		lines[head] = _lines(head, true)

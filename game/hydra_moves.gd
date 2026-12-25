@@ -1064,7 +1064,7 @@ func _jaws(head: Head) -> Vector3:
 
 func _tide(t: int) -> bool:
 	var tell := _haste(74, 62)
-	var waves := 3 if _fury else 2
+	var waves := 3 if _fury and not _dire else 2
 	var gap := 50
 	if t == 0:
 		main.hazards.warn_arc(0.0, BANK_DEEP * 0.5, 1.52, BANK_DEEP * 0.5, 1.0, tell, "", true, maxi(40, gap * (waves - 1) + 14))
