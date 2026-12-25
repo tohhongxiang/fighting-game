@@ -82,7 +82,7 @@ func _initialize() -> void:
 				shot += 1
 	if asked.size() == 1:
 		await _states(asked[0])
-	for title: String in ["finale", "death", "combo", "angles", "climb", "legs", "fall", "fallside", "fallleft", "shoot", "place", "rebuff"]:
+	for title: String in ["finale", "death", "combo", "angles", "climb", "legs", "fall", "fallside", "fallleft", "shoot", "place", "rebuff", "stones"]:
 		if title in asked:
 			await call("_" + title, asked[0])
 	quit()
@@ -227,6 +227,42 @@ func _rebuff(folder: String) -> void:
 		if i in [40, 60, 66, 70, 80, 90, 104, 120, 140, 160, 180, 215]:
 			await _snap("%s/rebuff_%d.png" % [folder, shot])
 			shot += 1
+
+
+func _stones(folder: String) -> void:
+	if OS.get_environment("STAGE"):
+		main.travel(main.stage_of(OS.get_environment("STAGE")))
+	main.restart(11)
+	main._camera.title = 0.0
+	seed(int(OS.get_environment("SEED")) if OS.get_environment("SEED") else 3)
+	main.player.position = Vector3(0, 0, 13)
+	main.arena.drop_columns(Vector3(0, 0, -20), Vector3(0, 0, 20), 60.0)
+	await _hold(150, "")
+	var list := []
+	for i in 3:
+		var stone: Node3D = main.hazards.Boulder.new(main.hazards.scars.land)
+		main.hazards.add_child(stone)
+		stone.scale = main.hazards.FULL
+		stone.position = Vector3(-6.0 + 6.0 * i, 1.4, 5.0)
+		stone.rotation = Vector3(0.5 * (i - 1), 1.9 * i, 0.3)
+		list.append(stone)
+	await _hold(20, folder + "/stones_play.png")
+	for stone: Node3D in list:
+		stone.answer(0.03)
+	await _hold(2, folder + "/stones_play_answer.png")
+	var shot := 0
+	for view: Array in [[Vector3(0, 4.0, 17.0), Vector3(0, 1.2, 5), 42.0], [Vector3(-6, 5.5, 10.0), Vector3(-6, 1.3, 5), 42.0], [Vector3(1.5, 3.6, 10.0), Vector3(0, 1.3, 5), 45.0], [Vector3(6.0, 2.2, 8.6), Vector3(5.6, 1.4, 5), 40.0]]:
+		main._camera.cut(func() -> Dictionary: return {from = view[0], to = view[1], fov = view[2]})
+		await _hold(30, "%s/stones_%d.png" % [folder, shot])
+		shot += 1
+	main._camera.cut(func() -> Dictionary: return {from = Vector3(1.5, 4.0, 13.0), to = Vector3(0, 1.6, 5), fov = 45.0})
+	await _hold(20, "")
+	for stone: Node3D in list:
+		stone.set_meta("state", {aimed = false})
+		main.hazards.shatter(stone)
+	for i in 6:
+		await _hold([2, 2, 3, 6, 14, 50][i], "%s/stones_%d.png" % [folder, shot])
+		shot += 1
 
 
 func _shoot(folder: String) -> void:
