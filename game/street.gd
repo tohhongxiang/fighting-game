@@ -135,22 +135,6 @@ func vein(power: float, lit: float) -> void:
 	_ground.set_shader_parameter("lit", lit)
 
 
-func _fence(rows: Array, wide := 9) -> void:
-	var bits := Build.parts(CITY + "street_bits.glb")
-	Build.cast(bits.Barrier, Color.BLACK, 1.0)
-	for z: float in rows:
-		var half := wide if z > 0.0 else 5
-		for i in range(-half, half + 1):
-			var wall: Node3D = bits.Barrier.duplicate()
-			wall.position = Vector3(i * 3.9, 0, z)
-			wall.rotation.y = 0.05 * sin(i * 4.0 + z)
-			wall.scale.y = 0.62 if z > 0.0 else 1.0
-			_furniture.add_child(wall)
-			props.append({pos = wall.position, node = wall, barrier = true})
-	for title: String in bits:
-		bits[title].free()
-
-
 func furnish() -> void:
 	if _furniture:
 		_furniture.free()

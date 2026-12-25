@@ -405,16 +405,13 @@ func _rush(t: int) -> bool:
 				_catch(pillar)
 				return false
 			main.arena.ram(pillar, _way)
-	if main.arena.breach(horns, 1.0) and sticks:
-		_start_reel(GATE_REEL)
-		return false
-	if k > 16 and main.arena.gate_ahead(frame.at, _way) > GATE_FAR and (gap.dot(_way) < -PAST or _free_run(_way) < 1.0 + SKID_ROOM * _speed.length()) or k > 90:
+	if k > 16 and (gap.dot(_way) < -PAST or _free_run(_way) < 1.0 + SKID_ROOM * _speed.length()) or k > 90:
 		_dazed = true
 		_begun = _t - tell
 		main.hazards.drop([_marks[0]])
 		if sticks:
 			_splinter(main.clamp_to_street(frame.at + _way * 10.0))
-		main.hazards.ring(main.clamp_to_street(frame.at + _way * 6.0))
+		_warned_ring(main.clamp_to_street(frame.at + _way * 6.0))
 	return false
 
 
@@ -681,7 +678,6 @@ func _come_down() -> void:
 	main.hazards.impact(_aim, 1.6, frame.way() + Vector3.UP)
 	main.arena.smash(_aim, 5.0)
 	main.arena.burst(_aim, 3.0)
-	main.arena.breach(_aim, LEAP_RADIUS)
 	_way = Build.flat(_aim - frame.at).normalized()
 	var to: Vector3 = main.clamp_to_street(_aim + _way * LEAP_CRACK, 0.5)
 	main.hazards.scar("split", _aim + _way * 4.0, _way, 8.0, Build.GASH)

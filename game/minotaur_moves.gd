@@ -596,14 +596,24 @@ func _charge(t: int) -> bool:
 	if main.arena.breach(horns, 1.0):
 		_start_reel(GATE_REEL)
 		return false
-	if left < 1.0 + SKID_ROOM * _speed.length() and main.arena.gate_ahead(frame.at, _way) > GATE_FAR or k > 80:
+	if left < 1.0 + SKID_ROOM * _speed.length() and not _reaches_gate(GATE_FAR) or k > 80:
 		_dazed = true
 		_begun = _t - tell
 		_fling_rubble()
 		_splinter(frame.at + _way * 10.0)
 		if _fury:
-			main.hazards.ring(frame.at + _way * 8.0)
+			_warned_ring(frame.at + _way * 8.0)
 	return false
+
+
+func _warned_ring(at: Vector3) -> void:
+	main.hazards.warn_circle(at, 3.6, 18)
+	main.hazards.ring(at, 18)
+
+
+func _reaches_gate(most: float) -> bool:
+	var far: float = main.arena.gate_ahead(frame.at, _way)
+	return far < most and _free_run(_way) + HORNS_AHEAD > far - 1.0
 
 
 func _lay_charge(moving: bool) -> void:
@@ -613,7 +623,7 @@ func _lay_charge(moving: bool) -> void:
 	if moving:
 		_way = frame.way()
 	var far := maxf(gap.length() + (9.0 if _way.z < 0.3 else 5.0), CHARGE_LEAST)
-	if main.arena.gate_ahead(frame.at, _way) < gap.length() + GATE_PAST:
+	if _reaches_gate(gap.length() + GATE_PAST):
 		far = INF
 	_aim = frame.at + _way * maxf(minf(far, _free_run(_way)), 1.0)
 	if moving and not _marks.is_empty() and is_instance_valid(_marks[0]):
@@ -979,6 +989,7 @@ func _fly_axe(k: int, round_: int) -> bool:
 		if (edge - frame.at).slide(_way).length() < THROW_HALF * 0.5:
 			main.hit_point(edge, THROW_HALF + 0.2, "Thrown axe")
 		main.arena.smash(_blade, 2.0)
+		main.arena.breach(_blade, 1.0)
 		main.hazards.grind("axe", edge, 0.8, Build.DANGER)
 		if k % 4 == 0 and k <= THROW_OUT:
 			main.hazards.fire(main.clamp_to_street(_blade), 1.6, 130)

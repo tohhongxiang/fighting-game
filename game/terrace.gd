@@ -320,7 +320,7 @@ func restock(count: int, loud := true) -> void:
 func tick() -> void:
 	_clock += 1
 	for ledge in balconies.duplicate():
-		if ledge.left > 0:
+		if ledge.left > 0 and main.player.health > 0:
 			_give(ledge)
 	if _clock % TRICKLE == 0 and main.titan.health > 0.0:
 		restock(1, false)
@@ -410,11 +410,13 @@ func _give(ledge: Dictionary) -> void:
 	for stone: Node3D in main.hazards.boulders():
 		if main.clamp_to_street(stone.position).distance_to(Build.flat(stone.position)) > 0.5:
 			main.hazards.shatter(stone)
+	main.hazards.drop(main.hazards.pools("", ledge.at, 0.0).filter(func(p: Node3D) -> bool: return main.clamp_to_street(p.position).distance_to(Build.flat(p.position)) > 0.5))
 	var hero: Vector3 = main.player.position
 	var safe: Vector3 = main.clamp_to_street(hero, 2.5)
 	if main.clamp_to_street(hero).distance_to(hero) < 0.1:
 		return
-	main.hit_point(hero + (hero - safe).normalized() * 0.3, 1.0, "Broken balcony")
+	if main.player.health > 1:
+		main.hit_point(hero + (hero - safe).normalized() * 0.3, 1.0, "Broken balcony")
 	main.hazards._track("bit", Node3D.new(), func(t: int, _node: Node3D) -> bool:
 		if main.player.health > 0:
 			main.player.land(hero, safe, minf(float(t) / THROWN, 1.0))

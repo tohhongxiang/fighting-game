@@ -777,9 +777,10 @@ func _sweep(t: int) -> bool:
 			return true
 		_blow = Vector2i(t + tell, t + tell + across)
 		_marks = [_warn_swathe(_tail_at(_pivot), tell, time + AFTER)] as Array[Node3D]
-		_marks[0].lay(_swept(tell, tell + time + AFTER))
 		_ribbon = _warn_swathe(_tail_at(_pivot), tell, time + AFTER, 1.0)
 		main.sfx.play("groan")
+	if beat == 1:
+		_marks[0].lay(_swept(tell, tell + time + AFTER))
 	_frame = beat
 	_striking = beat >= tell
 	_hurl(beat, tell)

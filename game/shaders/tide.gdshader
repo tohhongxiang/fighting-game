@@ -18,7 +18,7 @@ varying vec2 spot;
 const float ROUND = 32.0;
 
 float brink(float turn) {
-	return 1.0 / length(vec2(sin(turn) / 37.0, cos(turn) / 47.0)) - RADIUS;
+	return 1.0 / length(vec2(sin(turn), cos(turn)) / OVAL) - RADIUS;
 }
 
 const float CREST = 2.4;
@@ -47,7 +47,7 @@ vec2 curled(float behind) {
 
 vec4 surge(vec2 p) {
 	float behind = edge_at(p.x) - p.y;
-	float ends = smoothstep(1.64, 1.5, abs(p.x) / ROUND) * smoothstep(3.0, -2.0, front - brink(p.x / ROUND));
+	float ends = smoothstep(1.64, 1.5, abs(p.x) / ROUND) * smoothstep(8.0, 5.0, front - brink(p.x / ROUND));
 	float peak = tall * ends * (0.72 + 0.12 * (1.0 + sin(p.x * 0.42 + 0.6)) + 0.4 * noise3(vec3(p.x * 0.3, clock * 0.5, 2.0)));
 	vec2 roll = curled(max(behind, 0.0));
 	roll += vec2(1.6, -0.12) * (noise3(vec3(p.x * 1.1, clock * 1.6, 6.0)) + 0.6 * noise3(vec3(p.x * 3.1, clock * 2.6, 2.0)) - 0.8) * exp(-(behind - 4.2) * (behind - 4.2) * 1.6);

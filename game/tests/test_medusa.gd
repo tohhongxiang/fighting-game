@@ -219,6 +219,14 @@ func _a_balcony_breaks_on_the_second_blow() -> void:
 		_check(main.clamp_to_street(out).distance_to(out) > 6.0 and main.arena.balconies.size() == 1, "then the balcony is gone")
 		_check(main.player.health == (4 if stays else 5), "the fall hurts only a hero who stays, %d hearts" % main.player.health)
 		_check(main.clamp_to_street(main.player.position).distance_to(main.player.position) < 0.1 and main.player.position.x < 31.0 and main.player.state != main.player.State.DEAD, "she is back on the terrace")
+	_fresh()
+	_clear_floor()
+	main.player.position = Vector3(38, 0, 5)
+	main.player.health = 1
+	main.arena.pound(Vector3(18, 0, 5), Vector3(40, 0, 5))
+	main.arena.pound(Vector3(18, 0, 5), Vector3(40, 0, 5))
+	_play(main.arena.GIVES + main.arena.THROWN + 20, {}, true)
+	_check(main.player.health == 1 and main.player.position.x < 31.0, "the fall never kills, %d hearts at %.0f" % [main.player.health, main.player.position.x])
 	main.restart(11)
 	_check(main.clamp_to_street(Vector3(38, 0, 5)) == Vector3(38, 0, 5), "a new round has both balconies")
 	medusa = main.titan
@@ -250,7 +258,7 @@ func _she_reaches_every_edge() -> void:
 			if main.player.health < 5:
 				first = i
 				break
-		_check(first >= 0, "a hero who hides at %s is hit, after %d frames" % [spot, first])
+		_check(first >= 0 and first < 900, "a hero who hides at %s is hit, after %d frames" % [spot, first])
 
 
 func _a_heavy_strike_turns_a_panel() -> void:
@@ -1100,10 +1108,8 @@ func _the_whip_runs_from_her_hips_to_the_tip() -> void:
 			if i > plan.time * 0.6 and i < plan.time - 3:
 				curled = maxf(curled, (now[0] - now[2]).angle_to(now[Medusa.LINKS - medusa._pivot - 4] - now[Medusa.LINKS - medusa._pivot - 2]))
 			was = now
-		print("  %s: chest %.2f rad a frame at %d" % [title, chest.x, chest.y])
 		var root: int = medusa._pivot + 2
 		for link in range(root - 1, Medusa.LINKS + 1):
-			print("    link %d peaks at %.1f m a frame in frame %d" % [link, peaks[link].x, peaks[link].y])
 			if link > root:
 				_check(peaks[link].x > peaks[link - 1].x * 0.95 and peaks[link].y >= peaks[link - 1].y - 1, "%s: link %d is faster and later than the link before it, %s after %s" % [title, link, peaks[link], peaks[link - 1]])
 		_check(chest.y < peaks[root].y - 5, "%s: her chest turns before the tail moves, frames %d and %d" % [title, chest.y, peaks[root].y])

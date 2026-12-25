@@ -819,7 +819,7 @@ func _woken() -> void:
 		foot.step = -1
 	for hand in hands:
 		hand.resting = false
-	if _attack != _wake or _t < WAKE.end:
+	if _t < WAKE.end:
 		_lean = Vector3(0.42, 0, 0)
 		_sink = 0.0
 		_shift = Vector3.ZERO

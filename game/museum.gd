@@ -265,8 +265,8 @@ func furnish() -> void:
 	add_child(_furniture)
 	props.clear()
 	for i in main.HALL.size():
-		var from := _at(main.HALL[i - 1])
-		var to := _at(main.HALL[i])
+		var from := Build.level(main.HALL[i - 1])
+		var to := Build.level(main.HALL[i])
 		var way := (to - from).normalized()
 		for k in int(from.distance_to(to) / ROPE):
 			var at := (from + to) * 0.5 + way * ROPE * (k - int(from.distance_to(to) / ROPE) * 0.5 + 0.5)
@@ -287,10 +287,6 @@ func furnish() -> void:
 			plant.position = GREENS[i] * Vector3(side, 1, 1)
 			_furniture.add_child(plant)
 			props.append({pos = plant.position, node = plant})
-
-
-static func _at(spot: Vector2) -> Vector3:
-	return Vector3(spot.x, 0, spot.y)
 
 
 func front(_z: float) -> float:

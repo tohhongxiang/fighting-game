@@ -26,6 +26,7 @@ func idle() -> void:
 	_stand_easy()
 	_bury()
 	_lean_on_axe()
+	_clear_sight(true)
 	_settle()
 
 
