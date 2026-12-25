@@ -55,7 +55,7 @@ func _act(input: Dictionary, eager: float) -> void:
 
 
 func somewhere(main: Node3D) -> Vector3:
-	var area: Rect2 = main.stage.ground[-1] if rng.randf() < 0.5 else main.stage.ground[0]
+	var area: Rect2 = main.area
 	var part := Vector2(rng.randf(), rng.randf())
 	var spot := area.position + area.size * (part.round() if mood == "corner" else part)
 	return Vector3(spot.x, 0, spot.y)
