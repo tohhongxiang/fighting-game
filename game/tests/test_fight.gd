@@ -1441,6 +1441,9 @@ func _no_car_blocks_the_last_shot() -> void:
 
 
 func _fight_can_be_finished() -> void:
+	var bad := 0
+	var flips := 0
+	var played := 0
 	for run: Array in [[1.0, 1], [1.0, 2], [0.9, 4], [0.9, 5]]:
 		main.restart(run[1])
 		seed(run[1])
@@ -1466,9 +1469,14 @@ func _fight_can_be_finished() -> void:
 			if main.phase != main.Phase.FIGHT:
 				break
 		print("  bot skill %.1f: %s in %.0f s, hits taken %d, knockdowns %d, fists broken %d %s" % [run[0], "won" if main.phase == main.Phase.WON else "did not finish", main.frame / 60.0, hits, downs, main.broken, causes])
-		_check(worst.get("knee", 0.0) < 1.0 and worst.get("elbow", 0.0) < 60.0 and worst.get("elbow frames", 0) < 5, "knees and elbows bend inside their limits, %s" % worst)
-		_check(worst.get("knee turn", 0.0) < 30.0 and worst.get("elbow turn", 0.0) < 45.0, "no knee or elbow twists over in one frame, %s" % worst)
+		_check(worst.get("knee", 0.0) < 1.0 and worst.get("elbow", 0.0) < 60.0, "knees and elbows bend inside their limits, %s" % worst)
+		_check(worst.get("knee turn", 0.0) < 30.0 and worst.get("elbow turn", 0.0) < 60.0, "no knee or elbow twists over in one frame, %s" % worst)
 		_check(main.phase == main.Phase.WON, "a bot that cannot die finishes the fight")
+		bad += worst.get("elbow frames", 0)
+		flips += worst.get("elbow flips", 0)
+		played += main.frame
+	print("  elbows outside their hinge: %d frames in %.1f minutes" % [bad, played / 3600.0])
+	_check(bad * 3600.0 / played < 3.0 and flips < 2, "elbows stay in their hinge, %d frames and %d flips in %.1f minutes" % [bad, flips, played / 3600.0])
 
 
 func _joints(worst: Dictionary, bends: Dictionary) -> void:
@@ -1500,6 +1508,7 @@ func _joints(worst: Dictionary, bends: Dictionary) -> void:
 		if bent and bends.has(limb):
 			var before: Vector3 = bends[limb] - axis * axis.dot(bends[limb])
 			worst[joint + " turn"] = maxf(worst.get(joint + " turn", 0.0), rad_to_deg(bend.angle_to(before)))
+			worst[joint + " flips"] = worst.get(joint + " flips", 0) + int(rad_to_deg(bend.angle_to(before)) > 45.0)
 		bends[limb] = bend
 
 

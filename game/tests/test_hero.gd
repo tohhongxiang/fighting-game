@@ -61,6 +61,8 @@ func _act(act: String) -> void:
 	for i in 220:
 		var input := Bot.idle()
 		input.aim = Vector3(0, 1, 40)
+		if act not in ["hurt", "death"]:
+			main.player.safe = 2
 		match act:
 			"run":
 				input.move = Vector2.from_angle(i * 0.01)

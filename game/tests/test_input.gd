@@ -15,6 +15,10 @@ func _initialize() -> void:
 	await _frames(4)
 	await _key(KEY_SPACE, false)
 	_check(main.phase == main.Phase.FIGHT, "Space starts the fight")
+	await _key(KEY_SPACE, true)
+	await _frames(4)
+	await _key(KEY_SPACE, false)
+	_check(not main._camera.shot.is_valid(), "Space again skips the scene")
 	main.titan._pause = 1 << 30
 	await _frames(80)
 	var from: Vector3 = main.player.position
