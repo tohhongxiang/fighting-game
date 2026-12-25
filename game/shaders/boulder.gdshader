@@ -109,4 +109,5 @@ void fragment() {
 	SPECULAR = 0.35;
 	AO = 1.0 - max(max(mix(0.3, 0.95, deep) * crack, 0.5 * hair), 0.4 * hollow * (1.0 - fresh));
 	EMISSION = vec3(0.9, 0.2, 0.025) * crack * smoothstep(0.3, 1.0, deep) * smoothstep(0.35, 1.0, strain);
+	EMISSION += color * vec3(0.18, 0.145, 0.1) * marble * (1.0 - 0.8 * crack) * (0.75 - 0.35 * up);
 }
