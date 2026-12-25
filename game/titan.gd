@@ -60,6 +60,7 @@ const RIM := 5.5
 const LAND_RIM := 3.5
 const SIDE_FAR := 29.0
 const SPAN := 13.9
+const REAR_ARM := 10.0
 const LAND_SPAN := 10.9
 const CORNER := Vector2(-9.5, -5.0)
 const RING := 19.0
@@ -2044,7 +2045,7 @@ func _crash_down(t: int) -> bool:
 
 func _within(at: Vector3, rim := RIM, span := SPAN) -> Vector3:
 	var z := clampf(at.z, RANGE_Z.x, RANGE_Z.y)
-	var wide := minf(_aisle(z) - span, SIDE_FAR)
+	var wide := minf((_aisle(z) if z > main.street.CORNER_Z else main.street.front(z - REAR_ARM)) - span, SIDE_FAR)
 	at = Vector3(clampf(at.x, -wide, wide), 0, z)
 	return at if z < main.area.position.y + RIM else main.clamp_to_street(at, rim)
 
