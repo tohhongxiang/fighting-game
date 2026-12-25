@@ -1156,6 +1156,8 @@ func _despair(t: int) -> bool:
 	_shift_to = Vector3.ZERO
 	if t == 0:
 		main.hazards.clear(LIVE)
+		for foot in feet:
+			foot.step = -1
 		bleed = 0
 		_cold = 0
 		_lean_speed += Vector3(0.12, 0.04, 0.05)
@@ -2048,7 +2050,7 @@ func _within(at: Vector3, rim := RIM, span := SPAN) -> Vector3:
 
 
 func _aisle(z: float) -> float:
-	return lerpf(main.street.front(minf(z, main.street.CORNER_Z - 1.0)), main.street.plaza_front(), smoothstep(CORNER.x, CORNER.y, z))
+	return lerpf(main.street.front(minf(z, main.street.CORNER_Z - 1.0) - JOINT_ROOM), main.street.plaza_front(), smoothstep(CORNER.x, CORNER.y, z))
 
 
 func _landing_spot() -> Vector3:
