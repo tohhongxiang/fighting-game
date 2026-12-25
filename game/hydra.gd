@@ -184,7 +184,7 @@ func _choose() -> void:
 		return
 	if _last == "" or _fury and not _enraged:
 		_last = "roar"
-		_attack = _hunger if _greeting else _roar
+		_attack = _roar
 		return
 	_waited += 1
 	if _next == "" and (_beats >= BREATHLESS or main.frame - _rested > WINDED):

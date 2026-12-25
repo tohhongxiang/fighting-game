@@ -31,6 +31,7 @@ const COVER_ROOM := 0.35
 const COVER_PUSH := 0.2
 const COVER_FADE := 2.0
 const LEASH_PULL := 0.6
+const INDOORS := 3.5
 const BITE_ROOM := 12.0
 const FOLLOW := 0.75
 const ROUND := 28.0
@@ -76,6 +77,7 @@ const ARM_ROOM := 1.0
 const NECK_CONE := 1.1
 const NECK_LEAST := 4.5
 const NECK_AHEAD := 6.0
+const NECK_NEAR := 4.0
 const SHY := Vector3(0, 2.2, -3.0)
 const LOW_NECK := 2.6
 const BED_ROOM := 1.25
@@ -246,7 +248,9 @@ func greet() -> void:
 	if _depth_to < DEEP:
 		_sink()
 	_greeting = true
-	_pause = 0
+	_last = "roar"
+	_attack = Callable(self, "_hunger")
+	_t = 0
 	main._camera.shot = main.cinema.hunger
 
 
@@ -710,7 +714,7 @@ func _move_head(head: Head) -> void:
 		if head.has_skull() and health > 0.0 and kneel <= RISE_FRAMES and _depth < 1.0:
 			head.goal = _leashed(head, head.goal)
 		if Coast.at(head.goal) > 8.0:
-			head.goal = main.clamp_to_street(head.goal, 1.0) + Vector3.UP * head.goal.y
+			head.goal = main.clamp_to_street(head.goal, INDOORS) + Vector3.UP * head.goal.y
 		head.speed += (head.goal - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
 		if head.has_skull() and health > 0.0 and not _greeting and _depth < 1.0:
 			head.speed += (_off_cover(head, head.pos) - head.pos) * COVER_PUSH
@@ -718,7 +722,7 @@ func _move_head(head: Head) -> void:
 		head.pos = head.was + head.speed
 		if head.has_skull() and health > 0.0 and not _greeting and _depth < 1.0:
 			if kneel <= RISE_FRAMES:
-				head.pos = head.pos.lerp(_leashed(head, head.pos), LEASH_PULL * (0.4 if head.resting else 1.0))
+				head.pos = head.pos.lerp(_leashed(head, head.pos, NECK_NEAR), LEASH_PULL * (0.4 if head.resting else 1.0))
 	if head.life == Life.WHOLE and Coast.at(head.pos) > 0.0 and _depth < 1.0:
 		head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
 	head.was = head.pos
@@ -1028,7 +1032,7 @@ func _lines(head: Head, drawn := false) -> PackedVector3Array:
 	return PackedVector3Array([at + head.look * 1.7 * head.size, nape, (nape + out) * 0.5 + Vector3.UP * 0.6, out])
 
 
-func _leashed(head: Head, at: Vector3) -> Vector3:
+func _leashed(head: Head, at: Vector3, least := NECK_AHEAD) -> Vector3:
 	var root := _root(head)
 	var way := _way(head)
 	var skull := head.look * 1.5 * head.size
@@ -1038,7 +1042,7 @@ func _leashed(head: Head, at: Vector3) -> Vector3:
 		gap = gap.rotated(gap.cross(way).normalized(), turn - NECK_CONE)
 	gap = gap.normalized() * maxf(gap.length(), NECK_LEAST)
 	var ahead := Build.flat(head.look).normalized()
-	return root + gap + ahead * maxf(NECK_AHEAD - gap.dot(ahead), 0.0) + skull
+	return root + gap + ahead * maxf(least - gap.dot(ahead), 0.0) + skull
 
 
 func _clear(head: Head, from: Vector3, to: Vector3, room: float, side: float) -> Vector3:

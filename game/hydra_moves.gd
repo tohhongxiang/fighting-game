@@ -552,7 +552,7 @@ func _breath(t: int, head: Head) -> bool:
 		head.start = 3 if _dire and head.kind == "fire" and main.frame - _rested < FRESH else 2
 		main.sfx.play("stoke")
 	var side := clampf(LANES[head.lane].home.x, -13.0, 13.0)
-	head.goal = _frame * Vector3(side, 9.5, -5.0)
+	head.goal = _frame * Vector3(side, 9.5, -1.0)
 	head.gain = 1.6
 	head.heat = 1.0
 	var i := (t - start) / gap
