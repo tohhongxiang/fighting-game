@@ -36,6 +36,7 @@ const TIDE_CREST := 2.4
 const TIDE_BULGE := 2.3
 const TIDE_TALL := 6.6
 const TIDE_REACH := 1.65
+const ARC_VAST := 10.0
 const TIDE_ROUND := 32.0
 const Coast = preload("res://coast.gd")
 const DRY := 26
@@ -74,7 +75,7 @@ func warn_arc(middle: float, away: float, reach: float, half: float, way: float,
 	var paint: ShaderMaterial = node.get_meta("paint")
 	paint.set_shader_parameter("way", way)
 	paint.set_shader_parameter("outward", outward)
-	paint.set_shader_parameter("vast", outward)
+	paint.set_shader_parameter("vast", half > ARC_VAST)
 	lay_arc(node, middle, away)
 	_track("warning", node, func(t: int, lane: Node3D) -> bool:
 		_heat(lane, t, tell)

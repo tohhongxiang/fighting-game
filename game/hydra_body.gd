@@ -22,7 +22,8 @@ const GLINT_FRAMES := 16
 const HOME := Vector3(0, 0, -16.0)
 const SHORE := -5.5
 const HUB := Vector3(0, 0, SHORE - Coast.RADIUS)
-const TURN_MOST := 1.05
+const TURN_MOST := 0.85
+const SIGHT := 0.6
 const FOLLOW := 0.75
 const ROUND := 28.0
 const LANES := [
@@ -64,7 +65,8 @@ const FORE_THICK := 1.8
 const ARM_ROOM := 1.0
 const NECK_CONE := 1.1
 const NECK_LEAST := 4.5
-const NECK_AHEAD := 6.0
+const NECK_AHEAD := 3.5
+const SHY := Vector3(0, 2.2, -3.0)
 const LOW_NECK := 2.6
 const BED_ROOM := 1.25
 const BED_TURNS := 12
@@ -553,7 +555,7 @@ func _home(head: Head) -> Vector3:
 	var carried: Vector3 = (_trunk.chest * (lane.root as Vector3) - _body) * _frame.basis - lane.root + Vector3(0, _depth, 0)
 	if head.kind == "poison":
 		sway *= 0.5
-		sway.z -= _forth
+	sway.z -= maxf(_forth - ASHORE * _ashore, 0.0)
 	return _body + _frame.basis * (lane.home + CROUCH * _ashore + apart + sway + carried * 0.7 - Vector3(0, _depth * 1.7, 0))
 
 
@@ -571,8 +573,7 @@ func _rest(head: Head) -> void:
 		head.flat_to = 0.0
 		if head.daze > 0:
 			head.look_to = (head.look_to + Vector3.UP.cross(head.look_to) * 0.7 * sin(head.daze * 0.55) * head.daze / Head.DAZE).normalized()
-	if head.kind == "poison":
-		head.goal += _frame.basis * Vector3(0, 2.0, -3.0) * smoothstep(12.5, 5.5, Coast.at(main.player.position))
+	head.goal += _frame.basis * SHY * smoothstep(13.0, 5.5, Coast.at(main.player.position)) * (1.0 if head.kind == "poison" else 0.7)
 	match head.life:
 		Life.STUMP:
 			var beat := _clock * 0.13 + head.id
@@ -821,10 +822,13 @@ func _give_way() -> void:
 			head.goal += _frame.basis * Vector3(0, 6.0, -3.0)
 		for paw in _hands:
 			var close := smoothstep(-6.0, 3.0, LANES[head.lane].home.x * paw.side)
-			head.goal += _frame.basis * Vector3(-3.0 * paw.side * float(absf(LANES[head.lane].home.x) < 1.0), 2.5, -1.0) * close
+			head.goal += _frame.basis * Vector3(-3.0 * paw.side * float(absf(LANES[head.lane].home.x) < 1.0), 4.0, -1.0) * close
 			if LANES[head.lane].home.x * paw.side > 12.0:
 				head.goal += _frame.basis * Vector3((-5.0 if _doing(["_claw"]) else 1.0) * paw.side, 2.0, 0)
 			head.goal = _clear(head, paw.shoulder(_trunk.chest), paw.goal, 3.0 + 1.7 * head.size, signf(LANES[head.lane].home.x * (0.9 if _doing(["_claw"]) else 1.1) - (paw.goal * _frame).x + 0.01))
+	var hero: Vector3 = main.player.position + Vector3.UP
+	for head: Head in free:
+		head.goal = _clear(head, hero, hero.lerp(main._camera.position, SIGHT), 2.6 * head.size, _side_from(head, hero))
 	for turn in APART_TURNS:
 		for i in heads.size():
 			for k in range(i + 1, heads.size()):
@@ -977,7 +981,7 @@ func _leashed(head: Head, at: Vector3) -> Vector3:
 		gap = gap.rotated(gap.cross(way).normalized(), turn - NECK_CONE)
 	gap = gap.normalized() * maxf(gap.length(), NECK_LEAST)
 	var ahead := Build.flat(head.look).normalized()
-	return root + gap + ahead * maxf(NECK_AHEAD - gap.dot(ahead), 0.0) + skull
+	return root + gap + ahead * maxf(NECK_AHEAD * (1.0 if _hands.is_empty() else 0.0) - gap.dot(ahead), 0.0) + skull
 
 
 func _clear(head: Head, from: Vector3, to: Vector3, room: float, side: float) -> Vector3:
@@ -985,6 +989,10 @@ func _clear(head: Head, from: Vector3, to: Vector3, room: float, side: float) ->
 	if gap.length() >= room:
 		return head.goal
 	return head.goal + _frame.basis * (gap.normalized() + Vector3(side, 0.4, 0)).normalized() * (room - gap.length())
+
+
+func _side_from(head: Head, at: Vector3) -> float:
+	return signf(LANES[head.lane].home.x - (at * _frame).x + 0.01)
 
 
 func _side_of(head: Head, other: Head) -> float:

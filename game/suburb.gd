@@ -114,7 +114,7 @@ func _bank_wall() -> void:
 	for i in 48:
 		var a := Coast.point(PI * (i / 48.0 - 0.5), Coast.WATER + 0.15)
 		var b := Coast.point(PI * ((i + 1) / 48.0 - 0.5), Coast.WATER + 0.15)
-		var deep := Vector3.DOWN * -BED
+		var deep := Vector3.DOWN * 5.0
 		for spot: Vector3 in [a, b, b + deep, a, b + deep, a + deep]:
 			tool.set_normal(-Coast.out(spot))
 			tool.add_vertex(spot)

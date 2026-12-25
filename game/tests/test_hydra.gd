@@ -3,6 +3,7 @@ extends SceneTree
 const Bot = preload("res://tests/bot.gd")
 const Build = preload("res://build.gd")
 const Hydra = preload("res://hydra.gd")
+const Coast = preload("res://coast.gd")
 
 const SOLOS := ["_strike", "_breath", "_spit", "_fumes", "_frost", "_storm"]
 
@@ -37,6 +38,10 @@ func _fresh() -> void:
 	hydra = main.titan
 	hydra._last = "breath"
 	held = true
+
+
+func _spot(along: float, away: float) -> Vector3:
+	return main.clamp_to_street(Coast.point(along / 28.0, away + 5.5))
 
 
 func _check(ok: bool, what: String) -> void:
@@ -175,7 +180,7 @@ func _bites_land_on_their_circle() -> void:
 	for fury: bool in [false, true]:
 		_fresh()
 		hydra._fury = fury
-		main.player.position = Vector3(5, 0, 4)
+		main.player.position = _spot(5, 4)
 		_force(hydra._strike.bind(_head("fire")))
 		var head := _head("fire")
 		var worst := INF
@@ -193,7 +198,7 @@ func _a_chain_bites_each_circle_once() -> void:
 			hydra._fury = fury
 			main.arena.cars.clear()
 			main.arena.columns.clear()
-			main.player.position = Vector3(x, 0, 6)
+			main.player.position = _spot(x, 6)
 			_force(hydra._chain)
 			var struck := {}
 			for i in 500:
@@ -252,7 +257,7 @@ func _a_cut_early_in_a_long_chain_ends_it() -> void:
 		_cut(_head(kind))
 		hydra.health = Hydra.MAX_HEALTH
 	_play(Hydra.STUMP_FRAMES + Hydra.GROW_FRAMES + 120)
-	main.player.position = Vector3(12, 0, 6)
+	main.player.position = _spot(12, 6)
 	_force(hydra._chain)
 	_play(8)
 	_check(hydra.whole().size() == 9 and hydra._team.size() == 1, "one head bites first, %d heads, %d bite" % [hydra.whole().size(), hydra._team.size()])
@@ -269,24 +274,24 @@ func _hits_stay_inside_their_warning() -> void:
 		for fury: bool in [true] if title in ["cascade", "thrash"] else [false, true]:
 			var outside := 0
 			var turn := 0
-			for x in range(-28, 29, 8):
-				for z in range(-5, 19, 4):
+			for x in range(-35, 36, 10):
+				for z in range(-5, 20, 4):
 					_fresh()
 					hydra._fury = fury
 					main.arena.cars.clear()
 					main.arena.columns.clear()
 					main.hazards.clear(["pool"])
-					main.player.position = [Vector3(2, 0, 4), Vector3(-28, 0, -5.5), Vector3(28, 0, 18)][turn % 3]
+					main.player.position = [_spot(2, 4), _spot(-36, -5.5), _spot(20, 18)][turn % 3]
 					turn += 1
 					_force(_attacks()[title])
 					_play(2)
-					main.player.position = Vector3(x, 0, z)
+					main.player.position = _spot(x, z)
 					var warned := false
 					for i in 130:
 						for item: Dictionary in main.hazards._items:
 							if item.kind in ["warning", "stray"]:
 								var half: Vector2 = item.node.get_meta("half") + Vector2.ONE * 0.4
-								var local: Vector3 = item.node.transform.affine_inverse() * main.player.position
+								var local: Vector3 = main.hazards.lane_at(item.node, main.player.position)
 								warned = warned or absf(local.x) < half.x and absf(local.z) < half.y
 						_play(1, {}, true)
 						if main.player.health < 5 and not warned:
@@ -300,7 +305,7 @@ func _slam_hits_inside_its_lane() -> void:
 		_fresh()
 		main.arena.cars.clear()
 		main.arena.columns.clear()
-		main.player.position = Vector3(x, 0, 6)
+		main.player.position = _spot(x, 6)
 		_play(100)
 		_force(hydra._slam)
 		_play(66)
@@ -312,7 +317,7 @@ func _slam_hits_inside_its_lane() -> void:
 
 func _a_slam_ends_on_the_ground() -> void:
 	main.arena.columns.clear()
-	main.player.position = Vector3(3, 0, 7)
+	main.player.position = _spot(3, 7)
 	_play(60)
 	_force(hydra._slam)
 	while hydra._t <= hydra._haste(60, 48):
@@ -347,11 +352,11 @@ func _sweep_stops_at_cover() -> void:
 			_fresh()
 			main.arena.cars.clear()
 			main.arena.columns.assign(main.arena.columns.slice(2, 3) if cover else [])
-			main.player.position = Vector3(0, 0, 4)
+			main.player.position = _spot(0, 4)
 			var head: Node3D = hydra.whole().filter(func(h: Node3D) -> bool: return h.lane in [0, 4])[side]
 			_force(hydra._sweep.bind(head))
 			if cover:
-				main.arena.columns[0].pos = Vector3(5.0 * signf(head.pos.x), 0, 4)
+				main.arena.columns[0].pos = _spot(5.0 * signf(head.pos.x), 4)
 			var from := 0.0
 			for i in 130:
 				_play(1)
@@ -365,7 +370,7 @@ func _sweep_stops_at_cover() -> void:
 
 func _a_slam_on_a_chimney_stuns_the_head() -> void:
 	main.arena.cars.clear()
-	main.player.position = Vector3(0, 0, 6)
+	main.player.position = _spot(0, 6)
 	_play(60)
 	_force(hydra._slam)
 	_play(56)
@@ -380,11 +385,11 @@ func _cover_stops_the_beam() -> void:
 	main.arena.cars.clear()
 	main.arena.columns.assign(main.arena.columns.slice(2, 3))
 	main.hazards.clear(["pool"])
-	main.arena.columns[0].pos = Vector3(0, 0, 4)
+	main.arena.columns[0].pos = _spot(0, 4)
 	var hits := 0
 	_force(hydra._beam.bind(hydra.crown()))
 	for i in 230:
-		main.player.position = Vector3(0, 0, 7.5)
+		main.player.position = _spot(0, 7.5)
 		_play(1, {}, true)
 		hits += 5 - main.player.health
 		main.player.health = 5
@@ -461,7 +466,7 @@ func _a_burning_blade_lights_a_tree() -> void:
 
 func _tanks_come_back() -> void:
 	main.arena.cars.clear()
-	main.player.position = Vector3(0, 0, 6)
+	main.player.position = _spot(0, 6)
 	main.arena.restock(3)
 	_check(main.arena.cars.size() == 3 and main.arena.take_car(main.arena.cars[0]) == null, "the wave brings three tanks")
 	_play(60)
@@ -478,11 +483,11 @@ func _tanks_glow_when_a_stump_lives() -> void:
 
 
 func _a_bitten_tank_stuns_the_head() -> void:
-	main.player.position = Vector3(5, 0, 4)
+	main.player.position = _spot(5, 4)
 	var head := _head("fire")
 	_play(5)
 	main.arena.cars[0].pos = Vector3(5, 0, 6.2)
-	main.player.position = Vector3(5, 0, 4)
+	main.player.position = _spot(5, 4)
 	var tanks: int = main.arena.cars.size()
 	_force(hydra._strike.bind(head))
 	_play(80)
@@ -508,7 +513,7 @@ func _states() -> Array:
 
 
 func _elements_react() -> void:
-	main.player.position = Vector3(18, 0, 12)
+	main.player.position = _spot(18, 12)
 	main.arena.cars.clear()
 	for case: Array in [["acid", "fire", [], 1], ["ice", "fire", ["water"], 0], ["water", "cold", ["ice"], 0]]:
 		main.hazards.clear(["pool", "fire"])
@@ -520,14 +525,14 @@ func _elements_react() -> void:
 	main.hazards.patch("water", Vector3.ZERO, 3.0, 900)
 	main.hazards.patch("water", Vector3(5, 0, 0), 3.0, 900)
 	_play(20)
-	main.player.position = Vector3(6, 0, 0)
+	main.player.position = _spot(6, 0)
 	main.touch("lightning", Vector3(-1, 0, 0), 1.0)
 	_play(main.hazards.LIVE_TELL - 6, {}, true)
 	_check(main.player.health == 5, "charged water warns first")
 	_play(20, {}, true)
 	_check(main.player.health == 4 and main.player.ills.has("lightning"), "the charge runs from one puddle to the next")
 	_play(200)
-	main.player.position = Vector3(1, 0, 0)
+	main.player.position = _spot(1, 0)
 	_play(5, {}, true)
 	_check(main.player.health == 5, "then the water is safe again")
 	main.hazards.clear(["pool"])
@@ -544,7 +549,7 @@ func _ail(element: String) -> void:
 	_fresh()
 	main.arena.cars.clear()
 	main.hazards.clear(["pool"])
-	main.player.position = Vector3(0, 0, 8)
+	main.player.position = _spot(0, 8)
 	main.player.health = 5
 	main._hurt(Vector3(0, 0, 7), "Test", element)
 	_play(20, {}, true)
@@ -611,7 +616,7 @@ func _a_broken_claw_stays_broken() -> void:
 
 func _claws_land_on_their_circle() -> void:
 	for fury: bool in [false, true]:
-		for spot: Vector3 in [Vector3(-14, 0, -5), Vector3(0, 0, 1), Vector3(9, 0, -3), Vector3(20, 0, -5)]:
+		for spot: Vector3 in [_spot(-14, -5), _spot(0, 1), _spot(9, -3), _spot(20, -5)]:
 			_fresh()
 			hydra._fury = fury
 			main.player.position = spot
@@ -635,7 +640,7 @@ func _no_joint_leaves_the_body() -> void:
 	for title: String in _attacks():
 		_fresh()
 		var rig: Skeleton3D = hydra._trunk._rig
-		main.player.position = Vector3(6, 0, 0)
+		main.player.position = _spot(6, 0)
 		_play(60)
 		_force(_attacks()[title])
 		for i in 160:
@@ -656,7 +661,7 @@ func _no_joint_leaves_the_body() -> void:
 
 func _the_low_neck_leaves_the_middle() -> void:
 	for x: float in [0.0, -14.0, 14.0]:
-		main.player.position = Vector3(x, 0, 6)
+		main.player.position = _spot(x, 6)
 		_play(120)
 		var low := _head("poison")
 		var root: Vector3 = hydra._root(low)
@@ -702,7 +707,7 @@ func _necks_stay_out_of_each_other() -> void:
 	for lane: int in [0, 1, 3, 4]:
 		_cut(hydra.heads.filter(func(h: Node3D) -> bool: return h.lane == lane)[0])
 	_play(420)
-	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-18, 0, 2), Vector3(18, 0, 2)]:
+	for spot: Vector3 in [_spot(0, 8), _spot(-18, 2), _spot(18, 2)]:
 		main.player.position = spot
 		_play(80)
 		for i in 60:
@@ -747,7 +752,7 @@ func _heads_stay_on_the_screen() -> void:
 	for title: String in _attacks():
 		_fresh()
 		main._camera.title = 0.0
-		main.player.position = Vector3(0, 0, 6)
+		main.player.position = _spot(0, 6)
 		_play(90)
 		_force(_attacks()[title])
 		for i in 60:
@@ -765,7 +770,7 @@ func _sweep_can_be_rolled() -> void:
 	var clean := 0
 	for start in range(0, 40, 2):
 		_fresh()
-		main.player.position = Vector3(0, 0, 5)
+		main.player.position = _spot(0, 5)
 		_force(hydra._sweep.bind(_head("acid")))
 		main.arena.cars.clear()
 		main.arena.columns.clear()
@@ -784,7 +789,7 @@ func _sweep_can_be_rolled() -> void:
 
 func _slam_misses_beside_its_lane() -> void:
 	main.arena.cars.clear()
-	main.player.position = Vector3(0, 0, 6)
+	main.player.position = _spot(0, 6)
 	_force(hydra._slam)
 	_play(48)
 	main.player.position = hydra._aims[2].lerp(hydra._aims[0], 0.5)
@@ -801,7 +806,7 @@ func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false,
 	main.arena.cars.assign([main.arena.cars[-1]] if title == "toss" else [])
 	main.arena.columns.clear()
 	main.hazards.clear(["pool"])
-	main.player.position = Vector3(0, 0, 0.5 if title in ["claw", "swipe"] else 5.0)
+	main.player.position = _spot(0, 0.5 if title in ["claw", "swipe"] else 5.0)
 	_play(60)
 	main.player.health = 5
 	_force(_attacks()[title])
@@ -813,12 +818,12 @@ func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false,
 			if item.kind == "ring" and item.node.visible:
 				now = now or absf(Build.flat(at).length() - item.node.get_meta("radius")) < 1.6
 			elif item.kind == "tide":
-				now = now or absf(at.z - main.hazards.tide_bulge(main.player.position.x) - 1.0) < 2.2
+				now = now or absf(main.hazards.tide_gap(item.node, main.player.position) - 1.0) < 2.2
 			elif item.kind == "sweep":
 				now = now or Bot.near_ray(main, main.player.position) < 3.2
 			elif item.node.has_meta("half") and item.kind in ["warning", "stray", "splat", "blast", "rock"]:
 				var half: Vector2 = item.node.get_meta("half")
-				var local: Vector3 = item.node.transform.affine_inverse() * main.player.position
+				var local: Vector3 = main.hazards.lane_at(item.node, main.player.position)
 				var inside := absf(local.x) < half.x + 0.4 and absf(local.z) < half.y + 0.4
 				now = now or inside and item.node.get_meta("paint").get_shader_parameter("fill") > 1.0 - lead * 0.01
 		_play(1, {move = way, roll = now and lead > 0}, true)
@@ -858,7 +863,7 @@ func _a_walk_does_not_escape_the_chain() -> void:
 	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		_fresh()
 		main.arena.cars.clear()
-		main.player.position = Vector3(-way.x * 12.0, 0, 4.0 - way.y * 7.0)
+		main.player.position = _spot(-way.x * 12.0, 4.0 - way.y * 7.0)
 		_play(60)
 		main.player.health = 5
 		_force(hydra._chain)
@@ -871,7 +876,7 @@ func _a_walk_does_not_escape_the_chain() -> void:
 
 
 func _the_beam_strikes_twice() -> void:
-	for spot: Vector3 in [Vector3(0, 0, -5.5), Vector3(-12, 0, -5), Vector3(0, 0, 6), Vector3(-17, 0, 0), Vector3(18, 0, 11)]:
+	for spot: Vector3 in [_spot(0, -5.5), _spot(-12, -5), _spot(0, 6), _spot(-17, 0), _spot(18, 11)]:
 		_fresh()
 		main.arena.cars.clear()
 		main.arena.columns.clear()
@@ -902,13 +907,13 @@ func _a_kneel_stops_the_beam() -> void:
 func _the_wave_has_no_safe_spot() -> void:
 	var missed := []
 	for z: float in [-5.5, 4.0, 18.0]:
-		for x: float in [-27.0, -12.0, -3.0, 3.0, 12.0, 27.0]:
+		for x: float in [-35.0, -12.0, -3.0, 3.0, 12.0, 35.0]:
 			_fresh()
 			main.arena.cars.clear()
 			_force(hydra._tide)
 			var hurt := false
 			for i in 190:
-				main.player.position = Vector3(x, 0, z)
+				main.player.position = _spot(x, z)
 				_play(1, {}, true)
 				hurt = hurt or main.player.health < 5
 				main.player.health = 5
@@ -972,7 +977,7 @@ func _holes() -> int:
 func _claws_dig_holes_that_close() -> void:
 	main.arena.cars.clear()
 	main.arena.columns.clear()
-	main.player.position = Vector3(3, 0, -1)
+	main.player.position = _spot(3, -1)
 	_play(150)
 	var before := _holes()
 	_force(hydra._claw.bind(hydra._trunk.paws[1]))
@@ -985,7 +990,7 @@ func _claws_dig_holes_that_close() -> void:
 
 func _a_struck_boulder_flies_back() -> void:
 	main.arena.cars.clear()
-	main.player.position = Vector3(0, 0, 6)
+	main.player.position = _spot(0, 6)
 	_force(hydra._quarry.bind(_head("fire")))
 	var marked := 0
 	for i in 260:
@@ -1012,13 +1017,13 @@ func _claws_hold_the_ledge() -> void:
 			var tip := Vector3((10.4 + spot.x * 1.5) * (-1.0 if side == "_l" else 1.0), 0.82, spot.y)
 			var bone := rig.find_bone("tip%d%s" % [i, side])
 			var at: Vector3 = rig.get_bone_global_pose(bone) * rig.get_bone_global_rest(bone).affine_inverse() * tip
-			_check(at.z > main.street.WATER_Z + 0.6 and at.y < 1.4 and at.y > 0.0, "finger %d%s hangs over the ledge, %s" % [i, side, at])
+			_check(Coast.at(at) > Coast.WATER + 0.6 and at.y < 1.4 and at.y > 0.0, "finger %d%s hangs over the ledge, %s" % [i, side, at])
 
 
 func _she_screams_before_the_fight() -> void:
 	main.travel(1)
 	main.phase = main.Phase.START
-	main.player.position = Vector3(0, 0, 8)
+	main.player.position = _spot(0, 8)
 	held = false
 	_play(1, {roll = true}, true)
 	hydra = main.titan
@@ -1036,7 +1041,7 @@ func _kneel_offers_the_crown() -> void:
 	hydra.take("body", 0.0, 200.0, false)
 	_play(70)
 	var spot: Dictionary = hydra.targets().filter(func(t: Dictionary) -> bool: return t.part == "plug")[0]
-	_check(spot.pos.y - spot.radius < 2.6 and spot.pos.z > Hydra.SHORE, "the gold head lies in reach")
+	_check(spot.pos.y - spot.radius < 2.6 and Coast.at(spot.pos) > 0.0, "the gold head lies in reach")
 	_check(absf(spot.pos.x - main.player.position.x) > 4.5, "the gold head falls beside the hero, %.1f m" % absf(spot.pos.x - main.player.position.x))
 	main.player.health = 2
 	var health: float = hydra.health
@@ -1067,7 +1072,7 @@ func _a_cut_during_each_attack_is_safe() -> void:
 
 func _every_attack_ends_at_the_edges() -> void:
 	for fury: bool in [false, true]:
-		for spot: Vector3 in [Vector3(-28, 0, -5.5), Vector3(28, 0, -5.5), Vector3(-28, 0, 18), Vector3(28, 0, 18)]:
+		for spot: Vector3 in [_spot(-36, -5.5), _spot(36, -5.5), _spot(-30, 18), _spot(30, 18), _spot(0, 19.5)]:
 			for title: String in _attacks():
 				_fresh()
 				hydra._fury = fury
@@ -1089,7 +1094,7 @@ func _last_cut_ends_the_fight() -> void:
 	hydra.take("crown", 99999.0, 0.0, false)
 	_play(260, {melee_held = true, shoot_held = true})
 	_check(main.phase == main.Phase.FIGHT and hydra.doomed(), "she waits for the last cut")
-	_check(hydra.crown().nape().y < 6.0 and hydra.crown().pos.z > Hydra.SHORE, "the gold head hangs over the bank")
+	_check(hydra.crown().nape().y < 6.0 and Coast.at(hydra.crown().pos) > 0.0, "the gold head hangs over the bank")
 	_play(1, {melee = true})
 	_play(main.VAULT_FRAMES + 40)
 	_check(not hydra.doomed() and hydra.targets().is_empty(), "one press strikes the gold head")
@@ -1116,7 +1121,7 @@ func _nothing_moves_after_death() -> void:
 		var moved := 0.0
 		for i in still.size():
 			moved = maxf(moved, still[i].distance_to(_limbs()[i]))
-		_check(hydra.heads.all(func(h: Node3D) -> bool: return not h._drool.emitting and h.pos.y < 2.6 and h.pos.z > Hydra.SHORE), "each dead head lies on the bank and does not drool")
+		_check(hydra.heads.all(func(h: Node3D) -> bool: return not h._drool.emitting and h.pos.y < 2.6 and Coast.at(h.pos) > 0.0), "each dead head lies on the bank and does not drool")
 		_check(moved < 0.01, "nothing moves after death, %.2f m" % moved)
 		ends.append(still)
 	var gap := 0.0
@@ -1126,7 +1131,7 @@ func _nothing_moves_after_death() -> void:
 
 
 func _the_dead_hero_stays_in_sight() -> void:
-	for spot: Vector3 in [Vector3(0, 0, 5), Vector3(-14, 0, 0), Vector3(20, 0, 10)]:
+	for spot: Vector3 in [_spot(0, 5), _spot(-14, 0), _spot(20, 10)]:
 		_fresh()
 		main.player.position = spot
 		_play(40)
@@ -1174,7 +1179,7 @@ func _she_makes_a_last_stand() -> void:
 			break
 	_check(hurt == 0, "nothing hits the hero while she hauls herself out")
 	_check(hydra._doing(["_cascade"]) and hydra._dire, "the last stand always opens with the rolling chain")
-	_check(hydra.center().z > forth + 2.5 and hydra._trunk.paws.all(func(p: RefCounted) -> bool: return p.pos.z > Hydra.SHORE and p.pos.y < 1.5), "she lies half on the bank, body at %.1f" % hydra.center().z)
+	_check(hydra.center().z > forth + 2.5 and hydra._trunk.paws.all(func(p: RefCounted) -> bool: return Coast.at(p.pos) > 0.0 and p.pos.y < 1.5), "she lies half on the bank, body at %.1f" % hydra.center().z)
 	_check(hydra._dread > 0.5, "her plates glow, dread %.2f" % hydra._dread)
 	_cut(_head("acid"))
 	_check(_head_of(hydra.Life.STUMP).span < Hydra.STUMP_FRAMES, "a stump grows back faster")
@@ -1250,7 +1255,7 @@ func _a_shot_pushes_the_head_back() -> void:
 	main.arena.cars.clear()
 	for title: String in ["spit", "breath"]:
 		_fresh()
-		main.player.position = Vector3(0, 0, 6)
+		main.player.position = _spot(0, 6)
 		_force(_attacks()[title])
 		var head: Node3D = _head("acid" if title == "spit" else "fire")
 		var worst := 0.0
@@ -1265,7 +1270,7 @@ func _a_shot_pushes_the_head_back() -> void:
 func _a_thrown_thing_keeps_its_speed() -> void:
 	for title: String in ["toss", "quarry"]:
 		_fresh()
-		main.player.position = Vector3(3, 0, 6)
+		main.player.position = _spot(3, 6)
 		_play(40)
 		main.arena.cars.assign([main.arena.cars[4]])
 		_force(_attacks()[title])
@@ -1291,7 +1296,7 @@ func _a_thrown_thing_keeps_its_speed() -> void:
 
 func _she_swims_with_weight() -> void:
 	_play(60)
-	main.player.position = Vector3(20, 0, 6)
+	main.player.position = _spot(20, 6)
 	var before: float = hydra.center().x
 	var last := 0.0
 	var jerk := 0.0

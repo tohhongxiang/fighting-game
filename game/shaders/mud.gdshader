@@ -15,7 +15,7 @@ float swell(vec2 p) {
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	float far = min(smoothstep(1.0, 1.15, length((at - HUB) / vec2(37.0, 47.0))), 1.0);
-	VERTEX.y += clamp((swell(at) - 0.6) * 0.12, -0.045, 0.012) * (1.0 - far) + far * 0.02 - 2.2 * smoothstep(TIPS, TIPS - 8.0, at.y);
+	VERTEX.y += clamp((swell(at) - 0.6) * 0.12, -0.045, 0.012) * (1.0 - far) + far * 0.02 - 2.2 * smoothstep(TIPS, TIPS - 8.0, at.y + 5.0 * (flat_noise(at * 0.22) - 0.5));
 }
 
 vec2 split(vec2 p) {

@@ -22,7 +22,7 @@ func _initialize() -> void:
 	folder = OS.get_cmdline_user_args()[0]
 	scene = OS.get_cmdline_user_args()[1]
 	main.travel(1)
-	_fresh(Vector3(3, 0, 6))
+	_fresh(Vector3(3, 0, 12))
 	var h: Node3D = main.titan
 	var plans := {
 		bite = [[8, 24, 36, 42, 46, 60], func() -> Callable: return h._strike.bind(h.heads[4])],
@@ -52,7 +52,7 @@ func _initialize() -> void:
 	}
 	if plans.has(scene):
 		if scene in ["claw", "swipe"]:
-			main.player.position = Vector3(3, 0, -1)
+			main.player.position = Vector3(3, 0, 5)
 		await _hold(120)
 		if OS.get_environment("FURY"):
 			h.health = 900.0
@@ -122,7 +122,7 @@ func _title() -> void:
 
 
 func _stand() -> void:
-	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-19, 0, -2), Vector3(19, 0, 12), Vector3(4, 0, -4), Vector3(-12, 0, 11), Vector3(12, 0, 4)]:
+	for spot: Vector3 in [Vector3(0, 0, 12), Vector3(-30, 0, -14), Vector3(21, 0, 14), Vector3(4, 0, 2), Vector3(-12, 0, 20), Vector3(31, 0, -4)]:
 		main.player.position = spot
 		await _hold(90)
 		await _snap()

@@ -44,10 +44,10 @@ void fragment() {
 	vec2 away = rest - beast.xz;
 	float moved = beast.y * exp(-0.16 * max(length(away) - 7.0, 0.0));
 	float shore = -0.4 - coast(rest);
-	if (shore < -0.35 && rest.y > TIPS - 1.5) {
+	if (shore < -0.35 && rest.y > TIPS + 2.0) {
 		discard;
 	}
-	shore = rest.y > TIPS - 1.5 ? shore : max(abs(shore), 0.5);
+	shore = shore > -0.35 ? shore : 4.0;
 	vec2 flow = vec2(0.5, 0.25) + normalize(away + 0.001) * moved * 1.6 - climb * 0.4 + vec2(0.35 * sin(rest.y * 0.3), 0.8 * sin(clock * 0.9 + rest.x * 0.2)) * exp(-shore * 0.35);
 
 	float far = smoothstep(14.0, 40.0, length(VERTEX));
