@@ -250,6 +250,10 @@ func _furnish(kind: String, at: Vector3, turn: float, seed_: int) -> void:
 	props.append({pos = at, node = node})
 
 
+func walled(at: Vector3) -> bool:
+	return SIDES.any(func(row: Array) -> bool: return row[0] == signi(int(at.x)) and at.y < row[3] and at.z < row[1] and at.z > row[1] - row[2])
+
+
 func front(_z: float) -> float:
 	return SIDE
 

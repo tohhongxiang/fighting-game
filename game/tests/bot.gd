@@ -95,7 +95,7 @@ func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 		if sensed != Vector3.ZERO:
 			return sensed
 	for item: Dictionary in main.hazards._items:
-		if item.node.has_meta("half") and not item.node.get_meta("lane") and item.node.get_meta("half").x > VAST:
+		if item.node.has_meta("swathe") or item.node.has_meta("half") and not item.node.get_meta("lane") and item.node.get_meta("half").x > VAST:
 			continue
 		var gap: Vector3 = Build.flat(me - item.node.position)
 		if item.kind == "ring" and item.node.visible:

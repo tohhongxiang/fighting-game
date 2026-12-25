@@ -94,6 +94,11 @@ const POUNCE_LEAN := Vector2(1.2, 1.8)
 const POUNCE_LOOK := -0.8
 const POUNCE_WING := Vector3(11.5, 10.5, 2.0)
 const DRY := 90
+const BLIND := 0.55
+const RIP := 92
+const GOUGES := [[24, -1.0, 0.7], [33, 1.0, 0.75], [40, -1.0, 0.8], [47, 1.0, 0.7], [54, 0.0, 0.95], [66, 1.0, 0.9], [72, -1.0, 0.95], [80, 0.0, 1.1]]
+const CLAW_OUT := 1.15
+const CLAW_LONG := 3.4
 const HAIR_BAG := ["volley", "lash", "drip"]
 const QUIET := ["_wake", "_roar", "_constrict", "_scream", "_sweep", "_crack", "_fan", "_despair", "_pant"]
 const TAIL := ["_sweep", "_slam", "_crack", "_constrict"]
@@ -410,7 +415,8 @@ func _shine(beam: Gaze, from: Vector3, way: Vector3, half: float, power: float) 
 	if is_instance_valid(beam):
 		beam.get_meta("state").idle = 0
 		beam.set_meta("line", [from, end])
-		beam.aim(eyes(), end + Vector3.UP * (0.4 if hit.is_empty() else 2.4), half, power)
+		var wild := _tremble(BLIND) if _dire else Vector3.ZERO
+		beam.aim(eyes() + wild * 0.2, end + wild + Vector3.UP * (0.4 if hit.is_empty() else 2.4), half, power * (1.0 - 0.45 * absf(sin(_clock * 1.7) * sin(_clock * 0.61)) * float(_dire)))
 	var stop := end - way * (0.0 if hit.is_empty() else half + 0.4)
 	if from.distance_to(stop) > STARE_ROOT + half:
 		main.hit_lane(from + way * (STARE_ROOT + half), stop, half - 0.2, "Petrifying gaze", "stone")
@@ -1146,6 +1152,27 @@ func _drag_hands() -> void:
 				main.hazards.grind("claw %d %d" % [hand.side, k], hand.palm() + Vector3((k - 1) * 0.75, 0, 0.6), 0.34)
 
 
+func _gouge(t: int, side: float) -> float:
+	var pull := 0.0
+	for tear: Array in GOUGES:
+		if tear[1] == side or tear[1] == 0.0:
+			var gone: float = t - tear[0]
+			if gone >= 0.0 and gone < 12.0:
+				pull = maxf(pull, tear[2] * (gone / 3.0 if gone < 3.0 else 1.0 - smoothstep(4.0, 12.0, gone)))
+	return pull
+
+
+func _hook(hand: Hand, pull: float) -> void:
+	var fingers := Vector3(-0.84 * hand.side, 0.26 - 0.3 * pull, -0.4).normalized()
+	var back := Vector3(0.3 * hand.side, 0.3, 1.0).slide(fingers).normalized()
+	var face := _rig.head.basis.orthonormalized()
+	hand.grip = face * Basis(back.cross(fingers), back, fingers)
+	hand.hook_to = 1.0
+	hand.goal = _rig.face(Vector3((0.62 + 0.16 * pull) * hand.side, 1.9 - 0.85 * pull, 1.6 + 0.1 * pull)) + face * (back * CLAW_OUT - fingers * CLAW_LONG)
+	hand.curl_to = 0.75 + 0.35 * pull
+	hand.gain = 5.0
+
+
 func _despair(t: int) -> bool:
 	_side_to = _body.x
 	if t == 0:
@@ -1153,43 +1180,65 @@ func _despair(t: int) -> bool:
 		_hush()
 		main._camera.shot = main.cinema.despair
 		main.sfx.play("groan")
-	var rise := smoothstep(78.0, 96.0, t)
-	var claw := smoothstep(10.0, 26.0, t) * (1.0 - smoothstep(84.0, 92.0, t))
-	var rake := fmod(t * 0.045, 1.0) if t > 34 else 0.0
-	_vigor = 1.0 if t < 78 else 2.6
-	_lift_to = lerpf(-2.4, 2.2, rise)
-	_lean_to = Vector3(lerpf(0.95, -0.42, rise), 0.16 * sin(t * 0.21) * (1.0 - rise), 0.12 * sin(t * 0.16) * (1.0 - rise))
-	_look_to = Vector3(0.25 * sin(t * 0.24), lerpf(-0.5, 0.12, rise), 1.0).normalized()
-	_jaw_to = 0.25 + 0.7 * rise + 0.2 * rake
-	_heat = maxf(_heat, 0.9 * smoothstep(30.0, 84.0, t))
+	var rise := smoothstep(RIP + 8.0, RIP + 20.0, t)
+	var left := _gouge(t, -1.0)
+	var right := _gouge(t, 1.0)
+	var pain := smoothstep(14.0, 60.0, t)
+	var clawing := t >= 12 and t < RIP
+	_vigor = 2.6
+	_lift_to = lerpf(-1.6 - 0.8 * maxf(left, right), 1.6, rise)
+	_lean_to = Vector3(lerpf(0.5 + 0.35 * maxf(left, right), -0.3, rise), 0.35 * (right - left) + 0.05 * sin(t * 1.9) * pain * (1.0 - rise), 0.3 * (left - right) + 0.05 * sin(t * 2.3) * pain * (1.0 - rise))
+	_look_to = Vector3(0.7 * (left - right) + 0.2 * sin(t * 0.37) * pain * (1.0 - rise), lerpf(-0.12 + 0.5 * minf(left, right), 0.05, rise), 1.0).normalized()
+	if t < 12:
+		_lean_to.x = -0.3
+		_look_to = Vector3(0.0, 0.3, 1.0).normalized()
+	_look = _look.slerp(_look_to, 0.2).normalized()
+	_jaw_to = 0.95 if t >= RIP + 10 else 0.25 + 0.6 * maxf(left, right) + 0.12 * sin(t * 1.1)
+	_heat = maxf(_heat, 0.75 * pain * (1.0 - smoothstep(RIP, RIP + 6.0, t)))
 	for hand in _rig.hands:
-		hand.gain = 2.2
-		var face := _rig.face(Vector3(0.95 * hand.side, 2.7 - 1.7 * rake, 2.9))
-		hand.goal = (_rig.chest * Vector3(10.4 * hand.side, 11.5, 2.0)).lerp(face, claw)
-		hand.tilt_to = lerpf(-1.3, -1.9, claw)
-		hand.curl_to = lerpf(-0.3, 0.9, claw)
-	if t > 34 and t < 84 and t % 11 == 0:
-		main.sfx.play("scrape")
-		main.hazards.spray("sparks", eyes(), 1.0, BLOOD)
-		main.hazards.spray("chips", eyes(), 1.1, BLOOD)
+		if clawing:
+			_hook(hand, right if hand.side > 0.0 else left)
+		else:
+			hand.goal = _rig.chest * (Vector3(9.2 * hand.side, 12.6, 3.4) if t < 12 or t >= RIP + 10 else Vector3(10.2 * hand.side, 8.6, 6.5)) + _tremble(0.18 * rise)
+			hand.gain = 4.0 if t < RIP + 10 else 2.0
+			hand.tilt_to = -0.9 if t < RIP + 10 else -1.35
+			hand.curl_to = 0.5 if t < RIP + 10 else 0.2 + 0.2 * sin(t * 0.7)
+	for tear: Array in GOUGES:
+		if t == tear[0]:
+			var from := _rig.face(Vector3(0.7 * tear[1], 1.9, 2.0))
+			main.sfx.play("scrape")
+			main.sfx.play("bite")
+			main.hazards.spray("chips", from, 0.9, BLOOD, Vector3(tear[1], 0.3, 0.6))
+			main.jolt(0.18)
+			_bleed = maxf(_bleed, 0.05)
 	for asp in snakes():
-		asp.jaw = 0.25 + 0.7 * rise
-		asp.goal += (asp.pos - _rig.head.origin).normalized() * (2.6 * rise - 1.1 * claw) + _tremble(0.5)
-		asp.gain = 1.6
-	if t == 70:
+		asp.jaw = 0.4 + 0.55 * maxf(rise, maxf(left, right))
+		asp.goal += (asp.pos - _rig.head.origin).normalized() * (2.4 * rise - 1.4 * float(clawing)) + Vector3(sin(t * 0.43 + asp.id * 1.7), sin(t * 0.61 + asp.id * 2.3), cos(t * 0.52 + asp.id)) * 1.7 * pain * (1.0 - rise)
+		asp.look = asp.look.slerp((asp.pos - _rig.head.origin + _tremble(4.0)).normalized(), 0.35 * (1.0 - rise)).normalized()
+		asp.gain = 2.4
+	if t == RIP:
 		_dire = true
+		main.sfx.play("shatter")
 		main.sfx.play("hiss")
-	if t == 88:
-		main.despair(eyes())
+		main.freeze = maxi(main.freeze, 8)
+		main.jolt(0.5)
+		for side: float in [-1.0, 1.0]:
+			var from := _rig.face(Vector3(0.7 * side, 1.95, 2.0))
+			main.hazards.spray("sparks", from, 1.2, BLOOD, Vector3(side, 0.35, 0.5))
+			main.hazards.spray("chips", from, 2.0, BLOOD, Vector3(side, 0.4, 0.5))
+	if t > RIP and t % 9 == 0:
+		main.hazards.spray("chips", _rig.face(Vector3(0.6 * (1.0 if t % 2 else -1.0), 0.8, 2.0)), 0.5, BLOOD, Vector3.DOWN)
+	if t == RIP + 14:
+		main.despair(_rig.chest * Vector3(0, 6.5, 2.0))
 		main.sfx.play("wail")
 		main.sfx.play("cry")
 		main.arena.restock(3)
-	if t >= 88 and t < 136 and t % 8 == 0:
+	if t >= RIP + 14 and t < RIP + 66 and t % 9 == 0:
 		main.hazards.wave(eyes(), 20.0, Build.hue("stone"))
 		main.hazards.spray("drag_dust", _spot + Vector3(0, 0, 3), 2.0)
-	if t == 120:
+	if t == RIP + 62:
 		main.curtain()
-	if t < 178:
+	if t < RIP + 118:
 		return false
 	_chain = 0
 	return true
@@ -1289,7 +1338,7 @@ func _glare(t: int) -> bool:
 	else:
 		_bow()
 	if t < tell + time:
-		_look_to = (_aims[0] + Vector3.DOWN * 0.3).normalized()
+		_look_to = (_aims[0] + Vector3.DOWN * 0.3 + Vector3(0.22 * sin(t * 0.9), 0.12 * sin(t * 1.6), 0)).normalized()
 		_look = _look.slerp(_look_to, 0.35).normalized()
 	return t >= tell + time + GASP
 

@@ -19,7 +19,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("medusa"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _useful_things_light_up, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _a_break_during_each_attack_is_safe, _kneel_offers_the_brow, _her_face_stays_on_the_screen, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death, _her_last_quarter_makes_her_desperate, _desperate_hits_stay_inside_their_warning, _every_desperate_attack_can_be_dodged, _the_glass_answers_the_moving_gaze, _she_tires_in_her_last_quarter, _the_whip_runs_from_her_hips_to_the_tip, _the_sweep_hits_only_where_it_shows, _the_slam_lands_in_its_lane, _her_haste_spares_the_strike, _her_body_carries_its_momentum, _the_whip_stays_whole, _a_prowl_keeps_the_next_warning_in_step, _her_last_stand_stays_clear]
+	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_window_falls_with_weight, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _useful_things_light_up, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _a_break_during_each_attack_is_safe, _kneel_offers_the_brow, _her_face_stays_on_the_screen, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death, _her_last_quarter_makes_her_desperate, _desperate_hits_stay_inside_their_warning, _every_desperate_attack_can_be_dodged, _her_eyes_are_gone_after_the_scene, _the_glass_answers_the_moving_gaze, _she_tires_in_her_last_quarter, _the_whip_runs_from_her_hips_to_the_tip, _the_sweep_hits_only_where_it_shows, _the_slam_lands_in_its_lane, _her_haste_spares_the_strike, _her_body_carries_its_momentum, _the_whip_stays_whole, _a_prowl_keeps_the_next_warning_in_step, _her_last_stand_stays_clear]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -156,6 +156,48 @@ func _panels_come_back() -> void:
 	_check(main.arena.panels.is_empty(), "all glass breaks")
 	_play(main.arena.TRICKLE * 3 + 60)
 	_check(main.arena.panels.size() >= 3, "new glass comes down, %d" % main.arena.panels.size())
+
+
+func _a_window_falls_with_weight() -> void:
+	for turn in 2:
+		_fresh()
+		main.player.position = Vector3(0, 0, 8)
+		_play(30)
+		main.arena.shatter(main.arena.panels[0])
+		var home: Vector3 = main.arena.PANELS[0][0]
+		if turn == 0:
+			main.arena.restock(1)
+		else:
+			main.arena.restock(1, false)
+			main.player.position = home + Vector3(0, 0, 2)
+		var panel: Dictionary = main.arena.panels[-1]
+		_check(absf(panel.wall.origin.x) > main.street.SIDE - 1.0 and panel.wall.origin.y < main.arena.WINDOWS.max() + 0.1, "the mirror starts in the wall of a tower, %s" % panel.wall.origin)
+		if turn == 1:
+			_play(main.arena.CREAK)
+			_check(main.hazards.count("splat") == 0 and main.player.health == 5, "the window creaks before it falls")
+		var high: Array[float] = []
+		var frames := 0
+		while panel.drop > 0 and frames < 200:
+			var warned: bool = main.hazards.count("splat") > 0
+			_play(1, {}, true)
+			main.freeze = 0
+			frames += 1
+			if panel.drop >= main.arena.SLAMS and panel.drop < main.arena.SLAMS + main.arena.FLIES:
+				high.append((panel.node.transform * Vector3(0, main.arena.MIDDLE, 0)).y)
+			if main.player.health < 5:
+				_check(warned and turn == 1 and main.cause == "Falling window", "the window hurts only below its warning")
+				break
+		if turn == 1:
+			_check(main.player.health < 5, "a window that falls on her hurts")
+			continue
+		_check(frames < 75 and main.player.health == 5, "the fall takes a second, %d frames" % frames)
+		var last := 0.0
+		for i in range(1, high.size()):
+			var pace := high[i - 1] - high[i]
+			_check(pace > last, "it never brakes, %.3f after %.3f" % [pace, last])
+			last = pace
+		_play(80)
+		_check(absf(panel.node.rotation.x) < 0.01 and panel.node.position.distance_to(home) < 0.1, "then it stands still")
 
 
 func _a_heavy_strike_turns_a_panel() -> void:
@@ -407,7 +449,7 @@ func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false)
 					now = true
 					if title in ["stare", "glare"]:
 						way = -Vector2(off.x, off.z).normalized()
-			elif item.node.has_meta("half") and item.kind in ["warning", "stray", "splat"]:
+			elif item.node.has_meta("half") and not item.node.has_meta("swathe") and item.kind in ["warning", "stray", "splat"]:
 				var half: Vector2 = item.node.get_meta("half")
 				var local: Vector3 = item.node.transform.affine_inverse() * me
 				var inside := absf(local.x) < half.x + 0.4 and absf(local.z) < half.y + 0.4
@@ -850,6 +892,37 @@ func _her_last_quarter_makes_her_desperate() -> void:
 		if medusa._dire and medusa._last != "despair":
 			break
 	_check(medusa._last == "pounce", "without tail blade and crown she pounces first, %s" % medusa._last)
+
+
+func _her_eyes_are_gone_after_the_scene() -> void:
+	var ball: Node3D = medusa._rig._skull.get_node("HeadEyes")
+	var pits: Node3D = medusa._rig._wounds[1]
+	_play(20)
+	_check(ball.visible and not pits.visible, "she has eyes before the last stand")
+	held = false
+	medusa._pause = 1
+	medusa.health = medusa.MAX_HEALTH * 0.24
+	var nearest := {}
+	while not medusa._dire:
+		_play(1)
+		if medusa._t > 40 and medusa._t < Medusa.RIP:
+			for hand: RefCounted in medusa._rig.hands:
+				var bones: Dictionary = hand.bones(medusa._rig.chest)
+				var eye: Vector3 = medusa._rig.face(Vector3(0.66 * hand.side, 1.98, 1.6))
+				for i in 4:
+					var tip: Vector3 = bones["tip%d" % i] * (Vector3(7.8, 3.1, 2.0) * Vector3(hand.side, 1, 1) + Vector3(0.3 * (i - 1.5) * hand.side, 0, 3.6))
+					nearest[hand.side] = minf(nearest.get(hand.side, INF), tip.distance_to(eye))
+					var own: Vector3 = medusa._rig.head.affine_inverse() * tip / medusa._rig.HEAD
+					_check(((own - Vector3(0, 2.2, 0.2)) / Vector3(1.4, 1.6, 1.4)).length() > 0.75, "no finger goes through her skull, frame %d, %s" % [medusa._t, own])
+				_check(hand.pos.y > hand.shoulder(medusa._rig.chest).y - 1.5 and absf((hand.limb.lower.transform.origin - medusa._rig.chest.origin).x) > 4.5, "her elbow is out and her wrist is high in frame %d" % medusa._t)
+	_check(nearest.values().max() < 1.1, "both hands reach the eyes, %s" % nearest)
+	_check(not ball.visible and pits.visible, "her eyes are gone")
+	medusa._stop()
+	_play(200)
+	_check(not ball.visible and pits.visible, "they stay gone in the fight")
+	medusa.take("body", 99999.0, 0.0, false)
+	_play(300)
+	_check(not ball.visible and pits.visible, "and in the death")
 
 
 func _the_glass_answers_the_moving_gaze() -> void:

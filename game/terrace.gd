@@ -17,6 +17,15 @@ const WEAR := 46.0
 const FLUNG := 34
 const FLUNG_RADIUS := 3.0
 const STONE := Color("a7abad")
+const CREAK := 34
+const TIPS := 14
+const FLIES := 38
+const SLAMS := 6
+const LEANT := 0.55
+const MIDDLE := 2.6
+const CORNER := 3.8
+const TILE_RADIUS := 3.0
+const WINDOWS := [9.0, 13.4, 3.4]
 const GAZES := ["_stare", "_fan", "_glare"]
 
 var panels: Array[Dictionary] = []
@@ -86,7 +95,7 @@ func _raise(i: int) -> Dictionary:
 	node.position = PANELS[i][0]
 	node.rotation.y = PANELS[i][1]
 	add_child(node)
-	var panel := {kind = "panel", home = i, pos = PANELS[i][0], turn = PANELS[i][1], node = node, ink = ink, wear = 0.0, shine = 0.0, charge = 0, drop = 0}
+	var panel := {kind = "panel", home = i, pos = PANELS[i][0], turn = PANELS[i][1], node = node, ink = ink, wear = 0.0, shine = 0.0, charge = 0, drop = 0, rock = 99.0}
 	Glasswork.glaze(panel, i)
 	panels.append(panel)
 	return panel
@@ -284,38 +293,117 @@ func mirror_beam(from: Callable, to: Callable, time: int) -> void:
 		return t >= time)
 
 
-func restock(count: int) -> void:
+func restock(count: int, loud := true) -> void:
+	var wait := 0
 	for i in PANELS.size():
 		var at: Vector3 = PANELS[i][0]
 		if count <= 0 or panels.any(func(p: Dictionary) -> bool: return p.home == i or p.pos.distance_to(at) < 5.0) or main.player.position.distance_to(at) < 4.5:
 			continue
 		count -= 1
 		var panel := _raise(i)
-		panel.drop = DROP_FRAMES
-		panel.node.position = at + Vector3.UP * 40.0
+		panel.drop = 1 + SLAMS + FLIES + TIPS + (0 if loud else CREAK) + wait
+		wait += 9
+		panel.wall = _window(at)
+		panel.node.transform = panel.wall
+		_gap(panel.wall)
 
 
 func tick() -> void:
 	_clock += 1
 	if _clock % TRICKLE == 0 and main.titan.health > 0.0:
-		restock(1)
+		restock(1, false)
 	for panel in panels:
 		if panel.drop > 0:
-			panel.drop -= 1
-			var u: float = panel.drop / float(DROP_FRAMES)
-			panel.node.position = panel.pos + Vector3.UP * 40.0 * u * u
-			if panel.drop == 0:
-				main.hazards.spray("dust_ring", panel.pos, 1.3)
-				main.sfx.play("step")
-				main.jolt(0.2)
+			_fall(panel)
 			continue
 		panel.shine = move_toward(panel.shine, 0.0, 0.06)
 		panel.charge = maxi(panel.charge - 1, 0)
 		panel.node.position = panel.node.position.lerp(panel.pos, 0.2)
-		panel.node.rotation.y = lerp_angle(panel.node.rotation.y, panel.turn, 0.2)
+		panel.rock += 1.0
+		panel.node.rotation = Vector3(0.16 * exp(-panel.rock / 11.0) * sin(panel.rock * 0.5), lerp_angle(panel.node.rotation.y, panel.turn, 0.2), 0)
 		Glasswork.tune(panel, panel.wear / WEAR)
 	main.street.glint(panels)
 	_ink()
+
+
+func _window(home: Vector3) -> Transform3D:
+	var near := signf(home.x)
+	var eye: Transform3D = main._camera.transform.affine_inverse()
+	var wide := tan(deg_to_rad(main._camera.fov * 0.5))
+	var best := Vector3(near * (main.street.SIDE - 0.2), WINDOWS[0], home.z - 8.0)
+	for side: float in [near, -near]:
+		for step in 14:
+			for high: float in WINDOWS:
+				var at := Vector3(side * (main.street.SIDE - 0.2), high, home.z - step * 2.4)
+				var seen := eye * (at + Vector3.UP * MIDDLE)
+				var free := get_children().all(func(node: Node) -> bool: return not node.has_meta("gap") or node.position.distance_to(at) > 6.0)
+				if free and main.street.walled(at + Vector3.UP * 5.0) and seen.z < 0.0 and absf(seen.y) < -seen.z * wide * 0.8 and absf(seen.x) < -seen.z * wide * 1.6:
+					return Transform3D(Basis(Vector3.UP, -side * PI / 2.0), at)
+	return Transform3D(Basis(Vector3.UP, -near * PI / 2.0), best)
+
+
+func _gap(at: Transform3D) -> void:
+	var hole := Node3D.new()
+	hole.set_meta("gap", true)
+	hole.transform = at
+	Build.add(hole, Build.box(Vector3(5.9, 4.7, 0.1)), Build.paint(Color("07090c"), true), Vector3(0, 2.85, -0.12))
+	for i in 18:
+		var bit: Node3D = main.street.bit(["Shard", "Shard1", "Shard2"][i % 3])
+		var a := TAU * i / 18.0
+		var rim := Vector2(cos(a), sin(a)) / maxf(absf(cos(a)), absf(sin(a)))
+		bit.position = Vector3(rim.x * 2.85, 2.85 + rim.y * 2.25, 0.02)
+		bit.rotation.z = a + PI / 2.0
+		bit.scale = Vector3(0.7, 0.5 + 0.3 * sin(i * 2.4), 0.5)
+		hole.add_child(bit)
+	add_child(hole)
+
+
+func _fall(panel: Dictionary) -> void:
+	panel.drop -= 1
+	var node: Node3D = panel.node
+	var wall: Transform3D = panel.wall
+	var gone: int = SLAMS + FLIES + TIPS - panel.drop
+	var stand := Basis(Vector3.UP, panel.turn)
+	var from := wall * Vector3(0, MIDDLE, 0)
+	if gone < 0:
+		if panel.drop % 9 == 0:
+			main.glint(from + wall.basis.z, 6.0)
+			main.sfx.play("groan")
+			main.hazards.spray("grit", from + wall.basis.z * 0.5, 0.8)
+		node.transform = wall * Transform3D(Basis(Vector3.BACK, 0.02 * sin(gone * 1.7)), Vector3(0, 0, 0.12 * (1.0 + float(gone) / CREAK)))
+		return
+	if gone == 0:
+		main.hazards.warn_circle(panel.pos, TILE_RADIUS, TIPS + FLIES, "splat")
+		main.hazards.spray("sparks", from + wall.basis.z, 2.0, Color("dff4ff"))
+		main.hazards.spray("chips", from + wall.basis.z, 2.0, Color("cfe6f2"), wall.basis.z + Vector3.UP * 0.4)
+		main.sfx.play("frost")
+	var tipped := Basis(Vector3.RIGHT, 0.75 * pow(minf(float(gone) / TIPS, 1.0), 2.0))
+	if gone <= TIPS:
+		node.transform = wall * Transform3D(tipped, Vector3(0, 0, 0.15))
+		return
+	if gone <= TIPS + FLIES:
+		var u := float(gone - TIPS) / FLIES
+		var start := wall * (tipped * Vector3(0, MIDDLE, 0) + Vector3(0, 0, 0.15))
+		var spot := start.lerp(panel.pos, u)
+		spot.y = lerpf(start.y, CORNER, u * u)
+		var turn := Quaternion(wall.basis * tipped).slerp(Quaternion(stand * Basis(Vector3.BACK, LEANT)), u) * Quaternion(Vector3.RIGHT, TAU * u)
+		node.transform = Transform3D(Basis(turn), spot - turn * Vector3(0, MIDDLE, 0))
+		if gone == TIPS + FLIES:
+			main.crash(panel.pos, TILE_RADIUS - 0.35, "Falling window", 0.35, false)
+			main.hazards.scar("crack", panel.pos, stand.z, 2.6)
+			main.hazards.spray("debris", panel.pos, 0.8)
+			main.hazards.spray("sparks", panel.pos + Vector3.UP, 1.4, Color("dff4ff"))
+			main.sfx.play("frost")
+		return
+	var lean := LEANT * (1.0 - pow(float(gone - TIPS - FLIES) / SLAMS, 2.0))
+	node.transform = Transform3D(stand * Basis(Vector3.BACK, lean), panel.pos + Vector3.UP * 3.1 * sin(lean))
+	if panel.drop == 0:
+		panel.rock = 0.0
+		main.hazards.spray("dust_ring", panel.pos, 1.6)
+		main.hazards.spray("plume", panel.pos, 0.8)
+		main.hazards.rocks(panel.pos, 7, 0.22, 0.6)
+		main.sfx.play("land")
+		main.jolt(0.3, Vector3.DOWN * 0.4)
 
 
 func _drop(tower: Dictionary) -> void:

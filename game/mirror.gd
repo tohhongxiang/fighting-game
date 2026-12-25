@@ -17,7 +17,7 @@ func despair() -> Dictionary:
 	var face: Vector3 = main.titan.eyes()
 	_mourn += 1
 	var t := float(_mourn)
-	var near := smoothstep(0.0, 1.0, clampf(t / 30.0, 0.0, 1.0)) * (1.0 - smoothstep(80.0, 104.0, t))
+	var near := smoothstep(0.0, 1.0, clampf(t / 30.0, 0.0, 1.0)) * (1.0 - smoothstep(128.0, 152.0, t))
 	var far := hero + Vector3(2.2, 2.0, 7.0)
 	var close := face + Vector3(4.5 * signf(hero.x - face.x + 0.01), -1.0, 11.0)
 	return {from = far.lerp(close, near), to = face.lerp(Vector3(face.x * 0.7, 11.5, face.z), 1.0 - near), fov = lerpf(64.0, 46.0, near)}

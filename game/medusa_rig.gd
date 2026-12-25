@@ -46,6 +46,10 @@ var _spine: Spine
 var _hide := Hide.new("gorgon")
 var _scales := Hide.new("serpent")
 var _glow := OmniLight3D.new()
+var _wounds: Array[Node3D] = []
+var _socket := Build.shade(preload("res://shaders/socket.gdshader"), {pit = true})
+var _ichor := Build.shade(_socket.shader)
+var _blind := false
 
 
 func _exit_tree() -> void:
@@ -64,6 +68,18 @@ func build() -> void:
 	_skull = _worn("Head", self, _hide)
 	_jaw = _worn("Jaw", _skull, _hide)
 	crown = _worn("Crown", _skull, _hide)
+	_wounds = [_worn("Torn", _skull, _hide)]
+	for mesh: MeshInstance3D in _wounds[0].get_children():
+		mesh.material_override.set_shader_parameter("meat", Color("300709"))
+		mesh.material_override.set_shader_parameter("glow", Color("3c0a05"))
+	for title: String in ["Pits", "Tears"]:
+		var node: Node3D = _parts[title]
+		_skull.add_child(node)
+		_wounds.append(node)
+		for mesh: MeshInstance3D in node.get_children():
+			mesh.material_override = _socket if title == "Pits" else _ichor
+			mesh.layers = Build.WORLD | Build.ACTORS
+	bleed(0.0, false)
 	blade = _worn("Blade", self, _scales)
 	_spine = _scales.string(self, _parts.Tail, 1.0)
 	_spine.material_override.next_pass.set_shader_parameter("bare", BARE)
@@ -127,7 +143,10 @@ func pose(look: Vector3, jaw: float, stone: float, looks: Dictionary) -> void:
 	head = Transform3D(ahead * Basis.from_euler(turn), neck * PIVOT)
 	_skull.transform = Transform3D(head.basis * HEAD, head.origin)
 	_jaw.transform = Transform3D(Basis(Vector3.RIGHT, jaw), JAW) * Transform3D(Basis.IDENTITY, -JAW)
-	_glow.light_energy = (0.6 + 7.0 * looks.heat * looks.heat) * looks.gleam
+	_glow.light_energy = 7.0 * looks.heat * looks.heat * randf_range(0.6, 1.1) if _blind else (0.6 + 7.0 * looks.heat * looks.heat) * looks.gleam
+	for paint: ShaderMaterial in [_socket, _ichor]:
+		paint.set_shader_parameter("heat", looks.heat)
+		paint.set_shader_parameter("stone", stone)
 	for hand in hands:
 		var bones := hand.bones(chest)
 		for title: String in bones:
@@ -138,6 +157,15 @@ func pose(look: Vector3, jaw: float, stone: float, looks: Dictionary) -> void:
 		for title: String in looks:
 			asp.tell(title, looks[title])
 		asp.pose(head, clampf(stone * 3.0 - 1.6, 0.0, 1.4))
+
+
+func bleed(run: float, blind: bool) -> void:
+	_blind = blind
+	_skull.get_node("HeadEyes").visible = not blind
+	_wounds[0].visible = blind
+	_wounds[1].visible = blind
+	_wounds[2].visible = run > 0.0
+	_ichor.set_shader_parameter("run", run)
 
 
 func veil(power: float) -> void:

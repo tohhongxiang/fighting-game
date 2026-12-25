@@ -57,8 +57,6 @@ const FRONT := 0.6
 const PALM_ROOM := 1.1
 const CHIN := Vector3(0, 12.6, 0.8)
 const CHIN_LEAST := 1.5
-const BEAM_SIDE := 0.52
-const BEAM_LONG := 4.6
 const CRUST_GAP := 3.4
 const CRUST_LIFE := 420
 const VEIL_RATE := 0.06
@@ -100,7 +98,7 @@ var _crest := Vector3.ZERO
 var _thrown := 0
 var _dire := false
 var _dread := 0.0
-var _burns: Array[Gaze] = []
+var _bleed := 0.0
 var _crusted := HOME
 var _lean := Vector3.ZERO
 var _lean_to := Vector3.ZERO
@@ -168,10 +166,6 @@ func _ready() -> void:
 		asp.was = asp.pos
 	_halo = Build.add(self, Build.hoop(0.9, 1.0), Build.paint(Color(Build.ACT, 0.9), true))
 	_halo.visible = false
-	for i in 2:
-		_burns.append(Gaze.new())
-		add_child(_burns[i])
-		_burns[i].visible = false
 	_loose = true
 	_pose()
 	_loose = false
@@ -514,6 +508,7 @@ func _rest() -> void:
 	_hair_heat = move_toward(_hair_heat, 0.0, 0.05)
 	for hand in _rig.hands:
 		hand.driven = false
+		hand.hook_to = 0.0
 		if hand.busy:
 			continue
 		hand.gain = 1.0
@@ -743,6 +738,7 @@ func _move_hand(hand: Hand) -> void:
 	hand.was = hand.pos
 	hand.curl = lerpf(hand.curl, hand.curl_to, 0.2)
 	hand.tilt = lerpf(hand.tilt, hand.tilt_to, 0.2)
+	hand.hook = lerpf(hand.hook, hand.hook_to, 0.2)
 
 
 func _looks() -> Dictionary:
@@ -769,8 +765,9 @@ func _pose() -> void:
 			asp.speed += (asp.goal - asp.pos) * 0.05 * asp.gain - asp.speed * 0.36 * sqrt(asp.gain)
 			asp.pos = asp.was + asp.speed
 		asp.was = asp.pos
+	_bleed = move_toward(_bleed, 1.0, 0.012) if _dire or _bleed > 0.0 else 0.0
+	_rig.bleed(_bleed, _dire)
 	_rig.pose(_look, _jaw, _stone, _looks())
-	_burn()
 	for asp in _rig.asps:
 		asp.tell("heat", maxf(_heat * 0.5, _hair_heat))
 		asp.tell("lit", float(_lit.has("hair")))
@@ -808,15 +805,6 @@ func _hides_hero() -> bool:
 	return bars.any(func(bar: Array) -> bool:
 		var near := Geometry3D.get_closest_points_between_segments(from, to, bar[0], bar[1])
 		return near[0].distance_to(near[1]) < bar[2] + VEIL_WIDE)
-
-
-func _burn() -> void:
-	var lit := _dread > 0.5 and crown_health > 0.0 and health > 0.0 and kneel == 0 and not _bowed
-	for i in 2:
-		_burns[i].visible = lit
-		if lit:
-			var from := _rig.face(Rig.EYES + Vector3((i * 2 - 1) * BEAM_SIDE, 0, 0.1))
-			_burns[i].aim(from, from + _look * BEAM_LONG * (0.85 + 0.15 * sin(_clock * 0.9 + i)), 0.5, 0.55 + 0.1 * sin(_clock * 0.7))
 
 
 func _tick_kneel() -> void:
