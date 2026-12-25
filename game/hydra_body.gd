@@ -28,7 +28,8 @@ const SPLAY := 0.6
 const LEVEL := 0.08
 const LEAN_AWAY := 5.0
 const COVER_ROOM := 0.35
-const COVER_PUSH := 0.3
+const COVER_PUSH := 0.2
+const COVER_FADE := 2.0
 const LEASH_PULL := 0.6
 const BITE_ROOM := 12.0
 const FOLLOW := 0.75
@@ -79,8 +80,7 @@ const SHY := Vector3(0, 2.2, -3.0)
 const LOW_NECK := 2.6
 const BED_ROOM := 1.25
 const BED_TURNS := 12
-const SPRING := 0.13
-const SHOVE := 0.16
+const SPRING := 0.2
 const BRUSH_EVERY := 2
 const SKULL_CONE := 1.55
 const CORE := Vector3(0.3, 0.5, 0.0)
@@ -712,12 +712,13 @@ func _move_head(head: Head) -> void:
 		if Coast.at(head.goal) > 8.0:
 			head.goal = main.clamp_to_street(head.goal, 1.0) + Vector3.UP * head.goal.y
 		head.speed += (head.goal - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
+		if head.has_skull() and health > 0.0 and not _greeting and _depth < 1.0:
+			head.speed += (_off_cover(head, head.pos) - head.pos) * COVER_PUSH
 		head.speed = head.speed.limit_length(1.3)
 		head.pos = head.was + head.speed
 		if head.has_skull() and health > 0.0 and not _greeting and _depth < 1.0:
-			if kneel <= RISE_FRAMES and _depth < 1.0:
+			if kneel <= RISE_FRAMES:
 				head.pos = head.pos.lerp(_leashed(head, head.pos), LEASH_PULL)
-			head.pos = head.pos.lerp(_off_cover(head, head.pos), COVER_PUSH)
 	if head.life == Life.WHOLE and Coast.at(head.pos) > 0.0 and _depth < 1.0:
 		head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
 	head.was = head.pos
@@ -900,8 +901,8 @@ func _off_cover(head: Head, at: Vector3) -> Vector3:
 	for thing: Dictionary in main.arena.columns:
 		for ahead: float in [0.0, 1.7]:
 			var gap := Build.flat(at + head.look * ahead * head.size - thing.pos)
-			var room: float = thing.size + SKULL_ROOM * head.size + COVER_ROOM
-			if at.y < thing.tall + head.size and gap.length() < room:
+			var room: float = (thing.size + SKULL_ROOM * head.size + COVER_ROOM) * clampf((thing.tall + head.size + COVER_FADE - at.y) / COVER_FADE, 0.0, 1.0)
+			if gap.length() < room:
 				at += (gap.normalized() + _frame.basis * Vector3(0, 0.0 if head.resting or kneel > 0 else 0.5, -0.4)).normalized() * (room - gap.length())
 	return at
 
@@ -1016,8 +1017,6 @@ func _nudge() -> void:
 			var push := _overlap(a, b, lines[a], lines[b]) / (one + two)
 			a.speed += push * one * SPRING
 			b.speed -= push * two * SPRING
-			a.was += push * one * SHOVE
-			b.was -= push * two * SHOVE
 
 
 func _lines(head: Head, drawn := false) -> PackedVector3Array:

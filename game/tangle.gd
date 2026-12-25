@@ -34,7 +34,7 @@ static func part(heads: Array[Head], blocks: Array, side_of: Callable, across: V
 	for i in heads.size():
 		var push := PackedVector3Array()
 		for n in Neck.KNOTS.size():
-			push.append((moved[i][n] - knots[i][n]).limit_length(minf(MOST, BOW * heads[i].neck.length)) * (1.0 - heads[i].flat))
+			push.append((moved[i][n] - knots[i][n]).limit_length(minf(MOST, BOW * heads[i].neck.curve[0].distance_to(heads[i].neck.curve[-1]))) * (1.0 - heads[i].flat))
 		heads[i].neck.move_aside(push)
 
 
