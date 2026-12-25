@@ -410,12 +410,12 @@ func _give(ledge: Dictionary) -> void:
 	for stone: Node3D in main.hazards.boulders():
 		if main.clamp_to_street(stone.position).distance_to(Build.flat(stone.position)) > 0.5:
 			main.hazards.shatter(stone)
-	main.hazards.drop(main.hazards.pools("", ledge.at, 0.0).filter(func(p: Node3D) -> bool: return main.clamp_to_street(p.position).distance_to(Build.flat(p.position)) > 0.5))
+	main.hazards.drop(main.hazards.pools("", ledge.at, Towers.BALCONY).filter(func(p: Node3D) -> bool: return main.clamp_to_street(p.position).distance_to(Build.flat(p.position)) > 0.5))
 	var hero: Vector3 = main.player.position
 	var safe: Vector3 = main.clamp_to_street(hero, 2.5)
 	if main.clamp_to_street(hero).distance_to(hero) < 0.1:
 		return
-	if main.player.health > 1:
+	if main.player.health > (2 if main.player.ills.has("acid") else 1):
 		main.hit_point(hero + (hero - safe).normalized() * 0.3, 1.0, "Broken balcony")
 	main.hazards._track("bit", Node3D.new(), func(t: int, _node: Node3D) -> bool:
 		if main.player.health > 0:

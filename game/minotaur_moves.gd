@@ -608,7 +608,7 @@ func _charge(t: int) -> bool:
 
 
 func _warned_ring(at: Vector3) -> void:
-	main.hazards.warn_circle(at, 3.6, 18)
+	main.hazards.warn_circle(at, 3.6, 18, "topple")
 	main.hazards.ring(at, 18)
 
 

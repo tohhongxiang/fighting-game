@@ -1,56 +1,19 @@
-tour_talos
-tour_hydra
-tour_minotaur
-tour_medusa
-still_talos
-still_hydra
-still_minotaur
-still_medusa
-skin_talos
-skin_hydra
-skin_minotaur
-skin_medusa
-warn_talos
-warn_minotaur
-fire_talos
-crash_talos
-crash_medusa
-water_hydra
-puddle_talos
-glass_medusa
-trees_hydra
-atk_talos_slam
-atk_talos_hurl_side PACE=0.35 as=slow_talos_hurl
-atk_talos_hurl_side
-atk_talos_leap
-atk_hydra_strike_side PACE=0.35 as=slow_hydra_strike
-atk_hydra_strike_side
-atk_hydra_slam
-atk_hydra_breath_side
-atk_minotaur_cleave_side
-atk_minotaur_throw
-atk_minotaur_hurl
-atk_minotaur_hurl PACE=0.35 as=slow_minotaur_hurl
-atk_medusa_sweep
-atk_medusa_slam
-atk_medusa_lunge_side
-atk_medusa_sweep PACE=0.35 as=slow_medusa_sweep
-after_talos
-dire_talos FRAMES=1100
-dire_hydra FRAMES=1200
-dire_minotaur FRAMES=1100
-dire_medusa FRAMES=1100
-fight_talos_720
-fight_hydra_720
-fight_minotaur_720
-fight_medusa_720
-title_talos
-title_hydra
-title_minotaur
-title_medusa
-atk_hydra_tide FRAMES=280
 intro_talos
-intro_hydra
 intro_minotaur
 intro_medusa
-end_medusa
+arena_talos
+arena_minotaur
+arena_medusa
+atk_medusa_sweep
+atk_medusa_slam
+atk_medusa_sweep PACE=0.35 as=slow_medusa_sweep
+atk_medusa_slam PACE=0.35 as=slow_medusa_slam
+mirror_medusa
+dire_medusa FRAMES=700
+cloth_minotaur
+stone_talos
+atk_talos_hurl_side
+atk_minotaur_hurl
+fight_talos_720
+fight_minotaur_720
+fight_medusa_720

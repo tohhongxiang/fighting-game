@@ -394,13 +394,15 @@ func _arena() -> void:
 	_settle(150)
 	for i in 300:
 		var u := smoothstep(0.0, 1.0, i / 299.0)
-		_see(Vector3(lerpf(-9.0, 9.0, u), 66.0, 40.0), Vector3(0, 0, -3), 52.0)
+		_see(Vector3(lerpf(-9.0, 9.0, u), 50.0, 36.0), Vector3(0, 0, 0), 62.0)
 		await _step(Bot.idle())
 
 
 func _cloth() -> void:
 	_hud(false)
 	_fresh(Vector3(2, 0, 11))
+	for pillar: Dictionary in main.arena.columns:
+		pillar.node.visible = false
 	main.arena.columns.clear()
 	_settle(150)
 	for i in 420:
@@ -410,8 +412,9 @@ func _cloth() -> void:
 			_deed("whirl")
 		var frame: Node3D = main.titan.frame
 		var way: Vector3 = frame.way()
-		var side := way.cross(Vector3.UP) * (1.0 if i > 130 else 0.35)
-		_see(frame.at + (way * (0.45 if i > 130 else 1.0) + side).normalized() * 15.0 + Vector3.UP * 4.0, frame.at + Vector3.UP * 4.6, 42.0)
+		var runs := i > 130 and i <= 290
+		var side := way.cross(Vector3.UP) * (1.0 if runs else 0.35)
+		_see(frame.at + (way * (-0.5 if runs else 1.0) + side).normalized() * (21.0 if i > 130 else 15.0) + Vector3.UP * 3.4, frame.at + Vector3.UP * 4.6, 42.0)
 		await _step(Bot.idle())
 
 

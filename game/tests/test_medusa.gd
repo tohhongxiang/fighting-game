@@ -222,11 +222,14 @@ func _a_balcony_breaks_on_the_second_blow() -> void:
 	_fresh()
 	_clear_floor()
 	main.player.position = Vector3(38, 0, 5)
-	main.player.health = 1
+	main.player.health = 2
 	main.arena.pound(Vector3(18, 0, 5), Vector3(40, 0, 5))
 	main.arena.pound(Vector3(18, 0, 5), Vector3(40, 0, 5))
-	_play(main.arena.GIVES + main.arena.THROWN + 20, {}, true)
-	_check(main.player.health == 1 and main.player.position.x < 31.0, "the fall never kills, %d hearts at %.0f" % [main.player.health, main.player.position.x])
+	_play(main.arena.GIVES - 2, {}, true)
+	main.player.ills = {acid = 200}
+	main.player.health = 2
+	_play(main.arena.THROWN + 22, {}, true)
+	_check(main.player.health >= 1 and main.player.position.x < 31.0, "the fall never kills, %d hearts at %.0f" % [main.player.health, main.player.position.x])
 	main.restart(11)
 	_check(main.clamp_to_street(Vector3(38, 0, 5)) == Vector3(38, 0, 5), "a new round has both balconies")
 	medusa = main.titan
