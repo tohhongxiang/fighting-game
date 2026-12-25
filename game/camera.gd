@@ -9,6 +9,8 @@ const OVER_TILT := -1.05
 const BLEND_FRAMES := 55.0
 const SHAKE_MOST := 0.75
 const KICK_MOST := 1.1
+const BODY := 12.0
+const PULL := 0.07
 
 var main: Node3D
 var shot := Callable()
@@ -24,12 +26,16 @@ var _vista := 0.0
 var _over := 0.0
 var _kick := Vector3.ZERO
 var _noise := FastNoiseLite.new()
+var _sharp := Vector3(20.0, 60.0, 0.05)
 
 
 func _ready() -> void:
 	fov = FOV
 	far = 400.0
 	_noise.frequency = 0.09
+	attributes = CameraAttributesPractical.new()
+	attributes.dof_blur_far_enabled = true
+	attributes.dof_blur_near_enabled = true
 
 
 func leave() -> void:
@@ -46,12 +52,14 @@ func reset() -> void:
 	_vista = 0.0
 	_over = 0.0
 	_kick = Vector3.ZERO
+	_sharp = Vector3.ZERO
 
 
 func cut(to: Callable) -> void:
 	shot = to
 	_leaving = false
 	cine = 1.0
+	_sharp = Vector3.ZERO
 	tick()
 
 
@@ -74,9 +82,10 @@ func tick() -> void:
 	var him: Vector3 = main.titan.center() - hero
 	var blocked := smoothstep(-8.0, 1.0, him.z) * smoothstep(24.0, 14.0, absf(him.x)) if main.stage.has("overhead") and main.titan.fallen == 0 else 0.0
 	_over = move_toward(_over, blocked, 0.012 if blocked > _over else 0.006)
-	var place := Transform3D(Basis.from_euler(Vector3(lerpf(lerpf(TILT, -0.19, high), OVER_TILT, _over), 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT.lerp(OVER, _over) * main.stage.back).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
+	var place := Transform3D(Basis.from_euler(Vector3(lerpf(lerpf(TILT, -0.19, high), OVER_TILT, _over), 0, 0).lerp(Vector3(main.stage.get("gaze", 0.2), -0.34, 0), blend)), (_view + SPOT.lerp(OVER, _over) * main.stage.back).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
 	var wide := lerpf(FOV + 16.0 * high + zoom * 0.6 - 5.0 * main.player.charge(), 52.0, blend)
 	var calm := 1.0
+	var sharp := _in_play(place, blend)
 	if shot.is_valid():
 		cine = move_toward(cine, 0.0 if _leaving else 1.0, 1.0 / BLEND_FRAMES)
 		var scene: Dictionary = shot.call()
@@ -84,6 +93,7 @@ func tick() -> void:
 		place = place.interpolate_with(Transform3D(Basis.looking_at(scene.to - scene.from), scene.from), part)
 		wide = lerpf(wide, scene.fov + zoom * 0.4, part)
 		calm = 1.0 - 0.72 * part
+		sharp = sharp.lerp(_in_scene(place, scene.to), part)
 		if _leaving and cine <= 0.0:
 			shot = Callable()
 			_leaving = false
@@ -94,3 +104,31 @@ func tick() -> void:
 		place.origin += sway * power * 1.7 + _kick * calm
 	transform = place
 	fov = wide
+	RenderingServer.global_shader_parameter_set("cue", 1.0 - minf(title + cine, 1.0))
+	_focus(sharp)
+
+
+func _depth(place: Transform3D, at: Vector3) -> float:
+	return (place.origin - at).dot(place.basis.z.normalized())
+
+
+func _in_play(place: Transform3D, blend: float) -> Vector3:
+	var beast := _depth(place, main.titan.center())
+	var hero := lerpf(_depth(place, main.player.position), beast, blend)
+	return Vector3(minf(hero, beast) - lerpf(9.0, BODY, blend), maxf(hero, beast) + BODY, lerpf(0.045, 0.08, blend))
+
+
+func _in_scene(place: Transform3D, at: Vector3) -> Vector3:
+	var subject := _depth(place, at)
+	var hero := _depth(place, main.player.position + Vector3.UP)
+	var near := minf(subject, hero) if hero > 1.0 and main.player.visible else subject
+	return Vector3(near * 0.6, subject + BODY, 0.1)
+
+
+func _focus(sharp: Vector3) -> void:
+	_sharp = sharp if _sharp == Vector3.ZERO else _sharp.lerp(sharp, PULL)
+	attributes.dof_blur_near_distance = maxf(_sharp.x, 0.1)
+	attributes.dof_blur_near_transition = maxf(_sharp.x * 0.7, 0.1)
+	attributes.dof_blur_far_distance = _sharp.y
+	attributes.dof_blur_far_transition = _sharp.y * 0.9
+	attributes.dof_blur_amount = _sharp.z

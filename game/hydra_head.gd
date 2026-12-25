@@ -14,6 +14,10 @@ const DEAD := Color(0.3, 0.26, 0.34)
 const HINGE := Vector3(0, -0.1, -0.3)
 const STUMP_FRAMES := 240
 const GROW_FRAMES := 46
+const FLEX := 2.2
+const FLEX_MOST := 4.2
+const WHIP_MOST := 0.42
+const DAZE := 34
 
 enum Life { WHOLE, STUMP, GROWING, BURNT }
 
@@ -28,6 +32,7 @@ var health := 0.0
 var sear := 0.0
 var life := Life.WHOLE
 var age := 0
+var span := STUMP_FRAMES
 var numb := 0
 var bed := Vector3.ZERO
 
@@ -42,6 +47,12 @@ var jaw := 0.0
 var jaw_to := 0.0
 var flat := 0.0
 var flat_to := 0.0
+var coil := 0.0
+var coil_to := 0.0
+var flex := Vector3.ZERO
+var whip := Vector3.ZERO
+var buck := 0.0
+var daze := 0
 
 var start := 0
 var deed := Callable()
@@ -85,8 +96,9 @@ func build(parts: Dictionary) -> void:
 	_hide.wear(_stump)
 	_mouth.name = MOUTH
 	_spine = _hide.string(self, parts[title_ + "Neck"], size)
+	_hide.tell("cores", PackedVector4Array([Vector4(0, 9, 0, 6)]))
 	_ring = Build.add(self, Build.hoop(0.88, 1.0), Build.paint(Color(1.9, 0.62, 0.06, 0.95), true))
-	_ring.layers = 3
+	_ring.layers = Build.WORLD | Build.ACTORS
 	_ring.material_override.no_depth_test = true
 	_glow.omni_range = 11.0
 	_glow.position = Vector3(0, -0.2, 1.4)
@@ -154,6 +166,21 @@ func release() -> void:
 	driven = false
 	resting = false
 	flat_to = 0.0
+	coil_to = 0.0
+
+
+func flow() -> void:
+	coil = lerpf(coil, coil_to, 0.09 if coil_to > coil else 0.28)
+	whip += (((-speed * FLEX).limit_length(FLEX_MOST) - flex) * 0.13 - whip * 0.32).limit_length(WHIP_MOST)
+	flex += whip
+	look = look.rotated(Vector3.UP.cross(look).normalized(), -buck)
+	buck *= 0.62
+	daze = maxi(daze - 1, 0)
+
+
+func recoil(power: float) -> void:
+	speed = speed * 0.4 - look * power
+	buck += 0.13 * power
 
 
 func arch(root: Vector3, way: Vector3, core: Vector3, seat: Vector3) -> void:
@@ -161,7 +188,7 @@ func arch(root: Vector3, way: Vector3, core: Vector3, seat: Vector3) -> void:
 	var up := look.cross(side)
 	var reach := nape() - root
 	var bow := side * (outward if absf(way.x) < 0.2 else signf(way.x)) * BOW * smoothstep(9.0, 20.0, reach.length()) * smoothstep(0.0, 6.0, nape().y)
-	neck.lay(root, way.slerp(reach.normalized(), 0.75 * flat), nape(), look, up, bow, flat, core, seat)
+	neck.lay(root, way.slerp(reach.normalized(), 0.75 * flat), nape(), look, up, bow, flat, core, seat, coil, flex)
 
 
 func girth(knot: int) -> float:
@@ -189,11 +216,11 @@ func pose(shore: float, fury: float, alive: bool, lit: bool) -> void:
 	_glow.light_energy = (0.9 + 5.0 * heat * heat) * gleam
 	_drool.emitting = life == Life.WHOLE and gleam > 0.5
 	_stump.visible = not has_skull()
-	var swell := smoothstep(STUMP_FRAMES - 60.0, STUMP_FRAMES, age) if life == Life.STUMP else 0.0
+	var swell := smoothstep(span - 60.0, span, age) if life == Life.STUMP else 0.0
 	var wide := size * Neck.SLIM * (1.0 + 0.7 * swell + 0.12 * swell * sin(age * 1.3))
 	_stump.transform = Transform3D(Basis(look.cross(up) * wide, look * wide, up * wide), pos)
 	_drip.emitting = life == Life.STUMP
 	_torch.emitting = life == Life.STUMP and alive
-	var left := 1.0 - age / float(STUMP_FRAMES)
+	var left := 1.0 - age / float(span)
 	_ring.visible = life == Life.STUMP and alive and (left > 0.3 or age % 10 < 6)
 	_ring.transform = Transform3D(Basis(Quaternion(Vector3.UP, look)).scaled(Vector3.ONE * size * lerpf(0.85, 2.2, clampf(left, 0.0, 1.0))), pos)

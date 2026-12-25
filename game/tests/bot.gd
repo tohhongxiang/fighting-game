@@ -57,12 +57,12 @@ func _goal(main: Node3D) -> Dictionary:
 		return {pos = stump, part = "bait", reach = 1.0, sword = false}
 	if not main.titan.stumps().is_empty():
 		return {pos = main.titan.stumps()[0].pos, part = "stump", reach = 5.0, sword = true}
-	var worth := {"grip": 9, "plug": 5, "left fist": 3, "right fist": 3, "foot": 1, "body": 0, "blade": 2, "left hand": 2, "right hand": 2}
+	var worth := {"grip": 9, "plug": 5, "left fist": 3, "right fist": 3, "left foot": 1, "right foot": 1, "body": 0, "blade": 2, "left hand": 2, "right hand": 2}
 	for target in main.titan.targets():
 		var low: bool = target.pos.y - target.radius < 2.6
 		var fist: bool = target.part.ends_with("fist")
 		var value: float = worth.get(target.part, 3) if low or target.part == "grip" else 0
-		if fist or target.part in ["foot", "axe", "horns", "head", "hooves", "leg"]:
+		if fist or target.part in ["left foot", "right foot", "axe", "horns", "head", "hooves", "leg"]:
 			value -= Build.flat(target.pos - main.player.position).length() * 0.12
 		if fist and not low:
 			value = -1

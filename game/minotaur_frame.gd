@@ -39,9 +39,12 @@ const LONG := 11.0
 const CLOTH := {front = Vector3(0, 7.0, 0.6), rear = Vector3(0, 6.6, -3.6)}
 const TAIL := [["taila", Vector3(0, 7.2, -3.6)], ["tailb", Vector3(0, 5.8, -5.4)], ["tailc", Vector3(0, 3.6, -6.0)]]
 const REACH := 9.2
+const SNAP := 4.6
+const SPLINTERS := 6
 const HEEL_STEPS := 40
 const HEEL := 0.028
 const LEAST := 3.3
+const KNEE_OUT := 0.3
 const WRIST_TURN := 0.9
 const WRIST_SPIN := 0.12
 const TWIST_MOST := 1.5
@@ -82,6 +85,12 @@ class Foot:
 	var yaw := 0.0
 	var yaw_from := 0.0
 	var tilt := 0.0
+	var mark := Vector3.INF
+	var hold := 0
+	var high := 1.1
+	var toe := 0.0
+	var heel := 0.0
+	var wide := 0.0
 	var limb: Limb
 	var hock := Vector3.ZERO
 
@@ -114,6 +123,7 @@ var eyes: Array[OmniLight3D] = []
 var _face := Transform3D(Basis(Vector3.RIGHT, NOD).scaled_local(Vector3.ONE * HEAD_SIZE), NAPE)
 var _laid := {}
 var _trunk := {}
+var _faced := 0.0
 
 
 func _exit_tree() -> void:
@@ -125,6 +135,7 @@ func _exit_tree() -> void:
 func build() -> void:
 	_load("res://assets/minotaur/body.glb")
 	hide_.wear(_rig)
+	hide_.crack(_rig, {chest = 4.6, cap_l = 3.6, cap_r = 3.6})
 	var kit := {}
 	var scene: Node = load("res://assets/minotaur/kit.glb").instantiate()
 	for part in scene.get_children():
@@ -138,6 +149,8 @@ func build() -> void:
 	ring = kit.Ring
 	steel.wear(axe)
 	gold.wear(ring)
+	steel.tell("dread", 0.0)
+	gold.tell("dread", 0.0)
 	add_child(axe)
 	add_child(ring)
 	kit.Horn.free()
@@ -205,6 +218,9 @@ func trunk() -> void:
 
 func limbs(clock: int, alive: float) -> void:
 	_begin_pose()
+	for part: RefCounted in hands + feet:
+		part.limb.turn_to(part.limb.heading().rotated(Vector3.UP, yaw - _faced))
+	_faced = yaw
 	for title: String in _trunk:
 		_move(title, _trunk[title])
 	_move("jaw", head * about(_face * JAW, Basis(Vector3.RIGHT, jaw)))
@@ -256,7 +272,8 @@ func _pose_legs() -> void:
 			angle -= HEEL
 			hock = joint + turn * Basis(Vector3.RIGHT, angle) * shank
 		foot.hock = hock
-		var pole := base().basis * Vector3(0.35 * foot.side * (1.0 - 0.6 * flat), -0.05 * flat, 1.0)
+		var bow := (hock - hip).normalized().cross(Vector3.RIGHT.rotated(Vector3.UP, lerp_angle(yaw, foot.yaw, 0.5) + KNEE_OUT * foot.side)) + way() * 0.3
+		var pole := bow.lerp(base().basis * Vector3(0.14 * foot.side, -0.05, 1.0), flat)
 		foot.limb.pose(hip, hock, pole, Vector3.RIGHT, PI, 0.9)
 		var mark := "_l" if i == 0 else "_r"
 		_move("thigh" + mark, foot.limb.upper.transform * _laid["leg%d" % i][0])
@@ -349,6 +366,43 @@ func _close_fingers(hand: Hand, mark: String) -> void:
 
 func grasp(hand: Hand) -> Transform3D:
 	return Transform3D(hand.palm.basis.orthonormalized(), hand.palm * _own(_spot(STONE), hand.side))
+
+
+func break_axe() -> Node3D:
+	var whole: MeshInstance3D = axe.get_child(0)
+	var shaft := Node3D.new()
+	var rest := MeshInstance3D.new()
+	rest.mesh = _cut(whole.mesh, false)
+	rest.material_override = whole.material_override
+	rest.layers = whole.layers
+	shaft.add_child(rest)
+	whole.mesh = _cut(whole.mesh, true)
+	for part: Node3D in [axe, shaft]:
+		for i in SPLINTERS:
+			var a := TAU * i / SPLINTERS
+			var spike := CylinderMesh.new()
+			spike.top_radius = 0.0
+			spike.bottom_radius = 0.2
+			spike.height = 0.9 + 0.5 * (i % 3)
+			spike.radial_segments = 4
+			var up := 1.0 if part == shaft else -1.0
+			Build.add(part, spike, Build.paint(Color("8a6a48")), Vector3(cos(a) * 0.24, SNAP + up * spike.height * 0.4, sin(a) * 0.24), Vector3(0.12 * sin(a), 0, PI * float(up < 0.0) - 0.12 * cos(a))).layers = Build.WORLD | Build.ACTORS
+	add_child(shaft)
+	return shaft
+
+
+static func _cut(mesh: Mesh, upper: bool) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var all := PackedInt32Array(arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else range(spots.size()))
+	var kept := PackedInt32Array()
+	for i in range(0, all.size(), 3):
+		if (spots[all[i]].y + spots[all[i + 1]].y + spots[all[i + 2]].y > SNAP * 3.0) == upper:
+			kept.append_array(all.slice(i, i + 3))
+	arrays[Mesh.ARRAY_INDEX] = kept
+	var half := ArrayMesh.new()
+	half.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, mesh.surface_get_format(0) & (0xfff << Mesh.ARRAY_FORMAT_CUSTOM_BASE))
+	return half
 
 
 func lay_axe(blade: Vector3, grip: Vector3, normal: Vector3) -> void:

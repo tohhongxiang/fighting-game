@@ -6,7 +6,7 @@ const [, , godot, project, out, known, count = '100', first = '1'] = process.arg
 const { ONLY, ACCEPT, PICTURES = 'Infinity' } = process.env
 const WORKERS = Math.max(2, os.cpus().length - 4)
 const CAMERAS = 3
-const TIME_LIMIT = 600000
+const TIME_LIMIT = 1200000
 const VIEWS = ['play', 'before', 'close', 'side']
 const SIGMAS = 4
 const NEW_GAMES = 5

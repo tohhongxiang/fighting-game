@@ -1,5 +1,7 @@
 extends "res://cinema.gd"
 
+const HALL := 24.0
+
 var _scream := 0
 var _named := 0
 
@@ -10,6 +12,17 @@ func scream() -> Dictionary:
 	var face: Vector3 = main.titan.ankle()
 	var u := smoothstep(0.0, 1.0, clampf(_scream / 95.0, 0.0, 1.0))
 	return {from = hero + Vector3(lerpf(3.4, 2.2, u), lerpf(1.2, 2.0, u), lerpf(6.6, 4.6, u)), to = Vector3(face.x * 0.6, lerpf(6.5, 10.5, u), face.z), fov = lerpf(60.0, 54.0, u)}
+
+
+func despair() -> Dictionary:
+	var him: Node3D = main.titan
+	var base: Transform3D = him.frame.base()
+	var t: float = him._t
+	var up := smoothstep(58.0, 96.0, t)
+	var back := smoothstep(100.0, 124.0, t)
+	var from := Vector3(13.5, 3.0, 15.5).lerp(Vector3(6.5, 2.2, 20.0), up).lerp(Vector3(-2.0, 3.0, 25.0), back)
+	var eye := base * (from + Vector3(-0.012 * t, 0, -0.012 * t))
+	return {from = Vector3(clampf(eye.x, -HALL, HALL), eye.y, clampf(eye.z, -18.0, 21.0)), to = base * Vector3(0.4, 4.2, 5.0).lerp(Vector3(1.6, 9.6, 3.0), up), fov = lerpf(46.0, 56.0, back)}
 
 
 func aim() -> Dictionary:
@@ -46,4 +59,6 @@ func lance() -> Dictionary:
 	var heart: Vector3 = main.titan.heart()
 	var way: Vector3 = main.titan.frame.way()
 	var middle := hero.lerp(heart, 0.5)
-	return {from = Vector3(middle.x, 0, middle.z) + way.cross(Vector3.UP) * -17.0 + way * 9.0 + Vector3.UP * 3.4, to = middle.lerp(heart, 0.2) + Vector3.UP * 1.2, fov = 58.0}
+	var from := Vector3(middle.x, 0, middle.z) + way.cross(Vector3.UP) * -17.0 + way * 9.0 + Vector3.UP * 3.4
+	var beyond := from.x - clampf(from.x, -HALL, HALL)
+	return {from = from + Vector3(-beyond, 0, absf(beyond)), to = middle.lerp(heart, 0.2) + Vector3.UP * 1.2, fov = 58.0}

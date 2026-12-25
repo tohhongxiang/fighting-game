@@ -15,7 +15,7 @@ const GRADE = preload("res://shaders/grade.gdshader")
 const STREET := Rect2(-22, -24, 44, 42)
 const PLAZA := Rect2(-38, -7, 76, 25)
 const STAGES := [
-	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_open", back = 1.0, ground = [STREET, PLAZA], boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
+	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, ground = [STREET, PLAZA], boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
 	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 0.98, ground = [BANK], boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
 	{title = "Minotaur", note = "Asterion, loose in the museum", won = "Asterion has fallen", save = "minotaur_open", back = 1.0, overhead = true, ground = [HALL], boss = preload("res://minotaur.gd"), place = preload("res://museum.gd"), props = preload("res://gallery.gd"), cinema = preload("res://labyrinth.gd")},
 	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.94, ground = [TERRACE], boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
@@ -27,10 +27,14 @@ const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 15.0
 const BULLET_PUSH := 6.0
 const SWORD_PUSH := 0.18
-const INK_GAP := 26
+const INK_GAP := 240
+const INK_DEEP := 9
+const INK_FADE := 7
 const BOULDER_REACH := 2.0
+const SHOVE := 0.7
 const STUMP_REACH := 1.8
 const HIT_DEEP := 1.1
+const HIT_FAR := 2.6
 const BLAST_HIGH := 14.0
 const MARK := Vector3(3.0, 0, 13.0)
 const VAULT_FRAMES := 30
@@ -80,8 +84,7 @@ var _wet := 0.0
 var _clock := 0
 var _ink: ColorRect
 var _ink_left := 0
-var _ink_full := 1
-var _ink_last := -100
+var _ink_last := -INK_GAP
 var _slow := 0
 var _wait := 0
 var _round: Node3D
@@ -103,6 +106,7 @@ func _ready() -> void:
 	add_child(sfx)
 	_present(0)
 	_grade = _screen(GRADE)
+	_grade.visible = true
 	_ink = _screen(IMPACT)
 	var hud := Hud.new()
 	hud.main = self
@@ -172,7 +176,9 @@ func restart(rng_seed := 0) -> void:
 	_round.add_child(titan)
 	for actor: Node3D in [player, titan]:
 		for mesh: MeshInstance3D in actor.find_children("*", "MeshInstance3D", true, false):
-			mesh.layers = 3
+			mesh.layers = Build.WORLD | Build.ACTORS
+	for mesh: GeometryInstance3D in _round.find_children("*", "GeometryInstance3D", true, false):
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	street.furnish()
 	frame = 0
 	freeze = 0
@@ -181,6 +187,7 @@ func restart(rng_seed := 0) -> void:
 	new_best = false
 	marked = {}
 	hit_shake = 0.0
+	_ink_last = _clock - INK_GAP
 	_wet = 0.0
 	cinema = stage.cinema.new(self)
 	arrow = null
@@ -189,6 +196,7 @@ func restart(rng_seed := 0) -> void:
 	rite = null
 	said = 0
 	_camera.reset()
+	mood(0.0)
 	_slow = 0
 	Engine.time_scale = 1.0
 	phase = Phase.FIGHT
@@ -261,10 +269,11 @@ func step(input: Dictionary) -> void:
 				sfx.music(true)
 	_drain = move_toward(_drain, 1.0 if phase == Phase.LOST else 0.0, 0.03 if phase == Phase.LOST else 1.0)
 	_wet = maxf(_wet - 0.015, 0.0)
-	_grade.visible = _drain > 0.0 or _wet > 0.0
+	street.sky.grade(_grade.material)
 	_grade.material.set_shader_parameter("wet", _wet)
 	_grade.material.set_shader_parameter("drain", _drain)
 	_camera.tick()
+	RenderingServer.global_shader_parameter_set("hero_at", player.position + Vector3.UP * 0.9)
 
 
 func _step_fight(input: Dictionary) -> void:
@@ -367,7 +376,6 @@ func vault() -> void:
 	_leap[0] = player.position
 	sfx.play("dash")
 	sfx.play("swing_heavy")
-	hazards.spray("scarves", player.position + Vector3.UP, 2.0)
 	_camera.shot = cinema.flight
 
 
@@ -384,7 +392,7 @@ func _win() -> void:
 			file.save(BEST_PATH)
 
 
-func keep_inside(pos: Vector3) -> Vector3:
+func keep_inside(pos: Vector3, own := 0.0) -> Vector3:
 	var blocks: Array = titan.solids().map(func(p: Vector3) -> Array: return [p, titan.BLOCK])
 	blocks.append_array(arena.blocks())
 	for stone: Node3D in hazards.boulders():
@@ -392,7 +400,7 @@ func keep_inside(pos: Vector3) -> Vector3:
 	for block: Array in blocks:
 		var away := Build.flat(pos - block[0])
 		if away.length() < block[1]:
-			pos = block[0] + (away.normalized() if away.length() > 0.01 else Vector3.BACK) * block[1]
+			pos = pos.move_toward(block[0] + (away.normalized() if away.length() > 0.01 else Vector3.BACK) * block[1], SHOVE + own)
 	return clamp_to_street(pos)
 
 
@@ -472,7 +480,7 @@ func touch(element: String, at: Vector3, radius: float, light := true) -> void:
 
 func plunge(at: Vector3, tall: float, power: float) -> void:
 	hazards.geyser(at, tall)
-	street.ripple(at, power)
+	street.ripple(at, power * 1.6)
 	if full_effects:
 		_wet = maxf(_wet, power * 0.5)
 
@@ -504,6 +512,8 @@ func strike_bolt(from: Vector3, at: Vector3, radius: float) -> void:
 	jolt(0.5, Vector3.DOWN * 0.5)
 	hazards.bolt(from, at)
 	hazards.crater(at, radius * 0.6, Build.hue("lightning") * 2.0)
+	hazards.scar("scorch", at, Vector3.BACK, radius, Build.hue("lightning"))
+	hazards.spray("grit", at, 0.7)
 	hazards.flash(at + Vector3.UP, 9.0, Build.hue("lightning"), Hazards.FLARE, 8)
 	hazards.spray("sparks", at, 1.6, Build.hue("lightning"))
 	hazards.wave(at + Vector3.UP * 0.3, radius * 1.4, Build.hue("lightning"))
@@ -521,8 +531,7 @@ func electrify(at: Vector3, radius: float) -> void:
 func gas_blast(at: Vector3, radius: float) -> void:
 	crash(at, radius, "Gas blast", 0.9, true, "fire")
 	hazards.spray("bloom", at + Vector3.UP, 1.3, Build.hue("poison"))
-	hazards.spray("meteor", at + Vector3.UP, 2.4)
-	hazards.flash(at + Vector3.UP * 1.5, 16.0, Build.DANGER, Hazards.FLARE, 12)
+	hazards.blast(at, radius)
 	sfx.play("wreck")
 	burn(at, radius)
 	_strike_heads(at, radius, 60.0, 0.0 if titan._last == "prism" else 35.0)
@@ -542,7 +551,7 @@ func seared(at: Vector3, share: float) -> void:
 	_camera.zoom = -5.0
 	hazards.spray("bloom", at, 1.0 + 0.4 * share, Build.DANGER)
 	hazards.spray("meteor", at, 1.8)
-	hazards.spray("steam", at, 2.2)
+	hazards.spray("steam", at, 1.2)
 	hazards.flash(at, 11.0, Build.DANGER, Hazards.FLARE, 12)
 	hazards.wave(at, 9.0, Build.ACT)
 	ink(at, 4)
@@ -552,7 +561,6 @@ func seared(at: Vector3, share: float) -> void:
 
 func regrown(at: Vector3) -> void:
 	freeze = maxi(freeze, 7)
-	ink(at, 4)
 	jolt(0.9)
 	hazards.spray("ichor", at, 2.2, titan.BLOOD)
 	hazards.wave(at, 9.0, titan.TINT)
@@ -575,11 +583,13 @@ func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int
 		titan.flinch(target.part, way, 1.0 + power if heavy else damage / 24.0)
 		player.load_bullet()
 		contact = target.pos.move_toward(from + Vector3.UP * 1.5, target.radius)
+		hazards.scars.wound(contact, way, _camera.basis * Vector3.RIGHT.rotated(Vector3.BACK, tilt), Vector2(1.0, 4.2) * (1.4 + 0.5 * power if heavy else 1.0))
 	var moved := arena.strike(_in_reach.bind(from, way, reach), way, 1.0 + power if heavy else 0.0)
 	contact = moved if moved != Vector3.ZERO else contact
 	for stone: Node3D in hazards.stones():
-		if stone.position.y < 10.0 and _in_reach(stone.position, BOULDER_REACH, from, way, reach):
-			contact = stone.position
+		var spot := hazards.strike_spot(stone)
+		if spot != Vector3.INF and _in_reach(spot, BOULDER_REACH, from, way, reach):
+			contact = spot
 			hazards.return_boulder(stone, power if heavy else 0.0)
 	if heavy and power >= 1.0:
 		for stump: Node3D in titan.stumps():
@@ -597,15 +607,15 @@ func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int
 	hit_shake = 0.45 if last else 0.26
 	jolt(0.55 if last else 0.36, way * (1.3 if last else 0.8) + Vector3.DOWN * (0.6 if last else 0.0))
 	_camera.zoom = -4.0 if last else -2.0
-	contact += way * HIT_DEEP
-	hazards.cut(contact, tilt, 8.0 if last else 5.6)
+	contact += way * maxf(HIT_DEEP, HIT_FAR - way.dot(contact - from))
+	hazards.cut(contact, tilt, 4.8 if last else 3.4)
 	hazards.spray("sparks", contact, 1.7 if last else 1.2, Color("ffd9a0"), way + Vector3.UP * 0.5)
 	hazards.spray("chips", contact, 1.3 if last else 0.9, titan.TINT, -way + Vector3.UP)
-	hazards.flash(contact, 4.2 if last else 2.6)
+	hazards.spray("grit", contact, 0.8 if last else 0.5, titan.TINT, -way + Vector3.UP)
+	hazards.flash(contact, 2.5 if last else 1.6, Color("ff9fb0"))
 	if last:
 		hazards.wave(contact, 5.0, Color("ff8a9a"))
 		hazards.spray("dust_ring", from, 0.7)
-		ink(contact, 3)
 	sfx.play("smash" if last else "cut")
 	return true
 
@@ -614,25 +624,24 @@ func _heavy_hit(contact: Vector3, way: Vector3, power: float) -> void:
 	hit_shake = 0.3 + 0.35 * power
 	jolt(0.75 + 0.25 * power, way * (1.3 + power))
 	_camera.zoom = -5.0 - 4.0 * power
-	hazards.spray("bloom", contact, 0.8 + 0.5 * power, Color("ffd9a0"))
-	hazards.spray("bloom", contact, 0.6 + 0.4 * power, Color("ff3a58"))
+	hazards.spray("bloom", contact, 0.7 + 0.4 * power, Color("ff9a5a"))
+	hazards.spray("sparks", contact, 1.0 + 0.7 * power, Color("ffd9a0"), way + Vector3.UP * 0.6)
 	hazards.spray("chips", contact, 1.4 + 0.6 * power, titan.TINT, -way + Vector3.UP)
-	hazards.spray("embers", contact, 1.0 + 0.5 * power)
+	hazards.spray("embers", contact, 0.5 + 0.3 * power)
 	hazards.wave(contact, 5.0 + 4.0 * power)
 	sfx.play("heavy")
-	ink(contact, 5 + int(3.0 * power))
+	ink(contact, 5 + int(3.0 * power), way)
 
 
 func ground_slam(at: Vector3, way: Vector3, power: float) -> void:
 	freeze = maxi(freeze, 7 + int(6.0 * power))
-	ink(at, 5 + int(3.0 * power))
+	ink(at, 5 + int(3.0 * power), way)
 	_camera.zoom = minf(_camera.zoom, -3.0 - 3.0 * power)
 	for turn: float in [-0.9, 0.0, 0.9]:
 		hazards.fissure(at, way.rotated(Vector3.UP, turn), power)
 	jolt(0.35 + 0.3 * power, Vector3.DOWN * (0.5 + power))
-	hazards.crater(at, 2.0 + 2.4 * power, Build.GASH)
-	hazards.spray("dust_ring", at, 0.8 + 0.9 * power)
-	hazards.spray("debris", at, 0.6 + 0.5 * power)
+	hazards.crater(at, 2.0 + 2.4 * power, Hazards.EMBER * 0.2)
+	hazards.impact(at, 0.7 + 0.6 * power, way * 0.6 + Vector3.UP)
 	hazards.wave(at + Vector3.UP * 0.3, 3.0 + 3.5 * power, Color("ff8a9a"))
 	street.crush(at, 1.6 + power)
 	sfx.play("ground")
@@ -677,6 +686,7 @@ func bullet_hit(from: Vector3, to: Vector3) -> bool:
 		if near_line(target.pos, from, to, target.radius):
 			titan.take(target.part, BULLET_DAMAGE, BULLET_PUSH, false)
 			titan.flinch(target.part, Build.flat(way).normalized(), 0.45)
+			hazards.scars.wound(target.pos - way * target.radius * 0.8, way, Vector3.UP, Vector2.ONE * 1.7)
 			_bullet_lands(Geometry3D.get_closest_point_to_segment(target.pos, from, to) - way * target.radius * 0.8, way)
 			return true
 	return false
@@ -698,28 +708,25 @@ func jolt(power: float, way := Vector3.ZERO) -> void:
 	_camera.jolt(power, way)
 
 
-func ink(at: Vector3, frames: int) -> void:
-	if not full_effects or _clock - _ink_last < INK_GAP:
+func ink(at: Vector3, frames: int, way := Vector3.ZERO) -> void:
+	if not full_effects or (frames < INK_DEEP and _clock - _ink_last < INK_GAP) or hazards.beaming():
 		return
 	_ink_last = _clock
-	_ink_left = frames
-	_ink_full = frames
-	var spot := _camera.unproject_position(at) / Vector2(get_viewport().get_visible_rect().size)
-	_ink.material.set_shader_parameter("center", spot)
+	_ink_left = frames + INK_FADE
+	var size := Vector2(get_viewport().get_visible_rect().size)
+	var spot := _camera.unproject_position(at)
+	_ink.material.set_shader_parameter("center", spot / size)
+	_ink.material.set_shader_parameter("way", (_camera.unproject_position(at + way.normalized()) - spot) if way != Vector3.ZERO else Vector2.ZERO)
 	_ink.material.set_shader_parameter("seed", randf())
-	_ink.material.set_shader_parameter("aspect", get_viewport().get_visible_rect().size.aspect())
+	_ink.material.set_shader_parameter("aspect", size.aspect())
 
 
 func crash(at: Vector3, radius: float, title: String, power: float, fire := true, element := "") -> void:
 	jolt(power, Vector3.DOWN * power * 1.6)
 	player.gust(at, 0.35 * power)
 	hazards.crater(at, radius)
-	hazards.spray("dust_ring", at, radius * 0.45)
-	hazards.spray("plume", at, radius * 0.27)
-	hazards.spray("debris", at, radius * 0.26)
-	hazards.spray("embers", at, radius * 0.27)
-	hazards.rocks(at, int(radius * 1.6), 0.3, 1.0)
-	hazards.wave(at + Vector3.UP * 0.4, radius * 1.9)
+	hazards.impact(at, radius * 0.28, Vector3.UP, Build.hue(element) if element != "" else Color.BLACK)
+	hazards.spray("cinders", at, 0.2 * radius)
 	sfx.play("slam")
 	hit_circle(at, radius, title, fire, element)
 	if player.position.distance_to(at) < radius * 2.2:
@@ -728,12 +735,11 @@ func crash(at: Vector3, radius: float, title: String, power: float, fire := true
 
 func landing(at: Vector3, radius: float, title: String) -> void:
 	crash(at, radius, title, 1.0)
-	hazards.spray("dust_ring", at, radius * 0.75)
-	hazards.rocks(at, 12, 0.45, 1.5)
+	hazards.rocks(at, 12, 0.4, 1.4)
+	hazards.tremor(at, radius * 2.6, 40)
 	sfx.play("land")
 	_camera.zoom = 3.5
 	freeze = maxi(freeze, 5)
-	ink(at, 3)
 	if title != "":
 		hazards.ring(at)
 		arena.restock(1)
@@ -744,17 +750,14 @@ func bombard(at: Vector3, radius: float, way: Vector3, title: String) -> void:
 	way = Build.flat(way).normalized()
 	for turn: float in [-0.6, 0.0, 0.6]:
 		hazards.fissure(at + way.rotated(Vector3.UP, turn) * radius * 0.6, way.rotated(Vector3.UP, turn), 0.25 if turn else 0.5)
-	hazards.spray("dust_ring", at, radius * 0.7)
-	hazards.spray("debris", at, radius * 0.4, Color.WHITE, way + Vector3.UP * 0.8)
 	hazards.spray("bloom", at + Vector3.UP, 0.8, Color("ffe2b0"))
-	hazards.rocks(at, 14, 0.5, 1.4)
+	hazards.rocks(at, 6, 0.38, 1.4, Color.WHITE, way * 0.9)
 	hazards.flash(at + Vector3.UP * 1.5, 16.0, Color("ffe2b0"), Hazards.STAR, 6)
 	street.crush(at, radius)
 	sfx.play("land")
 	sfx.play("ground")
 	_camera.zoom = -4.0
 	freeze = maxi(freeze, 7)
-	ink(at, 5)
 
 
 func gouge(at: Vector3, radius: float, title: String) -> void:
@@ -807,8 +810,8 @@ func bled(at: Vector3) -> void:
 
 func footfall(at: Vector3, ankle: bool) -> void:
 	jolt(0.3, Vector3.DOWN * 0.4)
-	hazards.spray("dust_ring", at, 1.1)
-	hazards.spray("debris", at, 0.4)
+	hazards.impact(at, 0.55)
+	hazards.scar("crack", at, Vector3.BACK, 2.1)
 	sfx.play("step")
 	if ankle and titan.bleed > 0:
 		hazards.crater(at, 1.9, Build.MOLTEN)
@@ -830,8 +833,9 @@ func ignite(at: Vector3, hue := Build.DANGER) -> void:
 
 func scorch(at: Vector3, title := "Furnace beam", half := 1.6, element := "") -> void:
 	jolt(0.16)
-	hazards.spray("sparks", at, 1.5, Build.hue(element))
-	hazards.rocks(at, 1, 0.3, 0.7)
+	if _clock % 3 == 0:
+		hazards.spray("sparks", at, 1.1, Build.hue(element))
+		hazards.rocks(at, 1, 0.3, 0.7)
 	street.crush(at, 1.6)
 	if title != "":
 		hit_point(at, half + Player.RADIUS, title, element)
@@ -845,10 +849,11 @@ func beam_blocked(at: Vector3) -> bool:
 
 func erupt(at: Vector3) -> void:
 	jolt(0.32, Vector3.DOWN * 0.5)
-	hazards.spray("plume", at, 0.75)
+	hazards.spray("soot", at, 0.7)
 	hazards.spray("embers", at, 1.1)
 	hazards.spray("ichor", at, 1.0)
-	hazards.rocks(at, 3, 0.34, 0.9)
+	hazards.rocks(at, 4, 0.34, 0.9)
+	hazards.scar("scorch", at, Vector3.BACK, 2.3, Build.DANGER)
 	hazards.flash(at + Vector3.UP, 5.0, Build.DANGER, Hazards.FLARE, 8)
 	sfx.play("erupt")
 	hit_circle(at, 1.7, "Molten trench")
@@ -861,15 +866,17 @@ func roar(at: Vector3) -> void:
 	_camera.zoom = -5.0
 	for size: float in [14.0, 24.0]:
 		hazards.wave(at, size)
-	hazards.spray("dust_ring", titan.center(), 3.2)
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			hazards.spray("veil", titan.center() + Vector3(side * (5.0 + 3.0 * i), 0.4, 1.0 - i), 0.9, Color.WHITE, Vector3(side, 0.12, 0.1))
 
 
 func scream(at: Vector3) -> void:
 	roar(at)
 	_camera.zoom = 9.0
 	hazards.flash(at, 13.0, Build.DANGER, Hazards.FLARE, 14)
-	hazards.spray("drag_dust", player.position + Vector3(0, 0.6, -2.0), 2.4, Color.WHITE, Vector3(0, 0.3, 1))
-	hazards.spray("scarves", player.position + Vector3.UP, 1.6, Color.WHITE, Vector3.BACK)
+	for side: float in [-1.0, 1.0]:
+		hazards.spray("step_dust", player.position + Vector3(side * 1.6, 0.2, 0.4), 1.8, Color.WHITE, Vector3(side, 0.15, 0.5))
 	sfx.play("cry")
 	sfx.play("wail")
 
@@ -885,7 +892,6 @@ func felled(at: Vector3) -> void:
 	hazards.spray("dust_ring", at, 2.6)
 	hazards.spray("plume", at, 1.4)
 	sfx.play("land")
-	ink(at, 3)
 
 
 func perfect_dodge() -> void:
@@ -917,10 +923,36 @@ func surge(at: Vector3) -> void:
 	hazards.flash(at, 16.0, titan.BLOOD, Hazards.FLARE, 16)
 	hazards.wave(at, 34.0, titan.BLOOD)
 	freeze = maxi(freeze, 8)
-	ink(at, 5)
+	ink(at, INK_DEEP)
 	arena.restock(9)
 	sfx.play("land")
 	sfx.music(true, 1.14)
+
+
+func mood(fury: float, dread := 0.0) -> void:
+	street.mood(fury, dread)
+	RenderingServer.global_shader_parameter_set("boss_dire", dread)
+	hazards.ash(dread)
+
+
+func despair(at: Vector3) -> void:
+	hazards.spray("bloom", at, 2.2, titan.BLOOD)
+	hazards.flash(at, 16.0, titan.BLOOD, Hazards.FLARE, 26)
+	var foot := Build.flat(at)
+	hazards.wave(at, 30.0, titan.BLOOD)
+	hazards.tremor(foot, 46.0, 110, titan.BLOOD)
+	hazards.warp(foot, 26.0)
+	hazards.scar("crack", foot, Vector3.BACK, 7.0, titan.BLOOD)
+	for i in 6:
+		var way := Vector3.BACK.rotated(Vector3.UP, TAU * i / 6.0 + randf() * 0.6)
+		hazards.scar("split", foot + way * 9.0, way, 5.0, titan.BLOOD)
+	freeze = maxi(freeze, 14)
+	jolt(1.0)
+	_camera.zoom = -6.0
+	ink(at, 9)
+	sfx.play("roar")
+	sfx.play("toll")
+	sfx.music(true, 1.3)
 
 
 func last_stand(at: Vector3) -> void:
@@ -965,7 +997,7 @@ func _slow_down(steps: int) -> void:
 
 
 func _hurt(from: Vector3, title: String, element := "") -> bool:
-	if titan.health <= 0.0 or not player.hurt(from, element):
+	if titan.health <= 0.0 or _camera.shot.is_valid() or not player.hurt(from, element):
 		return false
 	cause = title
 	if player.state == Player.State.DEAD:
@@ -976,7 +1008,6 @@ func _hurt(from: Vector3, title: String, element := "") -> bool:
 	hazards.spray("bloom", player.position + Vector3.UP * 1.4, 0.45, Color("ff3a58") if element == "" else Build.hue(element))
 	hazards.spray("scarves", player.position + Vector3.UP, 1.4)
 	sfx.play("hurt")
-	ink(player.position + Vector3.UP * 1.4, 3)
 	return true
 
 
@@ -989,7 +1020,6 @@ func _die() -> void:
 	jolt(1.0)
 	ink(player.position + Vector3.UP * 1.5, 9)
 	hazards.spray("bloom", player.position + Vector3.UP * 1.4, 1.0, Color("ff3a58"))
-	hazards.spray("scarves", player.position + Vector3.UP, 2.6)
 	hazards.spray("dust_ring", player.position, 1.2)
 	player.drop_blade()
 	sfx.music(false)
@@ -1011,9 +1041,7 @@ func wreck(at: Vector3, node: Node3D, radius: float, title: String, own := false
 	hazards.toss(node, Vector3(randf_range(-0.1, 0.1), 0.62, -0.1), Vector3(0.16, 0.05, 0.11))
 	crash(at, radius, title, 0.9)
 	hazards.spray("bloom", at + Vector3.UP, 1.4, Build.DANGER)
-	hazards.spray("meteor", at + Vector3.UP, 2.6)
-	hazards.spray("embers", at + Vector3.UP, 2.0)
-	hazards.flash(at + Vector3.UP * 1.5, 19.0, Build.DANGER, Hazards.FLARE, 12)
+	hazards.blast(at, radius)
 	sfx.play("wreck")
 	burn(at, radius)
 	_strike_heads(at, radius, 85.0 if own else 25.0, 30.0 if own else 10.0, own)
@@ -1036,7 +1064,6 @@ func column_falls(from: Vector3, way: Vector3, tall: float, title: String, lit: 
 			titan.numb(target.part)
 			push = 15.0
 			freeze = maxi(freeze, 12)
-			ink(target.pos, 4)
 
 
 func rebuffed(at: Vector3, way: Vector3) -> void:
@@ -1075,6 +1102,8 @@ func splash(at: Vector3, radius: float) -> void:
 	crash(at, radius, "", 0.9, false)
 	for i in 6:
 		hazards.spray("water", at + Vector3(cos(i * 1.05), 0.4, sin(i * 1.05)) * 3.0, 1.7, Color.WHITE, Vector3(cos(i * 1.05), 1.4, sin(i * 1.05)))
+		hazards.puddle(at + Vector3(cos(i * 1.05), 0, sin(i * 1.05)) * (radius * (0.35 + 0.25 * (i % 2))), 2.6 + 0.9 * (i % 3), 1500)
+	hazards.geyser(at, 5.0)
 	hazards.spray("steam", at, 3.0)
 	hazards.flash(at + Vector3.UP * 2.0, 12.0, Color("bfeaff"), Hazards.FLARE, 10)
 	hazards.wave(at + Vector3.UP * 0.3, 13.0, Color("bfeaff"))
@@ -1106,6 +1135,8 @@ func cling(at: Vector3, out: Vector3) -> void:
 func _shake_struck() -> void:
 	hit_shake = hit_shake * 0.9 if freeze > 0 else 0.0
 	titan.position = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)) * hit_shake * 0.5 if full_effects else Vector3.ZERO
+	hazards.shake_held()
+	titan.slump()
 	if full_effects:
 		player.rattle(hit_shake * 0.1)
 
@@ -1114,7 +1145,9 @@ func _tick_ink() -> void:
 	_ink_left = maxi(_ink_left - 1, 0)
 	if _ink:
 		_ink.visible = _ink_left > 0
-		_ink.material.set_shader_parameter("power", float(_ink_left) / _ink_full)
+		_ink.material.set_shader_parameter("power", minf(float(_ink_left) / INK_FADE, 1.0))
+		if _ink.visible:
+			_ink.material.set_shader_parameter("hero", _camera.unproject_position(player.position + Vector3.UP) / get_viewport().get_visible_rect().size)
 
 
 func _read_input() -> Dictionary:

@@ -83,4 +83,5 @@ func _move(to: Vector2) -> void:
 	event.position = cursor
 	event.global_position = cursor
 	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 	await _frames(2)

@@ -1,0 +1,61 @@
+solo|dire_talos|The last stand of Talos|LEN=7 TOP=1 TAGY=120
+pair|slow_medusa_sweep|Before and after: the tail of Medusa
+card|The aesthetics pass|Before and after, effect by effect|3
+wipe|title_talos|Talos, bronze guardian of Crete|AT=0.5 FOR=1.4
+wipe|title_hydra|The Hydra in the drowned suburb|AT=0.5 FOR=1.4
+wipe|title_minotaur|Asterion, loose in the museum|AT=0.5 FOR=1.4
+wipe|title_medusa|Medusa among the glass towers|AT=0.5 FOR=1.4
+card|The four arenas|Sky, light, global illumination, surfaces, dressing|2.5
+wipe|tour_talos|Talos: low sun, soft shadows, bounce light, rooms behind the windows
+wipe|still_talos|Talos, play camera|AT=0.6 FOR=1.8 TOP=1 TAGY=120
+wipe|tour_hydra|Hydra: clear water, generated trees, a new bank
+wipe|still_hydra|Hydra, play camera|AT=0.6 FOR=1.8 TOP=1 TAGY=120
+wipe|tour_minotaur|Minotaur: a museum hall with a mirror floor and light shafts
+wipe|still_minotaur|Minotaur, play camera|AT=0.6 FOR=1.8 TOP=1 TAGY=120
+wipe|tour_medusa|Medusa: glass towers with offices, a city below
+wipe|still_medusa|Medusa, play camera|AT=0.6 FOR=1.8 TOP=1 TAGY=120
+card|Effects|Water, mirrors, trees, fire, impact, warnings|2.5
+wipe|water_hydra|Water: waves, refraction, caustics, foam, ripples|AT=0.8 FOR=2.2
+pair|atk_hydra_tide|The tidal wave
+wipe|puddle_talos|Puddles with a planar reflection|AT=0.6 FOR=1.8
+wipe|trees_hydra|Generated trees with masked leaves, instanced foliage|AT=0.6 FOR=1.8
+wipe|glass_medusa|Mirrors: translucent glass, reflection, the gaze returns|AT=0.8 FOR=2.2
+wipe|fire_talos|Fire: hot core, smoke, heat shimmer, light on the ground|AT=0.6 FOR=1.8 TOP=1
+pair|atk_talos_leap|Impact: a landing with its crater, cracks and rubble
+wipe|warn_talos|Attack warnings: bright edge, dark halo, a fill that ends on the hit|AT=0.4 FOR=1.0 TOP=1 TAGY=120
+wipe|after_talos|The street after 30 seconds of fight|AT=0.8 FOR=2.0
+card|The titans up close|Procedural surfaces, relief, specular|2.5
+wipe|skin_talos|Talos: hammered bronze, worn edges, ichor veins|AT=0.8 FOR=2.4
+wipe|skin_hydra|Hydra: wet scales, one element for each head|AT=0.8 FOR=2.4
+wipe|skin_minotaur|Minotaur: fur, gold, horn|AT=0.8 FOR=2.4
+wipe|skin_medusa|Medusa: snake scales with a sheen|AT=0.8 FOR=2.4
+card|Weight and momentum|Wind-up, acceleration, follow-through|2.5
+pair|atk_talos_slam|Talos: slam
+pair|slow_talos_hurl|Talos: the boulder stays in the palm and leaves with the speed of the hand
+pair|atk_hydra_strike_side|Hydra: the bite coils and shoots out
+pair|slow_hydra_strike|Hydra: the bite, slow motion
+pair|atk_hydra_slam|Hydra: neck slam
+pair|atk_hydra_breath_side|Hydra: the breath pushes the head back
+pair|atk_minotaur_cleave_side|Minotaur: cleave
+pair|atk_minotaur_throw|Minotaur: axe throw and catch
+pair|slow_minotaur_hurl|Minotaur: slab throw, slow motion
+pair|atk_medusa_sweep|Medusa: the tail is a whip
+pair|slow_medusa_sweep|Medusa: tail sweep, slow motion
+pair|atk_medusa_slam|Medusa: tail slam
+pair|atk_medusa_lunge_side|Medusa: lunge
+card|The last stand|A new phase at a quarter of the health|2.5
+solo|dire_talos|Talos: he tears the grate off his furnace|TOP=1 TAGY=120 SS=7
+solo|dire_hydra|Hydra: she hauls herself onto the bank|TOP=1 TAGY=120
+solo|dire_minotaur|Minotaur: he snaps the axe and drops on all fours|TOP=1 TAGY=120
+solo|dire_medusa|Medusa: she claws at her own eyes|TOP=1 TAGY=120
+card|In play|Bot fights in the new game|2.5
+solo|fight_talos_720|Talos|TOP=1 TAGY=120
+solo|fight_hydra_720|Hydra|TOP=1 TAGY=120
+solo|fight_minotaur_720|Minotaur|TOP=1 TAGY=120
+solo|fight_medusa_720|Medusa|TOP=1 TAGY=120
+card|Scenes|Intros and an ending|2.5
+solo|intro_hydra|The Hydra wakes|LEN=8 TOP=1
+solo|intro_minotaur|Asterion|LEN=8 TOP=1
+solo|intro_medusa|Medusa|LEN=8 TOP=1
+solo|end_medusa|Medusa is stone|TOP=1
+card|Titan|End of the showcase|2.5

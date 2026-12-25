@@ -1,6 +1,14 @@
 extends "res://cinema.gd"
 
 const ROOM := 3.5
+const NEAR := Vector3(3.4, 1.5, 5.4)
+const FAR := Vector3(1.6, 2.3, 9.0)
+const CLEAR := 6.0
+const AHEAD := 4.0
+const FREE := 1.6
+const TURNS := 12
+const SKULL := 1.7
+const SIDES := [-1.0, 1.0, 0.0, -2.6, 2.6, -4.2, 4.2, -5.6, 5.6, -7.0, 7.0]
 
 var _turn := 0.0
 var _scream := 0
@@ -12,6 +20,44 @@ func scream() -> Dictionary:
 	var king: Node3D = main.titan.crown()
 	var u := smoothstep(0.0, 1.0, clampf(_scream / 105.0, 0.0, 1.0))
 	return {from = hero + Vector3(lerpf(2.6, 1.7, u), lerpf(1.3, 1.9, u), lerpf(6.4, 5.0, u)), to = Vector3(king.pos.x * 0.5, lerpf(5.0, 10.0, u), -9.0), fov = lerpf(66.0, 68.0, u)}
+
+
+func despair() -> Dictionary:
+	var hero: Vector3 = main.player.position
+	var king: Node3D = main.titan.crown()
+	var u := smoothstep(70.0, 126.0, main.titan._t)
+	if main.titan._t < 2:
+		_turn = _free_side(hero)
+	return {from = _behind(hero) + NEAR.lerp(FAR, u) * Vector3(_turn, 1, 1), to = Vector3(lerpf(hero.x, king.pos.x, 0.6), lerpf(2.2, 9.6, u), -8.0), fov = lerpf(58.0, 74.0, u)}
+
+
+func _behind(hero: Vector3) -> Vector3:
+	return Vector3(hero.x, hero.y, maxf(hero.z, CLEAR))
+
+
+func _free_side(hero: Vector3) -> float:
+	var best := 0.0
+	var most := -INF
+	var goal := Vector3(lerpf(hero.x, main.titan.crown().pos.x, 0.6), 0, -8.0)
+	for side: float in SIDES:
+		var near := Build.flat(_behind(hero) + NEAR * Vector3(side, 1, 1))
+		var far := Build.flat(_behind(hero) + FAR * Vector3(side, 1, 1))
+		var room := minf(main.street.SIDE - maxf(absf(near.x), absf(far.x)), _room([[near, far], [near, near.move_toward(goal, AHEAD)], [far, far.move_toward(goal, AHEAD)]]))
+		var worth := 10.0 * minf(room, FREE) + minf(room, _room([[hero, near], [hero, far]])) - 0.5 * absf(side)
+		if worth > most:
+			most = worth
+			best = side
+	return best
+
+
+func _room(lines: Array) -> float:
+	var room := INF
+	for thing: Dictionary in main.arena.columns + main.arena.cars:
+		if not thing.node.visible:
+			continue
+		for line: Array in lines:
+			room = minf(room, Build.flat(Geometry3D.get_closest_point_to_segment(thing.pos, line[0], line[1]) - thing.pos).length() - thing.size)
+	return room
 
 
 func aim() -> Dictionary:
@@ -34,10 +80,14 @@ func defeat(at: Vector3) -> Dictionary:
 
 
 func death() -> Dictionary:
+	if clock == 0:
+		clock = 149
+		var last := super().from as Vector3
+		clock = 0
+		_turn = _free_turn(super().from, last)
 	var scene := super()
-	if clock == 1:
-		_turn = _free_turn(scene.from)
 	scene.from = _swing(scene.from, _turn)
+	scene.to = _swing(scene.to, _turn * 0.6)
 	return scene
 
 
@@ -46,18 +96,22 @@ func _swing(from: Vector3, turn: float) -> Vector3:
 	return hero + (from - hero).rotated(Vector3.UP, turn)
 
 
-func _free_turn(from: Vector3) -> float:
+func _free_turn(first: Vector3, last: Vector3) -> float:
+	var hero: Vector3 = main.player.position + Vector3.UP
 	var best := 0.0
 	var most := -INF
-	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5]:
-		var at := _swing(from, turn)
-		var room: float = main.street.SIDE - absf(at.x)
+	for i in TURNS:
+		var turn := wrapf(TAU * i / TURNS, -PI, PI)
+		var near := _swing(first, turn)
+		var far := _swing(last, turn)
+		var room := minf(main.street.SIDE - maxf(absf(near.x), absf(far.x)), _room([[hero, near], [hero, far]]))
 		for head: Node3D in main.titan.heads:
-			for spot: Vector3 in Array(head.neck.joints) + [head.pos, head.pos + head.look * 2.0 * head.size]:
-				room = minf(room, spot.distance_to(at) - head.size)
-		if room > ROOM:
-			return turn
-		if room > most:
-			most = room
+			var home: Vector3 = main.titan.perch(head)
+			for spot: Vector3 in [home, home + (hero - home).normalized() * 2.0 * head.size, home.lerp(main.titan._root(head), 0.4)]:
+				for eye: Vector3 in [near, far]:
+					room = minf(room, Geometry3D.get_closest_point_to_segment(spot, hero, eye).distance_to(spot) - SKULL * head.size)
+		var worth := minf(room, ROOM) - 0.4 * absf(turn)
+		if worth > most:
+			most = worth
 			best = turn
 	return best

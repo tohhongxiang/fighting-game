@@ -68,6 +68,26 @@ const SKULL_CONE := 1.55
 const WALL_ROOM := 27.5
 const CORE := Vector3(0.3, 0.5, 0.0)
 const EDGE := 24.0
+const LAST_SHARE := 0.25
+const ASHORE := 4.0
+const RISE := 1.1
+const STRAND := 3.0
+const LAST_NERVE := 1.7
+const CROUCH := Vector3(0, -2.4, -1.2)
+const SOLO_LAST := Vector2i(6, 30)
+const LAST_STUMP := 130
+const LAST_PAIN := 24
+const BERTH := 6.2
+const SLUMP := 1.6
+const DROOP := 1.1
+const BACK_OFF := Vector3(0, 3.0, -7.0)
+const VENTS := [Vector3(-9.0, 0.1, 1.5), Vector3(9.0, 0.1, 1.5), Vector3(0, 0.1, -9.0)]
+const BOIL_EVERY := 9
+const SWIM_MOST := 0.095
+const SWIM_GAIN := 0.0024
+const SWIM_BRAKE := 0.0045
+const SWIM_FROM := 1.5
+const LEAN_MOST := Vector3(0.46, 0.42, 0.24)
 
 var heads: Array[Head] = []
 
@@ -91,11 +111,21 @@ var _shoved := -1
 var _shove := 0.0
 var _halo: MeshInstance3D
 var _lean := Vector3.ZERO
+var _lean_speed := Vector3.ZERO
+var _forth_speed := 0.0
+var _swim := 0.0
+var _dire := false
+var _dread := 0.0
+var _dread_to := 0.0
+var _ashore := 0.0
+var _ashore_to := 0.0
+var _vents: Array[GPUParticles3D] = []
 var _push := Vector3.ZERO
 var _swell := 0.0
 var _greeting := false
 var _beds := {}
 var _bedded := -1
+var _berth := 0.0
 
 
 func _init() -> void:
@@ -113,6 +143,11 @@ func _ready() -> void:
 		paw.was = paw.pos
 	for i in LANES.size():
 		_grow(i, 0.0, SINGLE if LANES[i].kind != "crown" else {size = CROWN_SIZE, health = INF, sear = 0.0})
+	for at: Vector3 in VENTS:
+		var vent := Head.Particles.make("steam", 3.2)
+		vent.emitting = false
+		add_child(vent)
+		_vents.append(vent)
 	_halo = Build.add(self, Build.hoop(0.9, 1.0), Build.paint(Color(Build.ACT, 0.9), true))
 	_halo.visible = false
 	for head in heads:
@@ -148,6 +183,10 @@ func _grow(lane: int, twin: float, build: Dictionary, at := -1) -> Head:
 
 func furious() -> bool:
 	return health <= MAX_HEALTH * 0.5
+
+
+func desperate() -> bool:
+	return health > 0.0 and health <= MAX_HEALTH * LAST_SHARE
 
 
 func doomed() -> bool:
@@ -236,10 +275,14 @@ func solids() -> Array[Vector3]:
 func flinch(part: String, way: Vector3, force: float) -> void:
 	for head in heads:
 		if head.title() == part or part == "plug" and head.kind == "crown":
+			head.buck += 0.09 * force * float(health > 0.0)
+			head.whip += way * 0.5 * force
 			if head.driven:
 				head.look = (head.look + way * 0.3 * force).normalized()
 			else:
-				head.speed += (way * 0.5 + Vector3(0, 0.25, 0)) * force
+				head.speed += (way * 0.8 + Vector3(0, 0.3, 0)) * force
+				head.daze = Head.DAZE if health > 0.0 else 0
+			_jar(Vector3(-0.012, 0, 0) * force)
 	for paw in _trunk.paws:
 		if paw.title() == part and not paw.driven:
 			paw.speed += (way * 0.35 + Vector3(0, 0.3, 0)) * force
@@ -275,14 +318,14 @@ func take(part: String, damage: float, push: float, heavy: bool) -> void:
 			paw.health -= damage
 			if not paw.able():
 				_maim(paw)
-	health = maxf(health - damage * share, 0.0)
+	health = maxf(health - damage * share, float(_doing(["_despair"])))
 	if health <= 0.0:
 		_fall()
 	elif kneel == 0 and _depth < 1.0:
 		if _shoved != _clock:
 			_shove = 0.0
 		_shoved = _clock
-		stagger += maxf(push - _shove, 0.0)
+		stagger += maxf(push - _shove, 0.0) / (LAST_NERVE if _dire else 1.0)
 		_shove = maxf(_shove, push)
 		if stagger >= MAX_STAGGER:
 			_start_kneel()
@@ -331,11 +374,13 @@ func _sever(head: Head) -> void:
 	var loose := _severed_copy(head)
 	head.life = Life.STUMP
 	head.age = 0
+	head.span = LAST_STUMP if _dire else Head.STUMP_FRAMES
 	head.health = 0.0
 	head.flat_to = 0.0
-	head.bed = Vector3(clampf(head.pos.x, -EDGE + 3.0, EDGE - 3.0), 0, clampf(head.pos.z, SHORE + 3.0, SHORE + 9.5))
-	_solo_gap = maxi(_solo_gap, PAIN_FRAMES)
-	_pause = maxi(_pause, PAIN_FRAMES)
+	head.bed = Vector3(clampf(head.pos.x, -EDGE + 3.0, EDGE - 3.0), 0, clampf(head.pos.z, _strand() + 3.0, SHORE + 9.5))
+	var pain := LAST_PAIN if _dire else PAIN_FRAMES
+	_solo_gap = maxi(_solo_gap, pain)
+	_pause = maxi(_pause, pain)
 	main.part_broken(head.pos)
 	main.hazards.spray("ichor", head.pos, 1.9, head.glow())
 	main.hazards.toss(loose, Vector3(rng.randf_range(-0.16, 0.16), 0.55, 0.12), Vector3(0.13, 0.07, 0.1), 110)
@@ -353,10 +398,12 @@ func _severed_copy(head: Head) -> Node3D:
 func _drop(head: Head) -> void:
 	if head.deed.is_valid():
 		_quit(head)
-	elif head in _team and not _doing(["_chain", "_slam"]):
+	elif head in _team and not _doing(["_chain", "_slam", "_cascade", "_thrash"]):
 		main.hazards.clear(LIVE)
 		_stop()
 		_pause = 24
+	main.hazards.drop(head.marks)
+	head.marks.clear()
 	head.release()
 
 
@@ -366,7 +413,7 @@ func _quit(head: Head) -> void:
 	head.aims.clear()
 	head.deed = Callable()
 	head.release()
-	var span := SOLO_FURY if _fury else SOLO_WAIT
+	var span := SOLO_LAST if _dire else SOLO_FURY if _fury else SOLO_WAIT
 	head.wait = rng.randi_range(span.x, span.y)
 
 
@@ -402,11 +449,14 @@ func _regrow(head: Head) -> void:
 
 
 func _start_kneel(frames := KNEEL_FRAMES) -> void:
+	if _doing(["_despair"]):
+		return
 	stagger = 0.0
 	kneel = frames
 	_greeting = false
 	_call_off()
 	_stop()
+	_make_room()
 	_pause = 26
 	_depth_to = 0.0
 	main.hazards.clear(LIVE + [SOLO, BREATH])
@@ -418,6 +468,9 @@ func _fall() -> void:
 	_stop()
 	kneel = 0
 	_depth_to = 0.0
+	_ashore_to = 0.0
+	for paw in _trunk.paws:
+		paw.ashore_to = 0.0
 	main.hazards.clear_all()
 	main.last_stand(_mourning_spot())
 	for tank: Dictionary in main.arena.cars:
@@ -435,6 +488,7 @@ func shot_down() -> void:
 
 func _stop() -> void:
 	_attack = Callable()
+	_berth = 0.0
 	_team.clear()
 	_hands.clear()
 	_marks.clear()
@@ -451,9 +505,16 @@ func loom() -> void:
 	_stop()
 	_depth_to = 0.0
 	for head in heads:
+		head.numb = 0
 		_rest(head)
+		if head.life == Life.WHOLE:
+			head.goal = perch(head)
 		head.jaw_to = 0.3 + 0.2 * sin(_clock * 0.06 + head.id)
 	_settle()
+
+
+func perch(head: Head) -> Vector3:
+	return _home(head) + (BACK_OFF if head.kind == "poison" else Vector3.ZERO)
 
 
 func idle() -> void:
@@ -471,11 +532,12 @@ func _home(head: Head) -> Vector3:
 	if head.kind == "poison":
 		sway *= 0.5
 		sway.z -= _forth
-	return _body + lane.home + apart + sway + carried * 0.7 - Vector3(0, _depth * 1.7, 0)
+	return _body + lane.home + CROUCH * _ashore + apart + sway + carried * 0.7 - Vector3(0, _depth * 1.7, 0)
 
 
 func _rest(head: Head) -> void:
 	head.gain = 1.0
+	head.coil_to = 0.0
 	head.goal = _home(head)
 	head.look_to = _toward(head, main.player.position + Vector3(0, 1.5, 0))
 	head.look_to = Vector3(head.look_to.x, maxf(head.look_to.y, CHIN), head.look_to.z).normalized()
@@ -485,6 +547,8 @@ func _rest(head: Head) -> void:
 	head.jaw_to = 0.24 + 0.34 * pow(maxf(sin(_clock * 0.028 + head.id * 1.7), 0.0), 3.0)
 	if not head.busy:
 		head.flat_to = 0.0
+		if head.daze > 0:
+			head.look_to = (head.look_to + Vector3.UP.cross(head.look_to) * 0.7 * sin(head.daze * 0.55) * head.daze / Head.DAZE).normalized()
 	if head.kind == "poison":
 		head.goal += Vector3(0, 2.0, -3.0) * smoothstep(7.0, 0.0, main.player.position.z)
 	match head.life:
@@ -511,7 +575,7 @@ func _rest(head: Head) -> void:
 			if head.act >= 0:
 				_act_out(head)
 			if head.numb > 0:
-				head.goal = Vector3(clampf(head.pos.x, _root(head).x - NUMB_FAR, _root(head).x + NUMB_FAR), head.low(0.3) + 0.2 * sin(_clock * 0.1 + head.id), SHORE + 3.5)
+				head.goal = Vector3(clampf(head.pos.x, _root(head).x - NUMB_FAR, _root(head).x + NUMB_FAR), head.low(0.3) + 0.2 * sin(_clock * 0.1 + head.id), _strand() + 3.5)
 				head.look_to = Vector3(0.2 * sin(_clock * 0.07), -0.3, 1.0).normalized()
 				head.jaw_to = 0.5
 				head.resting = Build.flat(head.goal - head.pos).length() < 2.0
@@ -530,37 +594,94 @@ func _bare(head: Head, at: Vector3, chin := 0.12) -> Vector3:
 
 
 func _settle() -> void:
-	var drift := clampf(main.player.position.x * 0.5, -WANDER, WANDER)
-	if fallen == 0 and kneel == 0 and _depth < 1.0 and not _doing(["_slam", "_claw", "_swipe", "_toss"]):
-		_body.x += clampf((drift - _body.x) * 0.02, -0.07, 0.07)
+	_paddle()
+	_boil()
 	_depth = lerpf(_depth, _depth_to, 0.05)
-	_forth = lerpf(_forth, _forth_to, 0.1)
+	_forth_speed += (_forth_to - _forth) * 0.022 - _forth_speed * 0.18
+	_forth += _forth_speed
 	_brace = move_toward(_brace, _brace_to, 0.05)
+	_ashore = move_toward(_ashore, _ashore_to, 0.025)
+	_body.y = RISE * smoothstep(0.0, 1.0, _ashore)
 	_body.z = HOME.z + _forth
 	_give_way()
 	_nudge()
 	if _clock % BRUSH_EVERY == 0 and health > 0.0 and _depth < 1.0:
 		_brush_cover()
 	for head in heads:
-		if head.driven:
-			head.speed = head.pos - head.was
-		else:
-			if head.has_skull() and health > 0.0 and kneel == 0 and _depth < 1.0:
-				head.goal = _leashed(head, head.goal)
-			head.goal.x = clampf(head.goal.x, -EDGE, EDGE)
-			head.speed += (head.goal - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
-			head.speed = head.speed.limit_length(1.3)
-			head.pos = head.was + head.speed
-		if head.life == Life.WHOLE and head.pos.z > SHORE and _depth < 1.0:
-			head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
-		head.was = head.pos
-		head.look = head.look.slerp(_within_neck(head), 0.14).normalized()
-		head.jaw = lerpf(head.jaw, head.jaw_to, 0.25)
-		head.flat = lerpf(head.flat, head.flat_to, 0.16)
+		_move_head(head)
 	_sway()
 	for paw in _trunk.paws:
 		_move_paw(paw)
 	_pose()
+
+
+func slump() -> void:
+	if health <= 0.0:
+		return
+	for head in whole():
+		if head.numb > 0:
+			_rest(head)
+			head.gain = SLUMP
+			_move_head(head)
+			_bend(head)
+			_dress(head)
+
+
+func _move_head(head: Head) -> void:
+	if head.driven:
+		head.speed = head.pos - head.was
+	else:
+		if head.has_skull() and health > 0.0 and kneel == 0 and _depth < 1.0:
+			head.goal = _leashed(head, head.goal)
+		head.goal.x = clampf(head.goal.x, -EDGE, EDGE)
+		head.speed += (head.goal - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
+		head.speed = head.speed.limit_length(1.3)
+		head.pos = head.was + head.speed
+	if head.life == Life.WHOLE and head.pos.z > SHORE and _depth < 1.0:
+		head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
+	head.was = head.pos
+	head.look = head.look.slerp(_within_neck(head), 0.14).normalized()
+	head.flow()
+	head.jaw = lerpf(head.jaw, head.jaw_to, 0.25)
+	head.flat = lerpf(head.flat, head.flat_to, 0.16)
+
+
+func _paddle() -> void:
+	var gap := clampf(main.player.position.x * (0.8 if _dire else 0.5), -WANDER, WANDER) - _body.x
+	var free := fallen == 0 and kneel == 0 and _depth < 1.0 and not _doing(["_slam", "_claw", "_swipe", "_toss", "_despair", "_thrash"])
+	var want := signf(gap) * minf(SWIM_MOST * (1.6 if _dire else 1.0), sqrt(1.6 * SWIM_BRAKE * absf(gap))) if free and absf(gap) > (0.15 if _swim != 0.0 else SWIM_FROM) else 0.0
+	var brakes := absf(want) < absf(_swim) or want * _swim < 0.0
+	if brakes and absf(_swim) > 0.03 and _clock % 7 == 0:
+		main.street.ripple(_body + Vector3(signf(_swim) * 8.0, 0, 2.0), 5.0 * absf(_swim))
+	_swim = move_toward(_swim, want, (SWIM_BRAKE if brakes else SWIM_GAIN) * (1.8 if _dire else 1.0))
+	_body.x += _swim
+	_push += Vector3(0, 1.3, -1.1) * _swim
+
+
+func _boil() -> void:
+	_dread = move_toward(_dread, _dread_to if fallen < 60 else 0.0, 0.012)
+	for i in VENTS.size():
+		_vents[i].position = _body + VENTS[i]
+		_vents[i].emitting = _dread > 0.1 and _depth < 4.0
+		_vents[i].amount_ratio = 0.5 * _dread
+	if _dread > 0.1 and _depth < 4.0 and _clock % BOIL_EVERY == 0:
+		main.street.ripple(_body + Vector3(randf_range(-11, 11), 0, randf_range(-9, 4)), 0.25 * _dread)
+
+
+func _jar(way: Vector3) -> void:
+	_lean_speed += way
+
+
+func _surge(far: float) -> void:
+	_forth_speed += far
+
+
+func _grapple(power: float) -> void:
+	for paw in _trunk.paws:
+		if paw.able() and not paw.busy and paw.step >= Paw.STEP_FRAMES:
+			main.hazards.scar("claw", paw.home() + SCRAPE, Vector3(0.12 * paw.side, 0, 1), 1.5 + 0.8 * power)
+			main.hazards.impact(paw.home() + SCRAPE * 0.5, 0.25 * power, Vector3(0, 1, 1))
+	main.street.ripple(_body + Vector3(0, 0, 4.0), 0.6 * power)
 
 
 func _sway() -> void:
@@ -569,7 +690,8 @@ func _sway() -> void:
 		if head.busy and head.life == Life.WHOLE:
 			var pull := head.pos - _home(head)
 			want += Vector3(pull.z * 0.016 - pull.y * 0.014, pull.x * 0.011, -pull.x * 0.006)
-	_lean = _lean.lerp(want.clamp(Vector3(-0.3, -0.35, -0.18), Vector3(0.38, 0.35, 0.18)), 0.11)
+	_lean_speed += (want.clamp(Vector3(-0.3, -0.35, -0.18), Vector3(0.38, 0.35, 0.18)) - _lean) * 0.045 - _lean_speed * 0.2
+	_lean = (_lean + _lean_speed).clamp(-LEAN_MOST, LEAN_MOST)
 	_push = Vector3.ZERO
 
 
@@ -590,6 +712,14 @@ func _move_paw(paw: Paw) -> void:
 	paw.was = paw.pos
 	paw.curl = lerpf(paw.curl, paw.curl_to, 0.2)
 	paw.tilt = lerpf(paw.tilt, paw.tilt_to, 0.2)
+
+
+func _land_paw(paw: Paw, at: Vector3, power: float) -> void:
+	main.hazards.scar("claw", at + Vector3(0, 0, 0.8), Vector3(0.2 * paw.side, 0, 1), 2.6 * power)
+	main.hazards.impact(at, 0.9 * power, Vector3(0, 0.6, 1))
+	main.street.ripple(Vector3(at.x, 0, SHORE - 2.0), 0.6 * power)
+	main.sfx.play("land")
+	_jar(Vector3(0.035, -0.02 * paw.side, -0.012 * paw.side) * power)
 
 
 func _dig(paw: Paw, size: float) -> void:
@@ -628,10 +758,22 @@ func _stand(paw: Paw) -> void:
 	if kneel > RISE_FRAMES or doomed() or fallen > 0:
 		paw.dug = false
 		paw.goal = Vector3(_body.x + 12.5 * paw.side, -1.2, -12.5)
-	paw.curl_to = -0.3 if lift > 0.8 else Paw.GRIP
+	var grip := lerpf(Paw.GRIP, 0.45, paw.ashore)
+	if paw.ashore != paw.ashore_to:
+		paw.ashore = move_toward(paw.ashore, paw.ashore_to, 1.0 / Paw.REACH_FRAMES)
+		paw.goal += Vector3(0, 6.5 * sin(PI * paw.ashore), 0)
+		paw.gain = 2.6
+		lift = 1.0
+		if paw.ashore == 1.0:
+			paw.pos = paw.home()
+			paw.speed = Vector3.ZERO
+			main.crash(paw.pos, 2.6, "", 0.8, false)
+			_land_paw(paw, paw.home() + SCRAPE * 0.5, 1.2)
+			_grapple(0.6)
+	paw.curl_to = -0.3 if lift > 0.8 else grip
 	if paw.dug and (lift > 0.3 or _depth > 1.0 or paw.speed.length() > 0.1):
 		paw.dug = false
-	elif not paw.dug and lift < 0.1 and paw.speed.length() < 0.02 and paw.curl > Paw.GRIP - 0.08 and _depth < 0.5 and health > 0.0:
+	elif not paw.dug and lift < 0.1 and paw.speed.length() < 0.02 and paw.curl > grip - 0.08 and _depth < 0.5 and health > 0.0:
 		_dig(paw, 0.62)
 	paw.tilt_to = -0.12 * lift
 
@@ -647,8 +789,8 @@ func _give_way() -> void:
 			var close := smoothstep(-6.0, 3.0, LANES[head.lane].home.x * paw.side)
 			head.goal += Vector3(-3.0 * paw.side * float(absf(LANES[head.lane].home.x) < 1.0), 2.5, -2.5) * close
 			if LANES[head.lane].home.x * paw.side > 12.0:
-				head.goal += Vector3(1.0 * paw.side, 2.0, -6.0)
-			head.goal = _clear(head, paw.shoulder(_trunk.chest), paw.goal, 3.0 + 1.7 * head.size, signf(LANES[head.lane].home.x * 1.1 - paw.goal.x + 0.01))
+				head.goal += Vector3((-5.0 if _doing(["_claw"]) else 1.0) * paw.side, 2.0, -6.0)
+			head.goal = _clear(head, paw.shoulder(_trunk.chest), paw.goal, 3.0 + 1.7 * head.size, signf(LANES[head.lane].home.x * (0.9 if _doing(["_claw"]) else 1.1) - paw.goal.x + 0.01))
 	for turn in APART_TURNS:
 		for i in heads.size():
 			for k in range(i + 1, heads.size()):
@@ -683,7 +825,9 @@ func _brush_cover() -> void:
 		for thing in struck:
 			main.arena.shake(thing.pos, 0.1)
 		if not struck.is_empty():
+			var pause: int = main.freeze
 			_rebuff(head, struck[0].pos)
+			main.freeze = pause
 	for paw in _trunk.paws:
 		if paw.pos.y < 3.0 and not paw.busy:
 			main.arena.nudge(paw.pos + Vector3(0, 0, 1.6), 1.4)
@@ -752,6 +896,12 @@ func _within_neck(head: Head) -> Vector3:
 	if not head.has_skull() or turn <= SKULL_CONE or turn > PI - 0.05:
 		return head.look_to
 	return head.look_to.rotated(head.look_to.cross(reach).normalized(), turn - SKULL_CONE)
+
+
+func _along_neck(head: Head) -> Vector3:
+	var neck := (head.neck.joints[0] - head.neck.joints[1]).normalized()
+	var turn := neck.angle_to(head.look_to)
+	return head.look_to if turn <= DROOP else neck.slerp(head.look_to, DROOP / turn).normalized()
 
 
 func _nudge() -> void:
@@ -871,12 +1021,16 @@ func _tick_kneel() -> void:
 			head.resting = false
 			continue
 		var king := head.kind == "crown"
-		head.goal = Vector3(_bank(head), head.low(0.34), SHORE + (7.0 if king else 3.2 - head.twin))
+		head.goal = Vector3(_bank(head), head.low(0.34), _strand() + (7.0 if king else 3.2 - head.twin))
 		head.gain = 1.5
 		head.look_to = Vector3(clampf((head.goal.x - _body.x) * 0.045, -0.8, 0.8), -0.28 + 0.06 * sin(_clock * 0.09 + head.id), 1.0).normalized()
 		_off_cover(head)
 		head.jaw_to = 0.5 + 0.12 * sin(_clock * 0.12 + head.id)
 		head.resting = head.pos.y < head.low() + 1.0
+
+
+func _strand() -> float:
+	return SHORE + STRAND * _ashore
 
 
 func _bank(head: Head) -> float:
@@ -886,18 +1040,28 @@ func _bank(head: Head) -> float:
 	return _beds[head]
 
 
+func _make_room() -> void:
+	var hero: Vector3 = main.player.position
+	var gap := _body.x * 0.5 - hero.x
+	_berth = (signf(gap) if absf(gap) > 0.5 else -signf(hero.x + 0.01)) * maxf(BERTH - absf(gap), 0.0)
+	_bedded = -1
+
+
 func _make_beds() -> void:
 	_beds.clear()
 	for head in heads:
-		_beds[head] = clampf(_body.x * 0.5 + LANES[head.lane].bank + head.twin * 2.2, -EDGE, EDGE)
+		_beds[head] = clampf(_body.x * 0.5 + LANES[head.lane].bank + head.twin * 2.2 + (_berth if head.kind == "crown" else 0.0), -EDGE, EDGE)
 	var row := heads.duplicate()
 	row.sort_custom(func(a: Head, b: Head) -> bool: return LANES[a.lane].bank + a.twin * 2.2 < LANES[b.lane].bank + b.twin * 2.2)
 	for turn in BED_TURNS:
 		for i in row.size() - 1:
 			var short: float = BED_ROOM * (row[i].size + row[i + 1].size) - (_beds[row[i + 1]] - _beds[row[i]])
+			var share := 0.5
+			if _berth != 0.0:
+				share = 0.0 if row[i].kind == "crown" else 1.0 if row[i + 1].kind == "crown" else 0.5
 			if short > 0.0:
-				_beds[row[i]] = maxf(_beds[row[i]] - short * 0.5, -EDGE)
-				_beds[row[i + 1]] = minf(_beds[row[i + 1]] + short * 0.5, EDGE)
+				_beds[row[i]] = maxf(_beds[row[i]] - short * share, -EDGE)
+				_beds[row[i + 1]] = minf(_beds[row[i + 1]] + short * (1.0 - share), EDGE)
 
 
 func _mourning_spot() -> Vector3:
@@ -913,6 +1077,7 @@ func _tick_doomed() -> void:
 			head.jaw_to = 0.4 + 0.2 * sin(_clock * 0.09)
 		else:
 			head.goal = _home(head) + Vector3(signf(LANES[head.lane].home.x) * 3.0, -4.5, -1.0)
+			head.look_to = _along_neck(head)
 			head.jaw_to = 0.3
 
 
@@ -963,19 +1128,27 @@ func _root(head: Head) -> Vector3:
 	return _trunk.chest * (LANES[head.lane].root + Vector3(head.twin * 0.9, 0, 0))
 
 
+func _bend(head: Head) -> void:
+	head.arch(_root(head), (_trunk.chest.basis * (LANES[head.lane].way as Vector3)).normalized(), _trunk.chest * (LANES[head.lane].root * CORE - Vector3(0, 1.0, 2.0)), _trunk.chest.basis * Vector3(0, 1.0, -0.8))
+
+
+func _dress(head: Head) -> void:
+	head.pose(SHORE, _power, health > 0.0, _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug"))
+
+
 func _pose() -> void:
 	var strong := _enraged or health <= 0.0
 	_power = move_toward(_power, 1.0 if strong else 0.0, 0.03)
-	main.street.mood(_power)
+	main.mood(_power, _dread)
 	main.street.stir(_body, _depth)
 	var life := 1.0 - smoothstep(60.0, LAST_FALL, fallen)
-	_trunk.hold(_body, _depth, _lean, 0.012 * life * sin(_clock * 0.05) + _swell)
-	_trunk.pose(_body, _depth, _clock, life, {fury = _power, gleam = life, heat = 0.5 * crown().heat, lit = float(_lit.has("body"))})
+	_trunk.hold(_body, _depth, _lean, life * lerpf(0.012 * sin(_clock * 0.05), 0.026 * sin(_clock * 0.085), _dread) + _swell)
+	_trunk.pose(_body, _depth, _clock, life, {fury = _power, gleam = life, heat = 0.5 * crown().heat, lit = float(_lit.has("body"))}, _lean)
 	for head in heads:
-		head.arch(_root(head), (_trunk.chest.basis * (LANES[head.lane].way as Vector3)).normalized(), _trunk.chest * (LANES[head.lane].root * CORE - Vector3(0, 1.0, 2.0)), _trunk.chest.basis * Vector3(0, 1.0, -0.8))
+		_bend(head)
 	Tangle.part(heads, _limbs() + main.arena.columns.map(func(c: Dictionary) -> Array: return [c.pos, c.pos + Vector3.UP * c.tall, c.size]), _side_of)
 	for head in heads:
-		head.pose(SHORE, _power, health > 0.0, _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug"))
+		_dress(head)
 	for i in LANES.size():
 		var out := Vector3.ZERO
 		for head in heads:

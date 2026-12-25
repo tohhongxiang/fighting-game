@@ -10,8 +10,10 @@ const UNEVEN := [0.04, 0.0, -0.03, 0.02]
 const GRIP := 0.6
 const LEDGE := 2.1
 const REST_Z := -7.1
-const THUMB := Vector3(9.3, 0.85, 6.7)
 const PALM := 1.05
+const BANK_Z := -3.0
+const REACH_FRAMES := 18
+const THUMB := Vector3(9.3, 0.85, 6.7)
 const ARM := 11.7
 const CLAW := 1.2
 const HEALTH := 400.0
@@ -38,6 +40,8 @@ var stand := 0.0
 var stand_from := 0.0
 var stand_to := 0.0
 var step := STEP_FRAMES
+var ashore := 0.0
+var ashore_to := 0.0
 var limb: Limb
 var lamp := OmniLight3D.new()
 
@@ -75,7 +79,7 @@ func out() -> bool:
 
 
 func home() -> Vector3:
-	return Vector3(stand + WRIST.x * side, LEDGE, REST_Z)
+	return Vector3(stand + WRIST.x * side, lerpf(LEDGE, PALM, ashore), lerpf(REST_Z, BANK_Z, ashore))
 
 
 func release() -> void:

@@ -8,7 +8,7 @@ const LONGEST := 60 * 75
 const AFTERMATH := 200
 const CLOSE := 17.0
 const BEFORE := 2
-const STARTS := [1.0, 1.0, 0.75, 0.52, 0.5, 0.25, 0.04]
+const STARTS := [1.0, 1.0, 0.75, 0.52, 0.5, 0.27, 0.25, 0.04]
 
 var main: Node3D
 var referee: Referee

@@ -36,7 +36,7 @@ func _things() -> Array:
 func anatomy() -> Array[Dictionary]:
 	var t: Node3D = main.titan
 	var f: Node3D = t.frame
-	var hot: bool = t._doing(["_charge", "_stuck", "_gore"])
+	var hot: bool = t._doing(["_charge", "_stuck", "_gore", "_rush"])
 	var body: Array[Dictionary] = [
 		_tube_of("hips", "torso", "torso", f.hips, TUBES.hips, false), _tube_of("chest", "torso", "torso", f.chest, TUBES.chest, false),
 		_tube_of("head", "head", "torso", f.head * f._face, TUBES.head, hot),
@@ -61,7 +61,9 @@ func anatomy() -> Array[Dictionary]:
 		body.append(_link(name + "shank", "leg", name + "leg", foot.hock, hoof, LIMB_SIZES.shank, Vector3(cos(foot.yaw), 0, -sin(foot.yaw))))
 	if not t._loose:
 		var y: Vector3 = f.axe.transform.basis.y
-		body.append(_link("axe", "axe", "right arm", t._blade - y * 7.0, t._blade, 0.45, f.axe.transform.basis.z))
+		body.append(_link("axe", "axe", "right arm", t._blade - y * (2.0 if t._short else 7.0), t._blade, 0.45, f.axe.transform.basis.z))
+	if t._shaft:
+		body.append(_link("shaft", "axe", "left arm", t.frame.hands[0].pos + t._point * 1.2, t.frame.hands[0].pos + t._point * 3.4, 0.35, f.chest.basis.x))
 	return body
 
 
@@ -75,7 +77,7 @@ func _link(title: String, limb: String, owner: String, a: Vector3, b: Vector3, r
 	var y := (b - a).normalized()
 	var x := across.slide(y).normalized()
 	var turn := Basis(x, y, x.cross(y))
-	var grips: bool = main.titan._doing(["_charge", "_stuck", "_gore"]) and limb in ["head", "arm"]
+	var grips: bool = main.titan._doing(["_charge", "_stuck", "_gore", "_rush"]) and limb in ["head", "arm"]
 	return {title = title, limb = limb, parent = owner, solid = _rod(radius, a.distance_to(b)), pose = Transform3D(turn, (a + b) * 0.5), grips = grips, sole = false}
 
 
@@ -103,6 +105,8 @@ func _joined(a: Dictionary, b: Dictionary) -> bool:
 	for pair: Array in [[a, b], [b, a]]:
 		if pair[0].title.ends_with("upper arm") and pair[1].title == "chest" or pair[0].title.ends_with("thigh") and pair[1].title == "hips":
 			return true
+	if main.titan._clasp > 0.4 and [a, b].any(func(p: Dictionary) -> bool: return p.title == "axe") and [a, b].any(func(p: Dictionary) -> bool: return p.title == "left hand"):
+		return true
 	return a.limb == "axe" and b.limb == "axe"
 
 
@@ -125,19 +129,19 @@ func _check_motion(body: Array[Dictionary]) -> void:
 		_slide[title] = _slide.get(title, 0.0) + Build.flat(foot.pos - before).length() if flat and _landed.get(title + " flat", false) else 0.0
 		_landed[title + " flat"] = flat
 		_landed[title] = foot.pos
-		if step < 3 or main.titan._doing(["_charge"]) and main.titan._speed.length() < 0.1:
+		if step < 3 or main.titan._doing(["_charge", "_rush"]) and (main.titan._dazed or main.titan._runs > 0 or main.titan._speed.length() < 0.1):
 			_slide[title] = 0.0
 		_note("foot slides", "leg", _slide[title], foot.pos, title)
 
 
 func _check_strikes() -> void:
 	var t: Node3D = main.titan
-	var hits: bool = action() == "cleave" and t._blade.y < 1.6
+	var hits: bool = action() in ["cleave", "flurry", "leap"] and t._blade_driven and t._blade.y < 1.6 and (action() != "leap" or t._bob > 0.4)
 	if hits and not _landed.get("blade", false):
 		_measure_strike("axe", t._blade, 1.4, "axe")
 	_landed.blade = hits or _landed.get("blade", false) and t._blade.y < 4.0
 	for hand: RefCounted in t.frame.hands:
-		var low: bool = hand.driven and hand.pos.y < 1.3 and action() in ["smash", "swat"]
+		var low: bool = hand.driven and hand.pos.y < 1.3 and action() in ["smash", "swat"] and t._bare(hand.side)
 		if low and not _landed.get(hand.side, false):
 			_measure_strike("arm", hand.pos, 1.2, "left" if hand.side < 0.0 else "right")
 		_landed[hand.side] = low

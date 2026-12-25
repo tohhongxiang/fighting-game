@@ -5,6 +5,7 @@ const VIEWS := {side = Vector3(-6.4, 1.5, 0.0), front = Vector3(-1.6, 1.8, 6.2),
 const SCENES := {
 	idle = [240, 20, 12], run = [70, 2, 18], start = [2, 3, 16], stop = [44, 3, 14], turn = [40, 3, 18], combo = [1, 2, 30], heavy = [54, 2, 24], charge = [1, 5, 16],
 	swing = [1, 2, 24], roll = [30, 2, 24], shot = [20, 1, 16], runshot = [40, 2, 20], back = [40, 2, 18], hurt = [20, 2, 14], death = [2, 5, 24], first = [1, 1, 12], burn = [72, 3, 8], air = [1, 1, 48], airheavy = [44, 1, 36],
+	launch = [1, 1, 20], brake = [39, 1, 20], reverse = [39, 1, 24], rollback = [19, 1, 30], rollcut = [6, 1, 30], recoil = [20, 1, 16], miss = [1, 1, 30], wade = [14, 2, 18],
 }
 
 var main: Node3D
@@ -24,6 +25,8 @@ func _initialize() -> void:
 
 
 func _film(folder: String, title: String, view: String) -> void:
+	if title == "wade":
+		main.travel(1)
 	main.restart(11)
 	main._camera.title = 0.0
 	main.titan._last = "rake"
@@ -31,11 +34,11 @@ func _film(folder: String, title: String, view: String) -> void:
 	for i in 60:
 		main.step(Bot.idle())
 	var hero: Node3D = main.player
-	var foot: Vector3 = main.titan.feet[0].pos
-	hero.position = {run = Vector3(10, 0, 9), turn = Vector3(8, 0, 6), runshot = Vector3(12, 0, 8), stop = Vector3(6, 0, 8), back = Vector3(0, 0, -2)}.get(title, foot + Vector3(1.0, 0, 6.5) if title in ["combo", "swing", "heavy", "charge", "burn", "first"] else Vector3(2, 0, 8))
+	var foot: Vector3 = main.titan.feet[0].pos if "feet" in main.titan else Vector3(0, 0, -6)
+	hero.position = {run = Vector3(10, 0, 9), turn = Vector3(8, 0, 6), runshot = Vector3(12, 0, 8), stop = Vector3(6, 0, 8), back = Vector3(0, 0, -2), launch = Vector3(8, 0, 6), brake = Vector3(8, 0, 6), reverse = Vector3(8, 0, 6), rollback = Vector3(8, 0, 6), rollcut = Vector3(8, 0, 6), miss = Vector3(8, 0, 6), wade = Vector3(12, 0, 9)}.get(title, foot + Vector3(1.0, 0, 6.5) if title in ["combo", "swing", "heavy", "charge", "burn", "first"] else Vector3(2, 0, 8))
 	if title.begins_with("air"):
 		hero.position = Vector3(0, 0, 0)
-	hero.facing = Vector3.BACK if title.begins_with("air") else Vector3.LEFT if title in ["run", "runshot", "stop", "turn", "start"] else Vector3.FORWARD
+	hero.facing = Vector3.BACK if title.begins_with("air") else Vector3.LEFT if title in ["run", "runshot", "stop", "turn", "start", "launch", "brake", "reverse", "rollback", "rollcut", "miss", "wade"] else Vector3.FORWARD
 	if view != "play":
 		main.titan.visible = false
 		main.arena.visible = false
@@ -75,10 +78,25 @@ func _input(title: String, i: int, foot: Vector3) -> Dictionary:
 	var input := Bot.idle()
 	input.aim = foot
 	match title:
-		"run", "start":
+		"wade":
+			input.move = Vector2.LEFT if i < 36 else Vector2.ZERO
+		"run", "start", "launch":
 			input.move = Vector2.LEFT
 		"stop":
 			input.move = Vector2.LEFT if i < 50 else Vector2.ZERO
+		"brake", "reverse":
+			input.move = Vector2.LEFT if i < 40 else Vector2.RIGHT if title == "reverse" else Vector2.ZERO
+		"rollback":
+			input.move = Vector2.LEFT if i < 20 else Vector2.RIGHT
+			input.roll = i == 20
+		"rollcut":
+			input.aim = Vector3(-90, 0, 6)
+			input.melee = i % 5 == 1 and i < 9
+			input.move = Vector2.DOWN if i > 8 else Vector2.ZERO
+			input.roll = i == 9
+		"miss":
+			input.aim = Vector3(-90, 0, 6)
+			input.melee = i == 1
 		"turn":
 			input.move = Vector2.LEFT if i < 44 else Vector2(0, 1) if i < 62 else Vector2.RIGHT
 		"combo":
@@ -98,7 +116,7 @@ func _input(title: String, i: int, foot: Vector3) -> Dictionary:
 		"roll":
 			input.move = Vector2.UP if i < (45 if OS.has_environment("HALT") else 90) else Vector2.ZERO
 			input.roll = i == 30
-		"shot":
+		"shot", "recoil":
 			input.shoot = i in [21]
 			input.aim = main.titan.center() + Vector3.UP * 5
 		"runshot":

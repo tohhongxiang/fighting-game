@@ -21,3 +21,17 @@ vec3 slope(vec3 p) {
 	float here = noise3(p);
 	return vec3(noise3(p + vec3(0.12, 0, 0)), noise3(p + vec3(0, 0.12, 0)), noise3(p + vec3(0, 0, 0.12))) - here;
 }
+
+float rift(vec3 p, float wide) {
+	float bent = 0.5 * noise3(p * 0.9 + 3.0) + 0.13 * noise3(p * 3.7);
+	vec2 way = abs(fract(vec2(dot(p, vec3(0.19, 0.11, 0.23)), dot(p, vec3(-0.17, 0.24, 0.08))) + bent) - 0.5);
+	float held = smoothstep(0.5, 0.68, noise3(p * 0.37 + 21.0));
+	return (1.0 - smoothstep(0.0, wide, min(way.x, way.y + 0.02))) * held;
+}
+
+float flat_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash3(vec3(i, 1.0)), hash3(vec3(i + vec2(1.0, 0.0), 1.0)), f.x), mix(hash3(vec3(i + vec2(0.0, 1.0), 1.0)), hash3(vec3(i + vec2(1.0, 1.0), 1.0)), f.x), f.y);
+}

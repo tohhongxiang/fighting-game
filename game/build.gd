@@ -12,6 +12,14 @@ const ELEMENTS := {
 	poison = [Color("f6c8ff"), Color("b545f2"), Color("5a1696")], stone = [Color("fff6d0"), Color("ffcf5a"), Color("8d8a7c")],
 }
 const GASH := Color(2.4, 0.12, 0.4)
+const WORLD := 1
+const ACTORS := 2
+const WATER := 4
+const WALLS := 128
+const PROPS := 256
+const EARTH := 512
+const SUN := 1024
+const FLESH := 32768
 
 
 static func paint(color: Color, glow := false, outline := Color.TRANSPARENT, width := 0.0) -> StandardMaterial3D:
@@ -30,6 +38,10 @@ static func paint(color: Color, glow := false, outline := Color.TRANSPARENT, wid
 		edge.grow_amount = width
 		m.next_pass = edge
 	return m
+
+
+static func cue(tint: Color, width := 0.0) -> ShaderMaterial:
+	return shade(preload("res://shaders/cue.gdshader"), {tint = tint, width = width})
 
 
 static func hue(element: String) -> Color:
@@ -59,6 +71,22 @@ static func stone(tint: Color) -> ShaderMaterial:
 	m.shader = preload("res://shaders/stone.gdshader")
 	m.set_shader_parameter("tint", tint)
 	return m
+
+
+static func shade(shader: Shader, values := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	for key: String in values:
+		m.set_shader_parameter(key, values[key])
+	return m
+
+
+static func cast(part: Node3D, react := Color.BLACK, stripe := 0.0) -> Node3D:
+	var m := shade(preload("res://shaders/cast.gdshader"), {react = react, stripe = stripe})
+	for mesh: MeshInstance3D in part.find_children("*Skin", "MeshInstance3D", true, false):
+		mesh.material_override = m
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	return part
 
 
 static func box(size: Vector3) -> BoxMesh:

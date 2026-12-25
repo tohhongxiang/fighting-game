@@ -35,11 +35,23 @@ func aims() -> bool:
 	return false
 
 
+func desperate() -> bool:
+	return false
+
+
+func hasty() -> bool:
+	return false
+
+
 func greet() -> void:
 	pass
 
 
 func quench() -> void:
+	pass
+
+
+func slump() -> void:
 	pass
 
 

@@ -1,24 +1,16 @@
 shader_type spatial;
-render_mode unshaded, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+stencil_mode read, compare_not_equal, 7;
 
 uniform vec3 tint = vec3(0.68, 0.006, 0.028);
-uniform float grow = 0.0;
-uniform sampler2D depth_map : hint_depth_texture, filter_nearest;
-
-float away(vec2 uv, float depth, mat4 inverse) {
-	vec4 spot = inverse * vec4(uv * 2.0 - 1.0, depth, 1.0);
-	return -spot.z / spot.w;
-}
+uniform vec2 shift = vec2(0.0);
+global uniform float cue;
 
 void vertex() {
-	VERTEX += NORMAL * grow;
+	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(shift, 0.0, 0.0));
 }
 
 void fragment() {
-	float wall = away(SCREEN_UV, texture(depth_map, SCREEN_UV).r, INV_PROJECTION_MATRIX);
-	if (-VERTEX.z - wall < 2.0) {
-		discard;
-	}
 	ALBEDO = tint;
-	ALPHA = 0.85;
+	ALPHA = 0.9 * cue * smoothstep(12.0, 20.0, -VERTEX.z);
 }

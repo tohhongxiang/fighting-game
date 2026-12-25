@@ -3,7 +3,9 @@ extends RefCounted
 const Build = preload("res://build.gd")
 const Rig = preload("res://medusa_rig.gd")
 const SPACING := 0.5
-const ASTRAY := 1.0
+const SLACK := 2.2
+const REEL := 0.12
+const REACH := 7.0
 const DROP := [-0.95, -0.35]
 const OVER := 1.7
 const TIP := 4
@@ -13,28 +15,35 @@ const SWAY := 0.75
 const WAVE := 20.0
 const TIGHT := 0.24
 const SWING := 5.0
+const EASE := 0.9
+const RISE := 0.07
 
 var yaws := PackedFloat32Array()
 var pitches := PackedFloat32Array()
 
 var heading := 0.0
+var joints := PackedVector3Array()
 
 var _gone := 0.0
 var _swims := false
 var _track := PackedVector3Array()
 var _high := PackedFloat32Array()
+var _off := PackedVector3Array()
+var _spans := PackedFloat32Array()
+var _ease := 0.0
+var _leash := SLACK
 
 
-func begin(joints: PackedVector3Array, angles: PackedFloat32Array) -> void:
+func begin(line: PackedVector3Array, angles: PackedFloat32Array) -> void:
 	_track = PackedVector3Array()
-	for i in range(joints.size() - 1, 0, -1):
-		var from := Build.flat(joints[i])
-		var to := Build.flat(joints[i - 1])
+	for i in range(line.size() - 1, 0, -1):
+		var from := Build.flat(line[i])
+		var to := Build.flat(line[i - 1])
 		var steps := maxi(ceili(from.distance_to(to) / SPACING), 1)
 		for k in steps:
 			_track.append(from.lerp(to, float(k) / steps))
-	var tip := Build.flat(joints[0])
-	var out := Build.flat(joints[0] - joints[1]).normalized()
+	var tip := Build.flat(line[0])
+	var out := Build.flat(line[0] - line[1]).normalized()
 	for i in SPARE:
 		_track.append(tip + out * SPACING * i)
 	face()
@@ -43,6 +52,13 @@ func begin(joints: PackedVector3Array, angles: PackedFloat32Array) -> void:
 	pitches = angles.duplicate()
 	_high.resize(Rig.LINKS + 1)
 	_high.fill(0.0)
+	_off = line.duplicate()
+	_off.reverse()
+	_spans.clear()
+	for i in Rig.LINKS:
+		_spans.append(Build.flat(_off[i + 1] - _off[i]).length())
+	_ease = 1.0
+	_leash = SLACK
 
 
 func face() -> void:
@@ -68,17 +84,20 @@ func swim(from: Vector3, goal: Vector3, pace: float) -> Vector3:
 
 func follow(hips: Vector3, beat: float) -> void:
 	hips = Build.flat(hips)
-	if not _swims and (hips - _track[0]).dot(_track[0] - _track[3]) < 0.0:
-		_back_off(hips)
-	if hips.distance_to(_track[0]) > (SPACING if _swims else ASTRAY):
-		_track.insert(0, hips)
+	_leash = move_toward(_leash, 0.0 if _swims else SLACK, REEL)
+	var tow := hips + (_track[0] - hips).limit_length(_leash)
+	if not _swims and (tow - _track[0]).dot(_track[0] - _track[3]) < 0.0:
+		_back_off(tow)
+	while tow.distance_to(_track[0]) > SPACING:
+		_track.insert(0, _track[0].move_toward(tow, SPACING))
 		for i in range(1, SOFT):
 			_track[i] = _track[i].lerp((_track[i - 1] + _track[i + 1]) * 0.5, 0.45)
-	var joints := PackedVector3Array([hips])
-	var last := hips
+	var last := tow
+	var pull := hips - last
+	joints = PackedVector3Array([last])
 	var next := 0
 	for i in Rig.LINKS:
-		var left: float = Rig.LINK * cos(DROP[i] if i < DROP.size() else pitches[i])
+		var left := lerpf(Rig.LINK * cos(DROP[i] if i < DROP.size() else pitches[i]), _spans[i], _ease)
 		while next < _track.size() - 1 and last.distance_to(_track[next]) < left:
 			left -= last.distance_to(_track[next])
 			last = _track[next]
@@ -88,7 +107,14 @@ func follow(hips: Vector3, beat: float) -> void:
 		joints.append(last)
 	_track.resize(mini(next + SPARE, _track.size()))
 	_swims = false
-	_climb(joints)
+	for i in joints.size() if _ease > 0.01 else 0:
+		if _ease == 1.0:
+			_off[i] = Build.flat(_off[i]) - joints[i]
+		joints[i] += _off[i] * _ease
+	_ease *= EASE
+	for i in int(REACH):
+		joints[i] += pull * pow(1.0 - i / REACH, 2.0)
+	_climb()
 	var before := pitches.duplicate()
 	for i in Rig.LINKS:
 		var gap := joints[i + 1] - joints[i]
@@ -98,17 +124,17 @@ func follow(hips: Vector3, beat: float) -> void:
 	for i in TIP:
 		pitches[Rig.LINKS - TIP + i] = maxf(pitches[Rig.LINKS - TIP + i], 0.1 + 0.2 * i + 0.05 * sin(beat * 0.09 + i))
 	for i in Rig.LINKS:
-		pitches[i] = lerpf(before[i], pitches[i], 0.15)
+		pitches[i] = lerpf(before[i], pitches[i], RISE)
 
 
-func _back_off(hips: Vector3) -> void:
+func _back_off(tow: Vector3) -> void:
 	var near := 0
-	while near < _track.size() - SPARE and hips.distance_to(_track[near + 1]) < hips.distance_to(_track[near]):
+	while near < _track.size() - SPARE and tow.distance_to(_track[near + 1]) < tow.distance_to(_track[near]):
 		near += 1
 	_track = _track.slice(near)
 
 
-func _climb(joints: PackedVector3Array) -> void:
+func _climb() -> void:
 	for i in range(joints.size() - 1, 2, -1):
 		var want := 0.0
 		for k in range(i + 3, joints.size()):

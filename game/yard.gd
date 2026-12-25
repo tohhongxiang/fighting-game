@@ -1,6 +1,7 @@
 extends "res://arena.gd"
 
 const Particles = preload("res://particles.gd")
+const Flora = preload("res://flora.gd")
 const TANKS := [[Vector3(-17.5, 0, 2.0), 0.5], [Vector3(17.0, 0, 1.0), -0.4], [Vector3(-11.0, 0, 12.0), 0.2], [Vector3(12.5, 0, 12.5), -0.3], [Vector3(6.0, 0, -2.4), 0.3]]
 const TREES := [Vector3(-26.0, 0, 3.0), Vector3(26.0, 0, 3.0)]
 const CHIMNEYS := [Vector3(-11.5, 0, 6.0), Vector3(11.5, 0, 6.5), Vector3(-19.5, 0, 10.0), Vector3(20.0, 0, 10.5)]
@@ -18,6 +19,9 @@ const POLE_SIZE := 1.0
 const POLE_FALL := 34
 const TRANSFORMER := Vector3(0, 10.4, 1.15)
 const TRICKLE := 480
+const BURN_FRAMES := 230
+const SINK_FRAMES := 80
+const SPARK_EVERY := 210
 const EMBER := Color(1.9, 0.62, 0.06)
 const CALM := Color("00a3bd")
 
@@ -32,7 +36,9 @@ func _ready() -> void:
 	for tank: Array in TANKS:
 		_spots.append({kind = "tank", pos = tank[0], turn = tank[1], size = TANK_SIZE, blast = TANK_BLAST})
 	for i in TREES.size():
-		_stand("tree", _marked(main.street.tree()), TREES[i], TREE_SCALE, i * 1.4, TREE_SIZE, TREE_TALL)
+		var node := _marked(main.street.tree(i))
+		node.get_node("TreeLine").material_override.set_shader_parameter("sway", 1.0)
+		_stand("tree", node, TREES[i], TREE_SCALE, i * 1.4, TREE_SIZE, TREE_TALL)
 	for at: Vector3 in CHIMNEYS:
 		_stand("chimney", _marked(main.street.chimney()), at, CHIMNEY_SCALE, 0.12 * sin(at.x), CHIMNEY_SIZE, CHIMNEY_TALL)
 	for at: Vector3 in POLES:
@@ -65,12 +71,15 @@ func blocks() -> Array:
 func tick() -> void:
 	super()
 	_clock += 1
+	Flora.paint("turf").set_shader_parameter("foot", main.player.position)
+	if _clock % SPARK_EVERY == 0 and not towers.is_empty():
+		main.hazards.spray("sparks", towers[_clock / SPARK_EVERY % towers.size()].pos + Vector3.UP * 1.4, 0.35, Build.hue("lightning"))
 	if _clock % TRICKLE == 0 and main.titan.health > 0.0:
 		restock(1)
 	var wanted: bool = not main.titan.stumps().is_empty() and main.titan.health > 0.0
 	_warm = move_toward(_warm, 1.0 if wanted else 0.0, 0.06)
 	if _warm == 0.0 and not wanted:
-		_glow(CALM)
+		_glow(CALM if main.titan.health > 0.0 else Color.BLACK)
 		return
 	_glow(CALM.lerp(EMBER * (1.0 + 0.5 * sin(_clock * 0.25)), _warm))
 
@@ -81,7 +90,9 @@ func _glow(tint: Color) -> void:
 			continue
 		if thing.get("tint") != tint:
 			thing.tint = tint
-			thing.node.find_child("*Line", true, false).material_override.albedo_color = tint
+			var ink: ShaderMaterial = thing.node.find_child("*Line", true, false).material_override
+			ink.set_shader_parameter("tint", tint)
+			ink.set_shader_parameter("power", DIM if tint == CALM else 1.0)
 			if thing.kind == "tank":
 				thing.node.get_node("Torch").emitting = tint != CALM
 				thing.node.get_node("Ring").visible = tint != CALM
@@ -112,6 +123,64 @@ func strike(reaches: Callable, way: Vector3, force: float) -> Vector3:
 			if force >= 1.0:
 				_drop(pole)
 	return contact
+
+
+func _topple(column: Dictionary, way: Vector3, title: String) -> void:
+	if way == Vector3.ZERO:
+		way = Build.flat(column.pos - main.titan.center()).normalized()
+	super(column, way, title)
+	if column.kind != "tree":
+		return
+	var lit := column.has("lit")
+	var standing: Node3D = column.node
+	var upright := [standing]
+	var log_: Node3D = standing.duplicate()
+	log_.find_child("*Line", true, false).free()
+	log_.visible = false
+	add_child(log_)
+	if lit:
+		for tree: Node3D in [standing, log_]:
+			for high: float in [2.5, 5.0, 7.0, 8.5]:
+				var flame := Particles.make("flame", 1.6)
+				flame.position = Vector3(0, high, 0)
+				tree.add_child(flame)
+			var ember := Particles.make("embers", 1.0)
+			ember.position = Vector3(0, 7.0, 0)
+			tree.add_child(ember)
+	else:
+		var leaves := Flora.shed()
+		leaves.position = Vector3(0, 8.0, 0)
+		standing.add_child(leaves)
+	var lying := Basis(Vector3.UP.cross(way).normalized(), PI / 2.0) * standing.basis
+	main.hazards.track_prop("bit", log_, func(t: int, node: Node3D) -> bool:
+		var burnt := clampf(t / float(BURN_FRAMES) * 1.6, 0.0, 1.0) if lit else 0.0
+		if t <= TOPPLE_FRAMES:
+			if is_instance_valid(upright[0]):
+				_char(upright[0], burnt)
+			return false
+		if not node.visible:
+			node.basis = lying
+			node.visible = true
+			main.hazards.track_prop("bit", _fallen_leaves(node), func(late: int, _leaves: Node3D) -> bool: return late > 130)
+		_char(node, burnt)
+		var end := BURN_FRAMES if lit else SINK_FRAMES + TOPPLE_FRAMES
+		node.position.y = -3.0 * smoothstep(end - SINK_FRAMES, end, t)
+		return t >= end)
+
+
+func _char(tree: Node3D, burnt: float) -> void:
+	for part: String in ["TreeSkin", "TreeLeaves"]:
+		tree.get_node(part).set_instance_shader_parameter("burn", burnt)
+
+
+func _fallen_leaves(tree: Node3D) -> Node3D:
+	var leaves := Flora.shed()
+	leaves.position = tree.to_global(Vector3(0, 8.0, 0)) + Vector3.UP
+	leaves.one_shot = true
+	leaves.explosiveness = 0.95
+	leaves.emitting = true
+	add_child(leaves)
+	return leaves
 
 
 func _drop(pole: Dictionary) -> void:

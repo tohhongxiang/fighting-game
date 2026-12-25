@@ -1,26 +1,45 @@
 extends "res://street.gd"
 
 const Particles = preload("res://particles.gd")
-const RIPPLES := 12
-const WAKE_EVERY := 9
-const CALM_EVERY := 80
-const BED := -6.5
+const Flora = preload("res://flora.gd")
+const Thicket = preload("res://thicket.gd")
+const Reflection = preload("res://reflection.gd")
+const Ripples = preload("res://ripples.gd")
+const POOL := Rect2(-48.0, -53.9, 96.0, 48.0)
+const POOL_CELLS := Vector2i(640, 320)
+const POND := Vector2(190, 130)
+const BED := -9.0
+const HULL := [[Vector3(0, 0, 1.5), 3.4, 9.0], [Vector3(0, 0, -4.0), 3.8, 6.0], [Vector3(0, 0, -9.0), 2.8, 5.0]]
+const NECK_WIDE := 1.35
+const TAIL_WIDE := 1.1
+const RING_PACE := 5.0 / 60.0
+const SURF := 0.6
+const UNDER := 14.0
+const FOAM := 150
+const HAZE_BOX := Vector3(44, 0.6, 22)
+const FALL := Vector2(3.4, 5.4)
+const GLOOM := 0.42
 const HOLE := Vector3(0, 7.4, -1.0)
 const HOLE_SIZE := 2.9
-const MIST := Color("44575f")
-const DUSK := Color("2c2d3d")
 const WATER_Z := -5.9
 const SIDE := 30.0
 const KERB := 16
-const TREES := [[Vector3(-34, 0, -15), 1.7], [Vector3(34, 0, -17), 1.6], [Vector3(-19, 0, -31), 2.2], [Vector3(20, 0, -34), 2.4], [Vector3(-5, 0, -47), 2.6], [Vector3(-33, 0, -44), 2.8], [Vector3(34, 0, -49), 3.0], [Vector3(9, 0, -62), 3.2], [Vector3(-17, 0, -66), 3.3], [Vector3(29, 0, -25), 1.9]]
+const TIDE := 1.5
+const TAGS := {
+	Tank = [["hazard", Vector3(0, 1.45, 0.9), 0.0, 0.72], ["hazard", Vector3(0, 1.45, -0.9), PI, 0.72], ["number", Vector3(1.0, 1.5, 0.85), 0.0, 0.62], ["number", Vector3(-1.0, 1.5, -0.85), PI, 0.62], ["rust", Vector3(-0.85, 1.55, 0.85), 0.0, 0.34], ["rust", Vector3(0.7, 1.6, -0.85), PI, 0.3]],
+	Pole = [["hazard", Vector3(0, 10.25, 2.0), 0.0, 0.8], ["rust", Vector3(-0.62, 10.7, 1.8), -0.8, 0.32], ["rust", Vector3(0.7, 10.6, 1.75), 0.9, 0.26]],
+	Chimney = [["soot", Vector3(0, 2.9, 1.15), 0.0, 2.6], ["soot", Vector3(0, 7.4, 1.0), 0.0, 2.2], ["eye", Vector3(1.0, 5.4, 0), PI / 2.0, 1.3]],
+}
 const DROWNED := [["building_D", Vector3(-31, -5.0, -36), 9.0, 0.5], ["building_G", Vector3(32, -6.0, -38), 9.5, -0.4], ["building_H", Vector3(-10, -7.5, -56), 10.0, 0.2], ["building_C", Vector3(16, -6.5, -52), 10.0, -0.3], ["building_F", Vector3(0, -3.0, -78), 13.0, 0.0], ["building_E", Vector3(-30, -3.0, -76), 13.0, 0.3], ["building_B", Vector3(32, -3.0, -80), 14.0, -0.2]]
-const LILIES := [Vector3(-17, 0.12, -9), Vector3(-14.5, 0.12, -7.6), Vector3(16, 0.12, -8), Vector3(19, 0.12, -11), Vector3(-20, 0.12, -14), Vector3(13, 0.12, -23), Vector3(-12, 0.12, -25), Vector3(21, 0.12, -20)]
 const GROWTH := [["bush", 8.0], ["bench", 5.0], ["bush", 9.0], ["streetlight", 5.4], ["trash_A", 5.0], ["bush", 7.5]]
 
 var _plants: Dictionary
 var _pond: ShaderMaterial
-var _ripples := PackedVector4Array()
-var _next := 0
+var _ripples := Ripples.new(POOL, POOL_CELLS, Vector4(1, 1, 1, 0))
+var _surf: Array[Vector2] = []
+var _drench := 0.0
+var _drip := Particles.make("drip")
+var _falls: Array[ShaderMaterial] = []
 var _clock := 0
 var _last := Vector3.INF
 var _moved := 0.0
@@ -29,41 +48,32 @@ var _pour := Particles.make("pour")
 
 
 func _build() -> void:
-	_env.fog_depth_begin = 46.0
-	_env.fog_depth_end = 118.0
-	_sheet(preload("res://shaders/mud.gdshader"), Vector2(150, 60), Vector3(0, 0, 24.0 + WATER_Z + 6.0))
-	_pond = _sheet(preload("res://shaders/pond.gdshader"), Vector2(190, 130), Vector3(0, 0.02, WATER_Z - 65.0), Vector2i(210, 150))
-	_ripples.resize(RIPPLES)
-	var bed := PlaneMesh.new()
-	bed.size = Vector2(190, 130)
-	Build.add(self, bed, Build.paint(Color("5b6a52")), Vector3(0, BED, WATER_Z - 65.0))
-	Build.add(self, Build.box(Vector3(190, -BED, 0.4)), Build.paint(Color("6d756f")), Vector3(0, BED * 0.5, WATER_Z + 0.2))
-	var mirror := ReflectionProbe.new()
-	mirror.position = Vector3(0, 6, -40)
-	mirror.size = Vector3(200, 80, 160)
-	mirror.max_distance = 110.0
-	mirror.reflection_mask = WATER_LAYER
-	mirror.cull_mask = 1
-	mirror.update_mode = ReflectionProbe.UPDATE_ALWAYS
-	add_child(mirror)
-	for spray: GPUParticles3D in [_wash, _pour]:
+	_sheet(preload("res://shaders/mud.gdshader"), Vector2(150, 60), Vector3(0, 0, 24.0 + WATER_Z + 6.0), Vector2i(150, 60))
+	_pond = _sheet(preload("res://shaders/pond.gdshader"), POND, Vector3(0, 0.02, WATER_Z - POND.y * 0.5), Vector2i(260, 150))
+	_pond.set_shader_parameter("pool", Vector4(POOL.position.x, POOL.position.y, POOL.size.x, POOL.size.y))
+	_float(_pond, POND)
+	_sheet(preload("res://shaders/bed.gdshader"), POND, Vector3(0, 0, WATER_Z - POND.y * 0.5), Vector2i(150, 90))
+	var haze := Particles.make("haze")
+	haze.process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	haze.process_material.emission_box_extents = HAZE_BOX
+	haze.position = Vector3(0, 1.0, WATER_Z - HAZE_BOX.z - 6.0)
+	haze.preprocess = haze.lifetime
+	haze.visibility_aabb = AABB(-HAZE_BOX * 1.6 - Vector3.ONE * 9.0, HAZE_BOX * 3.2 + Vector3.ONE * 18.0)
+	add_child(haze)
+	Build.add(self, Build.box(Vector3(190, -BED, 0.4)), Build.stone(Color("6d756f")), Vector3(0, BED * 0.5, WATER_Z + 0.2))
+	for spray: GPUParticles3D in [_wash, _pour, _drip]:
 		spray.emitting = false
 		add_child(spray)
 	_plants = Build.parts("res://assets/hydra/suburb.glb")
 	for title: String in _plants:
-		for mesh: MeshInstance3D in _plants[title].get_children():
-			if mesh.name.ends_with("Skin"):
-				mesh.material_override.disable_fog = false
-				mesh.material_override.roughness = 1.0
-	_sun.light_volumetric_fog_energy = 1.3
-	_stage.light_energy = 0.5
-	var edge := _stage.duplicate()
-	edge.light_color = Color("9fe6ff")
-	edge.light_energy = 1.5
-	edge.rotation_degrees = Vector3(-24, 152, 0)
-	add_child(edge)
+		Build.cast(_plants[title], Build.ACT * 0.25 if title in ["Tank", "Pole", "Chimney"] else Color.BLACK)
+	for i in 2:
+		_plants["Tree%d" % i] = Flora.outlined("oak", i + 1)
+	_letter()
+	_wall.set_shader_parameter("tide", TIDE)
 	for i in KERB:
-		Build.add(self, Build.box(Vector3(3.86, 2.3, 1.1)), Build.stone(Color("9aa19c")), Vector3(-29.4 + i * 3.92, 0.19 + 0.04 * sin(i * 2.3), WATER_Z - 0.12 + 0.05 * sin(i * 5.0)), Vector3(0.04 * sin(i * 3.1), 0.03 * sin(i * 7.0), 0.025 * cos(i * 4.0)))
+		var stone := _bring("Quay%d" % (i % 3), Vector3(-29.4 + i * 3.92, 0.19 + 0.04 * sin(i * 2.3), WATER_Z - 0.12 + 0.05 * sin(i * 5.0)))
+		stone.rotation = Vector3(0.04 * sin(i * 3.1), 0.03 * sin(i * 7.0), 0.025 * cos(i * 4.0))
 	var town := RandomNumberGenerator.new()
 	town.seed = 12
 	for side: float in [-1.0, 1.0]:
@@ -77,27 +87,29 @@ func _build() -> void:
 		var house := _piece(spot[0] + "_withoutBase", spot[1], spot[2], _wall)
 		house.rotation = Vector3(0.05 * sin(spot[1].x), spot[3], 0.07 * cos(spot[1].z))
 		add_child(house)
-	for spot: Array in TREES:
-		_plant("Tree", spot[0], spot[1], spot[0].x, self)
-	for i in LILIES.size():
-		_plant("Lily", LILIES[i], 1.5 + 0.5 * sin(i * 2.0), i * 1.7, self)
-	for i in 19:
-		var x := -30.0 + i * 3.3
-		_plant("Reeds", Vector3(x, 0, WATER_Z - 0.5 - 0.9 * absf(sin(i * 2.3))), 0.55 + 0.25 * absf(cos(i * 1.7)), i * 1.3, self)
+		Thicket.drape(self, house, int(spot[1].z))
+	Thicket.grow(self)
+	Thicket.wreck(self)
+
+
+func _letter() -> void:
+	for title: String in TAGS:
+		_plants[title].get_node(title + "Skin").layers = Build.WORLD | Build.PROPS
+		for tag: Array in TAGS[title]:
+			_plants[title].add_child(Clutter.stick(tag[0], Transform3D(Basis(Vector3.UP, tag[2]), tag[1]), Vector2.ONE * tag[3], Build.PROPS))
 
 
 func _breach(at: Vector3, side: float) -> void:
-	var disc := CylinderMesh.new()
-	disc.top_radius = HOLE_SIZE
-	disc.bottom_radius = HOLE_SIZE
-	disc.height = 0.5
-	disc.radial_segments = 11
-	Build.add(self, disc, Build.paint(Color("07060c"), true), at + Vector3(-0.1 * side, 0, 0), Vector3(0, 0, PI / 2.0))
+	_fall(at, side)
+	var room := PlaneMesh.new()
+	room.size = Vector2.ONE * HOLE_SIZE * 2.6
+	room.orientation = PlaneMesh.FACE_Z
+	Build.add(self, room, Build.shade(preload("res://shaders/breach.gdshader")), at + Vector3(-0.12 * side, 0, 0), Vector3(0, -side * PI / 2.0, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bits := Build.parts("res://assets/city/street_bits.glb")
 	var brick := Build.stone(Color("8b918f"))
 	for i in 17:
 		var a := TAU * i / 17.0
-		var rim := at + Vector3(-0.25 * side, cos(a) * HOLE_SIZE * (1.0 + 0.08 * sin(i * 5.0)), sin(a) * HOLE_SIZE * (1.0 + 0.08 * cos(i * 3.0)))
+		var rim := at + Vector3(-0.1 * side, cos(a) * HOLE_SIZE * (1.0 + 0.08 * sin(i * 5.0)), sin(a) * HOLE_SIZE * (1.0 + 0.08 * cos(i * 3.0)))
 		var lump := Build.add(self, bits["Rock%d" % (i % 3)].get_child(0).mesh, brick, rim, Vector3(i, i * 2.0, i * 0.7))
 		lump.scale = Vector3.ONE * (0.8 + 0.35 * sin(i * 2.7))
 	for i in 7:
@@ -107,51 +119,148 @@ func _breach(at: Vector3, side: float) -> void:
 		bits[title].free()
 
 
+func _fall(at: Vector3, side: float) -> void:
+	var sheet := PlaneMesh.new()
+	sheet.size = FALL
+	sheet.orientation = PlaneMesh.FACE_Z
+	sheet.subdivide_width = 14
+	sheet.subdivide_depth = 20
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/cascade.gdshader")
+	Reflection.dress(paint)
+	_falls.append(paint)
+	var node := Build.add(self, sheet, paint, Vector3(at.x - 0.75 * side, FALL.y * 0.5, at.z), Vector3(0, -side * PI / 2.0, 0))
+	node.rotation.x = 0.0
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var foot := PlaneMesh.new()
+	foot.size = Vector2.ONE * FALL.x * 1.5
+	var foam := paint.duplicate()
+	foam.set_shader_parameter("flat_", true)
+	_falls.append(foam)
+	Build.add(self, foot, foam, Vector3(at.x - 1.1 * side, 0.09, at.z)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for title: String in ["froth", "brume"]:
+		var spray := Particles.make(title, 0.6 if title == "froth" else 1.0)
+		spray.position = Vector3(at.x - 0.9 * side, 0.2, at.z)
+		add_child(spray)
+
+
 func _exit_tree() -> void:
 	for title: String in _plants:
 		_plants[title].free()
 
 
-func tree() -> Node3D:
-	return _plants.Tree.duplicate()
+func tree(kind := 0) -> Node3D:
+	return _plants["Tree%d" % kind]
 
 
 func chimney() -> Node3D:
-	return _plants.Chimney.duplicate()
+	return _plants.Chimney
 
 
 func pole() -> Node3D:
-	return _plants.Pole.duplicate()
+	return _plants.Pole
 
 
 func tank() -> Node3D:
-	return _plants.Tank.duplicate()
+	return _plants.Tank
 
 
 func stir(at: Vector3, sunk: float) -> void:
 	_clock += 1
 	var here := Vector3(at.x, -sunk, at.z)
 	var speed := here - _last if _last != Vector3.INF else Vector3.ZERO
+	if sunk >= UNDER and sunk + speed.y < UNDER:
+		_swallow(Vector3(at.x, 0, at.z))
 	_last = here
 	var pace := speed.length()
 	_moved = lerpf(_moved, clampf(pace * 6.0, 0.0, 1.0), 0.12 if pace * 6.0 > _moved else 0.03)
-	if _clock % WAKE_EVERY == 0 and pace > 0.015:
-		ripple(at + Build.flat(speed).normalized() * 5.0, clampf(pace * 3.0, 0.08, 0.5))
-	elif _clock % CALM_EVERY == 0:
-		ripple(at, 0.09)
 	_wash.position = Vector3(at.x, 0.1, at.z + 0.5)
 	_wash.emitting = _moved > 0.3
 	_wash.amount_ratio = clampf(_moved, 0.05, 1.0)
 	_pour.position = Vector3(at.x, 6.0 - sunk, at.z)
 	_pour.emitting = speed.y > 0.05 and sunk < 9.0
-	_pond.set_shader_parameter("clock", _clock / 60.0)
+	for i in HULL.size():
+		wade("hull%d" % i, at + HULL[i][0], HULL[i][1] * clampf(1.0 - sunk / HULL[i][2], 0.0, 1.0))
+	for head in main.titan.heads:
+		_cross("neck%d" % head.id, head.neck.joints, NECK_WIDE)
+	_cross("tail", main.titan._trunk._tail_line.joints, TAIL_WIDE)
+	for paw in main.titan._trunk.paws:
+		if paw.pos.y < 0.8:
+			wade("paw%d" % paw.side, paw.pos, 1.3)
+	_catch()
+	_break_surf()
+	_drip_from(speed.y, sunk)
+	_ripples.tick([_pond])
+	for paint: ShaderMaterial in _falls + [_pond]:
+		paint.set_shader_parameter("clock", _clock / 60.0)
 	_pond.set_shader_parameter("beast", Vector3(at.x, _moved, at.z))
-	_pond.set_shader_parameter("ripples", _ripples)
+	_pond.set_shader_parameter("sun", _sun.basis.z)
+	var haze := _env.fog_light_color.lerp(_sun.light_color, 0.5).srgb_to_linear()
+	_pond.set_shader_parameter("haze", Vector3(haze.r, haze.g, haze.b) * GLOOM)
+
+
+func _swallow(at: Vector3) -> void:
+	main.hazards.geyser(at, 6.5, 8.0, 60)
+	main.hazards.delay(26, func() -> void: main.hazards.geyser(at, 7.0, 2.4, 44))
+	_ripples.drop(at, -1.6, 5.0, FOAM)
+	_ripples.drop(at, -0.8, 3.0, FOAM)
+	for i in 5:
+		ripple(at + Vector3((i - 2) * 5.0, 0, 2.0), 1.2)
+
+
+func wade(key: Variant, at: Vector3, radius: float) -> void:
+	if radius > 0.0 and at.z < WATER_Z + radius:
+		_ripples.wade(key, at, radius)
 
 
 func ripple(at: Vector3, strength: float) -> void:
-	_ripples[_next] = Vector4(at.x, at.z, _clock / 60.0, strength)
-	_next = (_next + 1) % RIPPLES
+	_ripples.drop(at, -0.9 * strength, 0.7 + 0.5 * strength)
+	if strength > SURF and at.z < WATER_Z:
+		_surf.append(Vector2(at.x, _clock + (WATER_Z - at.z) / RING_PACE))
+
+
+func brim(at: Vector3, wide: float) -> float:
+	return clampf((WATER_Z - at.z) / 1.3, 1.2, wide) if at.z < WATER_Z else wide
+
+
+func _break_surf() -> void:
+	for swell: Vector2 in _surf.duplicate():
+		if _clock < swell.y:
+			continue
+		_surf.erase(swell)
+		for i in 5:
+			var at := Vector3(swell.x + (i - 2) * 2.4, 1.1, WATER_Z - 0.6)
+			main.hazards.spray("froth", at, 1.3, Color.WHITE, Vector3(0, 1.4, 0.7))
+			if i % 4 == 0:
+				main.hazards.spray("mist", at, 0.6)
+
+
+func _drip_from(rising: float, sunk: float) -> void:
+	_drench = 1.0 if sunk > 3.0 and rising > 0.02 else maxf(_drench - 0.0025, 0.08)
+	_drip.amount_ratio = _drench
+	var heads: Array = main.titan.heads.filter(func(h: Node3D) -> bool: return not h.neck.joints.is_empty())
+	if heads.is_empty():
+		return
+	var joints: PackedVector3Array = heads[_clock % heads.size()].neck.joints
+	var at := joints[(_clock * 5) % joints.size()]
+	_drip.emitting = at.y > 1.0 and at.z < WATER_Z
+	_drip.position = at
+
+
+func _cross(key: String, joints: PackedVector3Array, wide: float) -> void:
+	for i in range(1, joints.size()):
+		var a := joints[i - 1]
+		var b := joints[i]
+		if a.y * b.y < 0.0 and minf(a.z, b.z) < WATER_Z:
+			wade("%s %d" % [key, i / 3], a.lerp(b, a.y / (a.y - b.y)), wide)
+
+
+func _catch() -> void:
+	for node in _ripples.caught(main.hazards._items):
+		var size := clampf(node.scale.x * 0.4, 0.15, 1.0)
+		ripple(node.position, size)
+		main.hazards.spray("burst", Vector3(node.position.x, 0.1, node.position.z), size * 0.6)
+		node.hide()
 
 
 func _sheet(shader: Shader, size: Vector2, at: Vector3, cuts := Vector2i.ZERO) -> ShaderMaterial:
@@ -162,19 +271,22 @@ func _sheet(shader: Shader, size: Vector2, at: Vector3, cuts := Vector2i.ZERO) -
 	var paint := ShaderMaterial.new()
 	paint.shader = shader
 	var node := Build.add(self, sheet, paint, at)
-	if cuts != Vector2i.ZERO:
-		node.layers = WATER_LAYER
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.extra_cull_margin = 10.0
 	return paint
 
 
-func _plant(kind: String, at: Vector3, size: float, turn: float, parent: Node3D) -> Node3D:
-	var node: Node3D = _plants[kind].duplicate()
-	node.transform = Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), at)
-	parent.add_child(node)
-	for line in node.get_children():
-		if line.name.ends_with("Line"):
-			line.visible = false
+func _float(paint: ShaderMaterial, size: Vector2) -> void:
+	var node: MeshInstance3D = get_child(-1)
+	node.layers = Build.WATER
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Reflection.of(main).lay(node, paint, size)
+
+
+func _bring(title: String, at: Vector3, turn := 0.0) -> Node3D:
+	var node: Node3D = _plants[title].duplicate()
+	node.position = at
+	node.rotation.y = turn
+	add_child(node)
 	return node
 
 
@@ -187,8 +299,11 @@ func furnish() -> void:
 	for side: float in [-1.0, 1.0]:
 		for i in GROWTH.size():
 			var at := Vector3((28.9 - 0.3 * (i % 2)) * side, 0.03, 16.0 - i * 3.6)
-			var node := _piece(GROWTH[i][0], at, GROWTH[i][1])
-			node.rotation.y = -side * PI / 2.0
+			if GROWTH[i][0] != "bush":
+				_furnish_at(GROWTH[i][0], at, GROWTH[i][1], -side * PI / 2.0)
+				continue
+			var node := Flora.bush(i * 3 + int(side), GROWTH[i][1] * 0.24)
+			node.position = at
 			_furniture.add_child(node)
 			props.append({pos = at, node = node})
 	_fence([main.stage.ground[0].end.y + 1.5], 8)
@@ -200,14 +315,3 @@ func front(_z: float) -> float:
 
 func plaza_front() -> float:
 	return SIDE
-
-
-func mood(fury: float) -> void:
-	_sun.light_color = Color("f3f1de").lerp(Color("e6a08c"), fury)
-	_sun.light_energy = lerpf(1.65, 1.0, fury)
-	_env.background_color = MIST.lerp(DUSK, fury)
-	_env.fog_light_color = _env.background_color
-	_env.ambient_light_color = Color("86b0c4").lerp(Color("7b7fb4"), fury)
-	_beam.set_shader_parameter("tint", _sun.light_color * lerpf(0.45, 0.4, fury))
-	_env.ambient_light_energy = lerpf(0.34, 0.24, fury)
-	_env.volumetric_fog_density = lerpf(0.004, 0.0045, fury)

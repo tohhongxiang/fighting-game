@@ -13,6 +13,9 @@ const BULLET_FULL = preload("res://assets/ui/bullet_full.png")
 const BULLET_EMPTY = preload("res://assets/ui/bullet_empty.png")
 
 const RETICLE := 21.0
+const TRIUMPH := 2.0
+const TRIUMPH_MOVE := 0.6
+const TRIUMPH_SIZE := 118
 const SWEEP_SPEED := 5200.0
 const TETHER_GAP := 24.0
 const PLATE_SCALE := Vector2(0.74, 0.74)
@@ -103,16 +106,21 @@ func _draw() -> void:
 		main.Phase.PAUSED:
 			_draw_card("Paused", "", [["Start" if main.on_gamepad else "Esc", "Continue"], ["Y" if main.on_gamepad else "V", "Shake and flashes: " + ("on" if main.full_effects else "off")]], PALE)
 		main.Phase.LOST when _since > 1.5:
-			_draw_ending("Fallen", main.cause, "Retry", Color("ff5a6e"))
+			_draw_ending("Fallen", main.cause, "Retry", Color("ff5a6e"), 1.0)
 		main.Phase.WON:
 			var time := "%s%s" % [clock(main.frame), ", your best time" if main.new_best else ", best %s" % clock(main.best)]
-			_draw_ending(main.stage.won, time, "Fight again" if main.next_stage() == 0 else "Face the " + main.STAGES[main.next_stage()].title, BRONZE)
+			_draw_ending(main.stage.won, time, "Fight again" if main.next_stage() == 0 else "Face the " + main.STAGES[main.next_stage()].title, BRONZE, clampf((_since - TRIUMPH) / TRIUMPH_MOVE, 0.0, 1.0))
 
 
-func _draw_ending(title: String, note: String, action: String, tint: Color) -> void:
+func _draw_ending(title: String, note: String, action: String, tint: Color, settled: float) -> void:
 	var line := size.y * 0.965
 	var cap := "LB" if main.on_gamepad else "Space"
-	_write(_title, title, Vector2(size.x * 0.05, line), 46, tint)
+	var wide := _title.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TRIUMPH_SIZE).x
+	var part := ease(settled, -4.0)
+	var big := lerpf(1.0, 46.0 / TRIUMPH_SIZE, part)
+	draw_set_transform(Vector2((size.x - wide) / 2.0, size.y * 0.5).lerp(Vector2(size.x * 0.05, line), part), 0.0, Vector2.ONE * big)
+	_write(_title, title, Vector2.ZERO, TRIUMPH_SIZE, Color(tint, smoothstep(0.0, 0.3, _since)))
+	draw_set_transform(Vector2.ZERO)
 	_write(TEXT, note, Vector2(size.x / 2.0, line - 4), 28, SOFT, 0.5)
 	_key(cap, action, Vector2(size.x * 0.95 - _key_width(cap, action), line - 16))
 
@@ -147,6 +155,7 @@ func _draw_boss() -> void:
 	_fill(bar, titan.health / titan.MAX_HEALTH, shades[0], shades[1])
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * titan.health / titan.MAX_HEALTH, 4)), Color(1, 1, 1, 0.35))
 	draw_rect(Rect2(bar.get_center().x - 1.5, bar.position.y - 3, 3, 22), BRONZE)
+	draw_rect(Rect2(bar.position.x + bar.size.x * 0.25 - 1.5, bar.position.y - 3, 3, 22), Build.GASH if titan.desperate() else BRONZE)
 	var down: bool = titan.kneel > 0
 	var part: float = float(titan.kneel) / titan.KNEEL_FRAMES if down else titan.stagger / titan.MAX_STAGGER
 	_small_bar("Down" if down else "Stagger", Rect2(at.x + 290, at.y + 58, 320, 8), part, Build.ACT if down else PALE, 0.5)
@@ -200,14 +209,14 @@ func _draw_player() -> void:
 
 
 func _draw_edges() -> void:
-	var danger := maxf(_hurt * 0.7, 0.42 if main.player.health == 1 else 0.0)
+	var danger := maxf(maxf(_hurt * 1.85 - 0.85, 0.0) * 0.35, 0.21 if main.player.health == 1 else 0.0)
 	if danger <= 0.0 or main.phase != main.Phase.FIGHT:
 		return
 	var tint := Color(Build.CRIMSON, danger)
-	draw_texture_rect(_floor, Rect2(0, size.y - 170, size.x, 170), false, tint)
+	draw_texture_rect(_floor, Rect2(0, size.y - 85, size.x, 85), false, tint)
 	for side: float in [0.0, 1.0]:
 		draw_set_transform(Vector2(size.x * side, 0 if side == 1.0 else size.y), PI / 2.0 if side == 1.0 else -PI / 2.0)
-		draw_texture_rect(_shade, Rect2(0, 0, size.y, 150), false, tint)
+		draw_texture_rect(_shade, Rect2(0, 0, size.y, 75), false, tint)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -238,17 +247,19 @@ func _draw_reticle() -> void:
 	var kick: float = main.kicked * main.kicked if main.full_effects else 0.0
 	var wide := RETICLE + 11.0 * kick + 8.0 * _sweep
 	var part := TAU / Player.MAX_AMMO
-	draw_arc(_mouse, wide, 0, TAU, 48, Color(DARK, 0.9), 10.0, true)
+	draw_arc(_mouse, wide, 0, TAU, 48, Color(DARK, 0.9), 12.0, true)
+	draw_arc(_mouse, wide, 0, TAU, 48, Color.WHITE, 2.5, true)
 	for i in Player.MAX_AMMO:
 		var start := -PI / 2.0 + i * part + 0.1
-		var full: bool = i < main.player.ammo
-		draw_arc(_mouse, wide, start, start + part - 0.2, 12, Color.WHITE if full else Color(PALE, 0.5), 5.0, true)
+		if i < main.player.ammo:
+			draw_arc(_mouse, wide, start, start + part - 0.2, 12, Color.WHITE, 7.0, true)
 	for i in 4:
 		var way := Vector2.from_angle(i * PI / 2.0)
 		draw_line(_mouse + way * (wide + 4.0), _mouse + way * (wide + 15.0), DARK, 8.0, true)
 		draw_line(_mouse + way * (wide + 5.0), _mouse + way * (wide + 13.0), Color.WHITE, 4.0, true)
-	draw_circle(_mouse, 6.5, DARK, true, -1.0, true)
-	draw_circle(_mouse, 4.0, Color("ff2d50"), true, -1.0, true)
+	draw_circle(_mouse, 8.0, DARK, true, -1.0, true)
+	draw_circle(_mouse, 6.0, Color.WHITE, true, -1.0, true)
+	draw_circle(_mouse, 3.5, Color("ff2d50"), true, -1.0, true)
 
 
 func _draw_hit(at: Vector2) -> void:

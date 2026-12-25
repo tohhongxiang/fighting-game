@@ -24,6 +24,10 @@ func _initialize() -> void:
 		column = [[2, 14, 24, 31, 36, 60], func() -> Callable: return Callable()],
 		carslam = [[30, 50, 59, 61, 70, 100], func() -> Callable: return main.titan._slam.bind(main.titan.hands[0])],
 		graze = [[4, 14, 24, 50, 80, 120], func() -> Callable: return Callable()],
+		despair = [[6, 24, 50, 72, 84, 96, 104, 108, 116, 130, 150, 170, 190, 202], func() -> Callable: return main.titan._despair],
+		quake = [[8, 30, 48, 56, 60, 63, 66, 70, 76, 84, 100, 120], func() -> Callable: return main.titan._quake],
+		charge = [[8, 24, 40, 48, 52, 56, 60, 64, 68, 72, 80, 100], func() -> Callable: return main.titan._charge],
+		gasp = [[6, 20, 50, 80, 100, 110], func() -> Callable: return main.titan._gasp],
 		heavy = [[70, 81, 86, 106, 112, 120], func() -> Callable: return Callable()],
 	}
 	var asked := OS.get_cmdline_user_args()
@@ -40,16 +44,23 @@ func _initialize() -> void:
 		main.titan._attack = plans[title][1].call()
 		main.titan._t = 0
 		if title in ["back", "rage"]:
-			main.titan.health = 600.0
+			main.titan.health = 1200.0
 			main.titan._fury = true
 			main.titan._enraged = true
+		if title in ["despair", "quake", "charge", "gasp"]:
+			main.titan.health = 650.0
+			main.titan._dire = title != "despair"
+			main.titan._dread = float(main.titan._dire)
+			main.titan._fury = main.titan._dire
+			main.titan._enraged = true
+			main.player.position = Vector3(-16, 0, 6) if title == "charge" else main.player.position
 		if title == "graze":
 			main.titan.graze(1.0)
 		var shot := 0
 		if title == "heavy":
 			main.player.position = main.titan.feet[0].pos + Vector3(1.5, 0, 7.0)
 		if title == "tower":
-			main.titan.health = 600.0
+			main.titan.health = 1200.0
 			main.titan._enraged = true
 			main.arena.shot(main.arena.towers[0].pos + Vector3.ONE, main.arena.towers[0].pos)
 		if title == "column":
@@ -57,7 +68,7 @@ func _initialize() -> void:
 			main.arena.strike(main._in_reach.bind(main.player.position, Vector3(1, 0, -0.4).normalized(), 4.0), Vector3(1, 0, -0.4).normalized(), 2.0)
 		if title == "carslam":
 			main.player.position = main.arena.cars[0].pos + Vector3(2.4, 0, 0)
-		for i in range(1, 235 if title == "perch" else 125):
+		for i in range(1, 235 if title in ["perch", "despair"] else 125):
 			var input := Bot.idle()
 			input.aim = main.titan.feet[0].pos
 			if title == "heavy":

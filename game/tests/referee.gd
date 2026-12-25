@@ -195,17 +195,23 @@ func _check_motion(body: Array[Dictionary]) -> void:
 		if part.sole:
 			var low := _lowest(part)
 			var before: Vector3 = part.last * (part.pose.affine_inverse() * low)
-			_slide[part.title] = _slide.get(part.title, 0.0) + Build.flat(low - before).length() if maxf(low.y, before.y) < 0.1 else 0.0
+			_slide[part.title] = _slide.get(part.title, 0.0) + Build.flat(low - before).length() if maxf(low.y, before.y) < 0.1 and not _rushes() else 0.0
 			_note("foot slides", part.limb, _slide[part.title], here, part.title)
+
+
+func _rushes() -> bool:
+	var t: Node3D = main.titan
+	return action() == "charge" and t._t > t.CHARGE_TELL and t._t <= t.CHARGE_TELL + t._run.rush + t._run.slide
 
 
 func _check_strikes() -> void:
 	for hand: RefCounted in main.titan.hands:
 		var lands: bool = hand.resting and not _resting.get(hand.side, false)
 		_resting[hand.side] = hand.resting
-		if not lands or not action() in ["slam", "barrage", "double"]:
+		if not lands or not action() in ["slam", "barrage", "double", "quake"]:
 			continue
-		_measure_strike("arm", hand.fist.position, FIST_ON_ROAD, hand.title())
+		var down: Array = main.titan.hands.filter(func(h: RefCounted) -> bool: return h.resting) if action() == "quake" else [hand]
+		_measure_strike("arm", down.reduce(func(sum: Vector3, h: RefCounted) -> Vector3: return sum + h.fist.position, Vector3.ZERO) / down.size(), FIST_ON_ROAD, hand.title())
 
 
 func _measure_strike(limb: String, at: Vector3, low: float, title: String) -> void:

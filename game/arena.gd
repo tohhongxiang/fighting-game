@@ -1,8 +1,11 @@
 extends Node3D
 
 const Build = preload("res://build.gd")
+const Clutter = preload("res://clutter.gd")
+const EDGE_INK = preload("res://shaders/edge.gdshader")
 const CARS := [["car_sedan", Vector3(-9.5, 0, 12.0), 0.35], ["car_taxi", Vector3(20.5, 0, 8.0), -0.25], ["car_hatchback", Vector3(-13.0, 0, -9.0), -0.3], ["car_police", Vector3(12.0, 0, -17.5), 2.9], ["car_stationwagon", Vector3(-33.0, 0, 4.0), 1.2], ["car_sedan", Vector3(32.0, 0, 13.0), -1.4], ["tanker", Vector3(-20.5, 0, 6.5), 0.5], ["tanker", Vector3(16.5, 0, -11.5), -0.5]]
 const COLUMNS := [Vector3(-13.0, 0, 3.0), Vector3(13.0, 0, 3.0), Vector3(-28.0, 0, 5.0), Vector3(28.0, 0, 3.5), Vector3(-21.0, 0, -5.0), Vector3(21.0, 0, -4.5)]
+const WET := [[Vector3(-6.0, 0, 8.5), 3.6], [Vector3(8.5, 0, 1.5), 4.2], [Vector3(-3.0, 0, -13.0), 4.6], [Vector3(21.0, 0, 13.0), 3.4], [Vector3(-25.0, 0, 11.5), 3.8]]
 const CAR_SIZE := 1.9
 const CAR_REACH := 1.7
 const SLIDE_SPEED := 0.72
@@ -25,6 +28,11 @@ const AIM_CONE := 0.45
 const DROP_FRAMES := 40
 const DROP_ROOM := 6.0
 const NUDGE := 0.7
+const EDGE := Color("00a3bd")
+const DIM := 0.3
+const SHED_FRAMES := 80
+const GLOW := 9.0
+const LETTERS := [["fuel", Vector3(1.3, 2.35, 0.1), 2.6], ["hazard", Vector3(1.3, 2.1, -1.85), 1.0], ["number", Vector3(1.22, 1.75, 2.75), 0.8], ["rust", Vector3(1.3, 2.2, 0.85), 0.5], ["rust", Vector3(1.3, 2.0, -3.1), 0.45]]
 
 var main: Node3D
 var cars: Array[Dictionary] = []
@@ -33,26 +41,48 @@ var towers: Array[Dictionary] = []
 
 var _spots := []
 var _from := Vector3(0, 0, -48)
+var _stumps: Array[Dictionary] = []
 var _bits: Dictionary
 
 
 func _ready() -> void:
 	_bits = Build.parts("res://assets/city/column.glb")
+	for title: String in _bits:
+		Build.cast(_bits[title], Build.ACT * 0.25)
+	_letter()
 	for car: Array in CARS:
 		var wide := TANKER_SIZE if car[0] == "tanker" else CAR_SIZE
 		_spots.append({kind = car[0], pos = car[1], turn = car[2], size = wide, blast = TANKER_BLAST if car[0] == "tanker" else BLAST_RADIUS})
 	for spot: Vector3 in COLUMNS:
 		_stand("column", _marked(_bits.Column), spot, COLUMN_SCALE, spot.x, COLUMN_SIZE, COLUMN_TALL)
 	for roof: Vector3 in main.street.roofs:
-		var node: Node3D = main.street.useful("watertower", roof, 11.0)
+		var node := _marked(_bits.Tower)
+		node.position = roof
 		add_child(node)
 		towers.append({pos = roof + Vector3.UP * 4.5, node = node, size = TOWER_SIZE})
 	_fill()
+	for spot: Array in WET:
+		main.hazards.puddle(spot[0], spot[1])
 
 
 func _exit_tree() -> void:
 	for title: String in _bits:
 		_bits[title].free()
+
+
+func _letter() -> void:
+	if not _bits.has("Tanker"):
+		return
+	for title in ["Tanker", "Tower"]:
+		for mesh: MeshInstance3D in _bits[title].find_children("*Skin", "MeshInstance3D", true, false):
+			mesh.layers = Build.WORLD | Build.PROPS
+	for side: float in [-1.0, 1.0]:
+		for row: Array in LETTERS:
+			_bits.Tanker.add_child(Clutter.stick(row[0], Transform3D(Basis(Vector3.UP, side * PI / 2.0), row[1] * Vector3(side, 1, 1)), Vector2.ONE * row[2], Build.PROPS))
+		_bits.Tower.add_child(Clutter.stick("tower", Transform3D(Basis(Vector3.UP, side * PI / 4.0), Vector3(1.55 * side, 3.95, 1.55)), Vector2.ONE * 2.9, Build.PROPS, 1.4))
+	for i in 5:
+		var a := i * 1.3 + 0.6
+		_bits.Tower.add_child(Clutter.stick("rust", Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * 2.2, 4.3 - 0.9 * (i % 2), cos(a) * 2.2)), Vector2.ONE * (0.45 + 0.1 * (i % 3)), Build.PROPS))
 
 
 func _fill() -> void:
@@ -77,7 +107,8 @@ func _vehicle(kind: String) -> Node3D:
 
 func _marked(part: Node3D) -> Node3D:
 	var node := part.duplicate()
-	node.find_child("*Line", true, false).material_override = Build.paint(Color("00a3bd"), true)
+	for line: MeshInstance3D in node.find_children("*Line", "MeshInstance3D", true, false):
+		line.material_override = Build.shade(EDGE_INK, {tint = EDGE, width = 0.0})
 	return node
 
 
@@ -102,7 +133,7 @@ func restock(count: int) -> void:
 
 
 func blocks() -> Array:
-	var list: Array = (cars + columns).map(func(c: Dictionary) -> Array: return [c.pos, c.size])
+	var list: Array = (cars + columns + _stumps).map(func(c: Dictionary) -> Array: return [c.pos, c.size])
 	for truck in cars.filter(func(c: Dictionary) -> bool: return c.kind == "tanker"):
 		for end: float in TANKER_ENDS:
 			list.append([truck.pos + truck.node.basis.z * end, TANKER_WIDE])
@@ -113,6 +144,12 @@ func light(car: Dictionary, fuse := BLAST_FUSE) -> void:
 	if car.fuse >= 0 or car.drop > 0:
 		return
 	car.fuse = fuse
+	car.glow = OmniLight3D.new()
+	car.glow.position = Vector3.UP * 2.2
+	car.glow.light_color = Build.DANGER
+	car.glow.light_energy = 0.0
+	car.glow.omni_range = 11.0
+	car.node.add_child(car.glow)
 	main.hazards.warn_blast(car, car.blast, fuse)
 
 
@@ -235,6 +272,7 @@ func tick() -> void:
 		if car.fuse < 0:
 			continue
 		car.fuse -= 1
+		car.glow.light_energy = GLOW / (1.0 + 0.3 * maxi(car.fuse, 0))
 		if car.push != Vector3.ZERO:
 			car.pos = main.clamp_to_street(car.pos + car.push, 1.0)
 			car.push *= 0.985
@@ -277,12 +315,51 @@ func _topple(column: Dictionary, way: Vector3, title: String) -> void:
 	if title != "":
 		main.hazards.warn_rake(column.pos, column.pos + way * (column.tall + 1.2), 2.6, TOPPLE_FRAMES, "topple")
 	main.sfx.play("crumble")
+	_snap(column)
 	main.hazards.track_prop("falling", column.node, func(t: int, node: Node3D) -> bool:
 		node.basis = Basis(axis, PI / 2.0 * pow(t / float(TOPPLE_FRAMES), 2.2)) * from
 		if t < TOPPLE_FRAMES:
 			return false
 		main.column_falls(column.pos, way, column.tall, title, column.has("lit"))
+		if column.kind == "column":
+			_shed(column, way)
 		return true)
+
+
+func _snap(column: Dictionary) -> void:
+	var foot: Array = column.node.find_children("*Foot*", "MeshInstance3D", true, false)
+	if foot.is_empty():
+		return
+	var stump := Node3D.new()
+	stump.transform = column.node.transform
+	add_child(stump)
+	for part: Node3D in foot:
+		part.reparent(stump, false)
+	_stumps.append(column)
+	main.hazards.track_prop("bit", stump, func(t: int, node: Node3D) -> bool:
+		node.position.y = -1.6 * smoothstep(TOPPLE_FRAMES * 2.0, TOPPLE_FRAMES * 4.0, t)
+		if t < TOPPLE_FRAMES * 4:
+			return false
+		_stumps.erase(column)
+		return true)
+
+
+func _shed(column: Dictionary, way: Vector3) -> void:
+	for i in 4:
+		var drum: Node3D = _bits.Drum.duplicate()
+		var state := {push = way * 0.1 + way.cross(Vector3.UP) * [0.13, -0.09, 0.07, -0.14][i] + Vector3.UP * (0.12 + 0.05 * (i % 2)), roll = 0.0}
+		var lying := Basis(Vector3.UP.cross(way).normalized(), PI / 2.0) * Basis(Vector3.UP, i * 1.9)
+		drum.transform = Transform3D(lying.scaled_local(COLUMN_SCALE * (1.0 - 0.06 * i)), column.pos + way * column.tall * (0.24 + 0.22 * i) + Vector3.UP * 1.9)
+		add_child(drum)
+		main.hazards.track_prop("bit", drum, func(t: int, node: Node3D) -> bool:
+			state.push.y -= 0.02
+			node.position += state.push
+			var low := 1.45 - 3.4 * smoothstep(SHED_FRAMES, SHED_FRAMES * 1.6, t)
+			if node.position.y < low:
+				node.position.y = low
+				state.push *= Vector3(0.93, -0.3 if state.push.y < -0.1 else 0.0, 0.93)
+			node.rotate(way, -state.push.dot(way.cross(Vector3.UP)) / 1.6)
+			return t >= SHED_FRAMES * 1.6)
 
 
 func _drop(tower: Dictionary) -> void:
@@ -301,6 +378,8 @@ func _drop(tower: Dictionary) -> void:
 		node.position = from.lerp(spot, u) + Vector3.UP * 9.0 * u * (1.0 - u)
 		node.rotation.z = -signf(from.x) * -2.2 * u
 		if t < SPLASH_FRAMES:
+			if t % 3 == 0:
+				main.hazards.spray("froth", node.position + Vector3.UP * 4.5, 1.6)
 			return false
 		main.splash(spot, SPLASH_RADIUS)
 		return true)

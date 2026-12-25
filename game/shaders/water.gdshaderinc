@@ -2,51 +2,75 @@
 
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D mirror : repeat_disable, filter_linear, hint_default_black;
+uniform sampler2D chop_map : repeat_enable, filter_linear_mipmap_anisotropic, hint_normal;
+uniform sampler2D web_map : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float clock = 0.0;
+global uniform vec4 mirror_rect;
 
-const vec3 EXTINCTION = vec3(0.36, 0.2, 0.18);
+const vec3 EXTINCTION = vec3(0.13, 0.034, 0.03);
+const vec3 SHALLOW = vec3(0.06, 0.18, 0.17);
+const vec3 DEEP = vec3(0.015, 0.062, 0.078);
+const vec4 WAVES[6] = {vec4(0.8, 0.6, 0.055, 8.5), vec4(-0.5, 0.87, 0.045, 5.6), vec4(0.96, -0.28, 0.035, 3.7), vec4(-0.9, -0.44, 0.022, 2.4), vec4(0.2, 0.98, 0.016, 1.65), vec4(0.6, -0.8, 0.011, 1.1)};
 
-vec3 gerstner(vec2 way, float far, float tall, float long, float pace, float steep) {
-	float k = TAU / long;
-	float turn = k * (far - pace * clock);
-	return vec3(way.x * steep * tall * cos(turn), tall * sin(turn), way.y * steep * tall * cos(turn));
-}
-
-vec3 chop(vec2 p) {
-	vec3 sum = gerstner(vec2(0.8, 0.6), dot(p, vec2(0.8, 0.6)), 0.07, 7.0, 1.5, 0.8);
-	sum += gerstner(vec2(-0.5, 0.87), dot(p, vec2(-0.5, 0.87)), 0.05, 4.3, 1.2, 0.8);
-	return sum + gerstner(vec2(0.96, -0.28), dot(p, vec2(0.96, -0.28)), 0.03, 2.6, 0.9, 0.7);
-}
-
-vec2 cells(vec2 p, float t) {
-	vec2 cell = floor(p);
-	float near = 9.0;
-	float next = 9.0;
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			vec2 g = cell + vec2(float(x), float(y));
-			vec2 spot = vec2(hash3(vec3(g, 1.0)), hash3(vec3(g, 5.0)));
-			float d = distance(g + 0.5 + 0.42 * sin(t + TAU * spot), p);
-			next = min(next, max(d, near));
-			near = min(near, d);
-		}
+vec3 chop(vec2 p, out vec3 right, out vec3 back) {
+	vec3 sum = vec3(0.0);
+	right = vec3(1.0, 0.0, 0.0);
+	back = vec3(0.0, 0.0, 1.0);
+	for (int i = 0; i < 6; i++) {
+		vec2 way = WAVES[i].xy;
+		float k = TAU / WAVES[i].w;
+		float turn = k * dot(way, p) - sqrt(9.8 * k) * 0.55 * clock;
+		float lift = WAVES[i].z;
+		float s = sin(turn);
+		float c = cos(turn);
+		sum += lift * vec3(way.x * c, s, way.y * c);
+		right += lift * k * vec3(-way.x * way.x * s, way.x * c, -way.x * way.y * s);
+		back += lift * k * vec3(-way.x * way.y * s, way.y * c, -way.y * way.y * s);
 	}
-	return vec2(near, next - near);
+	return sum;
+}
+
+vec2 grain(vec2 p, vec2 flow) {
+	float a = fract(clock * 0.45);
+	float b = fract(clock * 0.45 + 0.5);
+	vec2 one = texture(chop_map, (p - flow * a) * 0.11).xy + texture(chop_map, (p - flow * a) * 0.27 + 0.3 + clock * 0.013).xy + texture(chop_map, p * 0.83 - clock * 0.05).xy;
+	vec2 two = texture(chop_map, (p - flow * b) * 0.11 + 0.43).xy + texture(chop_map, (p - flow * b) * 0.27 + 0.8 + clock * 0.013).xy + texture(chop_map, p * 0.83 - clock * 0.05).xy;
+	return mix(one, two, abs(1.0 - 2.0 * a)) - 1.5;
+}
+
+float web(vec2 p) {
+	return texture(web_map, p).r;
 }
 
 float caustic(vec2 p) {
-	vec2 bent = p + 0.35 * vec2(sin(p.y * 1.3 + clock), cos(p.x * 1.1 - clock * 0.8));
-	float one = 1.0 - smoothstep(0.0, 0.2, cells(bent * 0.62, clock * 1.4).y);
-	float two = 1.0 - smoothstep(0.0, 0.26, cells(bent * 0.85 + 4.0, 7.0 - clock * 1.1).y);
-	return one * 0.75 + two * 0.45 + one * two * 0.9;
+	vec2 bent = p + 0.25 * vec2(sin(p.y * 0.9 + clock * 1.1), cos(p.x * 0.8 - clock * 0.9));
+	float one = 1.0 - web(bent * 0.095 + clock * vec2(0.011, 0.007));
+	float two = 1.0 - web(bent * vec2(-0.081, 0.081) + 0.37 - clock * vec2(0.009, -0.012));
+	float line = min(one, two);
+	return smoothstep(0.55, 1.0, line) * 0.8 + pow(line, 14.0) * 3.0;
 }
 
-float lace(vec2 p, float thick) {
-	float torn = noise3(vec3(p * 0.9, clock * 0.35)) * 0.6 + noise3(vec3(p * 2.7, clock * 0.5 + 3.0)) * 0.4;
-	vec2 bent = p + 0.5 * vec2(torn, noise3(vec3(p.yx * 1.1, clock * 0.3)));
-	float web = 1.0 - smoothstep(0.02, 0.08 + 0.6 * thick * torn, cells(bent * 1.1, clock * 0.5).y);
-	float fine = 1.0 - smoothstep(0.02, 0.08 + 0.7 * thick * torn, cells(bent * 2.6 + 7.0, clock * 0.7).y);
-	return clamp(max(web, fine * 0.75) * smoothstep(1.0 - thick * 1.25, 1.12 - thick * 0.9, torn + 0.35) + smoothstep(0.75, 1.1, thick + torn * 0.5), 0.0, 1.0);
+float lather(vec2 p, vec2 flow, float thick) {
+	float a = fract(clock * 0.3);
+	float b = fract(clock * 0.3 + 0.5);
+	float one = web((p - flow * a) * 0.13) * 0.62 + web((p - flow * a) * 0.41 + 0.2) * 0.38;
+	float two = web((p - flow * b) * 0.13 + 0.61) * 0.62 + web((p - flow * b) * 0.41 + 0.7) * 0.38;
+	float lace = 1.0 - min(1.7 * mix(one, two, abs(1.0 - 2.0 * a)), 1.0);
+	return smoothstep(1.0 - thick * 0.85, 1.1 - thick * 0.6, lace) * (0.62 + 0.5 * lace) * smoothstep(0.0, 0.12, thick);
+}
+
+vec3 mirrored(vec2 at, vec2 tilt) {
+	vec2 uv = (at - mirror_rect.xy) / mirror_rect.zw + 0.5;
+	vec2 bent = clamp(uv + tilt * 6.0 / mirror_rect.zw, vec2(0.004), vec2(0.996));
+	vec2 at_ = vec2(1.0 - bent.x, bent.y);
+	vec4 e = vec4(1.0, 1.0, -1.0, 0.0) / vec2(textureSize(mirror, 0)).xyxy;
+	vec3 soft = texture(mirror, at_ + e.xy).rgb + texture(mirror, at_ - e.xy).rgb + texture(mirror, at_ + e.zy).rgb + texture(mirror, at_ - e.zy).rgb;
+	return min(soft * 0.25, vec3(3.0));
+}
+
+float fresnel(vec3 normal, vec3 view) {
+	return 0.06 + 0.94 * pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 3.6);
 }
 
 vec3 view_at(vec2 uv, mat4 unproject) {
@@ -54,9 +78,9 @@ vec3 view_at(vec2 uv, mat4 unproject) {
 	return at.xyz / at.w;
 }
 
-vec3 beneath(vec2 uv, vec3 surface, vec2 tilt, float bend, float murk_, mat4 unproject, mat4 to_world, out float path, out float deep, out vec3 under) {
+vec3 beneath(vec2 uv, vec3 surface, vec2 tilt, float bend, float blur, mat4 unproject, mat4 to_world, out float path, out float deep, out vec3 under) {
 	vec3 straight = view_at(uv, unproject);
-	vec2 bent = uv + tilt * bend * clamp((surface.z - straight.z) * 0.4, 0.0, 1.0);
+	vec2 bent = uv + tilt * bend * clamp((surface.z - straight.z) * 0.35, 0.0, 1.0);
 	vec3 low = view_at(bent, unproject);
 	if (low.z > surface.z) {
 		bent = uv;
@@ -65,7 +89,5 @@ vec3 beneath(vec2 uv, vec3 surface, vec2 tilt, float bend, float murk_, mat4 unp
 	under = (to_world * vec4(low, 1.0)).xyz;
 	path = max(surface.z - low.z, 0.0) * length(surface) / max(-surface.z, 0.01);
 	deep = max((to_world * vec4(surface, 1.0)).y - under.y, 0.0);
-	vec3 scene = textureLod(screen, bent, clamp(path * 0.3 + murk_, 0.0, 3.2)).rgb;
-	float light = caustic(under.xz + under.y * vec2(0.35, 0.2)) * exp(-deep * 0.22) * smoothstep(0.02, 0.3, deep);
-	return scene * (1.0 - 0.25 * smoothstep(0.0, 0.2, deep) + light * 1.1);
+	return textureLod(screen, bent, clamp(path * 0.12 + blur, 0.0, 3.0)).rgb;
 }

@@ -34,14 +34,22 @@ func _initialize() -> void:
 		"shakes | arm": func() -> void: _hand().pos.y += 0.5 * (referee.step % 2),
 		"spins | head": func() -> void: _rig().head.basis = _rig().head.basis.rotated(Vector3.RIGHT, 2.0 if referee.step % 3 == 0 else 0.0),
 		"stretches | arm": func() -> void: _hand().limb.lower.transform.basis.y *= 1.3,
+		"elbow folds too far | arm": func() -> void: _hand().limb.lower.transform.basis.y = -_hand().limb.upper.transform.basis.y,
+		"arm behind the back | arm": func() -> void: _hand().limb.upper.transform.basis.y = -_rig().chest.basis.z,
 		"neck twists | head": func() -> void: _rig().head.basis = _rig().head.basis.rotated(Vector3.UP, 1.8),
 		"tail bends too far": func() -> void: _tail(5, _rig().tail.joints[5] + Vector3(0, 9, 0)),
-		"strike misses its circle": func() -> void:
+		"strike misses its circle | arm": func() -> void:
 			if not main.titan._attack.is_valid():
 				main.titan._t = 0
 				main.titan._attack = main.titan._claw
 			if _hand().resting:
 				_hand().pos.x += 7.0,
+		"strike misses its circle | tail": func() -> void:
+			if not main.titan._attack.is_valid():
+				main.titan._t = 0
+				main.titan._attack = main.titan._crack
+			if main.titan._striking:
+				_tail(0, main.titan._tail_at(Referee.Rig.LINKS) + Vector3(0, 2.4, 0)),
 	}
 	_run(Callable(), "", 100)
 	var clean := referee.found.keys()

@@ -37,3 +37,17 @@
 - A check must measure what the player sees. `strike misses its circle` read the logical fist. The first version of the arm smoothing drew the fist 5 m from the hit, and the check did not see it.
 - When you put a boss at a place in a test, run one frame before you kill or wound him. His ankle and hands are still at the old place.
 - A flaky check: `the mouse aims at the chest` in `test_input.gd` fails now and then when many tests run at the same time. Run it again alone.
+
+## Shaders and layers
+
+- A local variable in a `.gdshaderinc` file must not have the name of a uniform in the shader that includes it. The uniform wins, and no error appears.
+- `pow(x, 2.0)` with a negative `x` is not defined in GLSL. Multiply the value by itself.
+- Clamp vertex colours. Anti-aliased edges can push them below zero, and one bad pixel then blooms.
+- Water that reads the screen texture must not use the engine fog. The fog counts twice, and the water looks milky.
+- The museum floor is on `Build.WATER`. A ground decal needs that bit there (`polished` in `scars.gd`).
+- Cuts on a boss body use their own layer (`Scars.FLESH`). On layer 2 they painted the hero gold.
+- The hero outline needs the `stencil_mode` line in `hero.gdshader`, `hero_cloth.gdshader` and `behind.gdshader`. Without it, the outline draws over her own body.
+- After a change in `carve.gd` (the import script of the boss models), change a value in the `.import` file of a model to force a new import. Keep `import_script/path="res://carve.gd"` there.
+- Keep `directional_shadow_pancake_size` at 150, and the sun shadow map at 4096. `volumetric_fog_sky_affect` must be 1.
+- `crater()` must keep its `half` meta. The tests and the referee read it.
+

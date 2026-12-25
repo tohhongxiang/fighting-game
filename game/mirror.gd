@@ -1,6 +1,7 @@
 extends "res://cinema.gd"
 
 var _wake := 0
+var _mourn := 0
 
 
 func wake() -> Dictionary:
@@ -9,6 +10,17 @@ func wake() -> Dictionary:
 	var face: Vector3 = main.titan.eyes()
 	var u := smoothstep(0.0, 1.0, clampf(_wake / 100.0, 0.0, 1.0))
 	return {from = hero + Vector3(lerpf(2.4, 1.6, u), lerpf(2.4, 1.9, u), lerpf(4.6, 5.6, u)), to = Vector3(face.x * 0.7, lerpf(9.5, 9.0, u), face.z), fov = lerpf(46.0, 58.0, u)}
+
+
+func despair() -> Dictionary:
+	var hero: Vector3 = main.player.position
+	var face: Vector3 = main.titan.eyes()
+	_mourn += 1
+	var t := float(_mourn)
+	var near := smoothstep(0.0, 1.0, clampf(t / 30.0, 0.0, 1.0)) * (1.0 - smoothstep(80.0, 104.0, t))
+	var far := hero + Vector3(2.2, 2.0, 7.0)
+	var close := face + Vector3(4.5 * signf(hero.x - face.x + 0.01), -1.0, 11.0)
+	return {from = far.lerp(close, near), to = face.lerp(Vector3(face.x * 0.7, 11.5, face.z), 1.0 - near), fov = lerpf(64.0, 46.0, near)}
 
 
 func aim() -> Dictionary:

@@ -25,16 +25,31 @@ const GLINT_FRAMES := 16
 const START := Vector3(0, 0, -11.0)
 const ROOM := Rect2(-19.0, -18.0, 38.0, 21.5)
 const PARTS := {axe = 620.0, horns = 620.0, hooves = 580.0}
-const LIVE := ["warning", "rend", "sweep", "splat", "glob"]
+const LIVE := ["warning", "stray", "rend", "sweep", "splat", "glob"]
 const KEEP := 12.5
 const WALK := 0.145
 const TURN := 0.032
 const LEAD := 3.6
 const GAIT := 1.5
 const STEP_FRAMES := 20
+const BACKSTEP := 0.8
+const LIMP := 0.4
+const STRIDES := 0.6
+const SPRING := 1.75
+const CALM := 0.85
+const LOOSE := 0.5
+const CHOKE := 3.2
+const HAFT_NEAR := 3.2
+const INERTIA := 7.0
+const STUMP := 4.7
+const SHAFT_HELD := 0.9
+const SHAFT_TIP := 3.9
+const DIRE_SHARE := 0.25
+const LAST_ROAR := 116
 const STOOP := Vector3(0.12, 0, 0)
 const FACE_UP := Vector3(-0.3, 0, 0)
 const STUCK_OPEN := 190
+const LAST_STUCK := 80
 const REEL_FRAMES := 100
 const FLOOR := 1.05
 const BLADE_LOW := 1.2
@@ -92,8 +107,19 @@ var _slain := false
 var _greeting := false
 var _shoved := -1
 var _shove := 0.0
-var _swell := 0.0
 var _swing_speed := Vector2.ZERO
+var _flow: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _damp := CALM
+var _drive := Vector3.ZERO
+var _clasp := 0.0
+var _turning := 0.0
+var _dire := false
+var _dread := 0.0
+var _short := false
+var _shaft: Node3D
+var _point := Vector3.FORWARD
+var _point_to := Vector3.FORWARD
+var _choke := CHOKE
 var _grave := Vector3.ZERO
 var _grave_yaw := 0.0
 var _halo: MeshInstance3D
@@ -139,6 +165,10 @@ func furious() -> bool:
 	return health <= MAX_HEALTH * 0.5
 
 
+func desperate() -> bool:
+	return health > 0.0 and health <= MAX_HEALTH * DIRE_SHARE
+
+
 func doomed() -> bool:
 	return health <= 0.0 and not _slain
 
@@ -178,7 +208,7 @@ func exposed() -> bool:
 
 
 func reeling() -> bool:
-	return kneel > 0 or _attack.is_valid() and _attack.get_method() in ["_reel", "_stuck"]
+	return kneel > 0 or _attack.is_valid() and _attack.get_method() in ["_reel", "_stuck", "_gasp"]
 
 
 func out() -> bool:
@@ -236,7 +266,7 @@ func flinch(part: String, way: Vector3, force: float) -> void:
 
 
 func take(part: String, damage: float, push: float, heavy: bool) -> void:
-	if health <= 0.0 or main.player.health <= 0:
+	if health <= 0.0 or main.player.health <= 0 or _doing(["_despair"]):
 		return
 	_lit[part] = 4
 	var share := 0.5
@@ -327,6 +357,9 @@ func _drop_axe(way: Vector3) -> void:
 	_shed = true
 	_loose = true
 	_both = false
+	if _shaft:
+		main.hazards.keep(_shaft, frame.base().basis * Vector3(-0.14, 0.2, 0.1), Vector3(0.12, 0.03, 0.05), 0.5)
+		_shaft = null
 	_shed_from = frame.axe.transform
 	_shed_left = 0
 	var flat := Build.flat(_shed_from.basis.y)
@@ -376,7 +409,7 @@ func graze(power: float) -> void:
 
 
 func _start_reel(frames: int) -> void:
-	if kneel > 0 or health <= 0.0 or _doing(["_stuck", "_reel", "_roar"]):
+	if kneel > 0 or health <= 0.0 or _doing(["_stuck", "_reel", "_roar", "_despair"]):
 		return
 	main.hazards.clear(LIVE)
 	_stop()
@@ -386,6 +419,8 @@ func _start_reel(frames: int) -> void:
 
 
 func _start_kneel(frames := KNEEL_FRAMES) -> void:
+	if _doing(["_despair"]):
+		return
 	stagger = 0.0
 	kneel = frames
 	_stop()
@@ -426,6 +461,19 @@ func _stop() -> void:
 		hand.gain = 1.0
 		hand.held = 0.0
 		hand.face = Vector3.ZERO
+	for foot in frame.feet:
+		foot.hold = 0
+
+
+func _break_axe() -> void:
+	if _short or _shed:
+		return
+	_short = true
+	_shaft = frame.break_axe()
+
+
+func _bare(side: float) -> bool:
+	return not armed() if side > 0.0 else _shaft == null
 
 
 func _doing(names: Array) -> bool:
@@ -451,12 +499,15 @@ func idle() -> void:
 func _stand_easy() -> void:
 	var gap: Vector3 = main.player.position - frame.at
 	var off := clampf(wrapf(atan2(gap.x, gap.z) - frame.yaw, -PI, PI), -0.8, 0.8)
-	var breath := sin(_clock * 0.045)
+	var breath := sin(_clock * lerpf(0.045, 0.09, _dread))
 	_pace = 0.1
-	_sink_to = 0.25 + 0.12 * breath
-	_slide_to = Vector3(0.25 * sin(_clock * 0.021), 0, 0)
-	_tilt_to = Vector3.ZERO
-	_lean_to = STOOP + Vector3(0.035 * breath, off * 0.35, 0.03 * sin(_clock * 0.021))
+	_damp = CALM
+	_choke = CHOKE
+	var rests := clampf(1.8 * sin(_clock * 0.021), -1.0, 1.0)
+	_sink_to = 0.3 + 0.14 * breath + 0.9 * _dread
+	_slide_to = Vector3(0.6 * rests, 0, 0)
+	_tilt_to = Vector3(0, 0, -0.045 * rests)
+	_lean_to = STOOP + Vector3(0.045 * breath * (1.0 + _dread) + 0.26 * _dread, off * 0.35, 0.05 * rests)
 	_look_to = FACE_UP + Vector3(0.05 * sin(_clock * 0.031), off * 0.7, 0.07 * sin(_clock * 0.017))
 	_jaw_to = 0.05 + 0.22 * pow(maxf(sin(_clock * 0.02), 0.0), 6.0)
 	_blade_gain = 1.0
@@ -468,10 +519,13 @@ func _stand_easy() -> void:
 	frame.hands[0].goal = frame.base() * (REST_LEFT + sway)
 	if _shed:
 		frame.hands[1].goal = frame.base() * (REST_LEFT * Vector3(-1, 1, 1) - sway)
+	_point_to = frame.base().basis * Vector3(-0.35, -0.45, 0.9)
 	for hand in frame.hands:
 		hand.gain = 1.0
 		hand.open_to = 0.0
 		hand.face = Vector3.ZERO
+	for foot in frame.feet:
+		foot.heel = 0.0
 
 
 func _turn_to(at: Vector3, rate := TURN) -> float:
@@ -479,7 +533,8 @@ func _turn_to(at: Vector3, rate := TURN) -> float:
 	if gap.length() < 1.0:
 		return 0.0
 	var off := wrapf(atan2(gap.x, gap.z) - frame.yaw, -PI, PI)
-	frame.yaw = wrapf(frame.yaw + clampf(off * 0.12, -rate, rate), -PI, PI)
+	_turning = lerpf(_turning, clampf(off * 0.12, -rate, rate), 0.25)
+	frame.yaw = wrapf(frame.yaw + _turning, -PI, PI)
 	return off
 
 
@@ -503,7 +558,21 @@ func _inside(at: Vector3) -> Vector3:
 	return Vector3(clampf(at.x, ROOM.position.x, ROOM.end.x), 0, clampf(at.z, ROOM.position.y, ROOM.end.y))
 
 
+func _plant(foot: Foot, spot: Vector3, frames: int, high := 1.6, hold := 40, toe := 0.0) -> void:
+	foot.mark = main.clamp_to_street(spot)
+	foot.from = foot.pos
+	foot.yaw_from = foot.yaw
+	foot.step = 0
+	foot.frames = frames
+	foot.high = high
+	foot.toe = toe
+	foot.hold = frames + hold
+	foot.wide = 0.0
+
+
 func _tick_feet() -> void:
+	for foot in frame.feet:
+		foot.hold = maxi(foot.hold - 1, 0)
 	var pace := _moved.length()
 	var lead := _moved * minf(LEAD / maxf(pace, 0.01), 7.0)
 	var busy := frame.feet.any(func(f: Foot) -> bool: return f.step < f.frames and f.step < int(f.frames * (0.55 if pace > 0.4 else 0.92)))
@@ -511,7 +580,7 @@ func _tick_feet() -> void:
 	var most := GAIT + minf(pace * 3.0, 1.8)
 	for foot in frame.feet:
 		var home := frame.stance(foot) + lead
-		if foot.step >= foot.frames and not (foot.lift > 0.0 and _doing(["_stomp", "_hurl"])):
+		if foot.step >= foot.frames and foot.hold == 0 and not (foot.lift > 0.0 and _doing(["_stomp", "_hurl"])):
 			var off := Build.flat(home - foot.pos).length() + 2.2 * absf(wrapf(foot.yaw - frame.yaw, -PI, PI))
 			if off > most:
 				most = off
@@ -521,27 +590,37 @@ func _tick_feet() -> void:
 		worst.frames = int(clampf(STEP_FRAMES - pace * 13.0, 9.0, STEP_FRAMES))
 		worst.from = worst.pos
 		worst.yaw_from = worst.yaw
+		worst.mark = Vector3.INF
+		worst.high = 1.1 + 0.5 * minf(pace, 1.0)
+		worst.toe = 0.0
 	for foot in frame.feet:
 		if foot.step < foot.frames:
 			foot.step += 1
 			var u := float(foot.step) / foot.frames
-			foot.to = frame.stance(foot) + _moved * (foot.frames - foot.step) + lead
+			var planned := foot.mark != Vector3.INF
+			foot.to = foot.mark if planned else frame.stance(foot) + _moved * (foot.frames - foot.step) + lead
 			foot.pos = foot.from.lerp(foot.to, smoothstep(0.0, 1.0, u))
-			foot.yaw = foot.yaw_from + wrapf(frame.yaw - foot.yaw_from, -PI, PI) * u
-			foot.lift = (1.1 + 0.5 * minf(pace, 1.0)) * sin(PI * pow(u, 0.8))
+			if planned and foot.wide > 0.0:
+				var out := foot.from - frame.at
+				var goal := foot.to - frame.at
+				foot.pos = frame.at + out.normalized().rotated(Vector3.UP, wrapf(out.signed_angle_to(goal, Vector3.UP), -BACKSTEP, TAU - BACKSTEP) * u) * lerpf(out.length(), goal.length(), u)
+			foot.yaw = foot.yaw_from + wrapf(frame.yaw + foot.toe - foot.yaw_from, -PI, PI) * u
+			foot.lift = foot.high * (smoothstep(0.0, 0.5, u) * (1.0 - pow(u, 4.0)) if planned else sin(PI * pow(u, 0.8)))
 			foot.tilt = lerpf(foot.tilt, (0.8 * (1.0 - u / 0.4) if u < 0.4 else -0.2 * (1.0 - u)) * minf(0.5 + pace * 1.6, 1.0), 0.45)
 			if foot.step == foot.frames:
 				foot.lift = 0.0
 				foot.tilt = 0.0
-				_footfall(foot, pace)
+				_footfall(foot, maxf(pace, 0.4 * foot.high) if planned else pace)
 		else:
-			foot.tilt = lerpf(foot.tilt, 0.0, 0.5)
+			foot.tilt = lerpf(foot.tilt, foot.heel, 0.35)
 			if not _doing(["_stomp", "_charge", "_hurl"]):
 				foot.lift = lerpf(foot.lift, 0.0, 0.3)
 
 
 func _footfall(foot: Foot, pace: float) -> void:
-	_bob += 0.09 + 0.22 * pace
+	_bob += 0.09 + 0.22 * pace + (LIMP if parts.hooves <= 0.0 and foot.side > 0.0 else 0.0)
+	if pace > STRIDES:
+		main.hazards.impact(foot.pos, 0.45 * pace, frame.way() + Vector3.UP)
 	main.jolt(0.14 + 0.3 * pace, Vector3.DOWN * 0.2)
 	main.hazards.spray("dust_ring", foot.pos, 0.6 + 0.6 * pace)
 	main.sfx.play("step")
@@ -553,22 +632,27 @@ func _footfall(foot: Foot, pace: float) -> void:
 
 func _settle() -> void:
 	_power = move_toward(_power, 1.0 if _enraged and health > 0.0 else 0.0, 0.02)
-	main.street.mood(_power if health > 0.0 else 1.0)
+	_dread = move_toward(_dread, float(_dire and health > 0.0 and not (_doing(["_despair"]) and _t < LAST_ROAR)), 0.02)
+	main.mood(_power if health > 0.0 else 1.0, _dread)
 	_open = maxi(_open - 1, 0)
 	var before := frame.at
 	frame.at = _inside(frame.at + _speed + _push) if fallen < BUCKLE else frame.at
 	if _pinned == Vector3.INF and fallen == 0 and not _doing(["_charge"]):
 		frame.at = _off_pillars(frame.at, BODY_ROOM, 0.22)
+	_turning *= 0.94
+	var pull := frame.base().basis.inverse() * (frame.at - before - _moved)
+	_drive = _drive.lerp(pull if fallen == 0 and kneel == 0 else Vector3.ZERO, 0.18)
 	_moved = frame.at - before
 	_push *= 0.7
 	if fallen < BUCKLE and frame.kneeling < 0.3:
 		_tick_feet()
 	_bob *= 0.84
-	frame.sink = lerpf(frame.sink, _sink_to + _bob * 2.4, _pace * 1.4)
-	frame.slide = frame.slide.lerp(_slide_to, _pace)
-	frame.tilt = frame.tilt.lerp(_tilt_to, _pace)
-	frame.lean = frame.lean.lerp(_lean_to + Vector3(_bob * 0.2, 0, 0), _pace)
-	frame.look = frame.look.lerp(_look_to, minf(_pace * 1.3, 1.0))
+	var bear := clampf(frame.feet[0].lift - frame.feet[1].lift, -1.6, 1.6)
+	frame.sink = _spring(0, Vector3(frame.sink, 0, 0), Vector3(_sink_to + _bob * 2.4, 0, 0), _pace * 1.4).x
+	frame.slide = _spring(1, frame.slide, _slide_to + Vector3(0.55 * bear, 0, 0), _pace * 1.1)
+	frame.tilt = _spring(2, frame.tilt, _tilt_to + (Vector3(_drive.z, 0, -_drive.x) * INERTIA).limit_length(0.24) + Vector3(0, 0, -0.04 * bear), _pace * 1.1)
+	frame.lean = _spring(3, frame.lean, _lean_to + Vector3(_bob * 0.2, 0, 0), _pace)
+	frame.look = _spring(4, frame.look, _look_to, _pace * 1.3)
 	frame.jaw = lerpf(frame.jaw, _jaw_to, 0.25)
 	_flutter()
 	frame.trunk()
@@ -577,9 +661,19 @@ func _settle() -> void:
 		_brush()
 	_tick_shed()
 	_move_blade()
-	for hand in frame.hands:
+	_clasp = move_toward(_clasp, float(_both and not _loose), 0.12)
+	for hand: Hand in [frame.hands[1], frame.hands[0]]:
 		_move_hand(hand)
 	_pose()
+
+
+func _spring(i: int, now: Vector3, goal: Vector3, pace: float) -> Vector3:
+	if pace >= 1.0:
+		_flow[i] = Vector3.ZERO
+		return goal
+	var stiff := pace * SPRING
+	_flow[i] = (_flow[i] + (goal - now) * stiff * stiff) / (1.0 + 2.0 * _damp * stiff + stiff * stiff)
+	return now + _flow[i]
 
 
 func _hold_pin() -> void:
@@ -605,6 +699,8 @@ func _move_blade() -> void:
 	if _shed:
 		return
 	if not _blade_driven:
+		if _short:
+			_blade_to = frame.hands[1].pos + (_blade_to - frame.hands[1].pos).limit_length(STUMP)
 		_blade_speed += (_blade_to - _blade) * 0.045 * _blade_gain - _blade_speed * 0.38 * sqrt(_blade_gain)
 		_blade = _blade_was + _blade_speed + _speed
 	else:
@@ -617,6 +713,9 @@ func _move_blade() -> void:
 	_blade_was = _blade
 	var face := _normal_to.normalized() * (1.0 if _normal.dot(_normal_to) >= 0.0 else -1.0)
 	_normal = _normal.lerp(face, 0.4 if _blade_driven else 0.14).normalized()
+	_point = _point.slerp(_point_to.normalized(), 0.14).normalized() if _point.dot(_point_to) > -0.95 else _point_to.normalized()
+	_point.y = maxf(_point.y, (0.2 - frame.hands[0].pos.y) / SHAFT_TIP)
+	_point = _point.normalized()
 
 
 func _off_pillars(at: Vector3, room: float, most := 0.6) -> Vector3:
@@ -639,9 +738,9 @@ func _brush() -> void:
 
 func _move_hand(hand: Hand) -> void:
 	var holds := hand.side > 0.0 and not _loose
+	var haft := frame.hands[1].pos + (frame.hands[1].pos - _blade).normalized() * _choke
 	if _both and hand.side < 0.0 and not _loose:
-		var right := frame.hands[1].pos
-		hand.goal = right + (right - _blade).normalized() * 3.4
+		hand.goal = haft
 		hand.gain = 3.0
 	if not hand.driven and hand.goal.y > 2.0:
 		var elbow: Vector3 = hand.limb.lower.transform.origin
@@ -654,6 +753,8 @@ func _move_hand(hand: Hand) -> void:
 	else:
 		hand.speed += (hand.goal - hand.pos) * 0.045 * hand.gain - hand.speed * 0.38 * sqrt(hand.gain)
 		hand.pos = _off_pillars(hand.was + hand.speed + _speed, HAND_ROOM) if _pinned == Vector3.INF else hand.was + hand.speed + _speed
+	if hand.side < 0.0 and _clasp > 0.0:
+		hand.pos = hand.pos.lerp(haft, smoothstep(0.0, 1.0, _clasp))
 	var top := frame.shoulder(hand)
 	hand.pos = top + (hand.pos - top).limit_length(Frame.REACH + 1.35)
 	var near := (hand.pos - top).length()
@@ -662,11 +763,15 @@ func _move_hand(hand: Hand) -> void:
 	hand.pos.y = maxf(hand.pos.y, FLOOR)
 	if holds:
 		var gap := _blade - hand.pos
-		if gap.length() > Frame.LONG - 0.6:
+		if _short:
+			_blade = hand.pos + gap.limit_length(STUMP)
+			_blade.y = maxf(_blade.y, BLADE_LOW)
+			_blade_was = _blade
+		elif gap.length() > Frame.LONG - 0.6:
 			hand.pos = _blade - gap.normalized() * (Frame.LONG - 0.6)
-		elif gap.length() < 3.2:
-			hand.pos = _blade - gap.normalized() * 3.2
-	hand.haft = (_blade - frame.hands[1].pos).normalized() if holds or _both and not _loose else Vector3.ZERO
+		elif gap.length() < HAFT_NEAR:
+			hand.pos = _blade - gap.normalized() * HAFT_NEAR
+	hand.haft = (_blade - frame.hands[1].pos).normalized() if holds or hand.side < 0.0 and _clasp > 0.4 else _point if hand.side < 0.0 and _shaft else Vector3.ZERO
 	hand.was = hand.pos
 	hand.open = lerpf(hand.open, hand.open_to, 0.2)
 
@@ -680,7 +785,11 @@ func _pose() -> void:
 	frame.limbs(_clock, life)
 	if not _loose:
 		frame.lay_axe(_blade, frame.hands[1].pos, _normal)
+	if _shaft:
+		var out := _point.cross(Vector3.UP).normalized()
+		_shaft.transform = Transform3D(Basis(out, _point, out.cross(_point)), frame.hands[0].pos - _point * SHAFT_HELD)
 	frame.hide_.tell("heat", _heat)
+	frame.hide_.wound(frame._rig, {hoof_l = 1.0 - parts.hooves / PARTS.hooves, hoof_r = 1.0 - parts.hooves / PARTS.hooves})
 	frame.hide_.tell("fury", _power * life)
 	frame.hide_.tell("gleam", life)
 	frame.hide_.tell("lit", SOFT_FLASH if _lit.has("body") or _lit.has("horns") or _lit.has("head") or _lit.has("plug") or _lit.has("hooves") else 0.0)

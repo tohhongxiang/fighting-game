@@ -21,8 +21,32 @@ common/physics_interpolation=true
 
 renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=2
-lights_and_shadows/directional_shadow/size=8192
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=5
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
 environment/ssao/quality=3
-environment/volumetric_fog/volume_size=128
-environment/volumetric_fog/volume_depth=96
+environment/volumetric_fog/volume_size=160
+environment/volumetric_fog/volume_depth=128
+lights_and_shadows/contact_shadow/enabled=true
+lights_and_shadows/contact_shadow/shadow_length=0.6
+lights_and_shadows/multi_bounce_occlusion/enabled=true
+anti_aliasing/quality/screen_space_aa=2
+anti_aliasing/quality/use_debanding=true
+
+[shader_globals]
+
+boss_dire={
+"type": "float",
+"value": 0.0
+}
+hero_at={
+"type": "vec3",
+"value": Vector3(0, -99, 0)
+}
+cue={
+"type": "float",
+"value": 1.0
+}
+mirror_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}

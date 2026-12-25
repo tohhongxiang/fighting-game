@@ -35,6 +35,12 @@ func _initialize() -> void:
 		"foot slides": func() -> void: f.call().feet[1].pos.x += 0.05,
 		"knee points away from the foot": func() -> void: f.call().feet[0].yaw += PI,
 		"head breaks from the neck": func() -> void: f.call().look = Vector3(0, 1.6, 0),
+		"in his own body | axe in torso": func() -> void:
+			main.titan._break_axe()
+			main.titan._blade_driven = true
+			main.titan._blade = f.call().chest * Vector3(0, 11.0, 0.5)
+			main.titan._point = f.call().chest.basis.x
+			f.call().hands[0].pos = f.call().chest * Vector3(-2.4, 11.0, 0.5),
 		"strike misses its circle": func() -> void:
 			if not main.titan._attack.is_valid():
 				main.titan._attack = main.titan._cleave

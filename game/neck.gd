@@ -16,6 +16,7 @@ const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.1]
 const EASE_AWAY := 0.22
 const FOOT := 1.5
 const SIDE := 27.0
+const COIL := 7.0
 
 var joints := PackedVector3Array()
 var backs := PackedVector3Array()
@@ -27,15 +28,15 @@ var aside := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vecto
 var _ends: Array = []
 
 
-func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3) -> void:
+func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3, coil := 0.0, flex := Vector3.ZERO) -> void:
 	var gap := nape - root
 	var far := gap.length()
 	var straight := gap / maxf(far, 0.01)
 	var out := toward(rise, straight, ROOT_SHARE, ROOT_TURN)
 	base = out
 	var back := toward(way, straight, SKULL_SHARE, SKULL_TURN)
-	var from := root + out * far * 0.36 + bow * (1.0 - flat)
-	var to := nape - back * far * 0.36 - bow * (1.0 - flat)
+	var from := root + out * (far * 0.36 + COIL * 0.6 * coil) + bow * (1.0 - flat) + flex * 0.5
+	var to := nape - back * (far * 0.36 + COIL * coil) - bow * (1.0 - flat) + flex
 	curve = PackedVector3Array()
 	for i in STEPS + 1:
 		curve.append(nape.bezier_interpolate(to, from, root, float(i) / STEPS))

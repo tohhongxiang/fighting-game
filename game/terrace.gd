@@ -2,7 +2,7 @@ extends "res://arena.gd"
 
 const Gaze = preload("res://gaze.gd")
 const Towers = preload("res://towers.gd")
-const GLASS = preload("res://shaders/glass.gdshader")
+const Glasswork = preload("res://glasswork.gd")
 const PANELS := [[Vector3(-13.5, 0, 4.0), 0.35], [Vector3(13.5, 0, 4.0), -0.35], [Vector3(-4.5, 0, 13.5), 0.15], [Vector3(-21.0, 0, 11.0), 0.7], [Vector3(21.0, 0, 11.0), -0.7]]
 const STATUES := [[Vector3(-8.0, 0, 8.0), "car_taxi", 0.7], [Vector3(8.0, 0, 11.0), "car_sedan", -0.5], [Vector3(-19.0, 0, -2.0), "car_hatchback", 1.2], [Vector3(19.5, 0, -1.0), "car_stationwagon", 2.0]]
 const GONDOLAS := [Vector3(-24.5, 14.5, -2.0), Vector3(24.5, 14.5, -2.0)]
@@ -17,49 +17,77 @@ const WEAR := 46.0
 const FLUNG := 34
 const FLUNG_RADIUS := 3.0
 const STONE := Color("a7abad")
+const GAZES := ["_stare", "_fan", "_glare"]
 
 var panels: Array[Dictionary] = []
 
 var _clock := 0
+var _glasswork := Glasswork.new()
 
 
 func _ready() -> void:
+	_glasswork.main = main
+	add_child(_glasswork)
 	for i in PANELS.size():
 		_raise(i)
 	for spot: Array in STATUES:
 		statue(spot[0], main.street._piece(spot[1], Vector3.ZERO, 5.0), spot[2])
 	for at: Vector3 in GONDOLAS:
 		var node: Node3D = main.street.bit("Gondola")
-		_edge(node, 0.05)
+		var ink := _edge(node, 0.05)
 		var ropes: Node3D = main.street.bit("Cable")
 		ropes.scale.y = 40.0
 		ropes.position.y = 2.6
 		node.add_child(ropes)
+		for side: float in [-1.0, 1.0]:
+			_stencil(node, "07" if at.x < 0.0 else "12", Vector3(-0.55, 0.91, 1.15 * side), 0.005)
+			_stencil(node, "MAX 240 KG", Vector3(0.42, 0.91, 1.15 * side), 0.0016)
 		node.position = at
 		node.rotation.y = PI / 2.0
 		add_child(node)
-		towers.append({pos = at + Vector3.UP * 1.2, node = node, size = 2.9})
+		towers.append({pos = at + Vector3.UP * 1.2, node = node, size = 2.9, ink = ink})
 
 
-func _edge(node: Node3D, wide: float) -> void:
+func _stencil(node: Node3D, words: String, at: Vector3, size: float) -> void:
+	var text := Label3D.new()
+	text.text = words
+	text.font = preload("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
+	text.font_size = 96
+	text.pixel_size = size
+	text.outline_size = 0
+	text.modulate = Color("1d2430")
+	text.shaded = true
+	text.double_sided = false
+	text.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+	text.position = at
+	text.rotation.y = 0.0 if at.z > 0.0 else PI
+	node.add_child(text)
+
+
+func _edge(node: Node3D, wide: float) -> ShaderMaterial:
+	var paint: ShaderMaterial = main.street.outlined(wide)
 	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		var paint := Build.paint(Color.WHITE, false, Color("00a3bd"), wide)
-		paint.vertex_color_use_as_albedo = true
 		mesh.material_override = paint
+	return paint.next_pass
+
+
+func _ink() -> void:
+	var gazing: bool = main.titan._doing(GAZES) and main.titan._heat > 0.0
+	var shield: Dictionary = _between(Build.flat(main.titan.eyes()), main.player.position) if gazing else {}
+	for panel in panels:
+		panel.ink.set_shader_parameter("power", 1.0 if panel == shield.get("panel") else DIM)
+	for tower in towers:
+		tower.ink.set_shader_parameter("power", 1.0 if tower.pos.distance_to(main.player._gaze) < tower.size else DIM)
 
 
 func _raise(i: int) -> Dictionary:
 	var node: Node3D = main.street.bit("Panel")
-	_edge(node, 0.06)
-	var paint := ShaderMaterial.new()
-	paint.shader = GLASS
-	var sheet := QuadMesh.new()
-	sheet.size = Vector2(5.8, 4.7)
-	Build.add(node, sheet, paint, Vector3(0, 2.85, 0))
+	var ink := _edge(node, 0.05)
 	node.position = PANELS[i][0]
 	node.rotation.y = PANELS[i][1]
 	add_child(node)
-	var panel := {kind = "panel", home = i, pos = PANELS[i][0], turn = PANELS[i][1], node = node, paint = paint, wear = 0.0, shine = 0.0, charge = 0, drop = 0}
+	var panel := {kind = "panel", home = i, pos = PANELS[i][0], turn = PANELS[i][1], node = node, ink = ink, wear = 0.0, shine = 0.0, charge = 0, drop = 0}
+	Glasswork.glaze(panel, i)
 	panels.append(panel)
 	return panel
 
@@ -83,7 +111,8 @@ func blocks() -> Array:
 func statue(at: Vector3, node: Node3D, turn := 0.0) -> void:
 	Towers.stony(node, STONE)
 	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override.next_pass = Build.paint(Color.WHITE, false, Color("00a3bd"), 0.02).next_pass
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mesh.material_override.next_pass = Build.cue(Color("00a3bd"), 0.02)
 	var holder := Node3D.new()
 	holder.position = at
 	holder.rotation.y = turn
@@ -143,7 +172,7 @@ func fling(stone: Node3D, to: Vector3) -> void:
 		return true)
 
 
-func glass_between(from: Vector3, to: Vector3) -> Dictionary:
+func _between(from: Vector3, to: Vector3) -> Dictionary:
 	var best := {}
 	var least := INF
 	for panel in panels:
@@ -160,6 +189,13 @@ func glass_between(from: Vector3, to: Vector3) -> Dictionary:
 	return best
 
 
+func glass_between(from: Vector3, to: Vector3) -> Dictionary:
+	var best := _between(from, to)
+	if best:
+		Glasswork.strike(best.panel, from, best.at)
+	return best
+
+
 func burden(panel: Dictionary, amount: float) -> void:
 	panel.wear += amount
 	panel.shine = 1.0
@@ -172,12 +208,13 @@ func shatter(panel: Dictionary) -> void:
 		return
 	panels.erase(panel)
 	var ends := _ends(panel)
-	for i in 14:
-		var bit: Node3D = main.street.bit("Shard")
+	_glasswork.litter(panel.pos, panel.pos - ends[0])
+	for i in 26:
+		var bit: Node3D = main.street.bit(["Shard", "Shard1", "Shard2"][i % 3])
 		main.hazards.add_child(bit)
 		bit.position = ends[0].lerp(ends[1], randf()) + Vector3.UP * randf_range(0.8, 4.8)
 		bit.rotation = Vector3(randf(), randf(), randf()) * TAU
-		bit.scale = Vector3.ONE * randf_range(0.4, 0.95)
+		bit.scale = Vector3.ONE * randf_range(0.25, 0.85)
 		main.hazards.toss(bit, Vector3(randf_range(-0.2, 0.2), randf_range(0.05, 0.4), randf_range(-0.2, 0.2)), Vector3(0.2, 0.1, 0.24) * randf_range(-1, 1), 60)
 	main.hazards.spray("sparks", panel.pos + Vector3.UP * 2.5, 2.0, Color("dff4ff"))
 	main.hazards.wave(panel.pos + Vector3.UP * 2.0, 6.0, Color("dff4ff"))
@@ -238,7 +275,7 @@ func shot(from: Vector3, to: Vector3) -> bool:
 
 
 func mirror_beam(from: Callable, to: Callable, time: int) -> void:
-	var beam := Gaze.new()
+	var beam := Gaze.new(true)
 	main.hazards._track("glare", beam, func(t: int, _node: Node3D) -> bool:
 		beam.aim(from.call(), to.call(), 0.9, clampf((time - t) / 6.0, 0.0, 1.0) * minf(t / 5.0, 1.0))
 		if t % 4 == 0:
@@ -276,8 +313,9 @@ func tick() -> void:
 		panel.charge = maxi(panel.charge - 1, 0)
 		panel.node.position = panel.node.position.lerp(panel.pos, 0.2)
 		panel.node.rotation.y = lerp_angle(panel.node.rotation.y, panel.turn, 0.2)
-		panel.paint.set_shader_parameter("wear", panel.wear / WEAR)
-		panel.paint.set_shader_parameter("shine", panel.shine)
+		Glasswork.tune(panel, panel.wear / WEAR)
+	main.street.glint(panels)
+	_ink()
 
 
 func _drop(tower: Dictionary) -> void:

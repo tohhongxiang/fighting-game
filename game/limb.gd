@@ -23,15 +23,15 @@ func _init(top: Node3D, bottom: Node3D, lengths: Array, wide := 1.0) -> void:
 	sizes = lengths
 
 
-static func arc(shoulder: Vector3, target: Vector3, ahead: Vector3, out: Vector3, reach: float, slant: float) -> Transform3D:
+static func arc(shoulder: Vector3, target: Vector3, ahead: Vector3, out: Vector3, reach: float, slant: float, least := 1.5, ease := 1.0) -> Transform3D:
 	var flat := Vector3(target.x - shoulder.x, 0, target.z - shoulder.z)
 	flat = ahead.rotated(Vector3.UP, clampf(ahead.signed_angle_to(flat, Vector3.UP), -ASIDE_MOST, ASIDE_MOST)) if flat.length() > 1.0 else ahead
-	target = Vector3(shoulder.x, target.y, shoulder.z) + flat * maxf(Vector2(target.x - shoulder.x, target.z - shoulder.z).length(), reach * 1.5)
+	target = Vector3(shoulder.x, target.y, shoulder.z) + flat * maxf(Vector2(target.x - shoulder.x, target.z - shoulder.z).length(), reach * least)
 	var way := (target - shoulder).normalized()
-	for i in 3:
+	for i in int(3 / ease):
 		var top := Vector3.UP.slide(way).normalized()
 		var arm := top * cos(slant) + out.slide(way).slide(top).normalized() * sin(slant)
-		way = (target - shoulder - arm * reach).normalized()
+		way = way.lerp((target - shoulder - arm * reach).normalized(), ease).normalized()
 	var up := Vector3.UP.slide(way).normalized()
 	var dir := up * cos(slant) + out.slide(way).slide(up).normalized() * sin(slant)
 	return Transform3D(Basis(dir, way, dir.cross(way)), shoulder)
@@ -48,6 +48,25 @@ static func pitch(plan: Transform3D, cocked: Vector3, rest: Vector3, reach: floa
 static func heave(from: Vector3, over: Vector3, to: Vector3, u: float) -> Vector3:
 	var s := u * u / (u * u + (1.0 - u) * (1.0 - u))
 	return from.bezier_interpolate(over, over, to, s)
+
+
+static func fling(from: Vector3, speed: Vector3, goal: Vector3, push: Vector3, left: int) -> Vector3:
+	return goal if left <= 1 else from.bezier_interpolate(from + speed * left / 3.0, goal - push * left / 3.0, goal, 1.0 / left)
+
+
+static func whirl(plan: Transform3D, cocked: Vector3, reach: float, share: float, power: float, tuck: float) -> Vector3:
+	var own := cocked * plan.basis
+	var far := lerpf(Vector2(own.x, own.y).length(), reach, smoothstep(0.0, 1.0, share)) - tuck * pow(sin(PI * share), 2.0)
+	var angle := _back_angle(own) * (1.0 - pow(share, power))
+	return plan.basis * Vector3(cos(angle) * far, sin(angle) * far, own.z * pow(1.0 - share, 2.0))
+
+
+static func whirl_power(plan: Transform3D, cocked: Vector3, reach: float, speed: float, frames: int) -> float:
+	return clampf(speed * frames / (-_back_angle(cocked * plan.basis) * reach), 1.3, 3.0)
+
+
+static func _back_angle(own: Vector3) -> float:
+	return minf(atan2(own.y, own.x), -0.6) if own.y < 0.0 or own.x > 0.0 else atan2(own.y, own.x) - TAU
 
 
 static func palm(axis: Vector3, arm: Vector3) -> Vector3:

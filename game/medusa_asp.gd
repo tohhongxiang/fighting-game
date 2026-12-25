@@ -6,6 +6,14 @@ const Spine = preload("res://spine.gd")
 const SIZE := 0.62
 const HINGE := Vector3(0, -0.1, -0.3)
 const STEPS := 20
+const LAG := 0.72
+const CURL_LAG := 0.35
+const STRETCH := Vector2(5.0, 12.0)
+const SNAKE := 0.07
+const CURL := 1.6
+const SLACK := 0.09
+const DROOP := 0.16
+const FLOOR := 0.45
 
 var id := 0
 var root := Vector3.ZERO
@@ -17,6 +25,7 @@ var goal := Vector3.ZERO
 var from := Vector3.ZERO
 var gain := 1.0
 var driven := false
+var curls := false
 var busy := false
 var stone := false
 var set_ := 0.0
@@ -32,6 +41,8 @@ var _jaw: Node3D
 var _spine: Spine
 var _hide := Hide.new("asp")
 var _kept := {}
+var _path := PackedVector3Array()
+var _slack := 0.0
 
 
 func build(parts: Dictionary) -> void:
@@ -69,12 +80,22 @@ func pose(head: Transform3D, all_stone: float) -> void:
 	var nape := pos - look * 1.1 * size
 	var far := base.distance_to(nape)
 	var out := head.basis * way
+	var side := Vector3.UP.cross(look).normalized()
+	var long := far * smoothstep(STRETCH.x, STRETCH.y, far)
+	_slack = lerpf(_slack, 0.0 if driven and not curls else 1.0, 0.4 if driven and curls else 0.16)
 	var path := PackedVector3Array()
 	for i in STEPS + 1:
-		path.append(nape.bezier_interpolate(nape - look * far * 0.4, base + out * far * 0.5, base, float(i) / STEPS))
+		var u := float(i) / STEPS
+		var spot := nape.bezier_interpolate(nape - look * far * 0.4, base + out * far * 0.5, base, u)
+		spot += side * sin(TAU * u) * long * (SNAKE + SLACK * _slack) * (CURL if driven and curls else 1.0) * (1.0 if id % 2 else -1.0)
+		spot.y -= sin(PI * u) * long * DROOP * _slack
+		if not _path.is_empty():
+			spot = _path[i].lerp(spot, 1.0 - (CURL_LAG if driven and curls else LAG) * sin(PI * u))
+		spot.y = maxf(spot.y, minf(FLOOR, maxf(nape.y, 0.0)))
+		path.append(spot)
+	_path = path
 	line.joints = path
 	var backs := PackedVector3Array()
-	var side := Vector3.UP.cross(look).normalized()
 	var up := look.cross(side).normalized()
 	var back := up
 	for i in STEPS:

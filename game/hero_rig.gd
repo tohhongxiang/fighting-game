@@ -17,6 +17,8 @@ const MUZZLE := Vector3(0, 1.32, -0.085)
 const POMMEL := Vector3(0, -0.26, 0)
 const FOREGRIP := Vector3(0, 0.34, 0.25)
 const HIPS_AHEAD := 0.18
+const HIPS_BEHIND := 0.27
+const BRACE := deg_to_rad(29.0)
 const TIPTOE := 0.2
 const EASE := 0.76
 const STRIDE := Vector2(0.95, 2.7)
@@ -59,8 +61,9 @@ const LEASH := 0.09
 const PADDING := 0.05
 const CLING := 0.1
 const GUTS := 0.17
+const CLEAR := 0.13
 const TUCK := 8.0
-const DRAFT := {ahead = 0.12, aim = 0.35, back = 0.6}
+const DRAFT := {ahead = 0.12, aim = 0.55, back = 1.15}
 
 
 class Foot:
@@ -92,6 +95,7 @@ static var _hung: Array[PackedVector3Array] = []
 
 var stride := 0.0
 var landed := false
+var coast := Vector3.ZERO
 var swell := 1.0
 var feet: Array[Foot] = [Foot.new(), Foot.new()]
 var elbows := [Vector3.ZERO, Vector3.ZERO]
@@ -128,8 +132,8 @@ var _lean := Vector3.ZERO
 var _lean_rate := Vector3.ZERO
 var _drag := Vector2.ZERO
 var _drag_rate := Vector2.ZERO
-var _skid := 0.0
-var _brake := 0.0
+var _skid := Vector3.ZERO
+var _brake := Vector3.ZERO
 var _pace := Vector3.ZERO
 var _run := 0.0
 var _strode := false
@@ -273,7 +277,7 @@ func step(clip: String, age: float, at: Vector3, facing: Vector3, gaze: Vector3)
 	_lead(facing)
 	var goal := _goal(clip, age, gaze)
 	if clip != _clip or age < _age:
-		_change(clip, age, goal, gaze)
+		_change(clip, age, goal, gaze, turned)
 	elif clip not in Clips.CLIPS:
 		for i: int in [Clips.TURN, Clips.CHEST, Clips.BLADE]:
 			var jump := goal[i] - _aim[i]
@@ -309,7 +313,7 @@ func drift(amount: float) -> void:
 
 func flinch() -> void:
 	for i in 7:
-		_off[i] *= 0.25
+		_off[i] *= 0.85 if i == Clips.TURN else 0.25
 		_push[i] = Vector3.ZERO
 	drift(0.0)
 
@@ -319,11 +323,11 @@ func kick(gaze: Vector3) -> void:
 		_off[i] *= 0.55 if i == Clips.TURN else 0.3
 		_push[i] = Vector3.ZERO
 	var back := (Basis.from_euler(_pose[Clips.TURN]) * Basis.from_euler(_pose[Clips.CHEST])).inverse() * Basis(Vector3.UP, _pose[Clips.BLADE].x).z
-	_push[Clips.GRIP] = back * -0.07 + Vector3(0, 0.02, 0)
-	_push[Clips.BLADE] = Vector3(-0.03, 0.1, 0.03)
-	_push[Clips.CHEST] = Vector3(-0.13, -0.13, 0)
-	_push[Clips.TURN] = Vector3(-0.09, -0.08, 0)
-	_push[Clips.HIPS] = Vector3(0, -0.04, -0.13)
+	_push[Clips.GRIP] = back * -0.085 + Vector3(0, 0.03, 0)
+	_push[Clips.BLADE] = Vector3(-0.04, 0.16, 0.04)
+	_push[Clips.CHEST] = Vector3(-0.2, -0.17, 0)
+	_push[Clips.TURN] = Vector3(-0.13, -0.1, 0)
+	_push[Clips.HIPS] = Vector3(0, -0.07, -0.17)
 	_off[Clips.LOOK] = Vector3.ZERO
 	_push[Clips.LOOK] = Vector3.ZERO
 	_bends[1] = Vector3(-0.4, -0.85, -0.3)
@@ -338,6 +342,14 @@ func kick(gaze: Vector3) -> void:
 
 func muzzle(gaze: Vector3) -> Vector3:
 	return _at + _body(_aimed(Clips.rest(Clips.AIM), gaze))[2] * MUZZLE
+
+
+func braking() -> float:
+	return _brake.length()
+
+
+func front(way: Vector3) -> Vector3:
+	return feet[0 if (feet[0].ball - feet[1].ball).dot(way) > 0.0 else 1].ball
 
 
 func frame(title: String) -> Transform3D:
@@ -390,12 +402,14 @@ func _lead(facing: Vector3) -> void:
 		_way = 0.0
 	_way = wrapf(_way, -PI, PI)
 	_legs = wrapf(lerp_angle(_legs, _way + PI if absf(_way) > BACKWARD else _way, 0.25), -PI, PI)
-	var push := Basis(Vector3.UP, _heading).inverse() * (flat - _pace)
-	_skid = maxf(_skid * 0.92, minf((_pace.length() - flat.length()) * 9.0 + _skid * 0.92, 1.0))
-	_brake = lerpf(_brake, _skid, 0.25)
+	var gain := flat - _pace
+	var push := Basis(Vector3.UP, _heading).inverse() * gain
+	_skid = (_skid * 0.92 - _pace.normalized() * minf(gain.dot(_pace.normalized()), 0.0) * 9.0).limit_length()
+	_brake = _brake.lerp(_skid, 0.25)
 	_gains = flat.length() > _pace.length() * 0.99
+	_strode = _strode and flat.dot(_pace) >= 0.0
 	_pace = flat
-	_lean_rate += (Vector3(push.z * 9.0, 0, -push.x * 9.0) - _lean) * 0.05 - _lean_rate * 0.3
+	_lean_rate += (gain * 9.0 - _lean) * 0.08 - _lean_rate * 0.38
 	_lean = (_lean + _lean_rate).limit_length(0.4)
 	_drag_rate += (Vector2(push.x, push.z) * -14.0 - _drag) * 0.03 - _drag_rate * 0.16
 	_drag = (_drag + _drag_rate).limit_length(0.7)
@@ -434,9 +448,12 @@ func _goal(clip: String, age: float, gaze: Vector3) -> Array[Vector3]:
 		for i in 7:
 			pose[i] = still[i].lerp(go[i], part)
 	var brake := Clips.rest(Clips.BRAKE)
+	var halt := _brake * (0.5 if clip == "aim" else 1.0)
 	for i in 7:
-		pose[i] += brake[i] * _brake
-	pose[Clips.TURN] += _lean
+		pose[i] += brake[i] * halt.length()
+	pose[Clips.HIPS] -= Basis(Vector3.UP, _heading).inverse() * halt * HIPS_BEHIND
+	var tilt := Basis(Vector3.UP, _heading + _pose[Clips.TURN].y).inverse() * (_lean - halt * BRACE)
+	pose[Clips.TURN] += Vector3(tilt.z, 0, -tilt.x)
 	pose[Clips.HIPS].y -= 0.25 * _lean.length()
 	pose[Clips.CHEST].y += 0.35 * _drag.x
 	pose[Clips.GRIP] += Vector3(_drag.x * 0.12, 0, _drag.y * 0.12)
@@ -463,7 +480,9 @@ func _aimed(pose: Array[Vector3], gaze: Vector3) -> Array[Vector3]:
 	return aim
 
 
-func _change(clip: String, age: float, goal: Array[Vector3], gaze: Vector3) -> void:
+func _change(clip: String, age: float, goal: Array[Vector3], gaze: Vector3, turned: float) -> void:
+	_pose[Clips.HIPS] = Basis(Vector3.UP, -turned) * _pose[Clips.HIPS]
+	_rate[Clips.HIPS] = Basis(Vector3.UP, -turned) * _rate[Clips.HIPS]
 	var next := _goal(clip, age + 1.0, gaze)
 	var turns := func(channel: int, axis: int) -> float: return roundf((_pose[channel][axis] - goal[channel][axis]) / TAU) * TAU
 	var wind: float = turns.call(Clips.TURN, 1)
@@ -475,8 +494,9 @@ func _change(clip: String, age: float, goal: Array[Vector3], gaze: Vector3) -> v
 		_rate[Clips.BLADE].y *= -1.0
 	_pose[Clips.BLADE] -= Vector3(0, turns.call(Clips.BLADE, 1), turns.call(Clips.BLADE, 2))
 	for i in 7:
-		_push[i] = _rate[i].limit_length(0.45) - (next[i] - goal[i]).limit_length(0.45)
-		_off[i] = _pose[i] - goal[i] + _rate[i].limit_length(0.45)
+		var most := 0.08 if clip == "roll" and i in [Clips.HIPS, Clips.TURN, Clips.CHEST] else 0.15 if i == Clips.HIPS else 0.45
+		_push[i] = _rate[i].limit_length(most) - (next[i] - goal[i]).limit_length(most)
+		_off[i] = _pose[i] - goal[i] + _rate[i].limit_length(most)
 	_clip = clip
 	_swings += 1
 
@@ -531,13 +551,13 @@ func _duty() -> float:
 
 func _stand(foot: Foot) -> void:
 	var guard: Vector3 = Clips.GUARD.left if foot.side > 0.0 else Clips.GUARD.right
-	foot.goal = Basis(Vector3.UP, _heading) * Vector3(guard.x, 0, guard.z) + _pace.normalized() * 0.25 * _brake
+	foot.goal = Basis(Vector3.UP, _heading) * Vector3(guard.x, 0, guard.z) + coast + _brake * 0.38
 	foot.yaw = _heading + deg_to_rad(guard.y)
 
 
 func _walk(clip: String, age: float) -> void:
 	landed = false
-	if clip in ["move", "aim"] and _run > 0.12 and _speed.length() > 0.01 and (_strode or _gains):
+	if clip in ["move", "aim"] and _run > 0.12 and _speed.length() > 0.01 and (_strode or _gains) and coast == Vector3.ZERO:
 		_stride()
 		_strode = true
 		return
@@ -552,7 +572,7 @@ func _walk(clip: String, age: float) -> void:
 				step_ = row
 		if not step_.is_empty() and age >= step_[1] and age < step_[1] + 1.0:
 			var to: Vector3 = step_[3]
-			foot.rise(_at, Basis(Vector3.UP, _heading) * Vector3(to.x, 0, to.z), _heading + deg_to_rad(to.y), step_[2] - step_[1], step_[4])
+			foot.rise(_base(foot), Basis(Vector3.UP, _heading) * Vector3(to.x, 0, to.z), _heading + deg_to_rad(to.y), step_[2] - step_[1], step_[4])
 		elif table.has("air") and (age >= air[0] or not foot.down) and age < (air[1] if step_.is_empty() else step_[1]):
 			_tuck(foot, table.left if foot.side > 0.0 else table.right)
 			continue
@@ -567,6 +587,8 @@ func _walk(clip: String, age: float) -> void:
 		elif foot.loose:
 			_settle(foot, step_)
 		if not foot.down:
+			if coast != Vector3.ZERO:
+				_stand(foot)
 			_fly(foot)
 
 
@@ -580,8 +602,12 @@ func _settle(foot: Foot, step_: Array) -> void:
 	if not step_.is_empty() and _age >= step_[1]:
 		foot.goal = Basis(Vector3.UP, _heading) * Vector3(step_[3].x, 0, step_[3].z)
 		foot.yaw = _heading + deg_to_rad(step_[3].y)
-	var hard := _brake > 0.3
-	foot.rise(_at, foot.goal, foot.yaw, 3.0 if hard else 5.0, 0.02 if hard else 0.08)
+	var hard := _brake.length() > 0.3
+	foot.rise(_base(foot), foot.goal, foot.yaw, 4.0 if hard else 5.0, 0.02 if hard else 0.08)
+
+
+func _base(foot: Foot) -> Vector3:
+	return _at - _speed if foot.loose else _at
 
 
 func _planted(foot: Foot, hip: Vector3) -> Array:
@@ -610,7 +636,7 @@ func _fly(foot: Foot) -> void:
 	foot.u = minf(foot.u + foot.rate, 1.0)
 	var u := smoothstep(0.0, 1.0, foot.u)
 	var spot := foot.from.lerp(foot.goal, u)
-	spot.y = lerpf(foot.from.y, 0.0, foot.u * foot.u) + foot.high * sin(PI * foot.u)
+	spot.y = lerpf(foot.from.y, 0.0, foot.u * foot.u if foot.high > 0.0 else foot.u) + foot.high * sin(PI * foot.u)
 	foot.ball = _at + spot
 	var flat := Basis(Vector3.UP, foot.yaw) * Basis(Vector3.RIGHT, 0.7 * sin(PI * foot.u) * (1.0 - foot.u))
 	foot.turn = foot.turn.orthonormalized().slerp(flat, foot.u)
@@ -627,7 +653,8 @@ func _tuck(foot: Foot, at: Vector3) -> void:
 	var low := _body(_pose)[0]
 	var kept := hips.affine_inverse() * (foot.ball - _at + _speed)
 	var leg := Vector3(HIP * foot.side, 0, 0)
-	var spot := leg + (kept - leg).normalized().slerp((at - leg).normalized(), 0.3) * lerpf((kept - leg).length(), (at - leg).length(), 0.3)
+	var part := minf(0.12 + _age * 0.06, 0.3)
+	var spot := leg + (kept - leg).normalized().slerp((at - leg).normalized(), part) * lerpf((kept - leg).length(), (at - leg).length(), part)
 	var to := low * spot
 	to.y = maxf(to.y, 0.03 - _at.y)
 	foot.ball = _at + to
@@ -694,6 +721,9 @@ func _solve(clip: String, gaze: Vector3) -> void:
 	hips = body[0]
 	chest = body[1]
 	blade_at = body[2]
+	var near := Geometry3D.get_closest_points_between_segments(blade_at * Vector3(0, 0.3, 0), blade_at * Vector3(0, BLADE, 0), hips.origin, chest * Vector3(0, 0.25, 0))
+	var gap := near[0] - near[1]
+	blade_at.origin += gap.normalized() * maxf(CLEAR - gap.length(), 0.0)
 	_put("hips", hips)
 	_waist = body[3]
 	_put("spine", _waist)
@@ -839,7 +869,7 @@ static func _padded(part: Array) -> Array:
 
 
 func _hang(clip: String, age: float) -> void:
-	var back := chest.basis.z * -0.6 * smoothstep(0.0, 0.5, chest.basis.y.y)
+	var back := chest.basis.z.lerp(Build.flat(chest.basis.z).normalized(), smoothstep(0.5, 0.75, chest.basis.y.y)) * -0.6 * smoothstep(0.0, 0.5, chest.basis.y.y)
 	var up := Vector3.UP * 0.05
 	var sword := blade_at if blade.visible else Transform3D(Basis.IDENTITY, Vector3.DOWN * 9.0)
 	var parts := {
@@ -860,7 +890,8 @@ func _hang(clip: String, age: float) -> void:
 	var wind := _gale + Vector3(0.012, 0, 0.005) * (1.0 + 0.8 * sin(_clock * 0.021))
 	wind -= Build.flat(_speed) * 0.3 * sin(2.0 * TAU * stride)
 	_gale *= 0.86
-	wind += Build.flat(_speed) * (DRAFT.back if _speed.dot(chest.basis.z) < 0.0 else DRAFT.aim if clip == "aim" else DRAFT.ahead)
+	var draft: Vector3 = Build.flat(_speed) * (DRAFT.back if _speed.dot(chest.basis.z) < 0.0 else DRAFT.aim if clip == "aim" else DRAFT.ahead)
+	wind += draft
 	var span: Array = Clips.cut(clip)
 	if not span.is_empty() and age > span[0]:
 		var way := Build.flat(blade_at.basis.y).normalized()
@@ -876,6 +907,7 @@ func _hang(clip: String, age: float) -> void:
 	sheets[0].cloth.step(sheets[0].pins(frames[0]), body.values() + [body.seat, body.waist, _padded(body.thigh_l), _padded(body.thigh_r), _padded(body.seat), body.skirt], wind, Plane(ahead, ahead.dot(_at + chest.origin) + 0.12), turn, sheets[0].whole(frames[0]) if clip in ["roll", "hurt"] else PackedVector3Array(), CLING)
 	sheets[1].cloth.step(sheets[1].pins(frames[1]), [body.seat.slice(0, 5) + [Vector3.ZERO], body.thigh_l, body.thigh_r, body.fore_l, body.fore_r], wind, Plane(), turn, sheets[1].whole(Transform3D(lap, frames[1].origin)), LEASH)
 	for sheet in sheets:
+		sheet.cloth.tow = draft
 		sheet.keep(_at)
 
 

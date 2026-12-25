@@ -7,6 +7,12 @@ var folder := ""
 var scene := ""
 var shot := 0
 
+const VIEWS := {
+	side = [Vector3(27, 9, 8), Vector3(0, 6, -5), 62.0], left = [Vector3(-27, 9, 8), Vector3(0, 6, -5), 62.0],
+	near = [Vector3(17, 5, 12), Vector3(3, 4, -3), 58.0], front = [Vector3(0, 7, 22), Vector3(0, 6, -10), 62.0],
+	top = [Vector3(0, 42, 4), Vector3(0, 0, -4), 60.0], ledge = [Vector3(15, 7, 5), Vector3(3, 2, -9), 60.0],
+}
+
 
 func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
@@ -38,6 +44,11 @@ func _initialize() -> void:
 		sweep = [[14, 40, 56, 68, 80, 110], func() -> Callable: return h._sweep.bind(h.heads[4])],
 		dive = [[14, 36, 70, 112, 122, 170], func() -> Callable: return h._dive],
 		roar = [[12, 26, 32, 44, 60, 74], func() -> Callable: return h._roar],
+		despair = [[10, 40, 70, 84, 96, 110, 119, 126, 136, 150, 166, 176], func() -> Callable: return h._despair],
+		cascade = [[20, 40, 46, 58, 68, 80, 92, 104, 120, 140, 160, 172, 184, 200, 230, 280], func() -> Callable: return h._cascade],
+		thrash = [[20, 44, 54, 62, 70, 80, 90, 100, 130, 150, 160, 170, 180, 200], func() -> Callable: return h._thrash],
+		tempest = [[16, 24, 36, 50, 66, 80, 96, 110, 120, 138, 142, 150, 158, 170, 190], func() -> Callable: return h._tempest.bind(h._brewer(["acid"]), h._brewer(["fire"]))],
+		gasp = [[20, 50, 90, 128], func() -> Callable: return h._gasp],
 	}
 	if plans.has(scene):
 		if scene in ["claw", "swipe"]:
@@ -48,6 +59,31 @@ func _initialize() -> void:
 			h._enraged = true
 			h._fury = true
 			h._power = 1.0
+		if OS.get_environment("LAST") or scene in ["cascade", "thrash", "tempest", "gasp"]:
+			h.health = 600.0
+			h._fury = true
+			h._enraged = true
+			h._dire = true
+			h._power = 1.0
+			h._dread = 1.0
+			h._dread_to = 1.0
+			h._ashore = 1.0
+			h._ashore_to = 1.0
+			for paw in h._trunk.paws:
+				paw.ashore = 1.0
+				paw.ashore_to = 1.0
+			for thing: Dictionary in main.arena.columns:
+				thing.node.visible = false
+			main.arena.columns.clear()
+			await _hold(70)
+		elif scene == "despair":
+			h.health = 700.0
+		var view: Variant = VIEWS.get(OS.get_environment("VIEW"))
+		if view:
+			main._camera.shot = func() -> Dictionary: return {from = view[0], to = view[1], fov = view[2]}
+			main._camera.cine = 1.0
+			for thing: Dictionary in main.arena.columns + main.arena.towers:
+				thing.node.visible = false
 		var deed: Callable = plans[scene][1].call()
 		if deed.get_method() in ["_strike", "_breath", "_spit", "_fumes", "_frost", "_storm"]:
 			h._begin(deed.get_bound_arguments()[0], Callable(h, deed.get_method()))
@@ -55,6 +91,9 @@ func _initialize() -> void:
 			h._attack = deed
 			h._t = 0
 		var marks: Array = plans[scene][0]
+		if OS.get_environment("SPAN"):
+			var span := OS.get_environment("SPAN").split(" ")
+			marks = range(int(span[0]), int(span[1]) + 1, int(span[2]))
 		for i in range(1, marks[-1] + 1):
 			await _hold(1)
 			if i in marks:
@@ -153,6 +192,42 @@ func _look(views: Array) -> void:
 		await _snap()
 
 
+func _bank() -> void:
+	main.player.position = Vector3(3, 0, 6)
+	await _look([[Vector3(-14, 5, 16), Vector3(-24, 3, 2), 55.0], [Vector3(20, 6, 9), Vector3(30, 5, -2), 55.0], [Vector3(-4, 3, 7), Vector3(-10, 0, 1), 50.0], [Vector3(9, 2.2, 3.5), Vector3(6, 1.2, -2.4), 45.0], [Vector3(-20, 6, 3), Vector3(-24, 0.5, -12), 55.0], [Vector3(17, 11, 4), Vector3(27, 9.6, -4.4), 40.0], [Vector3(-8, 4, 14), Vector3(-11.5, 3.6, 6), 50.0], [Vector3(-14, 10, -4), Vector3(-20, 4, -36), 60.0], [Vector3(14, 10, -4), Vector3(16, 4, -40), 60.0]])
+
+
+func _hollow() -> void:
+	await _look([[Vector3(18, 8, 3), Vector3(30, 7.0, -1), 50.0], [Vector3(23.5, 6, -4), Vector3(30, 7.4, -1), 55.0], [Vector3(-6, 7, 15), Vector3(-30, 5, 12), 50.0], [Vector3(-23.5, 5, 9), Vector3(-26.5, 10.5, 1), 50.0], [Vector3(24.5, 1.4, 21.5), Vector3(20, 0.6, 10), 45.0]])
+	main.player.position = Vector3(16, 0, 3)
+	main._camera.cine = 0.0
+	main._camera.shot = Callable()
+	await _hold(60)
+	await _snap()
+
+
+func _felled() -> void:
+	main.player.position = Vector3(18, 0, 6)
+	main._camera.shot = func() -> Dictionary: return {from = Vector3(8, 7, 17), to = Vector3(21, 4, 0), fov = 60.0}
+	main._camera.cine = 1.0
+	await _hold(40)
+	main.arena.shake(Vector3(29, 0, 4), 2.0)
+	for wait: int in [6, 10, 10, 5, 8, 14, 25, 30]:
+		await _hold(wait)
+		await _snap()
+
+
+func _burning() -> void:
+	main.player.position = Vector3(-14, 0, 9)
+	main._camera.shot = func() -> Dictionary: return {from = Vector3(-8, 8, 19), to = Vector3(-21, 4, 0), fov = 55.0}
+	main._camera.cine = 1.0
+	await _hold(40)
+	main.arena.light_near(Vector3(-25, 0, 3), 1.5)
+	for wait: int in [6, 8, 8, 6, 3, 4, 12, 24, 40, 50, 40, 25]:
+		await _hold(wait)
+		await _snap()
+
+
 func _play() -> void:
 	main.restart(int(OS.get_environment("SEED")) if OS.get_environment("SEED") else 5)
 	main._camera.title = 0.0
@@ -247,3 +322,39 @@ func _snap() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s_%d.png" % [folder, scene, shot])
 	shot += 1
+
+
+func _pond() -> void:
+	main.player.position = Vector3(16, 0, 4)
+	await _look([[Vector3(12, 5, -2), Vector3(24, -1, -13), 50.0], [Vector3(26, 9, -4), Vector3(8, 0, -20), 55.0], [Vector3(-26, 3, -9), Vector3(-6, 1, -17), 55.0], [Vector3(-14, 16, 6), Vector3(-22, 0, -12), 50.0], [Vector3(0, 26, 2), Vector3(0, 0, -20), 60.0], [Vector3(20, 2.2, -1), Vector3(14, 0, -14), 55.0]])
+
+
+func _wake() -> void:
+	await _hold(60)
+	main._camera.shot = func() -> Dictionary: return {from = Vector3(25, 7, -8), to = Vector3(15, 0, -20), fov = 60.0}
+	main._camera.cine = 1.0
+	main.player.position = Vector3(20, 0, 4)
+	await _hold(50)
+	for i in 4:
+		await _hold(8)
+		await _snap()
+	for i in 5:
+		main.street.ripple(Vector3(18, 0, -16), 1.0) if i == 0 else null
+		await _hold(9)
+		await _snap()
+
+
+func _pools() -> void:
+	main.hazards.clear(["pool"])
+	main.arena.position.y = -60.0
+	main.player.position = Vector3(20, 0, 14)
+	for i in 4:
+		main.hazards.patch(["acid", "water", "ice", "gas"][i], Vector3(-10.5 + 7.0 * i, 0, 6.0), 3.2, 9000)
+	await _hold(60)
+	await _look([[Vector3(0, 13, 19), Vector3(0, 0, 5), 50.0], [Vector3(-3, 4, 13), Vector3(-6, 0, 5), 55.0], [Vector3(6, 4, 13), Vector3(4, 0, 5), 55.0], [Vector3(20, 6, 9), Vector3(30, 2.5, -2), 50.0]])
+	main._camera.shot = func() -> Dictionary: return {from = Vector3(12, 5, 8), to = Vector3(6, 2, -4), fov = 55.0}
+	main.hazards.glob(Vector3(0, 6, -6), Vector3(8, 0, 2), 40, "acid", 3.0)
+	main.plunge(Vector3(3, 0, -8), 6.0, 1.0)
+	for i in 5:
+		await _hold(7)
+		await _snap()

@@ -9,6 +9,7 @@ const KNUCKLES := [Vector2(-0.62, 3.5), Vector2(-0.2, 3.9), Vector2(0.24, 3.85),
 const THUMB := Vector3(7.0, 3.1, 2.6)
 const PALM := 0.75
 const REACH := 9.0
+const FOLD := 3.0
 const HEALTH := 330.0
 
 var side := 1.0
@@ -71,7 +72,10 @@ func _turn() -> Basis:
 
 func bones(chest: Transform3D) -> Dictionary:
 	var top := shoulder(chest)
-	limb.pose(top, pos, chest.basis * Vector3(side, 0.1, -0.75), Vector3.RIGHT, PI)
+	var prone := clampf(-chest.basis.z.normalized().y, 0.0, 1.0)
+	var pole := chest.basis * Vector3(side, 0.1, lerpf(-0.5, 0.0, prone))
+	limb.bend(pole.slide((pos - top).normalized()), 0.25)
+	limb.pose(top, pos, pole, Vector3.RIGHT, PI)
 	var hand := Transform3D(_turn(), pos) * Transform3D(Basis.IDENTITY, -_own(WRIST))
 	var found := {
 		upper = limb.upper.transform * (_rest.upper as Transform3D).affine_inverse(), fore = limb.lower.transform * (_rest.fore as Transform3D).affine_inverse(),

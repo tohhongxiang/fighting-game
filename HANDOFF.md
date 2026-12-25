@@ -1,15 +1,80 @@
 # Handoff
 
-Date: 24 December 2026. Read this file first, then [PLAN.md](PLAN.md).
+Date: 25 December 2026. Read this file first, then [PLAN.md](PLAN.md).
+
+## The aesthetics pass (24 to 25 December)
+
+The user asked for a new look and feel of the whole game, and slept while it was built. In one night, 13 agents rebuilt the game in the shared working folder, two judges and two code reviewers checked it, and 11 fixers repaired what they found. **The user knows the video, but gave no judgement of the result yet.**
+
+- **Show the user first:** `.work/film/aesthetics_showcase_v2.mp4` (6.5 minutes, 1080p): the four title screens, each stage and effect before and after, each attack side by side, the hero, the four last stands, bot fights, three intros and the stone death of Medusa. Git ignores this file. It is the only output of the pass in `.work`.
+- **The working record is deleted.** On 25 December the user asked for a cleanup. The lead deleted 33 GB from `.work`: the state file, the reports, the judgements, the fix lists, the pictures, the clips, the older videos and the private copies of the agents. This section is the record now. Only the video and the node packages in `.work/tool` stay.
+- **The work is committed on `main`, and it is not pushed.** The commit `784fe71` holds the thread before the pass. The commit after it holds the pass.
+- **The game before the pass** is the commit `784fe71`. To run it beside the new game: `mkdir -p .work/before && git archive 784fe71 game | tar -x -C .work/before`, then import it one time with `"$GODOT" --headless --path .work/before/game --import`.
+- No agent of the pass runs any more, and its hourly check is deleted.
+
+**What is new**
+
+| Area | What exists now | Main files |
+|---|---|---|
+| Light and sky | Sky with scattering and raymarched clouds, cloud shadows, volumetric light shafts, soft shadows, SDFGI bounce light, depth of field, a grade with vignette and grain, three moods for each stage (calm, second phase, last stand) | `sky.gd`, `shaders/sky`, `shade`, `grade`, `camera.gd` |
+| Water | Gerstner waves, planar reflection (one mirror camera for the ground plane: pond and all puddles), refraction with depth colour, caustics, foam, a ripple simulation that bodies disturb, waterfalls, spray and mist | `reflection.gd`, `ripples.gd`, `shaders/pond`, `water.gdshaderinc`, `pool`, `tide`, `bed`, `cascade` |
+| Talos street | Brick and stone walls with rooms behind the windows, a street with patches, cracks and relief, fluted columns that break, decals, lamps, wires, signs, roof clutter | `street.gd`, `clutter.gd`, `shaders/masonry`, `ground`, `stone`, `cast`, `kit` |
+| Hydra suburb | Generated trees (seven species), instanced grass, reeds and ivy, a paved and muddy bank, new tanks, poles and chimneys, ruined rooms behind the breaches | `flora.gd`, `growth.gd`, `thicket.gd`, `shaders/leaf`, `bark`, `turf`, `mud`, `breach` |
+| Museum | A hall with a glass roof, galleries, lamps, exhibits and a polished inlay floor that mirrors the boss. Walls, pillars and amphorae burst into chunks. | `museum.gd`, `gallery.gd`, `tools/blender/museum.py`, `shaders/hall`, `marble`, `pane`, `vitrine`, `linen` |
+| Glass towers | Facades with offices behind the panes, a city below, real mirrors in the two panels that matter, cracks, shards, a gaze that splits into colours | `towers.gd`, `glasswork.gd`, `looking.gd`, `gaze.gd`, `shaders/facade`, `glass`, `paving`, `crack`, `prism` |
+| Effects | Marks that stay (craters with depth, cracks, grooves, soot, rubble, cuts on the boss), layered impacts, fire with heat shimmer, new warnings (dark halo, bright edge, a fill that ends on the hit) | `scars.gd`, `effects.gd`, `hazards.gd`, `particles.gd`, `shaders/zone`, `pit`, `floor`, `blaze`, `haze` |
+| Surfaces | Hammered bronze, wet scales with one element for each head, fur and gold, snake scales, cloth weave. Real relief on Talos. Each boss changes in the last stand. | `carve.gd`, `hide.gd`, `shaders/bronze`, `hide.gdshaderinc`, `relief.gdshaderinc`, `hero` |
+| Hero | She starts at once and brakes with a slide. Swings accelerate into the hit. A shape with a rim shows her through anything that covers her. | `player.gd`, `hero_rig.gd`, `shaders/behind`, `hero.gdshaderinc` |
+| Boss motion | Each attack has a wind-up, a strike that accelerates, a follow-through and a recovery. Hips and chest are springs. A thrown thing stays on the palm and leaves with the speed of the hand. The tail of Medusa is a simulated whip. | `titan.gd`, `hydra_moves.gd`, `minotaur_moves.gd`, `medusa.gd`, `whip.gd`, `limb.gd` |
+| Last stand | A new phase at 25% health for each boss: a scene, a first attack that is always the same, new attacks, pursuit, and a rest after each chain | `boss.gd` (`desperate()`, `hasty()`), `main.gd` (`mood()`, `despair()`), each boss file |
+
+**The last stand of each boss**
+
+| Boss | The scene | New attacks | Bot hits a minute (second phase to last stand) |
+|---|---|---|---|
+| Talos | He falls on hands and knees, tears the grate off his furnace and roars. The Keres circle. | `quake` (always first), shoulder charge, molten bronze. He chases with long steps at 2.8 m/s. He gasps after six attacks. | 4.2 to 5.7 |
+| Hydra | She collapses, hauls herself onto the bank, and all heads scream. | Rolling chain `cascade` (always first), `thrash`, `tempest`. A bite snaps twice, the fire head rakes three times, and a claw strikes while the last heads finish. She rests at least each 18 seconds. | 13.6 to 18.9 (1.39 times, 48 complete bot fights). The last stand takes the bot about 68 seconds. |
+| Minotaur | He snaps the axe over his knee and drops on all fours. | Bull rush (always first; he shatters pillars in the first two runs, only the last run sticks), `flurry` with axe head and shaft, double `leap`. He gasps after a chain. | 12.5 to 18.4 (1.47 times), 4.7 openings a minute |
+| Medusa | She claws at her own eyes and screams. | Three whip cracks `crack` (always first), `glare`, `pounce`. She pants after four attacks. | Last quarter 14.5 after fix round 2 (15.8 before it). It was 1.25 times the second phase after fix round 1. |
+
+**Results**
+
+- All 34 test suites passed on 25 December at 12:53, after the last change and the cleanup (`tools/test.sh` runs the Hydra tests in 12 parts, with a limit of 900 seconds).
+- GPU time of one 1080p frame on the RTX 5070 Ti, mirror cameras included (`tests/perf.gd`, `BOSS=<boss>`): medians Talos 7.1, Hydra 7.2, Minotaur 6.4, Medusa 6.5 ms. The slowest 1% of frames reach 8.0 to 9.1 ms. Before the pass a frame took about 2.3 ms. The limit that the lead set was 8 ms.
+- Two rounds of two judges and two code reviewers. Round 1: gameplay code 7/10, rendering code 7.5, artist 7.4, player 7.6. Round 2: 8, 8.5, 8.3 and 8.5. The fixers closed the lists of both rounds. No third round ran, so the scores after fix round 2 are not known. The bar of the user is 9 for code and 9.5 for looks.
+- The audit lists of all four bosses were saved on 25 December after fix round 2 (230 games each, `ACCEPT=1`), because the old lists did not know the new attacks. The lead did not look at each picture page. The agents looked at the audit pictures of their own boss, and the rows that they left open are in the list below. A worker of `tools/audit.mjs` now has 20 minutes (before: 10), because a Hydra game is longer.
+
+**Open faults that the lead knows**
+
+- Talos: one leap hit the hero without a warning in 230 audit games (the row is in the saved list, the cause is not known). The check `elbow frames` of his bot fights is close to its limit (his arm bends wrongly for one frame after some impacts, an old fault), so a later change can make the suite `bots` fail. Arm in an object 135 frames a minute.
+- Hydra: a head shakes in rare frames (a new audit row, 0.1 frames a minute). Arm in neck (223 frames a minute) and head in neck (34.7) rose in the audit. With only the crown left she uses the tidal wave 5 times a minute. Her element storm hides the hero for a moment.
+- Minotaur: arm in head (74.6 frames a minute) and leg in torso (40.5) in the audit. When he runs straight to the side, the play camera shows mostly his horns and back.
+- Medusa: the tail in itself did not improve (about 1,460 frames a minute). A pounce hand can move 5.9 m in one frame when the hero stands beside her. After a pounce her brow is a little above sword reach for part of the rest. Her stone cars still have the full cyan line.
+- Hero: the blade can go up to 15 cm into her body for single frames at the start of a roll.
+- Effects: in a last stand 65% (Hydra) and 82% (Minotaur) of the small filler sprays are skipped by the emitter limit. The main dust of a hit always shows.
+- One file in a private copy of an agent had one changed bit with no edit (`:=` became `:` and a control byte in a copy of `gallery.gd`). The shared file was intact. If this happens again, test the RAM of the machine.
+
+**Decisions of the lead that the user can change**
+
+- The last stand of Medusa has a rest after four attacks. For a harder phase, set `CHAIN` to 5 in `medusa.gd`.
+- The last stand of Talos is clearly harder than his second phase. For a calmer phase, lower the `0.4` for `leap` in `_choose()` in `titan.gd`.
+- A solid that lands on the hero pushes her out at 0.7 m a frame plus her own step (`SHOVE` in `main.gd`), not in one frame.
+- The sun shadow map is 4096 with filter quality 4, and the floor mirror is 640x360, for the frame cost.
+- An impact frame comes at most each 240 frames (`INK_GAP` in `main.gd`).
+- A solid between the camera and the hero fades to 45% in the museum (`GHOST` in `gallery.gd`), and the body of Medusa opens a soft hole in front of a covered hero.
+- Only 20% of the colour of a light reaches the hero (`HUE` in `soft.gdshaderinc`), so that she keeps her red.
+- The last stand of the Hydra takes the bot about 20 seconds longer than before the pace change. For a shorter phase, lower `KING_POWER` in `hydra.gd` from 0.55 to 0.5.
+- The title of the Hydra stays "Nine heads" (the most heads that she can have), although she starts with six.
 
 ## State in one minute
 
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
 - **Four bosses exist:** Talos (city), Hydra (flooded suburb), Minotaur (museum) and Medusa (glass towers). Each win opens the next boss. No other link between the fights exists yet.
 - Double-click [play.cmd](play.cmd). On the start screen, A and D select the titan.
-- **24 December, last thread:** three rounds of user feedback on the throws of Talos and the Minotaur and on the tail of Medusa. The user judged the videos of the first two rounds. The user did not see the result of the third round yet.
-- All 30 test suites pass. The video of all four bosses is `.work/film/bosses.mp4`. It is older than the new throws and the new tail. Git ignores this folder.
-- Nothing of this thread is committed. The changes are in the working folder on `main`.
+- **25 December:** the aesthetics pass (the section above) changed the look, the motion and the last quarter of each fight. The user gave no judgement yet.
+- **24 December, the thread before it:** three rounds of user feedback on the throws of Talos and the Minotaur and on the tail of Medusa. The user judged the videos of the first two rounds. The answer to the third round is in the tables below, and the pass built on it (the boulder on the palm, the whip tail).
+- All 34 test suites pass. The video of the pass is `.work/film/aesthetics_showcase_v2.mp4`. Git ignores the `.work` folder.
+- Both threads are committed on `main` (25 December), and they are not pushed. The commit `784fe71` holds the thread of 24 December. The commit after it holds the pass.
 - The local branch `main` goes to `master` on the remote `origin` (GitHub): `git push origin main:master`.
 
 **Feedback of the user on 24 December, after the first showcase, and the answer**
@@ -41,7 +106,7 @@ Date: 24 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 | Medusa: the tail becomes stiff when it attacks | Each link repeats the motion of the link before it, 2 frames later (`_whip()`), and a wave runs through the tail (`_squirm()`). Test: `_her_tail_stays_supple`. |
 | Attacks need acceleration, momentum and weight | Slams, sweeps, claws and axe strikes speed up until the hit. The body drops into the hit. The hit pause near the hero is longer. The Hydra did not change. |
 
-The video of these changes is `.work/film/throws_and_tail.mp4` (full speed first, then slow motion). The user did not see it yet.
+The video of these changes was deleted in the cleanup of 25 December. The showcase of the pass shows the same attacks in the part "Weight and momentum".
 
 **The audit lists are not saved for these changes.** The audit prints `WORSE` rows for the throws and the tail attacks. Some are on purpose: `shakes | arm` (he pulls at the ground) and `in the road | arm` (the hand is in the ground). Look at the other rows before you save a list:
 
@@ -52,15 +117,17 @@ The video of these changes is `.work/film/throws_and_tail.mp4` (full speed first
 
 **Reviews.** Two Opus reviewers checked the third round. They gave 7/10 and 7/10, and each point that they called a bug is fixed. They did not review the fixes again. To check in play: a straight run no longer escapes the boulder of Talos, because the circle leads the hero until 24 frames before the hit. A roll or a change of direction does.
 
-**Useful for the next round of animation** (in `.work`, which git ignores): `bash .work/look.sh <talos|minotaur> <play|side|front> <every n frames> <from frame>` makes one sheet of a throw. `bash .work/looktail.sh <sweep|slam|constrict> <play|top> <n> <from>` does this for the tail. `bash .work/one.sh tests/test_x.gd _test_name` runs one test (from `game/`).
+**Useful for the next round of animation:** `bash tools/look.sh throw <talos|minotaur> <play|side|front> <every n frames> <from frame>` makes one sheet of a throw. `bash tools/look.sh tail <sweep|slam|constrict> <play|top> <n> <from>` does this for the tail. `bash ../tools/one.sh tests/test_x.gd _test_name` runs one test (from `game/`).
 
 **Looser test limits.** The hero test plays only three random fights, and each change of a boss gives other fights. With five other sets of seeds, four sets failed on old faults of the hero. The limits are now `body_spin` 24, `elbow_shut` 12, `blade_in_body` 10 and `arm_back` 3 frames. The knee check of the bot fights skips the frames in which Talos is in the air, because his knee twists when he is knocked down in a leap (old fault, still open). The hero can return a flying boulder in a window of about 3 to 5 frames. A boulder that lies on the ground can always be struck back.
 
 ## First action in the new thread
 
-1. Ask the user what they think of `.work/film/throws_and_tail.mp4` (the pickup, the throw, the impact and the loose tail). Fix that first.
-2. Look at the open audit rows in the section above, then save the lists (`ACCEPT=1`).
-3. Then link the levels, as the user asked: part powers and inheritance. Get the answers to [Decisions for the user](#decisions-for-the-user) before you start. See [the start of part powers](#start-of-part-powers-and-inheritance).
+1. Ask the user what they think of `.work/film/aesthetics_showcase_v2.mp4` and of the game in play (the look of each stage, the weight of the attacks, the last stand of each boss, whether they can see the hero at each moment). Fix that first. Work as the fixers of the pass did: one item, one picture before and after.
+2. Read "Open faults that the lead knows" in the section above.
+3. Look at the audit pictures of each boss (`BOSS=<boss> bash tools/audit.sh`): the lists were saved without a look at each page.
+4. Ask the user if `main` can go to the remote (`git push origin main:master`). The two commits of 25 December are local only.
+5. Then link the levels, as the user asked before the pass: part powers and inheritance. Get the answers to [Decisions for the user](#decisions-for-the-user) before you start. See [the start of part powers](#start-of-part-powers-and-inheritance).
 
 **Answers of the user on 24 December**
 
@@ -271,6 +338,12 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 | Pictures of the Hydra | `HYDRA=1 bash tools/film.sh <scene>`, with `FURY=1` for the second phase |
 | Export Talos, the plants and the small models after a change in `tools/assets` | `bash tools/export.sh` |
 | Build the Hydra after a change in `tools/blender` | `bash tools/hydra.sh`, or only one part: `Trunk Body Fire Cold Lightning Acid Poison Crown` |
+| Pictures of the city, the light, the skins and the effects | `BOSS=city bash tools/film.sh <scene>`, and the same with `sky`, `skins`, `fx` (`STAGE=<boss>` selects the stage for `fx`) or `flora`. The scene names are in `game/tests/shots_<name>.gd`. |
+| Video of one boss: each attack at full speed and slow, then the last stand | `NAME=talos_weight ONLY=talos SCRIPT=showcase_talos bash tools/showcase.sh`, and `showcase_hydra`, `showcase_minotaur`, `showcase_medusa` |
+| A fight that starts in the last stand | The film scene `despair` of each boss. `DIRE=1` with the scene `play` (Medusa). In code: set the health to 24% and step. |
+| The showcase of the pass again | 1. Put the old game in `.work/before` (see the top section). 2. `bash tools/reel/batch.sh before tools/reel/beats.txt`, then the same with `after` (`FORCE=1` records a clip again). 3. `FORCE=1 bash tools/reel/cut.sh <out.mp4>` builds the segments of `tools/reel/cut.txt`. The clips go to `.work/reel`. The cut has no hero segment now, because its two clips came from an older thread and are deleted. |
+| One beat of the showcase as a sheet of pictures | `SHEET=1 bash tools/reel/reel.sh <before\|after> <beat>`. The beat names are in `tools/reel/beats.txt`. |
+| Build the leaf atlas, the mark textures, the place of Medusa | `bash tools/flora.sh`, `bash tools/fx.sh`, `bash tools/medusa.sh place` |
 
 **Scenes for `film.sh`**
 
@@ -307,7 +380,7 @@ cd game
 | Find script errors | `"$G" --headless --path . --quit-after 40` |
 | Balance over eight bot fights | `"$G" --headless --path . -s tests/balance.gd` |
 | Balance of another boss | The same command with `BOSS=hydra`, `minotaur` or `medusa` before it. Add `-- 3` for seed 3 only. |
-| GPU time for each frame | `"$G" --path . --resolution 1920x1080 -s tests/perf.gd` |
+| GPU time for each frame, mirror cameras included | `"$G" --path . --resolution 1920x1080 -s tests/perf.gd`, with `BOSS=hydra`, `minotaur` or `medusa` before it for another stage |
 
 The user may play while you work. Never stop a Godot process that you did not start. For risky changes, use a git worktree.
 
@@ -414,6 +487,15 @@ Two test limits are looser than before, because the old values needed fists and 
 | `tests/test_referee.gd` | Plants a fault for each check and makes sure that the referee sees it |
 | `tests/test_hydra.gd`, `tests/test_referee_hydra.gd` | The rules of the Hydra, and planted faults for her referee |
 | `tests/bot.gd` | A simple player for the full fights. It never uses the water towers. |
+| `sky.gd` | All light: the table `LOOKS` has one row for each mood (calm, second phase, last stand) of each stage. Sky, fog, bounce light, grade. `mood()` of each stage calls `sky.blend(fury, dread)`. |
+| `reflection.gd`, `looking.gd`, `glasswork.gd` | The mirror camera of the ground plane (pond, puddles, museum floor), the mirror of one glass panel, and the glass panels of Medusa |
+| `ripples.gd` | The ripple simulation of the pond. `suburb.gd` `stir()`, `ripple()` and `wade()` feed it. |
+| `scars.gd` | Marks that stay: ground decals, craters, rubble, cuts on the boss body. `effects.gd` `scar()`, `impact()`, `grind()` and `shimmer()` are the entries. |
+| `clutter.gd`, `thicket.gd` | The dressing of the city and of the suburb |
+| `flora.gd`, `growth.gd` | Generated trees, bushes, ivy and ground plants for each stage |
+| `carve.gd` | Import script of the boss models and the hero: edge data in each skin mesh, and the split skin of Talos |
+| `hydra_moves.gd`, `minotaur_moves.gd` | The attacks of the Hydra and the Minotaur. `hydra.gd` and `minotaur.gd` keep the choice of attacks and the last stand. |
+| `whip.gd` | The tail of Medusa as a chain of mass points |
 
 ## The hero
 
@@ -604,6 +686,8 @@ Later, not urgent: are the titans only mythical creatures, or half machine? (PLA
   - `prep.mjs` and `prep2.mjs` also need the Kenney pack. The Kenney site refused a download by script, so get it in a browser.
 - `ui.mjs` runs from `.work/tool` with `node ui.mjs ../out`. Copy the pictures that you want from `.work/out/ui`.
 - `tools/sheet.mjs` combines pictures into one sheet for a quick look.
+- [tools/reel](tools/reel) holds the recorder of the showcase video. `reel.gd` plays one beat, `reel.sh` records it, `batch.sh` records a list, `compose.sh` and `cut.sh` build the video from `cut.txt`.
+- `tools/look.sh` makes a sheet of one throw or one tail attack (`probe_throw.gd`, `probe_tail.gd`). `tools/one.sh` runs one test.
 
 ### The Hydra model
 

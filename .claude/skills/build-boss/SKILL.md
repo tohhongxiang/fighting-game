@@ -119,6 +119,52 @@ The user wants the arena to swing the fight. The gameplay pass gave these rules:
 - **Extra parts on a small target:** take a part that covers the weak spot out of `targets()` during the opening.
 - **Two bosses at the same time** work in two folders. Each one adds its own files and only small edits to shared files.
 
+## Lessons from the aesthetics pass
+
+Thirteen agents rebuilt the look and the motion of all four bosses in one night (25 December 2026). Two judges and two code reviewers checked it. These rules came out of it.
+
+**Weight**
+
+- **A strike accelerates until the hit.** Use `u^3` or a power of 1.8 to 2.4. A `smoothstep` stops softly at contact, and the hit looks weak.
+- **Hips, chest and head follow their pose with a damped spring.** They overshoot and settle, and the weight shows. Speed builds up and brakes in each walk, charge and swim.
+- **Move the hips first, and let the hand arrive with the speed of the flight.** A hand that chases a moving shoulder is far too fast at the release.
+- **A thrown thing is on the palm until the release frame.** Its first free frame continues the velocity of the palm (`Hazards.launch()`, `Limb.fling()`). A stone that stands still in its first free frame goes through the hand.
+- **A flight is a tangent of the arm swing.** For a near target, shorten the flight. Do not slow the hand.
+- Keep the fist of Talos at least 9.5 m from the shoulder in a strike (`_chop`). Closer than that, the elbow flips over.
+- Turn the knee hinge with the body. A fast spin leaves the knees behind.
+- When an attack drives a foot, hold the foot from the first frame. If not, the walk takes it back.
+- Reset each value that an attack sets on a limb (`foot.tip`, `_drive`) in each frame. A value that stays from a broken attack bends the next pose.
+- **A tail is a chain of mass points** with exact link lengths, a thin tip, ground friction and substeps (`whip.gd`). Correct the path of the tip in the last frames, so that it lands in the warning on the hit frame.
+- A head or a fist is at its rest height on the hit frame, then it bounces. A hit that counts while the part is still in the air looks wrong.
+
+**The last stand (25% health)**
+
+- Start the phase from the health value. Test it with "set the health to 24% and step". A film scene that set the state by hand hid that the phase never started in a real fight.
+- **Nothing breaks the scene.** Block `take()`, the kneel and each stun while it plays. The hero takes no hit while a camera scene runs (`main._hurt()`).
+- The same first attack follows the scene each time. A rest (`gasp`, `pant`) follows each chain, at most 18 seconds apart.
+- **The double step (`hasty()`) runs only in wind-ups and rests.** In a strike, a rush or a leap it shows as a stutter, and a simulated tail is late at the hit.
+- A warning that `hasty()` doubles and a delayed call (`_later()`) that it does not double go out of step. Give such a warning its own kind.
+- One head or limb does one attack at a time, also when the phase lets more attacks start.
+- Make the phase harder with speed, chains and pursuit. Do not fill the floor: at most two element colours near the hero, and old pools fade near a new warning.
+- **The body keeps its material.** Cracks cover at most a fifth of the body, and the colour stays at 70% or more of the calm value. A net of cracks on each plate made all four bosses look the same.
+
+**The player must see the hero and the boss**
+
+- A shape with a rim shows the hero through anything that covers her. She stays visible after a hit. The reticle has a constant contrast.
+- Cue lines (cyan) are dim at rest and full near the hero. The global shader value `cue` hides them on the title screen and in scenes.
+- A hit flash lights only the part that was hit, and it keeps the shading. A plain overlay made feet and fists blank.
+- Nothing large hangs or stands between the play camera and the fight. Check each camera of the stage, also the overhead view.
+- A very large warning shows an edge, moving arrows and a faint fill, so that a smaller warning inside it still reads.
+- The drama of a phase belongs in the sky, the rim light and the far background. A colour wash over the floor hides the hero and the warnings.
+
+**Work with many agents in one folder**
+
+- `tools/film.sh` shares `.work/film/<scene>/` between agents. Copy a sheet out at once, or film into a private folder.
+- A broken shader gives a plain white mesh. The film tools print `SHADER ERROR`: read it.
+- A test suite with no result line on a busy machine is a timeout, not a failure. Run it again alone.
+- `tests/perf.gd` adds the mirror cameras to its number. Compare GPU numbers only inside one quiet run.
+- A constant in `street.gd` must not have the name of a constant in `suburb.gd`, `museum.gd` or `towers.gd`. The game then does not load.
+
 ## Attacks that must be dodged
 
 - A circle that follows the hero until about 22 frames before the hit cannot be left by foot. A lane that is fixed at the start can.

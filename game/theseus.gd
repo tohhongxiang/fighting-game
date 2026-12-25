@@ -70,7 +70,6 @@ func _call() -> void:
 	_side = 1.0 if him.frame.horned[1] else -1.0
 	main.sfx.play("dash")
 	main.sfx.play("swing_heavy")
-	main.hazards.spray("scarves", main.player.position + Vector3.UP, 2.0)
 	main._camera.shot = main.cinema.flight
 	_next()
 

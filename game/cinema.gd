@@ -23,6 +23,20 @@ func aim() -> Dictionary:
 	return {from = hero + back * lerpf(8.0, 5.6, u) - side * lerpf(3.4, 2.5, u) + Vector3.UP * lerpf(3.0, 1.7, u), to = ankle + Vector3.UP * lerpf(5.0, 3.4, u), fov = lerpf(60.0, 50.0, u)}
 
 
+func despair() -> Dictionary:
+	var titan: Node3D = main.titan
+	var t: float = titan._t
+	var near := smoothstep(0.0, titan.DESPAIR.rip, t)
+	var wide := smoothstep(titan.DESPAIR.rip - 2.0, titan.DESPAIR.rip + 26.0, t)
+	var side := 1.0 if _open(titan.center() + Vector3(8, 0, 16)) > _open(titan.center() + Vector3(-8, 0, 16)) else -1.0
+	var from := Vector3(lerpf(6.0, 8.5, near) * side, lerpf(5.0, 4.0, near), lerpf(22.0, 14.5, near)).lerp(Vector3(5.0 * side, 4.5, 29.0), wide)
+	return {from = titan.center() + from, to = titan._torso.transform * Vector3(0, lerpf(5.0, 4.0, wide), 2.0), fov = lerpf(56.0, 62.0, wide)}
+
+
+func _open(at: Vector3) -> float:
+	return main.arena.columns.reduce(func(near: float, column: Dictionary) -> float: return minf(near, column.pos.distance_to(at)), 44.0 - absf(at.x))
+
+
 func flight() -> Dictionary:
 	var arrow: Vector3 = main.arrow.position
 	var side := _back().cross(Vector3.UP)

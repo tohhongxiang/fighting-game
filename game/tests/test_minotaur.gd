@@ -20,7 +20,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("minotaur"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_roars_before_the_fight, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle]
+	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_roars_before_the_fight, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle, _the_slab_never_leaves_his_palm, _the_last_quarter_starts_his_last_stand, _the_last_stand_works_without_an_axe, _his_last_stand_is_faster, _a_chain_leaves_him_breathless, _a_pillar_stops_the_last_run, _he_breaks_pillars_in_the_first_runs, _the_fall_stops_his_last_attacks, _he_hurries_only_before_a_strike, _nothing_hides_the_hero]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -58,6 +58,8 @@ func _play(frames: int, change := {}, mortal := false) -> void:
 
 
 func _force(title: String, fury := false) -> void:
+	if title in LAST:
+		_despairs()
 	if title == "smash":
 		him.take("axe", 999.0, 0.0, false)
 		him.stagger = 0.0
@@ -71,6 +73,18 @@ func _force(title: String, fury := false) -> void:
 	him._marks.clear()
 
 
+func _despairs() -> void:
+	him._enraged = true
+	him._dire = true
+	him._dread = 1.0
+	him._opened = true
+	him._break_axe()
+
+
+func _moods(title: String) -> Array:
+	return [true] if title in LAST else [false, true]
+
+
 func _bare() -> void:
 	main.arena.columns.clear()
 	main.arena.cars.clear()
@@ -78,7 +92,8 @@ func _bare() -> void:
 
 
 const ATTACKS := ["cleave", "whirl", "charge", "gore", "throw", "stomp", "hurl", "swat", "smash"]
-const NEAR := {gore = 9.0, swat = 5.0, stomp = 7.0, smash = 9.0, whirl = 10.0}
+const LAST := ["rush", "flurry", "leap"]
+const NEAR := {gore = 9.0, swat = 5.0, stomp = 7.0, smash = 9.0, whirl = 10.0, flurry = 10.0}
 
 
 func _over() -> bool:
@@ -204,7 +219,7 @@ func _walls_stop_shots_and_the_hero() -> void:
 func _the_maze_changes_at_half_health() -> void:
 	var before: int = main.arena.columns.size()
 	held = false
-	him.health = 100.0
+	him.health = 1000.0
 	him._pause = 0
 	_play(130)
 	_check(main.arena.walls.any(func(w: Dictionary) -> bool: return w.kind == "Maze" and absf(w.node.position.y) < 0.1), "labyrinth walls rise from the floor")
@@ -241,8 +256,8 @@ func _strikes_land_on_their_circle() -> void:
 
 
 func _hits_stay_inside_their_warning() -> void:
-	for title: String in ATTACKS:
-		for fury: bool in [false, true]:
+	for title: String in ATTACKS + LAST:
+		for fury: bool in _moods(title):
 			var outside := 0
 			var cause := ""
 			var turn := 0
@@ -292,7 +307,7 @@ func _a_still_player_loses() -> void:
 func _wind_ups_stay_on_the_screen() -> void:
 	var worst := 0.0
 	var where := ""
-	for title: String in ATTACKS:
+	for title: String in ATTACKS + ["rush", "flurry"]:
 		_fresh()
 		main._camera.title = 0.0
 		main.player.position = Vector3(0, 0, 6)
@@ -337,8 +352,8 @@ func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false)
 
 
 func _every_attack_can_be_dodged() -> void:
-	for fury: bool in [false, true]:
-		for title: String in ATTACKS:
+	for title: String in ATTACKS + LAST:
+		for fury: bool in _moods(title):
 			_check(_dodge(title, fury, Vector2.ZERO, 0) > 0, "%s hits a hero who stands still" % title)
 			var least := 99
 			for lead: int in [12, 20, 30, 45]:
@@ -374,7 +389,7 @@ func _a_broken_horn_is_gone() -> void:
 
 
 func _a_break_during_each_attack_is_safe() -> void:
-	for title: String in ATTACKS:
+	for title: String in ATTACKS + LAST:
 		for moment: int in [5, 30, 46, 62, 80]:
 			_fresh()
 			_play(20)
@@ -463,7 +478,7 @@ func _he_roars_before_the_fight() -> void:
 func _every_attack_ends_at_the_edges() -> void:
 	for fury: bool in [false, true]:
 		for spot: Vector3 in [Vector3(-27, 0, -21), Vector3(27, 0, -21), Vector3(-27, 0, 18), Vector3(27, 0, 18)]:
-			for title: String in ATTACKS:
+			for title: String in ATTACKS + (LAST if fury else []):
 				_fresh()
 				main.player.position = spot
 				_play(20)
@@ -642,3 +657,205 @@ func _each_ground_slam_has_a_circle() -> void:
 		_check(slams == (3 if fury else 2), "he throws again, %d slams" % slams)
 		var stone: Node3D = main.hazards.boulders()[-1]
 		_check(stone.basis.get_scale().x > main.hazards.FULL.x * 1.1, "the boulder that lands is a large one, %.1f" % stone.basis.get_scale().x)
+
+
+func _the_slab_never_leaves_his_palm() -> void:
+	for x: float in [-14.0, 0.0, 14.0]:
+		for fury: bool in [false, true]:
+			_fresh()
+			_bare()
+			_play(30)
+			main.player.position = him.frame.at + Vector3(x, 0, 16)
+			_force("hurl", fury)
+			var hand: RefCounted = him.frame.hands[0]
+			var was := Vector3.ZERO
+			var step := Vector3.ZERO
+			var held := 0
+			var left := 0.0
+			for i in 130:
+				_play(1)
+				if main.freeze > 0 or main.hazards.stones().is_empty():
+					continue
+				var stone: Node3D = main.hazards.stones()[0]
+				var gap: float = stone.position.distance_to(him.frame.grasp(hand).origin)
+				var move := stone.position - was
+				was = stone.position
+				if not stone.get_meta("state").get("flying", false):
+					held += 1
+					_check(gap < 0.01, "hero at %d: the slab is in the palm in frame %d, %.2f m off" % [x, i, gap])
+				elif left == 0.0:
+					_check(rad_to_deg(move.angle_to(step)) < 25.0, "hero at %d: it leaves along the hand, %.0f deg off" % [x, rad_to_deg(move.angle_to(step))])
+					_check(absf(move.length() / step.length() - 1.0) < 0.2, "hero at %d: it keeps the speed of the hand, %.1f to %.1f m" % [x, step.length(), move.length()])
+					left = gap
+				else:
+					_check(gap > left, "hero at %d: the hand falls behind the slab" % x)
+					break
+				step = move
+			_check(held > 25 and left > 0.0, "hero at %d: he throws it, held for %d frames" % [x, held])
+
+
+func _stand_and_watch(most: int, done: Callable) -> int:
+	for i in most:
+		if done.call():
+			return i
+		_play(1)
+	return most
+
+
+func _the_last_quarter_starts_his_last_stand() -> void:
+	him._last = "stomp"
+	him._enraged = true
+	him.health = Minotaur.MAX_HEALTH * 0.24
+	_play(90)
+	_check(him._doing(["_despair"]) and main._camera.shot.is_valid(), "a quarter of his health starts the last stand")
+	var health: float = him.health
+	him.take("body", 9999.0, 200.0, true)
+	him.quench()
+	_check(him.health == health and him.kneel == 0, "nothing breaks the scene")
+	var hurt := false
+	for i in 260:
+		if not him._doing(["_despair"]):
+			break
+		_play(1, {}, true)
+		hurt = hurt or main.player.health < 5
+	_check(not hurt, "the scene does not hurt")
+	_check(him._dire and him._short and him._shaft != null, "he breaks his axe and keeps both halves")
+	held = false
+	_play(4)
+	_check(him._doing(["_rush"]) and not main._camera.shot.is_valid(), "the bull rush always comes first")
+	_play(60)
+	_check(him._dread > 0.95, "he stays desperate")
+
+
+func _the_last_stand_works_without_an_axe() -> void:
+	for part: String in ["axe", "horns", "hooves"]:
+		him.health = 2000.0
+		him.take(part, 700.0, 0.0, false)
+		him.stagger = 0.0
+	him.health = Minotaur.MAX_HEALTH * 0.2
+	held = false
+	_stand_and_watch(400, func() -> bool: return him._dire and not him._doing(["_despair"]))
+	_play(4)
+	_check(him._doing(["_flurry"]) and him._shaft == null, "a bull without axe, horns and hooves still has his fists")
+	_check(["rush", "gore", "leap", "stomp"].all(func(t: String) -> bool: return not him._last_options().has(t)), "his broken parts stay useless")
+
+
+func _his_last_stand_is_faster() -> void:
+	var takes := []
+	for dire: bool in [false, true]:
+		_fresh()
+		_bare()
+		main.player.position = Vector3(0, 0, 0)
+		_play(40)
+		if dire:
+			_despairs()
+		_force("stomp", true)
+		takes.append(_stand_and_watch(400, _over))
+	_check(takes[1] < takes[0] * 0.92 and takes[1] > takes[0] * 0.75, "his stomps take %d frames, before %d" % [takes[1], takes[0]])
+
+
+func _a_chain_leaves_him_breathless() -> void:
+	_bare()
+	_despairs()
+	held = false
+	him._pause = 0
+	var chain := 0
+	var before := ""
+	for i in 1500:
+		_play(1)
+		if him._last != before:
+			before = him._last
+			chain += 1
+		if him._doing(["_gasp"]):
+			break
+	_check(him._doing(["_gasp"]) and chain in [3, 4, 5, 6], "he gasps after %d attacks" % (chain - 1))
+	_play(40)
+	var ring: Array = him.targets().filter(func(t: Dictionary) -> bool: return t.part == "plug")
+	_check(ring.size() == 1 and ring[0].pos.y - ring[0].radius < 2.0, "the ring hangs in reach")
+	_check(_stand_and_watch(200, func() -> bool: return not him._doing(["_gasp"])) > 50, "she has time to strike it")
+
+
+func _rush_at_a_pillar(run: int) -> Dictionary:
+	_fresh()
+	var pillar := _lure()
+	_force("rush")
+	him._runs = run
+	him._turn_to(pillar.pos, PI)
+	for i in 160:
+		if him._doing(["_stuck"]):
+			break
+		if i == 40:
+			main.player.position += Vector3(0, 0, 8)
+		if not pillar in main.arena.columns:
+			break
+		_play(1)
+	return pillar
+
+
+func _a_pillar_stops_the_last_run() -> void:
+	_rush_at_a_pillar(2)
+	_check(him._doing(["_stuck"]) and him.exposed(), "a pillar holds the horns of a rushing bull")
+
+
+func _he_breaks_pillars_in_the_first_runs() -> void:
+	for run in 2:
+		var pillar := _rush_at_a_pillar(run)
+		_check(him._doing(["_rush"]) and not pillar in main.arena.columns, "run %d breaks the pillar" % (run + 1))
+		_play(8)
+		_check(him._doing(["_rush"]) and him._speed.length() > 0.5, "and he runs on")
+
+
+func _the_fall_stops_his_last_attacks() -> void:
+	for title: String in LAST:
+		for moment: int in [20, 50, 64, 90]:
+			_fresh()
+			_bare()
+			main.player.position = Vector3(0, 0, 4)
+			_play(40)
+			_force(title)
+			_play(moment)
+			him.take("body", 99999.0, 0.0, false)
+			_play(2)
+			main.player.health = 5
+			_play(200, {}, true)
+			_check(main.player.health == 5 and him.doomed() and him.frame.sink > 1.0, "%s stops at frame %d when he falls" % [title, moment])
+
+
+func _he_hurries_only_before_a_strike() -> void:
+	for title: String in LAST:
+		_fresh()
+		_bare()
+		main.player.position = Vector3(0, 0, 6)
+		_play(40)
+		_force(title)
+		var hurries := 0
+		while not _over():
+			_play(1)
+			if him.hasty():
+				hurries += 1
+				var strikes: bool = title == "rush" and him._speed.length() > 0.36 or title == "leap" and him.frame.sink < -1.5 or title == "flurry" and him._blade_driven and him._blade_speed.length() > 1.0
+				_check(not strikes, "%s runs at an even pace, frame %d" % [title, him._t])
+		_check(hurries > 3, "%s has %d quick frames" % [title, hurries])
+	_force("leap")
+	_stand_and_watch(60, him.hasty)
+	him._start_kneel()
+	_play(40)
+	_check(not him.hasty() and him.kneel > 0, "he does not hurry on his knees")
+
+
+func _nothing_hides_the_hero() -> void:
+	_play(90)
+	var wall: Dictionary = main.arena.walls.filter(func(w: Dictionary) -> bool: return w.kind == "WallC")[0]
+	var rope: Dictionary = main.street.props.filter(func(prop: Dictionary) -> bool: return prop.has("barrier"))[0]
+	main.player.position = wall.pos + Vector3.FORWARD * 1.6
+	_play(20)
+	_check(wall.veil > 0.0 and wall.veil < 1.0, "a wall in front of her fades, %.2f" % wall.veil)
+	main.player.position = wall.pos + Vector3.BACK * 6.0
+	_play(40)
+	_check(wall.veil == 0.0, "the wall comes back, %.2f" % wall.veil)
+	main._camera.shot = main.cinema.death
+	_play(20)
+	_check(not rope.node.visible, "no rope stands in a scene")
+	main._camera.leave()
+	_play(120)
+	_check(rope.node.visible, "the ropes come back after a scene")

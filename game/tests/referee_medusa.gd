@@ -1,10 +1,12 @@
 extends "res://tests/referee.gd"
 
 const Rig = preload("res://medusa_rig.gd")
-const EVERY := 2
+const POUNCE_SIDE := 3.0
+const TIP_ON_ROAD := 0.6
 
 var _bit := {}
 var _frames := {}
+var _tip := Vector3.ZERO
 
 
 func _init(game: Node3D) -> void:
@@ -15,6 +17,12 @@ func _init(game: Node3D) -> void:
 func start() -> void:
 	super()
 	_frames = {}
+
+
+func watch() -> void:
+	if main.titan._striking:
+		_tip = main.titan._tail_at(Rig.LINKS)
+	super()
 
 
 func _held(_thing: Dictionary) -> bool:
@@ -96,14 +104,25 @@ func _check_strikes() -> void:
 	for hand: RefCounted in main.titan._rig.hands:
 		var lands: bool = hand.resting and not _bit.get(hand.title(), false)
 		_bit[hand.title()] = hand.resting
-		if lands and action() == "claw":
-			_measure_strike("arm", hand.palm(), 1.3, hand.title())
+		if lands and action() in ["claw", "pounce"]:
+			_measure_strike("arm", hand.palm() - Vector3(POUNCE_SIDE * hand.side * float(action() == "pounce"), 0, 0), 1.3, hand.title())
+	var landed: bool = _bit.get("tail", false) and not main.titan._striking
+	_bit.tail = main.titan._striking
+	if landed and action() in ["slam", "crack"] and main.stage.ground[0].grow(-1.0).has_point(Vector2(_tip.x, _tip.z)):
+		_measure_strike("tail", _tip, TIP_ON_ROAD, "tail tip")
 
 
 func _check_angles() -> void:
 	var rig: Node3D = main.titan._rig
 	for hand: RefCounted in rig.hands:
 		_note("stretches", "arm", hand.limb.lower.transform.basis.y.length(), hand.pos, hand.title())
+		if not hand.able():
+			continue
+		var top: Vector3 = hand.limb.upper.transform.basis.y.normalized()
+		var low: Vector3 = hand.limb.lower.transform.basis.y.normalized()
+		var joint: Vector3 = hand.limb.lower.transform.origin
+		_note("elbow folds too far", "arm", rad_to_deg(top.angle_to(low)), joint, hand.title())
+		_note("arm behind the back", "arm", rad_to_deg(asin(clampf(-top.dot(rig.chest.basis.z.normalized()), -1.0, 1.0))), joint, hand.title())
 	_note("neck twists", "head", rad_to_deg(rig.head.basis.z.angle_to(rig.chest.basis.z)), rig.head.origin)
 	for i in range(1, Rig.LINKS - 1):
 		var bend := rad_to_deg((rig.tail.joints[i] - rig.tail.joints[i + 1]).angle_to(rig.tail.joints[i - 1] - rig.tail.joints[i]))

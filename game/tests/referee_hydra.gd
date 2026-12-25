@@ -19,6 +19,16 @@ func _note(check: String, limb: String, value: float, at: Vector3, part := "") -
 		super(check, limb, value, at, part)
 
 
+func watch() -> void:
+	super()
+	if main.freeze > 0 and main.phase == main.Phase.FIGHT:
+		var shaken: Vector3 = main.titan.position
+		main.titan.position = Vector3.ZERO
+		var sinking: Array = main.titan.whole().filter(func(h: Node3D) -> bool: return h.numb > 0).map(func(h: Node3D) -> String: return "%s %d" % [h.kind, h.id])
+		_check_motion(anatomy().filter(func(p: Dictionary) -> bool: return p.parent in sinking))
+		main.titan.position = shaken
+
+
 func _check_flow() -> void:
 	super()
 	if main.titan._solos() > 0:
@@ -126,7 +136,7 @@ func _check_strikes() -> void:
 	for head: Node3D in main.titan.heads:
 		var lands: bool = head.resting and not _bit.get(head.id, false)
 		_bit[head.id] = head.resting
-		if lands and head.numb == 0 and (action() == "chain" or head.deed.is_valid() and head.deed.get_method() == "_strike"):
+		if lands and head.numb == 0 and (action() in ["chain", "cascade"] or head.deed.is_valid() and head.deed.get_method() == "_strike"):
 			_measure_strike("head", head.pos, head.size * JAW, head.title())
 	for paw: RefCounted in main.titan._trunk.paws:
 		var lands: bool = paw.resting and not _bit.get(paw.title(), false)

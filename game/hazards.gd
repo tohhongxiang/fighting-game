@@ -4,8 +4,10 @@ const BOULDER_RADIUS := 3.1
 const CAR_RADIUS := 5.2
 const MAX_BOULDERS := 3
 const FLIGHT := 26
+const FIREBALL := 36
 const DANGER := 4.0
 const LOB := {flight = FLIGHT, arch = 12.0, power = 0.6, glint = 16, size = 1.0, full = 1.0, lock = FLIGHT, hard = false}
+const RETURN_DUE := 5
 const SKID := 14
 const SKID_FAR := 2.6
 const SMEAR := 0.8
@@ -24,16 +26,21 @@ const LIVE_FRAMES := 70
 const LIVE_TELL := 26
 const GAS_FUSE := 26
 const ICE_FRAMES := 420
+const BEAMS := ["beam", "breath", "sweep"]
+const LAMPS := 4
 const RAY_HALF := 0.9
 const RAY_ROOT := 6.0
 const TIDE_SPEED := 0.3
 const TIDE_HALF := 1.0
 const TIDE_CREST := 2.4
 const TIDE_BULGE := 2.3
+const TIDE_TALL := 6.6
+const DRY := 26
+const SMOTHER := 20
+const EVER := 1 << 20
 const POOLS := ["acid", "water", "ice", "gas"]
+const Reflection = preload("res://reflection.gd")
 const ARROW_FRAMES := 78
-
-var _card := QuadMesh.new()
 
 
 func clear_all() -> void:
@@ -58,7 +65,7 @@ func warn_lane(center: Vector3, half: float, way: float, tell: int, long := 18.2
 
 
 func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius := 0.0, hold := Callable(), follow := Callable(), pace := LOB) -> void:
-	var state := {aimed = true, rest = false, car = car != null, to = pos}
+	var state := {aimed = true, rest = false, car = car != null, to = pos, push = Vector3.ZERO, due = tell, window = pace.get("due", RETURN_DUE)}
 	if radius == 0.0:
 		radius = CAR_RADIUS if car else BOULDER_RADIUS
 	if not hold.is_valid():
@@ -72,12 +79,15 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 		stone.mesh = null
 		car.reparent(stone, false)
 		car.position = Vector3.ZERO
-	_carry(stone, hold.call(), car, pace.size)
+	state.carry = func() -> void: _carry(stone, hold.call(), car, pace.size)
+	state.carry.call()
 	stone.set_meta("state", state)
-	var trail := Particles.make("meteor", 1.0)
+	var trail := Particles.make("meteor" if car else "wake", 1.0, Color.WHITE if car else scars.land.dust)
 	trail.emitting = false
 	stone.add_child(trail)
-	_track("rock", _zone(pos, Vector2(radius, radius), false), func(t: int, spot: Node3D) -> bool:
+	var circle := _zone(pos, Vector2(radius, radius), false)
+	var ground: ShaderMaterial = circle.get_meta("paint")
+	_track("rock", circle, func(t: int, spot: Node3D) -> bool:
 		_heat(spot, t, tell)
 		spot.position = Vector3(state.to.x, spot.position.y, state.to.z)
 		return t >= tell or not state.aimed)
@@ -89,16 +99,23 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 				var way := Build.flat(state.to - from[0]).normalized()
 				stone.position = state.to.lerp(main.clamp_to_street(state.to + way * SKID_FAR, 1.9), 1.0 - pow(1.0 - gone, 3.0)) + Vector3.UP * (1.0 + 1.3 * sin(PI * gone) * (1.0 - gone))
 				stone.rotate(Vector3.UP.cross(way).normalized(), 0.22 * (1.0 - gone))
+				grind("boulder %d" % stone.get_instance_id(), stone.position, 1.9)
 			return false
+		state.due = tell - t
 		if t == tell - pace.glint:
 			main.glint(stone.position)
+			if pace.hard:
+				paint.next_pass = Build.cue(Build.ACT, 0.05)
+				ground.set_shader_parameter("answer", 1.0)
 		if t < tell - pace.flight:
 			if hand.out() or main.titan.kneel > 0 or main.titan.reeling():
 				shatter(stone)
 				return false
 			if follow.is_valid() and t < tell - pace.lock:
 				state.to = follow.call()
-			_carry(stone, hold.call(), car, pace.size)
+			state.carry.call()
+			if stone.position != from[0]:
+				state.push = (stone.position - from[0]) / (2.0 if main.titan.hasty() else 1.0)
 			from[0] = stone.position
 			return false
 		if t == tell - pace.flight:
@@ -109,8 +126,12 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 			if pace.hard:
 				wave(from[0], 7.0)
 				spray("bloom", from[0], 0.8, Color("ffe2b0"), state.to - from[0])
-		var u: float = float(t - tell + pace.flight) / pace.flight
-		stone.position = from[0].lerp(state.to + Vector3(0, 1.0, 0), u) + Vector3(0, pace.arch * u * (1.0 - u), 0)
+		var steps: float = pace.flight + 1.0
+		var u: float = (t - tell + steps) / steps
+		var goal: Vector3 = state.to + Vector3.UP
+		stone.position = from[0].lerp(goal, u) + Vector3(0, pace.arch * u * (1.0 - u), 0)
+		if pace.hard:
+			stone.position += (state.push - launch(from[0], state.to, pace)) * steps * u * (1.0 - u) * (1.0 - u)
 		if car == null:
 			stone.scale = stone.scale.move_toward(FULL * pace.full, 0.2)
 		stone.rotation += Vector3(0.17, 0.05, 0)
@@ -119,8 +140,11 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 				state.turn = stone.basis.orthonormalized()
 			state.turn = Basis(Vector3.UP.cross(state.to - from[0]).normalized(), 0.5) * state.turn
 			var way: Vector3 = (state.to - from[0]).normalized()
-			stone.basis = Basis(Vector3.RIGHT + way * way.x * SMEAR, Vector3.UP + way * way.y * SMEAR, Vector3.BACK + way * way.z * SMEAR) * state.turn.scaled_local(Vector3.ONE if car else FULL * lerpf(pace.size, pace.full, u))
+			var smear := SMEAR * smoothstep(0.0, 0.5, u)
+			stone.basis = Basis(Vector3.RIGHT + way * way.x * smear, Vector3.UP + way * way.y * smear, Vector3.BACK + way * way.z * smear) * state.turn.scaled_local(Vector3.ONE if car else FULL * lerpf(pace.size, pace.full, u))
 			spray("step_dust", Build.flat(stone.position), 2.0)
+			if t % 2 == 0:
+				spray("grit", stone.position, 0.5, Color.WHITE, -way)
 		if t < tell:
 			return false
 		if pace.hard:
@@ -136,12 +160,15 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 			main.crash(state.to, radius, "Hurled boulder", pace.power)
 		state.rest = true
 		state.flying = false
-		paint.next_pass.albedo_color = Build.ACT
-		paint.set_shader_parameter("tint", Color("8fd8ea"))
+		paint.next_pass = Build.cue(Build.ACT, 0.03)
 		var resting := boulders()
 		if resting.size() > MAX_BOULDERS:
 			shatter(resting[0])
 		return false)
+
+
+static func launch(from: Vector3, to: Vector3, pace: Dictionary) -> Vector3:
+	return (to + Vector3.UP * (1.0 + pace.arch) - from) / (pace.flight + 1.0)
 
 
 func _carry(stone: Node3D, at: Variant, car: Node3D, size: float) -> void:
@@ -157,8 +184,22 @@ func stones() -> Array:
 	return _items.filter(func(i: Dictionary) -> bool: return i.kind == "boulder").map(func(i: Dictionary) -> Node3D: return i.node)
 
 
+func shake_held() -> void:
+	for stone: Node3D in stones():
+		var state: Dictionary = stone.get_meta("state")
+		if not state.rest and not state.get("flying", false):
+			state.carry.call()
+
+
+func strike_spot(stone: Node3D) -> Vector3:
+	var state: Dictionary = stone.get_meta("state")
+	if not state.rest and state.due <= state.window:
+		return state.to + Vector3.UP
+	return stone.position if stone.position.y < 10.0 else Vector3.INF
+
+
 func incoming() -> Array:
-	return stones().filter(func(s: Node3D) -> bool: return s.get_meta("state").get("flying", false) and s.get_meta("state").to.distance_to(main.player.position) < DANGER).map(func(s: Node3D) -> Dictionary: return {part = "incoming", pos = s.get_meta("state").to + Vector3.UP, radius = 2.0})
+	return stones().filter(func(s: Node3D) -> bool: return not s.get_meta("state").rest and s.get_meta("state").due <= s.get_meta("state").window and s.get_meta("state").to.distance_to(main.player.position) < DANGER).map(func(s: Node3D) -> Dictionary: return {part = "incoming", pos = s.get_meta("state").to + Vector3.UP, radius = 2.0})
 
 
 func boulders() -> Array:
@@ -174,7 +215,9 @@ func crush(center: Vector3, radius: float) -> bool:
 
 func shatter(stone: Node3D) -> void:
 	_release(stone)
-	rocks(stone.position, 8, 0.3, 1.1)
+	rocks(stone.position, 14, 0.24, 1.2)
+	spray("debris", stone.position, 0.8)
+	spray("plume", stone.position, 0.7)
 	spray("dust_ring", stone.position, 1.0)
 	main.sfx.play("rock")
 	stone.queue_free()
@@ -227,21 +270,26 @@ func warn_rake(from: Vector3, to: Vector3, half: float, tell: int, kind := "warn
 func lay_rake(node: Node3D, from: Vector3, to: Vector3, half: float) -> void:
 	var gap := to - from
 	var size := Vector2(gap.length() * 0.5, half)
-	node.position = Vector3((from.x + to.x) * 0.5, node.position.y, (from.z + to.z) * 0.5)
+	node.position = Vector3((from.x + to.x) * 0.5, 0.0, (from.z + to.z) * 0.5)
 	node.rotation.y = atan2(-gap.z, gap.x)
-	node.get_child(0).mesh.size = size * 2.0
+	node.get_child(0).mesh.size = _volume(size)
 	node.get_meta("paint").set_shader_parameter("half_size", size)
 	node.set_meta("half", size)
 	node.set_meta("rake", gap.normalized())
 
 
+func beaming() -> bool:
+	return _items.any(func(i: Dictionary) -> bool: return i.kind in BEAMS)
+
+
 func beam(from: Vector3, to: Vector3, time: int) -> void:
 	var node := Node3D.new()
-	var core := Build.add(node, _pipe(0.42), Build.paint(Color(3.4, 3.0, 2.0), true))
-	var skin := Build.paint(Color(3.0, 1.2, 0.15, 0.55), true)
+	var core := Build.add(node, _pipe(0.42), Build.paint(Color(2.6, 1.9, 0.9), true))
+	var skin := Build.paint(Color(1.7, 0.55, 0.05, 0.6), true)
 	skin.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	var sheath := Build.add(node, _pipe(1.15), skin)
 	var glow := _lamp(node, Build.DANGER, 14.0, 16.0)
+	shimmer(glow, 7.0, Vector3.UP)
 	main.sfx.play("beam")
 	main.ignite(main.titan.furnace())
 	var state := {end = float(time), last = 0.0}
@@ -258,6 +306,7 @@ func beam(from: Vector3, to: Vector3, time: int) -> void:
 		if t > state.end:
 			return fade <= 0.0
 		main.scorch(spot, "Furnace beam", main.titan.RAKE_HALF)
+		grind("beam", spot, 1.5, Build.MOLTEN)
 		if main.beam_blocked(spot):
 			state.end = float(t)
 		if spot.distance_to(from) - state.last > 2.6 or t == 1:
@@ -271,7 +320,8 @@ func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable,
 	paint.set_shader_parameter("half_", half)
 	var node := _crowd(PUFFS, paint)
 	node.custom_aabb = AABB(Vector3(-60, -10, -60), Vector3(120, 60, 120))
-	var glow := _lamp(node, Build.hue(element), 12.0, 16.0)
+	var glow := _lamp(node, Build.hue(element), 0.0, 12.0)
+	var bright := 5.0 / (1 + count(kind))
 	main.sfx.play("beam" if element == "fire" else "steam")
 	main.ignite(mouth.call(), Build.hue(element))
 	var state := {last = -9.0}
@@ -282,7 +332,7 @@ func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable,
 		paint.set_shader_parameter("to", spot + Vector3.UP * 0.5)
 		paint.set_shader_parameter("power", fade)
 		glow.position = spot + Vector3.UP * 1.5
-		glow.light_energy = 12.0 * fade
+		glow.light_energy = bright * fade
 		if t > time:
 			return fade <= 0.0
 		main.scorch(spot, title, half, element)
@@ -298,10 +348,12 @@ func rend(from: Vector3, to: Vector3, half: float, time: int, title := "Claw ren
 	_track("rend", Node3D.new(), func(t: int, _node: Node3D) -> bool:
 		var spot := from.lerp(to, minf(float(t) / time, 1.0))
 		main.hit_point(spot, half + main.Player.RADIUS, title)
+		for i in 3:
+			grind("%s %d" % [title, i], spot + (to - from).normalized().cross(Vector3.UP) * half * 0.62 * (i - 1), half * 0.3)
 		if t % 2 == 0:
-			crater(spot, half * 0.9)
 			spray("plume", spot, 0.7)
-			rocks(spot, 2, 0.32, 1.1)
+			spray("grit", spot, 0.6)
+			rocks(spot, 2, 0.3, 0.9)
 			main.street.crush(spot, half)
 			main.jolt(0.22)
 		if t % 5 == 1:
@@ -312,10 +364,9 @@ func rend(from: Vector3, to: Vector3, half: float, time: int, title := "Claw ren
 func ray(mouth: Callable, reach: Callable, time: int, element: String) -> void:
 	var node := Node3D.new()
 	var skins: Array[MeshInstance3D] = []
-	for layer: Array in [[0.32, Color(3.6, 3.4, 3.0)], [0.8, Color(Build.hue(element) * 2.0, 0.5)]]:
+	for layer: Array in [[0.19, Color(2.2, 2.1, 1.9), BaseMaterial3D.BLEND_MODE_MIX], [0.5, Color(Build.hue(element) * 1.8, 0.5), BaseMaterial3D.BLEND_MODE_ADD]]:
 		var paint := Build.paint(layer[1], true)
-		if layer[0] > 0.5:
-			paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		paint.blend_mode = layer[2]
 		skins.append(Build.add(node, _pipe(layer[0]), paint))
 	var glow := _lamp(node, Build.hue(element), 12.0, 15.0)
 	main.sfx.play("beam")
@@ -336,8 +387,9 @@ func ray(mouth: Callable, reach: Callable, time: int, element: String) -> void:
 			spray("sparks", spot, 1.1, Build.hue(element))
 			if t % 3 == 0:
 				main.touch(element, spot, 1.0, false)
-		if t % 2 == 0:
-			crater(Build.flat(from.lerp(to, randf_range(0.15, 1.0))), 1.1, Build.hue(element) * 2.0)
+		grind("ray", Build.flat(to), 0.9, Build.hue(element))
+		if t % 4 == 0:
+			scar("scorch", Build.flat(from.lerp(to, randf_range(0.15, 1.0))), Vector3.BACK, 1.6, Build.hue(element))
 		main.jolt(0.14)
 		return false)
 
@@ -345,16 +397,19 @@ func ray(mouth: Callable, reach: Callable, time: int, element: String) -> void:
 func tide(from: float, to: float, side: float) -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/tide.gdshader")
+	paint.render_priority = 4
 	var sheet := PlaneMesh.new()
 	sheet.size = Vector2(side * 2.0, to - from + 6.0)
-	sheet.subdivide_width = 120
-	sheet.subdivide_depth = 110
+	sheet.subdivide_width = 60
+	sheet.subdivide_depth = 120
 	var middle := Vector3(0, 0, (from + to) * 0.5)
 	var node := Node3D.new()
 	var water := Build.add(node, sheet, paint, middle)
-	water.layers = main.street.WATER_LAYER
+	water.layers = Build.WATER
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	water.custom_aabb = AABB(Vector3(-side, -1, -16), Vector3(side * 2.0, 8, 32))
+	water.custom_aabb = AABB(Vector3(-side, -1, -16), Vector3(side * 2.0, 12, 32))
+	Reflection.of(main).lay(water, paint, sheet.size)
+	paint.set_shader_parameter("sun", main.street._sun.basis.z)
 	main.sfx.play("splash")
 	var end := int((to - from + TIDE_CREST + TIDE_BULGE) / TIDE_SPEED)
 	_track("tide", node, func(t: int, wall: Node3D) -> bool:
@@ -365,14 +420,18 @@ func tide(from: float, to: float, side: float) -> void:
 		paint.set_shader_parameter("clock", t / 60.0)
 		paint.set_shader_parameter("front", crest + TIDE_CREST)
 		paint.set_shader_parameter("broken", smoothstep(0.35, 0.8, run))
-		paint.set_shader_parameter("tall", 3.5 * smoothstep(0.0, 0.16, run) * lerpf(1.0, 0.42, smoothstep(0.45, 1.0, run)) * (1.0 - smoothstep(end, end + 14.0, t)))
+		paint.set_shader_parameter("tall", TIDE_TALL * smoothstep(0.0, 0.16, run) * lerpf(1.0, 0.42, smoothstep(0.45, 1.0, run)) * (1.0 - smoothstep(end, end + 14.0, t)))
 		paint.set_shader_parameter("drain", smoothstep(end + 6.0, end + 70.0, t))
 		if t > end:
 			return t >= end + 72
 		if t % 3 == 0:
-			for i in 4:
+			var high := TIDE_TALL * smoothstep(0.0, 0.16, run) * lerpf(1.0, 0.45, smoothstep(0.45, 1.0, run))
+			for i in 5:
 				var x := randf_range(-side, side)
-				spray("spume", Vector3(x, 2.6 * lerpf(1.0, 0.45, run), crest + tide_bulge(x) + 0.9), 1.0, Color.WHITE, Vector3(0, 0.8, 1.0))
+				var lip := Vector3(x, high * 0.85, crest + tide_bulge(x) + 2.2)
+				spray("froth", lip, 1.7, Color.WHITE, Vector3(0, 0.5, 1.0))
+				if i < 2:
+					spray("mist", lip + Vector3(0, 0.6, -1.5), 1.5, Color.WHITE, Vector3(0, 0.8, -1.0))
 		if t % 4 == 0:
 			main.jolt(0.18)
 		if t > 5 and absf(main.player.position.z - crest - tide_bulge(main.player.position.x)) < TIDE_HALF:
@@ -406,12 +465,19 @@ func leave(element: String, spot: Vector3, wide: float, life := 300) -> void:
 
 func fire(pos: Vector3, radius: float, life: int) -> void:
 	if pools("water", pos, 0.0).size() + pools("ice", pos, 0.0).size() > 0:
-		spray("steam", pos, 1.6)
+		spray("steam", pos, 0.9)
 		main.sfx.play("steam")
 		return
 	var node := _zone(pos, Vector2(radius, radius), false)
 	node.get_meta("paint").set_shader_parameter("cooled", 0.05)
 	var paint := Build.ramp(BLAZE, "fire")
+	paint.render_priority = 4
+	scar("scorch", pos, Vector3.BACK, radius * 1.7)
+	var haze := shimmer(node, radius * 3.0, Vector3.UP * radius * 1.1)
+	var smoke := Particles.make("smoulder", 0.35 * radius)
+	smoke.position = Vector3.UP * radius * 0.9
+	smoke.preprocess = 0.8
+	node.add_child(smoke)
 	var cards := 5 + int(radius * 4.0)
 	var flames := _crowd(cards, paint)
 	for i in cards:
@@ -422,15 +488,18 @@ func fire(pos: Vector3, radius: float, life: int) -> void:
 	node.add_child(flames)
 	var blaze := Particles.make("embers", 0.4 + 0.1 * radius)
 	node.add_child(blaze)
-	var glow := _lamp(node, Build.DANGER, 0.0, 5.0 + 1.5 * radius)
-	glow.position = Vector3.UP
+	var glow := _lamp(node, Color("ff7a1e"), 0.0, 6.0 + 2.4 * radius)
+	glow.position = Vector3.UP * (0.8 + 0.4 * radius)
+	glow.visible = count("fire") < LAMPS
 	node.set_meta("dead", false)
 	var state := {left = life}
 	_track("fire", node, func(t: int, _node: Node3D) -> bool:
 		state.left = mini(state.left - 1, 14 if node.get_meta("dead") else life)
 		var left := clampf(state.left / 26.0, 0.0, 1.0)
-		glow.light_energy = 3.4 * left * randf_range(0.85, 1.15)
+		glow.light_energy = left * (4.6 + 0.9 * sin(t * 0.31) + 0.6 * sin(t * 0.83 + pos.x))
 		blaze.emitting = left > 0.6
+		smoke.emitting = left > 0.3
+		haze.material_override.set_shader_parameter("power", left)
 		node.get_meta("paint").set_shader_parameter("cooled", lerpf(0.9, 0.05, left))
 		paint.set_shader_parameter("power", minf(t / 7.0, 1.0) * left)
 		if t % 6 == 0 and left > 0.5:
@@ -438,21 +507,6 @@ func fire(pos: Vector3, radius: float, life: int) -> void:
 		if t > 14 and left > 0.5:
 			main.hit_point(pos, radius * 0.85, "Burning ground", "fire")
 		return state.left <= 0)
-
-
-func _crowd(amount: int, paint: Material, mesh: Mesh = _card) -> MultiMeshInstance3D:
-	var crowd := MultiMesh.new()
-	crowd.transform_format = MultiMesh.TRANSFORM_3D
-	crowd.mesh = mesh
-	crowd.instance_count = amount
-	for i in amount:
-		crowd.set_instance_transform(i, Transform3D.IDENTITY)
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = crowd
-	node.material_override = paint
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	return node
 
 
 func sac(at: Vector3, element: String, radius: float, drops: float) -> Node3D:
@@ -483,16 +537,51 @@ func glob(from: Vector3, to: Vector3, tell: int, element: String, wide: float, l
 		return true)
 
 
+func blast(at: Vector3, radius: float) -> void:
+	scar("scorch", at, Vector3.BACK, radius * 1.3, Build.DANGER)
+	spray("pillar", at + Vector3.UP * 0.5, 0.25 * radius)
+	spray("soot", at + Vector3.UP, 0.3 * radius)
+	spray("embers", at + Vector3.UP, 0.4 * radius)
+	flash(at + Vector3.UP * 1.5, 3.4 * radius, Build.DANGER * 0.6, FLARE, 12)
+	flash(at + Vector3.UP * 1.5, 1.6 * radius, Color(0.95, 0.8, 0.42), FLARE, 5)
+	var fume := ShaderMaterial.new()
+	fume.shader = preload("res://shaders/fireball.gdshader")
+	fume.render_priority = 1
+	var orb := Build.ball(1.0)
+	orb.radial_segments = 28
+	orb.rings = 14
+	var balls := _crowd(7, fume, orb)
+	for i in 7:
+		var side := Vector3(cos(i * 1.05), 0.35 + 0.35 * (i % 2), sin(i * 1.05)) * 0.52 if i < 6 else Vector3.UP * 0.55
+		balls.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (0.62 if i == 6 else randf_range(0.38, 0.5))), side))
+	var node := Node3D.new()
+	node.position = Build.flat(at)
+	node.add_child(balls)
+	var glow := _lamp(node, Color("ff8a30"), 0.0, 5.0 * radius)
+	glow.position = Vector3.UP * 3.0
+	var haze := shimmer(node, 2.4 * radius, Vector3.UP * radius)
+	_track("bit", node, func(t: int, _node: Node3D) -> bool:
+		glow.light_energy = 26.0 * pow(maxf(1.0 - t / 30.0, 0.0), 2.0)
+		glow.visible = t < 30
+		balls.scale = Vector3.ONE * radius * lerpf(0.5, 1.0, 1.0 - pow(maxf(1.0 - t / 12.0, 0.0), 2.0))
+		balls.visible = t < FIREBALL
+		fume.set_shader_parameter("age", minf(float(t) / FIREBALL, 1.0))
+		haze.material_override.set_shader_parameter("power", 1.0 - t / 150.0)
+		return t >= 150)
+
+
 func bolt(from: Vector3, to: Vector3) -> void:
 	var node := Node3D.new()
-	var paints := [Build.paint(Color(3.2, 3.4, 4.0), true), Build.paint(Color(0.5, 0.9, 3.4, 0.7), true)]
+	var paints := [Build.paint(Color(2.4, 2.6, 3.2), true), Build.paint(Color(0.5, 0.9, 3.4, 0.7), true)]
 	paints[1].blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	var links: Array[MeshInstance3D] = []
 	for i in 22:
 		links.append(Build.add(node, Build.box(Vector3.ONE), paints[i % 2]))
 	var glow := _lamp(node, Build.hue("lightning"), 0.0, 18.0)
 	glow.position = to + Vector3.UP * 2.0
+	node.visible = false
 	_track("bit", node, func(t: int, _node: Node3D) -> bool:
+		node.visible = true
 		var left := 1.0 - t / 13.0
 		glow.light_energy = 16.0 * left
 		if t % 3 == 1:
@@ -500,16 +589,19 @@ func bolt(from: Vector3, to: Vector3) -> void:
 			for i in 11:
 				var next := from.lerp(to, (i + 1) / 11.0) + Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * (1.1 if i < 10 else 0.0)
 				for k in 2:
-					var thick := [0.16, 0.5][k] * left as float
+					var thick := [0.1, 0.3][k] * left as float
 					links[i * 2 + k].transform = Transform3D(_along(next - last).scaled_local(Vector3(thick, last.distance_to(next) * 1.06, thick)), (last + next) * 0.5)
 				last = next
 		return t >= 12)
 
 
-func geyser(pos: Vector3, tall: float) -> void:
+func geyser(pos: Vector3, tall: float, wide := tall, life := 34) -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/geyser.gdshader")
 	paint.set_shader_parameter("seed", randf() * 30.0)
+	paint.set_shader_parameter("girth", wide / tall)
+	var brim: float = main.street.brim(pos, wide)
+	var squash := Vector3(1, 1, brim / wide)
 	var wall := CylinderMesh.new()
 	wall.top_radius = 1.25
 	wall.bottom_radius = 0.8
@@ -519,12 +611,15 @@ func geyser(pos: Vector3, tall: float) -> void:
 	wall.cap_top = false
 	wall.cap_bottom = false
 	var sheet := Build.add(self, wall, paint, pos)
-	for i in 6:
-		spray("spatter", pos + Vector3(cos(i * 1.05), 0.1, sin(i * 1.05)) * tall * 0.7, 1.3, Color.WHITE, Vector3(cos(i * 1.05) * 0.5, 1.6, sin(i * 1.05) * 0.5))
+	for i in maxi(6, int(wide * 1.3)):
+		var out := Vector3(cos(i * 1.05), 0, sin(i * 1.05))
+		spray("burst", pos + out * squash * wide * 0.7 + Vector3.UP * 0.1, tall * 0.2, Color.WHITE, out * 0.5 + Vector3.UP * 1.6)
+	for i in 3:
+		spray("mist", pos + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * squash * wide * 0.6 + Vector3.UP * 0.3, tall * 0.3)
 	_track("bit", sheet, func(t: int, _node: Node3D) -> bool:
-		var u := t / 34.0
+		var u := float(t) / life
 		var high := tall * sin(PI * minf(0.12 + u * 0.88, 1.0))
-		sheet.scale = Vector3(tall * (0.75 + 0.5 * u), maxf(high, 0.05), tall * (0.6 + 0.4 * u))
+		sheet.scale = Vector3(wide * (0.75 + 0.5 * u), maxf(high, 0.05), brim * (0.6 + 0.4 * u))
 		sheet.position.y = high * 0.5
 		paint.set_shader_parameter("age", u)
 		return u >= 1.0)
@@ -548,7 +643,7 @@ func patch(kind: String, pos: Vector3, wide: float, life: int) -> void:
 	paint.render_priority = -1
 	var sheet := PlaneMesh.new()
 	sheet.size = Vector2(wide, wide) * 2.2
-	Build.add(node, sheet, paint)
+	Reflection.of(main).soak(Build.add(node, sheet, paint), paint, sheet.size)
 	_track("pool", node, func(t: int, _node: Node3D) -> bool:
 		state.left -= 1
 		paint.set_shader_parameter("spread", minf(smoothstep(0.0, 16.0, t), clampf(state.left / 24.0, 0.0, 1.0)))
@@ -572,6 +667,21 @@ func patch(kind: String, pos: Vector3, wide: float, life: int) -> void:
 					state.merge({kind = "water", left = state.thaw, thaw = 0}, true)
 		paint.set_shader_parameter("kind", POOLS.find(state.kind))
 		return state.left <= 0)
+
+
+func puddle(pos: Vector3, wide: float, life := 1 << 30) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/pool.gdshader")
+	paint.set_shader_parameter("seed", absf(pos.x) * 1.7 + absf(pos.z))
+	paint.set_shader_parameter("kind", POOLS.find("water"))
+	paint.render_priority = -1
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(wide, wide) * 2.2
+	var node := Build.add(self, sheet, paint, Build.flat(pos) + Vector3.UP * (0.035 + 0.002 * fposmod(pos.x, 5.0)))
+	Reflection.of(main).soak(node, paint, sheet.size)
+	_track("puddle", node, func(t: int, _node: Node3D) -> bool:
+		paint.set_shader_parameter("spread", minf(smoothstep(0.0, 24.0, t), smoothstep(0.0, 240.0, life - t)))
+		return t >= life)
 
 
 func _tick_live(pos: Vector3, state: Dictionary) -> void:
@@ -600,7 +710,7 @@ func react(element: String, at: Vector3, radius: float) -> void:
 					warn_circle(node.position, state.wide, GAS_FUSE, "blast", "fire")
 			["fire", "ice"]:
 				state.merge({kind = "water", left = maxi(state.thaw, 480), thaw = 0}, true)
-				spray("steam", node.position, 1.8)
+				spray("steam", node.position, 1.0)
 				main.sfx.play("steam")
 			["lightning", "water"]:
 				if state.live == 0:
@@ -664,7 +774,7 @@ func falling_stone(spot: Vector3, tell: int, wide: float, title: String) -> void
 
 
 func trench(pos: Vector3, wait: int) -> void:
-	crater(pos, 1.9, Build.MOLTEN)
+	crater(pos, 1.6, Build.MOLTEN)
 	var node := Node3D.new()
 	node.position = pos
 	_track("trench", node, func(t: int, _node: Node3D) -> bool:
@@ -699,8 +809,15 @@ func _along(gap: Vector3) -> Basis:
 func ring(center: Vector3, wait := 0, element := "") -> void:
 	var node := Node3D.new()
 	node.position = center
-	var glow := Build.add(node, Build.hoop(0.95, 1.0), Build.paint(Build.hue(element) * 1.5, true), Vector3(0, 0.3, 0))
-	var slabs := _crowd(SLABS, _rock_paint if element == "" else Build.paint(Color("c4e8ff") * 1.15, false, Color("3a6fb8"), 0.05), _rocks[1])
+	var rift := ShaderMaterial.new()
+	rift.shader = preload("res://shaders/rift.gdshader")
+	rift.render_priority = 3
+	if element != "":
+		rift.set_shader_parameter("hue", Build.hue(element))
+		rift.set_shader_parameter("calm", 1.0)
+	var floor_ := BoxMesh.new()
+	Scars.ghost(Build.add(node, floor_, rift))
+	var slabs := _crowd(SLABS, _rock_paint if element == "" else _frost(), _spike())
 	slabs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	node.add_child(slabs)
 	node.visible = false
@@ -711,16 +828,41 @@ func ring(center: Vector3, wait := 0, element := "") -> void:
 		var radius := 3.0 + (t - wait) * RING_SPEED
 		wave_node.visible = true
 		wave_node.set_meta("radius", radius)
-		glow.scale = Vector3(radius, 5.0, radius)
+		rift.set_shader_parameter("radius", radius)
+		rift.set_shader_parameter("past", smoothstep(1.2, 3.0, radius - Build.flat(main.player.position - center).length()))
+		floor_.size = Vector3(radius + 1.5, 0.8, radius + 1.5) * 2.0
+		if t % 3 == 0:
+			scars.lift(center, radius - 3.0 * RING_SPEED, radius, 0.1)
+		if t % 2 == 0:
+			var spot := center + Vector3.BACK.rotated(Vector3.UP, randf() * TAU) * radius
+			if main.clamp_to_street(spot).distance_to(spot) < 1.0:
+				spray("grit", spot, 0.5)
+				spray("step_dust", spot, 2.2)
 		for i in SLABS:
 			var a := TAU * i / SLABS
 			var size := (0.8 + 0.5 * sin(i * 7.3)) * (1.0 if element == "" else 1.5)
-			var tilt := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 0.7 + 0.3 * sin(i * 3.1))
-			slabs.multimesh.set_instance_transform(i, Transform3D(tilt.scaled(Vector3.ONE * size), Vector3(cos(a), 0, sin(a)) * (radius - 0.7 + 0.3 * sin(i * 5.7)) + Vector3(0, 0.25 * size, 0)))
+			var tilt := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, (0.7 if element == "" else -0.5) + 0.3 * sin(i * 3.1))
+			slabs.multimesh.set_instance_transform(i, Transform3D(tilt.scaled(Vector3.ONE * size), Vector3(cos(a), 0, sin(a)) * (radius - 0.7 + 0.3 * sin(i * 5.7)) + Vector3(0, (0.25 if element == "" else 0.7) * size, 0)))
 		main.hit_ring(center, radius, 0.65, "Shock ring" if element == "" else "Frost wave", element)
 		if element != "":
 			main.touch(element, center + Build.flat(main.player.position - center).normalized() * radius, 2.0)
 		return radius >= RING_END)
+
+
+func _frost() -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/ice.gdshader")
+	return paint
+
+
+func _spike() -> Mesh:
+	var spike := CylinderMesh.new()
+	spike.top_radius = 0.0
+	spike.bottom_radius = 0.42
+	spike.height = 2.2
+	spike.radial_segments = 5
+	spike.rings = 1
+	return spike
 
 
 func bullet(from: Vector3, to: Vector3) -> void:
@@ -736,9 +878,10 @@ func bullet(from: Vector3, to: Vector3) -> void:
 			return true
 		if shot.position.y < 0.0:
 			var ground: Vector3 = start - way * start.y / way.y
-			crater(ground, 0.7)
+			crater(ground, 0.5)
 			spray("plume", ground, 0.4)
-			rocks(ground, 3, 0.16, 0.5)
+			spray("grit", ground, 0.4)
+			rocks(ground, 3, 0.16, 0.4)
 			main.sfx.play("rock")
 		return t > BULLET_FRAMES or shot.position.y < 0.0)
 
@@ -793,4 +936,43 @@ func arrow(from: Vector3, to: Vector3) -> Node3D:
 
 
 func _heat(node: Node3D, t: int, tell: int) -> void:
-	node.get_meta("paint").set_shader_parameter("fill", clampf(float(t) / tell, 0.0, 1.0))
+	var paint: ShaderMaterial = node.get_meta("paint")
+	node.set_meta("left", tell - t)
+	paint.set_shader_parameter("fill", clampf(float(t) / tell, 0.0, 1.0))
+	paint.set_shader_parameter("drawn", minf(t / 6.0, 1.0))
+	paint.set_shader_parameter("urgent", clampf(1.0 - float(tell - t) / SIGNAL, 0.0, 1.0))
+	paint.set_shader_parameter("last", float(t >= tell - LAST and t <= tell))
+
+
+func gob(from: Vector3, to: Vector3, tell: int, wide: float) -> void:
+	warn_circle(to, wide, tell, "splat")
+	var ball := Build.add(self, Build.ball(0.36 * wide), Build.paint(Build.MOLTEN, true), from)
+	ball.add_child(Particles.make("embers", 0.7))
+	_track("glob", ball, func(t: int, _node: Node3D) -> bool:
+		var u := float(t) / tell
+		ball.position = from.lerp(to, u) + Vector3.UP * 30.0 * u * (1.0 - u)
+		if t < tell:
+			return false
+		main.crash(to, wide, "Molten bronze", 0.3, false)
+		scar("scorch", to, Vector3.BACK, wide, Build.MOLTEN)
+		return true)
+
+
+func dry(kinds: Array, near: float, age: int) -> void:
+	var marks := _items.filter(func(i: Dictionary) -> bool: return i.kind in kinds and is_instance_valid(i.node))
+	for item in _items:
+		if not is_instance_valid(item.node):
+			continue
+		if item.kind == "fire" and item.t >= SMOTHER and marks.any(func(m: Dictionary) -> bool: return _beside(m.node, item.node.position) < item.node.get_meta("half").x):
+			item.node.set_meta("dead", true)
+		if item.kind != "pool" or item.t < age:
+			continue
+		var state: Dictionary = item.node.get_meta("state")
+		if state.left > DRY and state.left < EVER and marks.any(func(m: Dictionary) -> bool: return _beside(m.node, item.node.position) < near):
+			state.left = DRY
+
+
+func _beside(mark: Node3D, at: Vector3) -> float:
+	var half: Vector2 = mark.get_meta("half")
+	var gap := (mark.transform.affine_inverse() * at).abs()
+	return Vector2(maxf(gap.x - half.x, 0.0), maxf(gap.z - half.y, 0.0)).length()

@@ -32,6 +32,6 @@ const used = [...new Set(Object.values(S).flatMap((s) => s[1].map((l) => l[0])))
 for (const [n, s] of Object.entries(S)) { const r = await p.evaluate((a) => window.mix(...a), s); fs.writeFileSync(`${OUT}/audio/${n}.wav`, Buffer.from(r.wav, 'base64')); process.stdout.write(`${n} rms ${r.rms.toFixed(0)}dB low ${r.low.toFixed(0)}% | `); }
 await b.close();
 fs.copyFileSync(`${DL}/raw/boss_full.wav`, `${OUT}/audio/music.wav`); fs.copyFileSync(`${DL}/hero/Rogue_Hooded.glb`, `${OUT}/hero/hero.glb`);
-for (const f of fs.readdirSync(`${DL}/city`)) if (!/texture|LICENSE|base|road|watertower/.test(f)) fs.copyFileSync(`${DL}/city/${f}`, `${OUT}/city/${f}`);
-for (const f of ['smoke_04', 'smoke_07', 'spark_04', 'spark_06', 'star_08', 'flare_01', 'scorch_02', 'light_01', 'muzzle_04']) fs.copyFileSync(find[f] ?? (() => { let r; const w = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? w(d + '/' + e.name) : e.name === f + '.png' && !/Rotated/.test(d) && (r ??= d + '/' + e.name))); w(`${DL}/x_kpart`); return r; })(), `${OUT}/fx/${f}.png`);
+for (const f of fs.readdirSync(`${DL}/city`)) if (!/texture|LICENSE|base|road|bush|watertower/.test(f)) fs.copyFileSync(`${DL}/city/${f}`, `${OUT}/city/${f}`);
+for (const f of ['spark_04', 'spark_06', 'star_08', 'flare_01', 'scorch_02', 'light_01', 'muzzle_04']) fs.copyFileSync(find[f] ?? (() => { let r; const w = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? w(d + '/' + e.name) : e.name === f + '.png' && !/Rotated/.test(d) && (r ??= d + '/' + e.name))); w(`${DL}/x_kpart`); return r; })(), `${OUT}/fx/${f}.png`);
 for (const f of fs.readdirSync(`${DL}/fonts`)) fs.copyFileSync(`${DL}/fonts/${f}`, `${OUT}/fonts/${f}`);

@@ -8,7 +8,12 @@ const PLANS := {
 	gore = [Vector3(1, 0, -2), [10, 28, 36, 39, 42, 46, 52, 62, 80]], throw = [Vector3(3, 0, 8), [16, 40, 56, 62, 72, 82, 92, 104, 112, 124]],
 	stomp = [Vector3(1, 0, -3), [12, 30, 42, 46, 48, 56, 70, 84, 96]], hurl = [Vector3(-2, 0, 8), [24, 40, 46, 50, 52, 54, 56, 59, 64, 76, 86, 98]],
 	swat = [Vector3(4.5, 0, -14), [10, 24, 32, 35, 38, 44, 56, 70]], smash = [Vector3(0, 0, 0), [20, 36, 46, 56, 66, 76, 96, 106, 130]],
-	roar = [Vector3(0, 0, 8), [10, 24, 34, 48, 60, 70, 80, 95, 120]], reel = [Vector3(2, 0, 4), [6, 14, 30, 50, 80, 96, 110]],
+	roar = [Vector3(0, 0, 8), [10, 24, 34, 48, 60, 70, 80, 95, 120]],
+	despair = [Vector3(2, 0, 8), [10, 30, 50, 66, 76, 86, 96, 101, 104, 110, 118, 126, 140, 154, 164, 180]],
+	rush = [Vector3(-3, 0, 12), [12, 30, 44, 50, 56, 60, 64, 68, 72, 80, 92, 110, 126, 134, 142, 156, 180, 200]],
+	flurry = [Vector3(1, 0, 6), [10, 24, 32, 36, 40, 50, 58, 62, 66, 82, 86, 90, 108, 134, 158, 162, 170]],
+	leap = [Vector3(2, 0, 10), [10, 30, 36, 40, 46, 52, 55, 58, 62, 72, 84, 100, 116, 122, 128, 132, 136, 150]],
+	gasp = [Vector3(1, 0, 0), [6, 18, 30, 46, 62, 78, 90]], reel = [Vector3(2, 0, 4), [6, 14, 30, 50, 80, 96, 110]],
 }
 
 var main: Node3D
@@ -43,6 +48,14 @@ func _initialize() -> void:
 			m.health = 900.0
 			m._enraged = true
 			m._fury = true
+		if scene in ["rush", "flurry", "leap", "gasp"]:
+			m._enraged = true
+			m._dire = true
+			m._dread = 1.0
+			m._break_axe()
+		if scene == "despair":
+			m.health = 540.0
+			m._enraged = true
 		if scene == "smash":
 			m.take("axe", 999.0, 0.0, false)
 			await _hold(60)
@@ -128,6 +141,54 @@ func _place() -> void:
 		await _snap()
 
 
+func _hall() -> void:
+	await _hold(100)
+	main.get_children().filter(func(n: Node) -> bool: return n is CanvasLayer or n is Control).map(func(n: Node) -> void: n.visible = false)
+	for view: Array in [[Vector3(5, 3.2, 15), Vector3(0, 1, -10), 50.0], [Vector3(20.5, 5.5, 2.5), Vector3(15, 3.2, -6), 50.0], [Vector3(-11.5, 3.6, 8.5), Vector3(-15, 1.6, 1), 50.0], [Vector3(18, 5.5, -4), Vector3(33, 3.5, -15), 55.0], [Vector3(13.6, 5.0, 3.6), Vector3(11, 2.8, -2), 50.0], [Vector3(-6, 3, 14), Vector3(2, 29, -12), 70.0], [Vector3(0, 9, 2), Vector3(0, 10, -34), 65.0], [Vector3(14, 7, -8), Vector3(-37, 8, -16), 60.0], [Vector3(0, 40, 22), Vector3(0, 0, -1), 45.0], [Vector3(4, 11, -22), Vector3(-2, 8, 40), 60.0], [Vector3(-14, 15, -6), Vector3(-22, 19, -17), 60.0], [Vector3(0, 22, 40), Vector3(0, 0, -19.3), 45.0]]:
+		main._camera.shot = func() -> Dictionary: return {from = view[0], to = view[1], fov = view[2]}
+		main.titan.visible = view[0].y < 3.5 and view[0].x > 0.0 or view[0].y > 20.0
+		main._camera.cine = 1.0
+		await _hold(6)
+		await _snap()
+
+
+func _dressing() -> void:
+	await _hold(100)
+	main.get_children().filter(func(n: Node) -> bool: return n is CanvasLayer or n is Control).map(func(n: Node) -> void: n.visible = false)
+	main.titan.visible = false
+	for view: Array in [[Vector3(-6.4, 5.2, -19.6), Vector3(-6.4, 2.2, -25.4), 45.0], [Vector3(-20.5, 5.5, -19.5), Vector3(-24.4, 2.6, -26.2), 50.0], [Vector3(4.5, 5.0, -18.5), Vector3(-0.3, 3.0, -26.2), 50.0], [Vector3(-14.9, 2.6, 6.0), Vector3(-15.0, 1.7, 1.2), 50.0], [Vector3(-24.0, 9.0, -8.0), Vector3(-37.0, 14.0, -4.0), 60.0], [Vector3(-18.5, 6.0, -23.0), Vector3(-18.0, 4.6, -44.0), 60.0], [Vector3(-6.5, 3.2, 1.0), Vector3(-11.5, 3.0, -1.8), 45.0], [Vector3(24.0, 6.0, 15.0), Vector3(31.0, 3.0, 8.0), 55.0], [Vector3(-24.5, 6.0, -4.0), Vector3(-31.5, 5.0, -6.0), 60.0], [Vector3(3.0, 1.2, 8.0), Vector3(-2.0, 0.0, -10.0), 60.0], [Vector3(26.0, 5.0, -20.0), Vector3(30.8, 3.0, -27.0), 55.0], [Vector3(-13.0, 17.0, -4.0), Vector3(-22.0, 18.5, -14.0), 55.0]]:
+		main._camera.shot = func() -> Dictionary: return {from = view[0], to = view[1], fov = view[2]}
+		main._camera.cine = 1.0
+		await _hold(8)
+		await _snap()
+
+
+func _wreckage() -> void:
+	await _hold(60)
+	var hall: Node3D = main.arena
+	var wall: Dictionary = hall.walls[1]
+	main._camera.shot = func() -> Dictionary: return {from = Vector3(2.5, 7.0, -10.5), to = Vector3(15.0, 1.0, -1.0), fov = 52.0}
+	main.titan.visible = false
+	main._camera.cine = 1.0
+	await _hold(6)
+	await _snap()
+	hall.smash(wall.pos + Vector3(-1, 0, 1.5), 3.0)
+	for wait: int in [4, 10, 16]:
+		await _hold(wait)
+		await _snap()
+	hall._topple(hall.columns[1], Vector3(-0.4, 0, 1).normalized(), "")
+	for wait: int in [22, 14, 20]:
+		await _hold(wait)
+		await _snap()
+	await _hold(120)
+	await _snap()
+	main.player.position = Vector3(0, 0, 8)
+	hall._lift_wall(Vector3(14, 0, 3), 0.0)
+	for wait: int in [40, 10, 10, 60]:
+		await _hold(wait)
+		await _snap()
+
+
 func _intro() -> void:
 	main.phase = main.Phase.START
 	main.player.visible = false
@@ -169,6 +230,8 @@ func _play() -> void:
 	bot.rng.seed = 5
 	if OS.get_environment("FURY"):
 		main.titan.health = 1000.0
+	if OS.get_environment("DREAD"):
+		main.titan.health = 560.0
 	for i in 24 * 50:
 		main.step(bot.think(main))
 		main.player.health = 5
@@ -186,6 +249,10 @@ func _finale() -> void:
 	await _hold(40)
 	var m: Node3D = main.titan
 	m._enraged = true
+	if OS.get_environment("DREAD"):
+		m._dire = true
+		m._dread = 1.0
+		m._break_axe()
 	m.health = 1.0
 	m.take("body", 50.0, 0.0, false)
 	for wait: int in [30, 60, 110]:

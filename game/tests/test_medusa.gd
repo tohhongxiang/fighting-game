@@ -4,6 +4,7 @@ const Bot = preload("res://tests/bot.gd")
 const Build = preload("res://build.gd")
 const Medusa = preload("res://medusa.gd")
 const HAIR := ["volley", "lash", "drip"]
+const LAST := ["crack", "glare", "pounce"]
 
 var main: Node3D
 var medusa: Node3D
@@ -18,7 +19,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("medusa"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _her_face_stays_on_the_screen, _kneel_offers_the_brow, _a_break_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death]
+	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _useful_things_light_up, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _a_break_during_each_attack_is_safe, _kneel_offers_the_brow, _her_face_stays_on_the_screen, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death, _her_last_quarter_makes_her_desperate, _desperate_hits_stay_inside_their_warning, _every_desperate_attack_can_be_dodged, _the_glass_answers_the_moving_gaze, _she_tires_in_her_last_quarter, _the_tail_cracks_at_its_tip, _her_haste_spares_the_strike, _her_body_carries_its_momentum, _the_whip_stays_whole, _a_prowl_keeps_the_next_warning_in_step, _her_last_stand_stays_clear]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -60,8 +61,18 @@ func _play(frames: int, change := {}, mortal := false) -> void:
 func _attacks() -> Dictionary:
 	return {
 		stare = medusa._stare, fan = medusa._fan, sweep = medusa._sweep, slam = medusa._slam, constrict = medusa._constrict, claw = medusa._claw,
-		scream = medusa._scream, lunge = medusa._lunge, roar = medusa._roar, volley = medusa._volley, lash = medusa._lash, drip = medusa._drip,
+		scream = medusa._scream, lunge = medusa._lunge, roar = medusa._roar, crack = medusa._crack, glare = medusa._glare, pounce = medusa._pounce, despair = medusa._despair, pant = medusa._pant, volley = medusa._volley, lash = medusa._lash, drip = medusa._drip,
 	}
+
+
+func _anger(title: String, fury: bool) -> void:
+	medusa._fury = fury
+	medusa._enraged = fury
+	medusa.health = 900.0 if fury else 1900.0
+	if title in LAST:
+		medusa.health = 500.0
+		medusa._dire = true
+		medusa._dread = 1.0
 
 
 func _force(title: String) -> void:
@@ -227,6 +238,19 @@ func _a_gondola_falls_on_her() -> void:
 	_check(main.arena.towers.size() == 1 and medusa.kneel > 0 and medusa.health < health - 80.0, "a gondola falls on her")
 
 
+func _useful_things_light_up() -> void:
+	var lit := func(thing: Dictionary) -> bool: return thing.ink.get_shader_parameter("power") == 1.0
+	main.player.position = Vector3(0, 0, 3)
+	_play(20)
+	_check(not (main.arena.panels + main.arena.towers).any(lit), "all lines are dim at rest")
+	_play(2, {aim = main.arena.towers[1].pos})
+	_check(main.arena.towers.map(lit) == [false, true], "the gondola in her aim lights up")
+	main.player.position = _shelter(0)
+	_force("stare")
+	_play(4)
+	_check(lit.call(main.arena.panels[0]) and main.arena.panels.filter(lit).size() == 1, "only the panel before the gaze lights up")
+
+
 func _venom_can_be_shot() -> void:
 	main.player.position = Vector3(0, 0, 14)
 	_play(30)
@@ -236,6 +260,16 @@ func _venom_can_be_shot() -> void:
 	var drop: Dictionary = main.hazards._items.filter(func(i: Dictionary) -> bool: return i.kind == "venom")[0]
 	main.bullet_hit(drop.node.position + Vector3(0, 0, 4), drop.node.position - Vector3(0, 0, 1))
 	_check(before > 0 and main.hazards.count("venom") == before - 1, "a shot bursts the venom")
+	_force("lunge")
+	_play(40)
+	medusa._hair = medusa._volley
+	medusa._hair_t = 0
+	for i in 90:
+		main.player.position = Build.flat(medusa.snakes()[6].pos) + Vector3(0, 0, 3)
+		_play(1)
+		for item: Dictionary in main.hazards._items.filter(func(i: Dictionary) -> bool: return i.kind == "venom" and i.t < 2):
+			var far: float = item.node.position.distance_to(main.player.position)
+			_check(far > Medusa.VENOM_LEAST - 1.0, "no snake spits at a hero beside its mouth, %.1f m" % far)
 
 
 func _broken_parts_lose_their_attacks() -> void:
@@ -265,17 +299,23 @@ func _stone_snakes_stop_the_hair() -> void:
 
 
 func _hits_stay_inside_their_warning() -> void:
-	for title: String in ["fan", "sweep", "slam", "constrict", "lunge", "scream", "claw", "lash"]:
-		for fury: bool in [false, true]:
+	_check_warnings(["fan", "sweep", "slam", "constrict", "lunge", "scream", "claw", "lash"], [false, true])
+
+
+func _desperate_hits_stay_inside_their_warning() -> void:
+	_check_warnings(["crack", "pounce", "slam", "claw"], [true])
+
+
+func _check_warnings(titles: Array, moods: Array) -> void:
+	for title: String in titles:
+		for fury: bool in moods:
 			var outside := {}
 			var turn := 0
 			for x in range(-26, 27, 13):
 				for z in range(-8, 18, 5):
 					_fresh()
 					_clear_floor()
-					medusa._fury = fury
-					medusa._enraged = fury
-					medusa.health = 900.0 if fury else 1900.0
+					_anger(title, fury)
 					main.player.position = [Vector3(2, 0, 4), Vector3(-26, 0, 0), Vector3(26, 0, 17)][turn % 3]
 					turn += 1
 					_play(20)
@@ -340,9 +380,7 @@ func _the_ring_can_be_left() -> void:
 func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false) -> int:
 	_fresh()
 	_clear_floor()
-	medusa.health = 900.0 if fury else 1900.0
-	medusa._fury = fury
-	medusa._enraged = fury
+	_anger(title, fury)
 	main.player.position = Vector3(0, 0, 1.5 if title == "claw" else 7.0)
 	_play(60)
 	main.player.health = 5
@@ -364,7 +402,7 @@ func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false)
 				var off := Build.flat(me - Geometry3D.get_closest_point_to_segment(me, line[0], line[1]))
 				if off.length() < 2.0 + lead * 0.05 and main.player.state != main.player.State.ROLL and lead > 0:
 					now = true
-					if title == "stare":
+					if title in ["stare", "glare"]:
 						way = -Vector2(off.x, off.z).normalized()
 			elif item.node.has_meta("half") and item.kind in ["warning", "stray", "splat"] and not item.node.has_meta("veil"):
 				var half: Vector2 = item.node.get_meta("half")
@@ -383,8 +421,16 @@ func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false)
 
 
 func _every_attack_can_be_dodged() -> void:
-	for fury: bool in [false, true]:
-		for title: String in ["stare", "fan", "sweep", "slam", "constrict", "claw", "scream", "lunge", "volley", "lash", "drip"]:
+	_check_dodges(["stare", "fan", "sweep", "slam", "constrict", "claw", "scream", "lunge", "volley", "lash", "drip"], [false, true])
+
+
+func _every_desperate_attack_can_be_dodged() -> void:
+	_check_dodges(LAST, [true])
+
+
+func _check_dodges(titles: Array, moods: Array) -> void:
+	for fury: bool in moods:
+		for title: String in titles:
 			_check(_dodge(title, fury, Vector2.ZERO, 0) > 0, "%s hits a hero who stands still" % title)
 			var least := 99
 			for lead: int in [12, 20, 30]:
@@ -761,3 +807,194 @@ func _the_slam_finds_a_still_hero() -> void:
 			hits += int(main.player.health < 5)
 			main.player.health = 5
 	_check(tries > 5 and hits >= tries * 0.8, "the slam hits a hero who stands still, %d of %d" % [hits, tries])
+
+
+func _her_last_quarter_makes_her_desperate() -> void:
+	held = false
+	medusa._pause = 1
+	medusa.health = medusa.MAX_HEALTH * 0.24
+	_play(20)
+	_check(medusa._attack.is_valid() and medusa._attack.get_method() == "_despair" and main._camera.shot.is_valid(), "a quarter of her health starts the last stand")
+	_check(main.hazards.count("warning") == 0, "nothing threatens the hero in the scene")
+	var health: float = medusa.health
+	medusa.take("body", 9999.0, 200.0, true)
+	medusa.graze(1.0)
+	medusa.quench()
+	medusa.reflected(medusa.eyes())
+	_check(medusa.health == health and medusa.kneel == 0 and medusa.snakes().size() == 11 and medusa._doing(["_despair"]), "nothing breaks the scene")
+	for i in 400:
+		if medusa._last != "despair":
+			break
+		_play(1, {}, true)
+	_check(medusa._dire and medusa._dread > 0.9 and main.player.health == 5 and not main._camera.shot.is_valid(), "then she is desperate and the fight goes on, %s" % [[medusa._dire, medusa._dread, main.player.health, main._camera.shot.is_valid()]])
+	_check(medusa._last == "crack", "her first attack is always the tail crack, %s" % medusa._last)
+	var seen := {}
+	for i in 5400:
+		main.player.position = Vector3(6.0 * sin(i * 0.01), 0, 3.0)
+		_play(1)
+		medusa.health = 500.0
+		if medusa._attack.is_valid():
+			seen[medusa._attack.get_method()] = true
+	_check(["_crack", "_glare", "_pounce", "_pant"].all(func(title: String) -> bool: return seen.has(title)), "each desperate attack appears, %s" % [seen.keys()])
+	_fresh()
+	held = false
+	medusa._pause = 1
+	medusa.health = 500.0
+	medusa.blade_health = 0.0
+	medusa.crown_health = 0.0
+	for i in 400:
+		_play(1)
+		if medusa._dire and medusa._last != "despair":
+			break
+	_check(medusa._last == "pounce", "without tail blade and crown she pounces first, %s" % medusa._last)
+
+
+func _the_glass_answers_the_moving_gaze() -> void:
+	_anger("glare", true)
+	var health: float = medusa.health
+	_play(30)
+	_force("glare")
+	for i in 200:
+		var panel: Dictionary = main.arena.panels.reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return a if a.pos.distance_to(main.player.position) < b.pos.distance_to(main.player.position) else b)
+		main.player.position = panel.pos + Build.flat(panel.pos - medusa.eyes()).normalized() * 2.2
+		_play(1, {}, true)
+		if medusa.kneel > 0:
+			break
+	_check(medusa.kneel > Medusa.REEL_FRAMES and medusa.health <= health - 180.0, "glass returns the moving gaze and it costs her more, %d frames, %.0f" % [medusa.kneel, health - medusa.health])
+
+
+func _she_tires_in_her_last_quarter() -> void:
+	_anger("crack", true)
+	_force("pant")
+	_play(60)
+	var spot: Dictionary = medusa.targets().filter(func(t: Dictionary) -> bool: return t.part == "crown")[0]
+	_check(spot.pos.y - spot.radius < 2.6, "a tired Medusa lowers her brow, %.1f m high" % spot.pos.y)
+
+
+func _the_tail_cracks_at_its_tip() -> void:
+	for title: String in ["slam", "sweep"]:
+		_trail_her_tail()
+		_force(title)
+		_play(1)
+		var root := 0.0
+		var tip := 0.0
+		var when := Vector2i.ZERO
+		var elbow: int = medusa._pivot + 2
+		var was := [medusa._tail_at(elbow), medusa._tail_at(Medusa.LINKS)]
+		for i in {slam = 58, sweep = 104}[title]:
+			_play(1)
+			var now := [medusa._tail_at(elbow), medusa._tail_at(Medusa.LINKS)]
+			if now[0].distance_to(was[0]) > root:
+				root = now[0].distance_to(was[0])
+				when.x = i
+			if now[1].distance_to(was[1]) > tip:
+				tip = now[1].distance_to(was[1])
+				when.y = i
+			was = now
+		_check(tip > root * 1.8 and when.y > when.x, "%s: the tip is faster and later than the base, %.1f and %.1f m a frame, frames %s" % [title, tip, root, when])
+
+
+func _her_haste_spares_the_strike() -> void:
+	for start in Medusa.HASTE:
+		_fresh()
+		_anger("crack", true)
+		_clear_floor()
+		_play(30 + start)
+		_force("crack")
+		var high := 0.0
+		var hits := 0
+		var hasty := 0
+		var tip := 0.0
+		for i in 200:
+			var down: bool = medusa._striking
+			_play(1)
+			hasty += int(medusa.hasty())
+			if medusa._striking:
+				tip = medusa._tail_at(Medusa.LINKS).y
+			elif down:
+				hits += 1
+				high = maxf(high, tip)
+			if not medusa._attack.is_valid():
+				break
+		_check(hits == 3 and high < 1.0 and hasty > 5, "the tip is on the ground in each hit, %d hits, %.1f m high, %d double steps" % [hits, high, hasty])
+	_force("crack")
+	while not medusa.hasty():
+		_play(1)
+	medusa._start_kneel(60)
+	_play(20)
+	_check(not medusa.hasty(), "a kneel ends her haste")
+
+
+func _her_body_carries_its_momentum() -> void:
+	_play(60)
+	_force("lunge")
+	var most := 0.0
+	var end := 0.0
+	var last: float = medusa.center().z
+	var speeds: Array[float] = []
+	for i in 100:
+		_play(1)
+		speeds.append(medusa.center().z - last)
+		last = medusa.center().z
+		most = maxf(most, last)
+		end = last
+	var peak := speeds.find(speeds.max())
+	_check(speeds.max() > 0.6 and speeds[peak - 6] < speeds.max() * 0.7, "the lunge speeds up, %.2f m a frame" % speeds.max())
+	_check(most > end + 0.3, "she slides past her goal and comes back, %.2f m" % (most - end))
+
+
+func _the_whip_stays_whole() -> void:
+	for title: String in ["sweep", "slam", "constrict", "crack"]:
+		_trail_her_tail()
+		_anger(title, title == "crack")
+		_force(title)
+		var most := 0.0
+		while medusa._attack.is_valid():
+			_play(1)
+			var joints: PackedVector3Array = medusa._rig.tail.joints
+			for k in joints.size() - 1:
+				most = maxf(most, absf(joints[k].distance_to(joints[k + 1]) - Medusa.LINK))
+		_check(most < 0.9, "%s: no link of the tail stretches, %.2f m" % [title, most])
+
+
+func _a_prowl_keeps_the_next_warning_in_step() -> void:
+	for start in Medusa.HASTE:
+		_fresh()
+		_anger("glare", true)
+		_play(30 + start)
+		_force("scream")
+		medusa._attack = medusa._prowl.bind("glare")
+		medusa._landed = 1
+		while not medusa._doing(["_glare"]):
+			_play(1)
+		_play(12)
+		var marks: Array = main.hazards._items.filter(func(item: Dictionary) -> bool: return item.kind == "warning")
+		_check(marks.size() == 1 and marks[0].t == medusa._t, "the warning of the gaze is in step after a prowl, %s and %d" % [marks.map(func(item: Dictionary) -> int: return item.t), medusa._t])
+
+
+func _her_last_stand_stays_clear() -> void:
+	_anger("crack", true)
+	_play(30)
+	main.hazards.patch("acid", main.player.position + Vector3(1, 0, 0), 2.6, 300)
+	_force("slam")
+	_play(30)
+	_check(medusa._faint > 0.5, "pools fade during a tail attack, %.2f" % medusa._faint)
+	medusa._start_kneel(100)
+	_play(30)
+	_check(medusa.kneel > 0 and medusa._faint == 0.0, "pools are clear again in a kneel, %.2f" % medusa._faint)
+	_fresh()
+	_anger("pounce", true)
+	_play(30)
+	_force("pounce")
+	held = false
+	medusa._hair_pause = 1
+	medusa._hair_bag.assign(["drip"])
+	var landed := -1
+	var dripped := false
+	for i in 160:
+		if not medusa._attack.is_valid():
+			medusa._pause = 1 << 30
+			landed = i if landed < 0 else landed
+		_play(1)
+		dripped = dripped or medusa._hair.is_valid() and medusa._hair.get_method() == "_drip" and (landed < 0 or i < landed + Medusa.DRY - 5)
+	_check(landed > 0 and not dripped, "no poison drips around a pounce")

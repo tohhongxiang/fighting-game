@@ -22,8 +22,10 @@ const TWIRL := 0.1
 const HEAVY := 3.5
 const INHERIT := 0.7
 const COAST := 0.95
+const SINK := 0.16
 
 var points := PackedVector3Array()
+var tow := Vector3.ZERO
 var cols: int
 var rows: int
 var loop: bool
@@ -99,6 +101,7 @@ func step(pins: PackedVector3Array, body: Array, wind: Vector3, front: Plane, tu
 	var keep := lerpf(REST, CALM, clampf(stir * 6.0, 0.0, 1.0))
 	var start := points.duplicate()
 	var count := points.size()
+	var flow := tow / STEPS
 	for s in STEPS:
 		var u := (s + 1.0) / STEPS
 		for i in cols:
@@ -106,7 +109,7 @@ func step(pins: PackedVector3Array, body: Array, wind: Vector3, front: Plane, tu
 			_last[i] = points[i]
 		for i in range(cols, count):
 			var here := points[i]
-			points[i] = here + ((here - _last[i]) * keep + _push[i]).limit_length(FASTEST)
+			points[i] = here + ((here - _last[i] - flow) * keep + flow + _push[i]).limit_length(FASTEST)
 			_last[i] = here
 		for k in _a.size():
 			var a := _a[k]
@@ -143,7 +146,7 @@ func step(pins: PackedVector3Array, body: Array, wind: Vector3, front: Plane, tu
 				var over := front.distance_to(points[i])
 				if over > 0.0:
 					points[i] -= front.normal * over * 0.5
-					_last[i] = _last[i].lerp(points[i], STILL)
+					_last[i] = _last[i].lerp(points[i] - _pace / STEPS, STILL)
 		_collide(body, u)
 	if home.is_empty():
 		_settle_down(start, CREEP + stir * 1.6)
@@ -152,8 +155,9 @@ func step(pins: PackedVector3Array, body: Array, wind: Vector3, front: Plane, tu
 func _settle_down(start: PackedVector3Array, most: float) -> void:
 	for i in range(cols, points.size()):
 		var gap := points[i] - start[i]
-		if gap.length_squared() > most * most:
-			var slow := start[i] + gap.normalized() * most
+		var free := most + SINK * maxf(_drop[i] - points[i % cols].y + points[i].y, 0.0)
+		if gap.length_squared() > free * free:
+			var slow := start[i] + gap.normalized() * free
 			_last[i] += slow - points[i]
 			points[i] = slow
 

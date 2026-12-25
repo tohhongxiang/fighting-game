@@ -17,6 +17,7 @@ const EYES := Vector3(0, 1.98, 1.7)
 const LOOK_LEAST := 0.4
 const SINK := 0.9
 const BARE := 34.0
+const VEIL_INK = preload("res://shaders/veil_ink.gdshader")
 const LINK := 3.2
 const LINKS := 20
 const ROOT := Vector3(0, 4.4, -0.2)
@@ -24,6 +25,8 @@ const HAIR := [
 	[0.0, 3.9, 0.4, 0.0, 1.0, 0.25], [-0.75, 3.75, 0.2, -0.45, 1.0, 0.2], [0.75, 3.75, 0.2, 0.45, 1.0, 0.2], [-1.25, 3.2, 0.0, -1.0, 0.75, 0.1], [1.25, 3.2, 0.0, 1.0, 0.75, 0.1],
 	[-1.45, 2.4, -0.4, -1.2, 0.15, 0.0], [1.45, 2.4, -0.4, 1.2, 0.15, 0.0], [-0.5, 3.7, -0.7, -0.3, 1.0, -0.5], [0.5, 3.7, -0.7, 0.3, 1.0, -0.5], [-1.15, 1.7, -0.9, -1.0, -0.5, -0.3], [1.15, 1.7, -0.9, 1.0, -0.5, -0.3],
 ]
+
+static var VEILED := {Hide.HIDE: _veiled(Hide.HIDE), Hide.NECK: _veiled(Hide.NECK), Hide.HORN: _veiled(Hide.HORN), Hide.NECK_INK: _veiled(Hide.NECK_INK)}
 
 var hands: Array[Hand] = [Hand.new(-1.0), Hand.new(1.0)]
 var asps: Array[Asp] = []
@@ -56,6 +59,7 @@ func _exit_tree() -> void:
 func build() -> void:
 	_load("res://assets/medusa/body.glb")
 	_hide.wear(_rig)
+	_hide.crack(_rig, {chest = 4.8, upper_l = 3.4, upper_r = 3.4})
 	_parts = Build.parts("res://assets/medusa/parts.glb")
 	_skull = _worn("Head", self, _hide)
 	_jaw = _worn("Jaw", _skull, _hide)
@@ -79,6 +83,12 @@ func build() -> void:
 		add_child(asp)
 		asp.build(_parts)
 		asps.append(asp)
+	for paint in _paints():
+		paint.shader = VEILED.get(paint.shader, paint.shader)
+		if paint.next_pass is BaseMaterial3D:
+			paint.next_pass = Build.shade(VEIL_INK, {width = paint.next_pass.grow_amount})
+		elif paint.next_pass:
+			paint.next_pass.shader = VEILED[paint.next_pass.shader]
 
 
 func _worn(title: String, parent: Node3D, hide: Hide) -> Node3D:
@@ -88,12 +98,15 @@ func _worn(title: String, parent: Node3D, hide: Hide) -> Node3D:
 	return node
 
 
-func hold(at: Vector3, lift: float, lean: Vector3, breath: float) -> void:
-	var half := Basis.from_euler(lean * 0.5)
+static func torso(at: Vector3, lift: float, lean: Vector3, crest: Vector3) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, lean.y * 0.4), at + Vector3.UP * lift) * about(WAIST, Basis.from_euler(lean * 0.5)) * about(RIBS, Basis.from_euler(crest * 0.5))
+
+
+func hold(at: Vector3, lift: float, lean: Vector3, crest: Vector3, breath: float) -> void:
 	var body := Transform3D(Basis(Vector3.UP, lean.y * 0.4), at + Vector3.UP * lift)
-	var spine := body * about(WAIST, half)
+	var spine := body * about(WAIST, Basis.from_euler(lean * 0.5))
 	_seat = body * ROOT
-	chest = spine * about(RIBS, half.scaled_local(Vector3.ONE * (1.0 + breath)))
+	chest = spine * about(RIBS, Basis.from_euler(crest * 0.5).scaled_local(Vector3.ONE * (1.0 + breath)))
 	_begin_pose()
 	_move("hips", body)
 	_move("spine", spine)
@@ -119,11 +132,32 @@ func pose(look: Vector3, jaw: float, stone: float, looks: Dictionary) -> void:
 		var bones := hand.bones(chest)
 		for title: String in bones:
 			_move(title + ("_l" if hand.side < 0.0 else "_r"), bones[title])
+	_hide.wound(_rig, {hand_l = 1.0 - hands[0].health / Hand.HEALTH, hand_r = 1.0 - hands[1].health / Hand.HEALTH})
 	_end_pose()
 	for asp in asps:
 		for title: String in looks:
 			asp.tell(title, looks[title])
 		asp.pose(head, clampf(stone * 3.0 - 1.6, 0.0, 1.4))
+
+
+func veil(power: float) -> void:
+	for paint in _paints():
+		paint.set_shader_parameter("veil", power)
+		if paint.next_pass:
+			paint.next_pass.set_shader_parameter("veil", power)
+
+
+func _paints() -> Array[ShaderMaterial]:
+	var list := _hide.paints + _scales.paints
+	for asp in asps:
+		list += asp._hide.paints
+	return list
+
+
+static func _veiled(shader: Shader) -> Shader:
+	var cut := Shader.new()
+	cut.code = shader.code.replace("render_mode", "#define VEIL\nrender_mode").replace('#include "', '#include "res://shaders/')
+	return cut
 
 
 func root() -> Vector3:
@@ -134,14 +168,26 @@ func face(at: Vector3) -> Vector3:
 	return head * (at * HEAD)
 
 
+static func way(yaw: float, pitch: float) -> Vector3:
+	return Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+
+
 static func girth(i: float) -> float:
 	return 0.34 + 2.0 * smoothstep(0.0, 33.0, i * 2.0)
+
+
+func read(path: PackedVector3Array, first: int) -> void:
+	for i in range(first, LINKS):
+		var gap := path[i + 1] - path[i]
+		var yaw := atan2(gap.x, gap.z)
+		yaws[i] = yaw if i == 0 else yaws[i - 1] + wrapf(yaw - yaws[i - 1], -PI, PI)
+		pitches[i] = asin(clampf(gap.y / maxf(gap.length(), 0.01), -1.0, 1.0))
 
 
 func coil(from: Vector3, yaw: PackedFloat32Array, pitch: PackedFloat32Array) -> PackedVector3Array:
 	var line := PackedVector3Array([from])
 	for i in LINKS:
-		var next := line[i] + Vector3(sin(yaw[i]) * cos(pitch[i]), sin(pitch[i]), cos(yaw[i]) * cos(pitch[i])) * LINK
+		var next := line[i] + way(yaw[i], pitch[i]) * LINK
 		if pitch[i] < 0.02:
 			next.y = minf(next.y, line[i].y - SINK)
 		next.y = maxf(next.y, girth(LINKS - i - 1) * 0.8)
@@ -150,7 +196,11 @@ func coil(from: Vector3, yaw: PackedFloat32Array, pitch: PackedFloat32Array) -> 
 
 
 func drag(from: Vector3) -> void:
-	var line := coil(from, yaws, pitches)
+	lay(coil(from, yaws, pitches))
+
+
+func lay(path: PackedVector3Array) -> void:
+	var line := path.duplicate()
 	line.reverse()
 	tail.joints = line
 	var backs := PackedVector3Array()

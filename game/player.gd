@@ -8,12 +8,17 @@ const MAX_HEALTH := 5
 const MAX_AMMO := 6
 const RADIUS := 0.35
 const RUN := 11.4 / 60.0
-const GRIP := 0.32
+const START := 0.3
+const STOP := 0.2
+const CREEP := 0.01
 const ROLL_FRAMES := 24
 const ROLL_SAFE := 14
 const ROLL_PERFECT := 6
 const ROLL_DISTANCE := 6.2
 const ROLL_OUT := 0.1
+const ROLL_LAND := 17
+const DUST := Color(0.62, 0.58, 0.52)
+const SPLASH := 0.5
 const BUFFER := 9
 const HEAVY_HOLD := 12
 const CHARGE_READY := 16
@@ -27,17 +32,19 @@ const NEAR_SHOT := 3.5
 const HIGH_SHOT := 3.0
 const LUNGE := 7.5
 const LUNGE_SPEED := 1.9
-const PUSH := [0.01, 0.02, 0.05, 0.15, 0.3]
+const SURGE := 2.2
 const STEP := 0.55
+const CARRY := 0.7
+const BITE := 0.35
 const SHOT_GAP := 20
 const AIM_FRAMES := 22
 const HEAVY := 3
 const TILTS := [0.35, -0.25, 0.9, 1.45]
 const SWINGS := [
-	{hit = 8, free = 10, end = 21, damage = 10.0, freeze = 7},
-	{hit = 8, free = 10, end = 21, damage = 10.0, freeze = 7},
-	{hit = 11, free = 14, end = 30, damage = 16.0, freeze = 12},
-	{hit = 9, free = 27, end = 45, damage = 42.0, freeze = 14},
+	{hit = 8, free = 10, end = 21, damage = 10.0, freeze = 7, thrust = 0.14},
+	{hit = 8, free = 10, end = 21, damage = 10.0, freeze = 7, thrust = 0.14},
+	{hit = 11, free = 14, end = 30, damage = 16.0, freeze = 12, thrust = 0.2},
+	{hit = 9, free = 27, end = 45, damage = 42.0, freeze = 14, thrust = 0.18},
 ]
 
 const ILLS := {cold = 200, fire = 96, lightning = 34, poison = 359, acid = 300, stone = 45}
@@ -47,6 +54,9 @@ const CHILL := 0.55
 const SKID := 0.045
 const LUNGS := 44
 const STAGGER := 44
+const SEEN := 7
+const HALO := 0.05
+const PULSE := 15.0
 
 enum State { MOVE, ROLL, SWING, CHARGE, DEAD }
 
@@ -83,8 +93,10 @@ var _embers: GPUParticles3D
 var _burn := 0.0
 var _glow: OmniLight3D
 var _mark := Node3D.new()
+var _halo: Array[ShaderMaterial] = []
 var _auras := {}
 var _fumes := 0
+var _last_pace := 0.0
 
 
 func _ready() -> void:
@@ -93,16 +105,21 @@ func _ready() -> void:
 	_blade = _model.blade
 	for ill: String in ILLS:
 		_auras[ill] = Particles.make("aura", 1.0, Build.hue(ill))
+		_spare(_auras[ill].draw_pass_1.surface_get_material(0))
 		_auras[ill].position = Vector3.UP
 		_auras[ill].emitting = false
 		add_child(_auras[ill])
 	var behind := ShaderMaterial.new()
 	behind.shader = preload("res://shaders/behind.gdshader")
-	var halo := behind.duplicate()
-	halo.set_shader_parameter("tint", Vector3(1.0, 1.0, 1.0))
-	halo.set_shader_parameter("grow", 0.05)
-	halo.render_priority = -1
-	behind.next_pass = halo
+	behind.render_priority = 22
+	var last := behind
+	for i in 6:
+		var paint: ShaderMaterial = last.duplicate()
+		paint.set_shader_parameter("tint", Vector3.ONE)
+		paint.render_priority = 21
+		last.next_pass = paint
+		last = paint
+		_halo.append(paint)
 	for paint in _model.paints:
 		paint.next_pass.next_pass = behind
 	_blaze = Build.paint(Color(2.4, 0.3, 0.5, 0.99), true)
@@ -127,6 +144,10 @@ func _ready() -> void:
 	add_child(_glow)
 	var dark := Build.paint(Color(0.05, 0.04, 0.1, 0.55), true)
 	var pale := Build.paint(Color(1.25, 1.25, 1.2, 0.9), true)
+	for ink: StandardMaterial3D in [dark, pale]:
+		ink.no_depth_test = true
+		_spare(ink)
+		ink.render_priority = 20 if ink == pale else 19
 	for line: Array in [[Vector2(MARK - 0.12, MARK + 0.12), dark, 0.05], [Vector2(MARK - 0.05, MARK + 0.05), pale, 0.07]]:
 		Build.add(_mark, Build.hoop(line[0].x, line[0].y), line[1], Vector3(0, line[2], 0)).scale.y = 0.05
 	var tip := PrismMesh.new()
@@ -135,6 +156,13 @@ func _ready() -> void:
 		Build.add(_mark, tip, line[1], Vector3(0, line[2], MARK + 0.45), Vector3(PI / 2.0, 0, 0)).scale *= line[0]
 	add_child(_mark)
 	_pose()
+
+
+func _spare(paint: StandardMaterial3D) -> void:
+	paint.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+	paint.stencil_flags = BaseMaterial3D.STENCIL_FLAG_READ
+	paint.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL
+	paint.stencil_reference = SEEN
 
 
 func press(input: Dictionary) -> void:
@@ -162,7 +190,7 @@ func tick(input: Dictionary) -> void:
 			_speed = Vector3.ZERO
 		State.MOVE:
 			var icy: bool = not main.hazards.pools("ice", position, 0.0).is_empty()
-			_speed = _speed.lerp(move * RUN * (CHILL if ills.has("cold") else 1.0), SKID if icy else GRIP)
+			_glide(move * RUN * (CHILL if ills.has("cold") else 1.0), icy)
 			position += _speed
 			if _aiming > 0 and aim.length() > 0.3:
 				_turn(aim)
@@ -171,6 +199,8 @@ func tick(input: Dictionary) -> void:
 			_try_actions(input, move, aim)
 		State.ROLL:
 			position += _roll_dir * (ROLL_OUT + 2.0 * (ROLL_DISTANCE / ROLL_FRAMES - ROLL_OUT) * (1.0 - (_t - 0.5) / ROLL_FRAMES))
+			if _t == ROLL_LAND:
+				main.hazards.spray("step_dust", position, 1.8, Color.WHITE, _roll_dir + Vector3.UP * 0.8)
 			if _t >= ROLL_FRAMES:
 				_enter(State.MOVE)
 		State.SWING:
@@ -179,7 +209,7 @@ func tick(input: Dictionary) -> void:
 			_tick_charge(input, move, aim)
 	position += _knock
 	_knock *= 0.8
-	position = main.keep_inside(position)
+	position = main.keep_inside(position, before.distance_to(position))
 	velocity = position - before
 	for action: String in _buffer:
 		_buffer[action] = maxi(_buffer[action] - 1, 0)
@@ -194,6 +224,7 @@ func idle() -> void:
 		_pose()
 	else:
 		velocity = Vector3.ZERO
+		_speed = Vector3.ZERO
 		_aiming = 0
 		_gaze = Vector3.INF
 		_enter(State.MOVE)
@@ -334,6 +365,15 @@ func _enter(next: State) -> void:
 	_t = 0
 
 
+func _glide(want: Vector3, icy := false) -> void:
+	var brakes := want == Vector3.ZERO
+	_speed = _speed.lerp(want, SKID if icy else STOP if brakes or _speed.dot(want) < 0.0 else START)
+	if brakes and _speed.length() < CREEP:
+		_speed = Vector3.ZERO
+	if brakes and not icy:
+		_model.coast = _speed * (1.0 - STOP) / STOP
+
+
 func _turn(way: Vector3) -> void:
 	facing = facing.rotated(Vector3.UP, facing.signed_angle_to(way, Vector3.UP) * 0.45).normalized()
 
@@ -372,7 +412,8 @@ func _try_shot(input: Dictionary, aim: Vector3) -> void:
 
 
 func _tick_charge(input: Dictionary, move: Vector3, aim: Vector3) -> void:
-	position += move * RUN * 0.3
+	_glide(move * RUN * 0.3)
+	position += _speed
 	var target: Dictionary = main.lock(position, aim)
 	var way: Vector3 = Build.flat(target.pos - position) if not target.is_empty() else aim
 	if way.length() > 0.3:
@@ -413,24 +454,30 @@ func _start_swing(index: int, aim: Vector3) -> void:
 
 func _tick_swing(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 	var s: Dictionary = SWINGS[_swing]
-	_speed = Vector3.ZERO
+	_speed *= CARRY
+	position += _speed
 	if _t <= s.hit:
 		var target: Dictionary = main.lock(position, facing)
 		var gap: float = Build.flat(target.pos - position).length() - target.radius - 1.1 if not target.is_empty() else 0.0
 		if not target.is_empty() and gap > 0.1:
 			facing = Build.flat(target.pos - position).normalized()
-		var left: int = s.hit - _t
-		var part: float = 1.0 / maxf(left, 1.0) if left < 4 else PUSH[clampi(_t - 1, 0, 4)]
-		position += facing * clampf(gap * part, (2.4 if _swing == HEAVY else STEP) / s.hit, LUNGE_SPEED * (1.4 if _swing == HEAVY else 1.0))
-	elif _t <= s.hit + 4:
-		position += facing * 0.05 * (s.hit + 5 - _t) / 4.0
+		var done := pow((_t - 1.0) / s.hit, SURGE)
+		var part := pow(float(_t) / s.hit, SURGE) - done
+		position += facing * clampf(gap * part / (1.0 - done), (2.4 if _swing == HEAVY else STEP) * part, LUNGE_SPEED * (1.4 if _swing == HEAVY else 1.0))
 	if _t == s.hit:
 		var heavy := _swing == HEAVY
 		var damage: float = s.damage * (2.0 if counter > 0 else 1.0) * (1.0 + _power if heavy else 1.0)
+		_speed = facing * s.thrust
 		if main.strike(position, facing, REACH + (0.8 if heavy else 0.0), damage, s.freeze + int(9.0 * _power) if heavy else s.freeze, heavy, _power, TILTS[_swing]):
 			counter = 0
+			_speed *= BITE
 		if heavy:
 			main.ground_slam(position + facing * 2.3, facing, _power)
+		elif _swing == 2:
+			main.hazards.scar("split", position + facing * 2.1, facing, 1.1)
+			main.hazards.impact(position + facing * 2.1, 0.35, facing)
+	elif _t == s.hit + 2 and _swing >= 2:
+		main.hazards.spray("step_dust", _model.front(facing), 1.8, Color.WHITE, facing + Vector3.UP * 0.6)
 	if _buffer.roll > 0 and (_t < s.hit - 1 or _t >= s.free):
 		_try_actions(input, move, aim)
 	elif _t < s.free:
@@ -443,6 +490,30 @@ func _tick_swing(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 		_enter(State.MOVE)
 	else:
 		_try_shot(input, aim)
+
+
+func _wades() -> bool:
+	return not main.hazards.pools("water", position, 0.0).is_empty() or main.hazards._items.any(func(i: Dictionary) -> bool: return i.kind == "puddle" and Build.flat(i.node.position - position).length() < i.node.mesh.size.x * 0.4)
+
+
+func _dust() -> void:
+	if state != State.MOVE or position.y > 0.0:
+		return
+	var brake: float = _model.braking()
+	var way := velocity.normalized() + Vector3.UP * 0.7
+	var wet := _wades()
+	if _model.landed:
+		main.sfx.play("run")
+		main.hazards.spray("froth" if wet else "step_dust", position, SPLASH if wet else 0.7)
+	elif brake > 0.45 and velocity.length() > 0.02 and _t % 3 == 0:
+		main.hazards.spray("froth" if wet else "step_dust", _model.front(velocity), SPLASH if wet else 0.9 + 0.8 * brake, Color.WHITE, way)
+		if not wet:
+			main.hazards.spray("chips", _model.front(velocity), 0.45, DUST, way)
+	elif velocity.length() > 0.03 and _last_pace < 0.02:
+		main.hazards.spray("step_dust", position, 1.5, Color.WHITE, Vector3.UP * 0.7 - velocity.normalized())
+	if wet and (_model.landed or brake > 0.45):
+		main.street.ripple(position, 0.12)
+	_last_pace = velocity.length()
 
 
 func _pose(scene := "", age := 0.0) -> void:
@@ -459,7 +530,7 @@ func _pose(scene := "", age := 0.0) -> void:
 	_fire.set_shader_parameter("power", _burn)
 	for flame in _flames:
 		flame.visible = _burn > 0.0
-	_glow.light_energy = lerpf(_glow.light_energy, hot * 5.0, 0.3)
+	_glow.light_energy = lerpf(_glow.light_energy, hot * 1.8, 0.3)
 	_model.paint_trail(Build.ACT if counter > 0 else Build.CRIMSON, _power if striking else 0.0)
 	_model.position = Vector3.ZERO
 	_mark.visible = scene == "" and state != State.DEAD and _gaze != Vector3.INF
@@ -470,19 +541,22 @@ func _pose(scene := "", age := 0.0) -> void:
 	if _fired:
 		_model.kick(_gaze)
 		_fired = false
-	if _model.landed and state == State.MOVE:
-		main.sfx.play("run")
-		main.hazards.spray("step_dust", position, 0.7)
+	_model.coast = Vector3.ZERO
+	_dust()
 	var hue := Color.WHITE
 	for ill: String in _auras:
 		_auras[ill].emitting = ills.has(ill) and state != State.DEAD
 		if ills.has(ill):
 			hue = Color(0.5, 0.51, 0.52) if ill == "stone" else hue.lerp(Build.hue(ill) * 1.3, 0.45)
+	var guard := 0.5 - 0.5 * cos(TAU * safe / PULSE) if safe <= STAGGER and state != State.DEAD else 0.0
+	for i in _halo.size():
+		_halo[i].set_shader_parameter("shift", Vector2.from_angle(TAU * i / _halo.size()) * (HALO + 0.11 * guard))
+	hue *= 1.0 + guard
 	for paint in _model.paints:
 		paint.set_shader_parameter("tint", Vector3(hue.r, hue.g, hue.b))
 	for sheet in _model.sheets:
 		sheet.paint.set_shader_parameter("tint", Vector3(hue.r, hue.g, hue.b))
-	visible = safe == 0 or safe > STAGGER or state == State.DEAD or (safe / 4) % 2 == 1
+	visible = true
 
 
 func _clip() -> String:
