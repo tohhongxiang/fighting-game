@@ -71,6 +71,12 @@ const VENOM_WIDE := 1.7
 const VENOM_LEAST := 7.0
 const BAG := ["stare", "fan", "sweep", "slam", "constrict", "claw", "scream", "lunge"]
 const HUNT := ["crack", "glare", "pounce", "sweep", "claw", "lunge", "pounce", "crack", "fan", "glare", "constrict", "scream"]
+const NOTICE := 46
+const CRUSH := 106
+const TURNS := Vector2(134, 190)
+const GLIDES := Vector2(186, 244)
+const OPENS := 268
+const LOOMS := 10.5
 const STEADY := ["_despair", "_scream", "_pant", "_wake"]
 const HASTE := 6
 const CHAIN := 4
@@ -146,6 +152,8 @@ func tick() -> void:
 		fallen += 1
 		return
 	_clock += 1
+	if _idol and not _greeting:
+		_topple_idol()
 	_tick_lit()
 	_rest()
 	if _dire:
@@ -336,37 +344,74 @@ func _bow() -> void:
 
 
 func _wake(t: int) -> bool:
-	_gleam = smoothstep(46.0, 60.0, t)
-	_lift_to = lerpf(-1.8, 0.8, smoothstep(30.0, 66.0, t))
-	_lean_to = Vector3(lerpf(0.6, -0.06, smoothstep(30.0, 66.0, t)), 0, 0)
-	_look_to = Vector3(0, lerpf(-0.5, -0.12, smoothstep(20.0, 60.0, t)), 1).normalized()
-	_jaw_to = 0.0 if t < 62 else 0.75
-	for hand in _rig.hands:
-		hand.goal = _rig.chest * (Vector3(2.2 * hand.side, 12.0, 4.2) if t < 44 else Vector3(10.0 * hand.side, 9.5, 4.0))
-		hand.gain = 1.2
-		hand.tilt_to = -1.35
-		hand.curl_to = 0.5 if t < 44 else 0.1
-	if t == 1:
-		main.sfx.play("stoke")
-	if t == 50:
-		main.glint(eyes(), 12.0)
-	if t == 64:
-		_heat = 1.0
-		main.scream(eyes())
-		for asp in snakes():
-			main.sfx.play("hiss")
-	if t > 64:
-		_heat = maxf(_heat, 0.5)
-		if t % 6 == 0:
-			main.hazards.wave(eyes(), 18.0, Build.hue("stone"))
-		for asp in snakes():
-			asp.jaw = 0.95
-			asp.goal += (asp.pos - _rig.head.origin).normalized() * 1.2
-	if t >= 112:
-		_gleam = 1.0
+	if main._camera._leaving or not main._camera.shot.is_valid():
 		_greeting = false
-		main.curtain()
+		_gleam = 1.0
+		main.arena.silver(0, 0.0)
 		return true
+	var hero: Vector3 = main.player.position
+	if t < TURNS.x:
+		_muse()
+		if t >= CRUSH - 14:
+			_caress(_idol_face(), 0.8, lerpf(0.35, 1.35, smoothstep(CRUSH - 6.0, CRUSH + 3.0, t)))
+		if t == CRUSH:
+			_behead()
+	else:
+		var u := smoothstep(TURNS.x - 24.0, TURNS.y - 8.0, t)
+		_rig.facing = TURNED * (1.0 - u)
+		_gleam = smoothstep(OPENS, OPENS + 16.0, t)
+		_look_to = ((main._camera.position if t < GLIDES.x else hero + Vector3.UP) - _rig.head.origin).normalized()
+		_look = _look.slerp(_look_to, 0.2).normalized()
+		for hand in _rig.hands:
+			hand.goal = _rig.chest * Vector3(7.0 * hand.side, 2.6, 2.0)
+	for asp in snakes():
+		var since := t - NOTICE - asp.id * 5
+		if since >= 0 and t < GLIDES.x + 30:
+			asp.look = asp.look.slerp((main._camera.position - asp.pos).normalized(), 0.3).normalized()
+			asp.goal += (hero - _rig.head.origin).normalized() * 2.4 * smoothstep(0.0, 8.0, since)
+			asp.jaw = 0.5 if since < 12 else 0.2
+			asp.gain = 2.2
+			if since == 0 and asp.id % 3 == 0:
+				main.sfx.play("hiss")
+	if t == TURNS.x - 6:
+		main.arena.silver(0, 1.0)
+	if t == GLIDES.x:
+		main.arena.silver(0, 0.0)
+		main.sfx.play("scrape")
+	if t >= GLIDES.x:
+		var u := smoothstep(GLIDES.x, GLIDES.y, t)
+		var bow := smoothstep(GLIDES.y - 16.0, GLIDES.y + 26.0, t)
+		_fly(1.8 * sin(u * TAU) * (1.0 - u), lerpf(MUSING, hero.z - LOOMS - HOME.z, u))
+		_forth_to = _forth
+		_lift_to = lerpf(0.6, -1.9, bow)
+		_lean_to = Vector3(lerpf(0.1, 1.22, bow) + 0.03 * sin(t * 0.09), 0.0, 0.14 * sin((t - GLIDES.y) * 0.05) * bow)
+		_vigor = 1.5
+		_jaw_to = 0.2 * bow
+		for hand in _rig.hands:
+			hand.goal = _rig.chest * Vector3(7.8 * hand.side, 5.5, 3.5) if bow < 0.05 else Vector3(_body.x + 6.4 * hand.side, Hand.PALM + 1.2 * (1.0 - bow), hero.z - 2.6)
+			hand.gain = 1.4
+			hand.tilt_to = lerpf(-0.4, 0.05, bow)
+			hand.curl_to = 0.3 + 0.35 * maxf(sin(t * 0.3 + hand.side), 0.0) * bow
+		for asp in snakes():
+			var turn: float = 0.31 * ceilf(asp.id / 2.0) * signf(ASP_HOME[asp.id].x)
+			asp.goal = asp.goal.lerp(_rig.head.origin + Vector3(sin(turn) * 8.6, cos(turn) * 7.6 + 1.2, -1.2) + Vector3(sin(t * 0.07 + asp.id), cos(t * 0.09 + asp.id), 0) * 0.4, bow)
+			asp.look = asp.look.slerp((hero + Vector3.UP * 2.0 - asp.pos).normalized(), 0.25 * bow).normalized()
+			asp.jaw = lerpf(asp.jaw, 0.9, 0.2 * smoothstep(OPENS - 10.0, OPENS, t))
+			asp.gain = 1.8
+		if t % 5 == 0 and u < 1.0:
+			main.hazards.spray("step_dust", Build.flat(_tail_at(2 + t / 5 % 6)), 1.5)
+	if t == GLIDES.y + 12:
+		main.crash(Vector3(_body.x, 0, hero.z - 2.6), 1.6, "", 0.3, false)
+	if t == OPENS:
+		main.glint(eyes(), 9.0)
+		main.sfx.play("glint")
+	if t >= OPENS:
+		_heat = maxf(_heat, 0.55 * smoothstep(OPENS, OPENS + 20.0, t))
+		main.player.gust(eyes(), 0.1)
+		if t % 9 == 0 and t < OPENS + 44:
+			main.sfx.play("hiss")
+	if t == OPENS + 62:
+		main.curtain()
 	return false
 
 
@@ -387,8 +432,10 @@ func _roar(t: int) -> bool:
 	if t == 30:
 		_enraged = true
 		main.roar(eyes())
+		main.sfx.stop("roar")
 		main.surge(eyes())
-		main.sfx.play("wail")
+		main.sfx.play("frost")
+		main.sfx.play("hiss")
 		main.arena.restock(2)
 	return t >= 80
 
@@ -1042,7 +1089,9 @@ func _scream(t: int) -> bool:
 		main.sfx.play("stoke")
 	if t == start - 8:
 		main.roar(eyes())
-		main.sfx.play("cry")
+		main.sfx.stop("roar")
+		main.sfx.play("frost")
+		main.sfx.play("hiss")
 		for i in 12:
 			var side := 1.0 if i % 2 else -1.0
 			var pane := Vector3(main.street.SIDE * side, rng.randf_range(8.0, 24.0), rng.randf_range(-6.0, 16.0))

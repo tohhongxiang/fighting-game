@@ -786,10 +786,13 @@ func _her_eyes_open_before_the_fight() -> void:
 	_play(1, {roll = true}, true)
 	_play(40, {move = Vector2.RIGHT}, true)
 	_check(main.player.position.distance_to(Vector3(0, 0, 8)) < 0.1 and main._camera.shot.is_valid() and medusa._gleam < 0.1, "the hero waits while her eyes are closed")
-	for i in 200:
+	var frames := 41
+	for i in 500:
 		if not main._camera.shot.is_valid():
 			break
 		_play(1, {}, true)
+		frames += 1
+	_check(frames > 240 and frames < 420, "the scene takes four to seven seconds, %d frames" % frames)
 	_check(not main._camera.shot.is_valid() and main.player.health == 5 and medusa._gleam == 1.0, "then her eyes open and the fight starts")
 	main.travel(main.stage_of("medusa"))
 	main.titan.greet()
@@ -798,6 +801,24 @@ func _her_eyes_open_before_the_fight() -> void:
 	_play(1, {roll = true}, true)
 	_play(60, {}, true)
 	_check(not main._camera.shot.is_valid(), "Space skips the scene")
+	for moment: int in [2, 60, 112, 150, 200, 260, 300]:
+		main.travel(main.stage_of("medusa"))
+		main.phase = main.Phase.START
+		main.player.position = Vector3(0, 0, 8)
+		medusa = main.titan
+		held = false
+		_play(30, {}, true)
+		_check(medusa._idol != null and absf(medusa._rig.facing) > 1.0, "she turns her back on the title screen")
+		_play(1, {roll = true}, true)
+		_play(moment, {}, true)
+		_play(1, {roll = true}, true)
+		medusa._hair_pause = 1 << 30
+		for i in 90:
+			if not medusa._attack.is_valid() and not medusa._greeting:
+				medusa._pause = 1 << 30
+			_play(1, {}, true)
+		_check(medusa._idol == null and absf(medusa._rig.facing) < 0.01 and medusa._gleam == 1.0 and not medusa._greeting and not main._camera.shot.is_valid() and main.player.health == 5, "a skip in frame %d leaves a clean fight, %s" % [moment, [medusa._idol, medusa._rig.facing, medusa._gleam, medusa._greeting]])
+		_check(medusa._rig.hands.all(func(hand: RefCounted) -> bool: return hand.hook < 0.05) and main.arena.panels[0].paint.get_shader_parameter("silver") != 1.0, "her hand and the mirror are free again")
 
 
 func _her_own_gaze_ends_the_fight() -> void:

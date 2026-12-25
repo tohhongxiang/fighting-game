@@ -66,6 +66,11 @@ const VEIL_WIDE := 0.5
 static var CRUST := Build.stone(Color("a7abad"))
 
 const RUB := 0.12
+const TURNED := 1.65
+const MUSING := -7.0
+const IDOL := 4.4
+const PLINTH := 4.6
+const FACE_FRONT := 0.12
 const LOW := 2.6
 const COIL_WIDE := 9.0
 const COIL_GAP := 0.74
@@ -121,6 +126,7 @@ var _shoved := -1
 var _shove := 0.0
 var _last_gaze := 0
 var _greeting := false
+var _idol: Node3D
 var _bowed := false
 var _beat := 0.0
 var _slither := Slither.new()
@@ -198,6 +204,7 @@ func eyes() -> Vector3:
 
 func greet() -> void:
 	_greeting = true
+	_muse()
 	_pause = 6
 	_last = ""
 	main._camera.shot = main.cinema.wake
@@ -475,10 +482,72 @@ func idle() -> void:
 	_clock += 1
 	_rest()
 	if main.phase == main.Phase.START:
-		_look_to = Vector3(-0.35, -0.12, 1.0).normalized()
-		_forth_to = -7.0
-		_lift_to -= 1.0
+		_muse()
 	_settle()
+
+
+func _muse() -> void:
+	var ahead := Rig.way(TURNED, 0.0)
+	if not _idol:
+		_idol = Node3D.new()
+		add_child(_idol)
+		_idol.position = HOME + Vector3(0, PLINTH, MUSING) + ahead * 8.2
+		_idol.rotation.y = TURNED + PI
+		var drum := Build.add(_idol, Build.box(Vector3(4.6, PLINTH, 4.6)), Build.stone(Color("8f9396")), Vector3(0, -0.4 * IDOL - PLINTH * 0.5, 0))
+		drum.rotation.y = PI / 4.0
+		for title: String in ["Warrior", "WarriorHead"]:
+			var part: Node3D = main.street.bit(title)
+			part.name = title
+			part.scale = Vector3.ONE * IDOL
+			main.street.stony(part, Color("a9adb0"), 1.0)
+			_idol.add_child(part)
+	_rig.facing = TURNED
+	_gleam = 0.0
+	_forth_to = MUSING
+	_lift_to = -1.2 + 0.25 * sin(_beat * 0.03)
+	_lean_to = Vector3(0.34 + 0.03 * sin(_beat * 0.026), 0.12, 0.06)
+	var face := _idol_face()
+	_look_to = (face - _rig.head.origin).normalized()
+	_look = _look_to if _look.dot(ahead) < 0.0 else _look
+	_jaw_to = 0.06
+	_caress(face, 0.7 * sin(_beat * 0.045), 0.35)
+	_rig.hands[0].goal = _rig.chest * Vector3(-5.6, 1.8, 1.5)
+	for asp in snakes():
+		asp.look = asp.look.slerp((face + Vector3.UP * 2.0 - asp.pos).normalized(), 0.2).normalized()
+
+
+func _idol_face() -> Vector3:
+	return _idol.position + Vector3.UP * 1.78 * IDOL if _idol else _rig.head.origin
+
+
+func _caress(face: Vector3, stroke: float, curl: float) -> void:
+	var hand: Hand = _rig.hands[1]
+	var turn := Basis(Vector3.UP, TURNED)
+	var fingers := (turn * Vector3(-0.25, 0.45, 0.85)).normalized()
+	var back := (turn * Vector3(1.0, 0.1, 0.2)).slide(fingers).normalized()
+	hand.grip = Basis(back.cross(fingers), back, fingers)
+	hand.hook_to = 1.0
+	hand.gain = 2.0
+	hand.curl_to = curl
+	hand.goal = face + back * 1.25 - fingers * 2.7 + Vector3.UP * stroke
+
+
+func _behead() -> void:
+	var head: Node3D = _idol.get_node_or_null("WarriorHead")
+	if head:
+		head.free()
+		main.hazards.rocks(_idol_face(), 14, 0.12, 0.9, Color("a9aaa8"))
+		main.hazards.spray("chips", _idol_face(), 1.4, Color("a9aaa8"))
+		main.hazards.spray("plume", _idol_face(), 0.7)
+		main.sfx.play("rock")
+
+
+func _topple_idol() -> void:
+	main.hazards.rocks(_idol.position + Vector3.UP * 3.0, 16, 0.2, 1.4, Color("a9aaa8"))
+	main.hazards.spray("dust_ring", Build.flat(_idol.position), 1.6)
+	main.sfx.play("crumble")
+	_idol.queue_free()
+	_idol = null
 
 
 func _guard(hand: Hand) -> Vector3:
@@ -506,6 +575,7 @@ func _rest() -> void:
 	_jaw_to = 0.08 + 0.3 * pow(maxf(sin(_beat * 0.021), 0.0), 4.0)
 	_heat = move_toward(_heat, 0.0, 0.05)
 	_hair_heat = move_toward(_hair_heat, 0.0, 0.05)
+	_rig.facing = lerpf(_rig.facing, 0.0, FACE_FRONT) if absf(_rig.facing) > 0.001 else 0.0
 	for hand in _rig.hands:
 		hand.driven = false
 		hand.hook_to = 0.0

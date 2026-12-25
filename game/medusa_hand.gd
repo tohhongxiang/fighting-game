@@ -27,6 +27,7 @@ var curl := 0.0
 var curl_to := 0.0
 var tilt := 0.0
 var tilt_to := 0.0
+var yaw := 0.0
 var hook := 0.0
 var hook_to := 0.0
 var grip := Basis.IDENTITY
@@ -70,7 +71,7 @@ func palm() -> Vector3:
 
 
 func _turn() -> Basis:
-	var free := Basis(Vector3.UP, 0.25 * side) * Basis(Vector3.RIGHT, tilt)
+	var free := Basis(Vector3.UP, yaw + 0.25 * side) * Basis(Vector3.RIGHT, tilt)
 	return Basis(Quaternion(free).slerp(Quaternion(grip), hook)) if hook > 0.01 else free
 
 

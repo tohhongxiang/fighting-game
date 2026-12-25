@@ -358,6 +358,11 @@ func _ground() -> PackedVector2Array:
 	return shape
 
 
+func silver(i: int, power: float) -> void:
+	if i < panels.size():
+		panels[i].paint.set_shader_parameter("silver", power)
+
+
 func pound(from: Vector3, to: Vector3) -> void:
 	for ledge in balconies:
 		if ledge.left > 0 or Geometry3D.get_closest_point_to_segment(ledge.at, from, to).distance_to(ledge.at) > HOLDS:

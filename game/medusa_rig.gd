@@ -35,6 +35,7 @@ var head := Transform3D.IDENTITY
 var tail := Neck.new()
 var yaws := PackedFloat32Array()
 var pitches := PackedFloat32Array()
+var facing := 0.0
 var crown: Node3D
 var blade: Node3D
 
@@ -114,12 +115,12 @@ func _worn(title: String, parent: Node3D, hide: Hide) -> Node3D:
 	return node
 
 
-static func torso(at: Vector3, lift: float, lean: Vector3, crest: Vector3) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, lean.y * 0.4), at + Vector3.UP * lift) * about(WAIST, Basis.from_euler(lean * 0.5)) * about(RIBS, Basis.from_euler(crest * 0.5))
+func torso(at: Vector3, lift: float, lean: Vector3, crest: Vector3) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, facing + lean.y * 0.4), at + Vector3.UP * lift) * about(WAIST, Basis.from_euler(lean * 0.5)) * about(RIBS, Basis.from_euler(crest * 0.5))
 
 
 func hold(at: Vector3, lift: float, lean: Vector3, crest: Vector3, breath: float) -> void:
-	var body := Transform3D(Basis(Vector3.UP, lean.y * 0.4), at + Vector3.UP * lift)
+	var body := Transform3D(Basis(Vector3.UP, facing + lean.y * 0.4), at + Vector3.UP * lift)
 	var spine := body * about(WAIST, Basis.from_euler(lean * 0.5))
 	_seat = body * ROOT
 	chest = spine * about(RIBS, Basis.from_euler(crest * 0.5).scaled_local(Vector3.ONE * (1.0 + breath)))
@@ -148,6 +149,7 @@ func pose(look: Vector3, jaw: float, stone: float, looks: Dictionary) -> void:
 		paint.set_shader_parameter("heat", looks.heat)
 		paint.set_shader_parameter("stone", stone)
 	for hand in hands:
+		hand.yaw = facing
 		var bones := hand.bones(chest)
 		for title: String in bones:
 			_move(title + ("_l" if hand.side < 0.0 else "_r"), bones[title])

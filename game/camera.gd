@@ -93,7 +93,7 @@ func tick() -> void:
 		place = place.interpolate_with(Transform3D(Basis.looking_at(scene.to - scene.from), scene.from), part)
 		wide = lerpf(wide, scene.fov + zoom * 0.4, part)
 		calm = 1.0 - 0.72 * part
-		sharp = sharp.lerp(_in_scene(place, scene.to), part)
+		sharp = sharp.lerp(_in_scene(place, scene.to) * Vector3(1, 1, float(not scene.has("deep"))), part)
 		if _leaving and cine <= 0.0:
 			shot = Callable()
 			_leaving = false
