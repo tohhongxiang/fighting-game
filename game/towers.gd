@@ -13,7 +13,7 @@ const BELOW := -46.0
 const PITCH := 17.0
 const SPAN := 2.5
 const LIP := 2.8
-const RAIL := 2.5
+const PARAPET := 2.5
 const SLAB := 1.8
 const BALCONIES := [Vector3(-33, 0, 5), Vector3(33, 0, 5)]
 const BALCONY := 8.0
@@ -224,7 +224,7 @@ func balcony(i: int) -> Node3D:
 		Build.add(node, Build.box(Vector3(13.0, 0.7, 0.5)), steel, Vector3(-signf(node.position.x) * 1.5, -0.9, z))
 	var posts: Array[Transform3D] = []
 	var panes: Array[Transform3D] = []
-	var inner: PackedVector2Array = Geometry2D.offset_polygon(MOON, RAIL)[0]
+	var inner: PackedVector2Array = Geometry2D.offset_polygon(MOON, PARAPET)[0]
 	for k in 23:
 		var turn := Basis(Vector3.UP, TAU * k / 23.0)
 		var at := Transform3D(turn, turn * Vector3(-SPAN * 0.5, 0, BALCONY + 0.45))
@@ -239,7 +239,7 @@ func stub(i: int) -> Node3D:
 	var node := Node3D.new()
 	var posts: Array[Transform3D] = []
 	var panes: Array[Transform3D] = []
-	for at in border(MOON, RAIL, SPAN):
+	for at in border(MOON, PARAPET, SPAN):
 		if at.origin.distance_to(BALCONIES[i]) < BALCONY + 0.8:
 			posts.append(at)
 			panes.append(at * Transform3D(Basis.from_scale(Vector3(SPAN, 0.14, 0.3)), Vector3(SPAN * 0.5, 0.1, 0)))
@@ -330,7 +330,7 @@ func _brink() -> void:
 	var glass: Array[Transform3D] = []
 	for i in 23:
 		_span(posts, glass, Transform3D(Basis.IDENTITY, Vector3(-28.75 + i * SPAN, 0, BRINK + 0.3)))
-	for at in border(MOON, RAIL, SPAN):
+	for at in border(MOON, PARAPET, SPAN):
 		if not _on_balcony(at * Vector3(SPAN * 0.5, 0, 0), 0.4):
 			_span(posts, glass, at)
 	_parapet(self, posts, glass)
