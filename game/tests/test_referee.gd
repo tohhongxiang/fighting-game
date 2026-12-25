@@ -17,7 +17,7 @@ func _initialize() -> void:
 	await physics_frame
 	await physics_frame
 	var faults := {
-		"in a building": func() -> void: main.titan._torso.position = Vector3(20, 12, -20),
+		"in a building": func() -> void: main.titan._torso.position = Vector3(30, 12, -20),
 		"in the road: forearm": func() -> void:
 			main.titan.hands[0].arm.lower.position.y = 5.5
 			_aim(main.titan.hands[0].arm, Vector3.DOWN, Vector3.DOWN),
@@ -39,9 +39,9 @@ func _initialize() -> void:
 		"neck twists": func() -> void: main.titan._head.rotation.y = 2.0,
 		"waist twists": func() -> void: main.titan._torso.rotation.y = 2.2,
 		"hero in his body": func() -> void: main.player.position = main.titan.feet[0].sole.position,
-		"hero in a wall": func() -> void: main.player.position = Vector3(27, 0, -20),
+		"hero in a wall": func() -> void: main.player.position = Vector3(31, 0, -20),
 		"hero in an object": func() -> void: main.player.position = main.arena.columns[0].pos,
-		"hero leaves the arena": func() -> void: main.player.position = Vector3(0, 0, 20),
+		"hero leaves the arena": func() -> void: main.player.position = Vector3(0, 0, 34),
 		"hero off the screen": func() -> void: main.player.position = main._camera.position + Vector3(0, 0, -2),
 		"hero off the screen: behind the camera": func() -> void: main._camera.rotation.y = PI,
 		"hero hidden by a building": func() -> void: main._camera.position = Vector3(40, 10, -20),

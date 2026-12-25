@@ -59,8 +59,9 @@ const HIP_JOINT := Vector3(2.2, -0.6, 0)
 const RIM := 5.5
 const LAND_RIM := 3.5
 const SIDE_FAR := 29.0
-const ALLEY := 8.0
-const CORNER := Vector2(-11.0, -3.0)
+const SPAN := 13.9
+const LAND_SPAN := 10.9
+const CORNER := Vector2(-9.5, -5.0)
 const RING := 19.0
 const CHEST_ROOM := 9.5
 const FIST_ROOM := 2.0
@@ -117,6 +118,7 @@ const FURY_SLAM := 5.7
 const SLAM_RADIUS := 4.9
 const SWEEP_HALF := 2.7
 const LEAP_RADIUS := 8.4
+const LOW_LEAP := 9.0
 const BARRAGE_RADIUS := 4.0
 const STOMP_RADIUS := 5.8
 const TAKEOFF_RADIUS := 4.4
@@ -1987,7 +1989,7 @@ func _leap(t: int) -> bool:
 			main.crash(_leap_from, TAKEOFF_RADIUS, "Leap", 0.5)
 			_lean_speed += Vector3(-0.08, 0, 0)
 			_sink_to = 0.0
-		_rise = maxf(4.0 * u * (1.0 - u) * 30.0, 0.01)
+		_rise = maxf(4.0 * u * (1.0 - u) * _peak(30.0), 0.01)
 		_body = _leap_from.lerp(_aim, u)
 		_lean_to = Vector3(-0.2 if u < 0.5 else 0.5, 0, 0)
 		_carry_feet(smoothstep(0.55, 1.0, u))
@@ -1996,6 +1998,10 @@ func _leap(t: int) -> bool:
 	else:
 		return _crash_down(t - land)
 	return false
+
+
+func _peak(high: float) -> float:
+	return lerpf(high, LOW_LEAP, main._camera._over)
 
 
 func _crash_down(t: int) -> bool:
@@ -2034,12 +2040,11 @@ func _crash_down(t: int) -> bool:
 	return t >= _rest(70, 52) + _tail(16)
 
 
-func _within(at: Vector3, rim := RIM) -> Vector3:
-	var north: float = main.area.position.y + RIM
-	at = Vector3(clampf(at.x, -SIDE_FAR, SIDE_FAR), 0, clampf(at.z, RANGE_Z.x, RANGE_Z.y))
-	if at.z < north:
-		return Vector3(clampf(at.x, -ALLEY, ALLEY), 0, at.z)
-	return main.clamp_to_street(at, rim)
+func _within(at: Vector3, rim := RIM, span := SPAN) -> Vector3:
+	var z := clampf(at.z, RANGE_Z.x, RANGE_Z.y)
+	var wide := minf(_aisle(z) - span, SIDE_FAR)
+	at = Vector3(clampf(at.x, -wide, wide), 0, z)
+	return at if z < main.area.position.y + RIM else main.clamp_to_street(at, rim)
 
 
 func _aisle(z: float) -> float:
@@ -2047,7 +2052,7 @@ func _aisle(z: float) -> float:
 
 
 func _landing_spot() -> Vector3:
-	return _within(main.player.position - Vector3(0, 0, 1.5), LAND_RIM)
+	return _within(main.player.position - Vector3(0, 0, 1.5), LAND_RIM, LAND_SPAN)
 
 
 func _perch(t: int, grip: Hand) -> bool:
@@ -2081,7 +2086,7 @@ func _perch(t: int, grip: Hand) -> bool:
 		if t == jump:
 			main.crash(_leap_from, TAKEOFF_RADIUS, "Leap", 0.5)
 		_body = _leap_from.lerp(below, u)
-		_rise = maxf(PERCH.y * u + 26.0 * u * (1.0 - u), 0.01)
+		_rise = maxf(PERCH.y * u + _peak(26.0) * u * (1.0 - u), 0.01)
 		_lean_to = Vector3(0.1, 0.8 * side, 0)
 		_carry_feet()
 		_on_wall = clampf((u - 0.3) / 0.7, 0.0, 1.0)
@@ -2123,7 +2128,7 @@ func _perch(t: int, grip: Hand) -> bool:
 		_on_wall = maxf(1.0 - u * 2.2, 0.0)
 		_crouch = move_toward(_crouch, -6.0, 0.7)
 		_body = Vector3(lerpf(below.x, _aim.x, smoothstep(0.6, 1.0, u)), 0, lerpf(below.z, _aim.z, u))
-		_rise = maxf(lerpf(PERCH.y, 0.0, u * u) + 22.0 * u * (1.0 - u), 0.01)
+		_rise = maxf(lerpf(PERCH.y, 0.0, u * u) + _peak(22.0) * u * (1.0 - u), 0.01)
 		_lean_to = Vector3(0.2 if u < 0.5 else 0.9, 0, 0)
 		_yaw = lerpf(_yaw, 0.0, 0.1)
 		_carry_feet(smoothstep(0.6, 1.0, u))
@@ -2700,8 +2705,7 @@ func _place_hand(hand: Hand, shoulder: Vector3) -> void:
 		var short := hand.arm.missing(shoulder, _wrist(hand, shoulder))
 		hand.pos -= short - short.limit_length(SHOULDER_SLIDE)
 		hand.pos.y = maxf(hand.pos.y, FIST_LOW)
-	var room: float = main.street.front(hand.pos.z) - FIST_ROOM
-	hand.pos.x = clampf(hand.pos.x, -room, room)
+	hand.pos += _escape(hand.pos, FIST_ROOM)
 	hand.speed = hand.pos - hand.was if driven else _start_slowly(hand.pos - hand.was, hand.speed, HAND_START if fallen == 0 else LIMP_START)
 	hand.pos = hand.was + hand.speed
 	var near := hand.pos - shoulder
