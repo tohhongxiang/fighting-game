@@ -707,6 +707,7 @@ func _necks_stay_out_of_each_other() -> void:
 	var bad := 0
 	for lane: int in [0, 1, 3, 4]:
 		_cut(hydra.heads.filter(func(h: Node3D) -> bool: return h.lane == lane)[0])
+		hydra.health = Hydra.MAX_HEALTH
 	_play(420)
 	for spot: Vector3 in [_spot(0, 8), _spot(-18, 2), _spot(18, 2)]:
 		main.player.position = spot
