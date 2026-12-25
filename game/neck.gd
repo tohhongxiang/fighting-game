@@ -20,7 +20,8 @@ const QUAY := 1.2
 const TUCK := 3.0
 const STEM := 3
 const STEM_LONG := 3.0
-const STEM_LEAST := 2.2
+const STEM_LEAST := 1.2
+const ROOT_CLOSE := Vector2(0.75, 0.85)
 const COIL := 7.0
 
 var joints := PackedVector3Array()
@@ -35,15 +36,16 @@ var _pull := aside.duplicate()
 
 
 func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3, coil := 0.0, flex := Vector3.ZERO) -> void:
-	var out := toward(rise, (nape - root).normalized(), ROOT_SHARE, ROOT_TURN)
+	var room := smoothstep(5.0, 13.0, root.distance_to(nape))
+	var out := toward(rise, (nape - root).normalized(), lerpf(ROOT_CLOSE.x, ROOT_SHARE, room), lerpf(ROOT_CLOSE.y, ROOT_TURN, room))
 	base = out
 	var stem := root + out * clampf(0.35 * root.distance_to(nape), STEM_LEAST, STEM_LONG)
 	var gap := nape - stem
 	var far := gap.length()
 	var straight := gap / maxf(far, 0.01)
 	var back := toward(way, straight, SKULL_SHARE, SKULL_TURN)
-	var from := stem + out * (far * 0.36 + COIL * 0.6 * coil) + bow * (1.0 - flat) + flex * 0.5
-	var to := nape - back * (far * 0.36 + COIL * coil) - bow * (1.0 - flat) + flex
+	var from := stem + out * (far * 0.36 + COIL * 0.6 * coil * room) + bow * (1.0 - flat) + flex * 0.5 * room
+	var to := nape - back * (far * 0.36 + COIL * coil * room) - bow * (1.0 - flat) + flex * room
 	curve = PackedVector3Array()
 	for i in STEPS - STEM:
 		curve.append(nape.bezier_interpolate(to, from, stem, float(i) / (STEPS - STEM)))

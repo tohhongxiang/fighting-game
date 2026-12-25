@@ -710,8 +710,8 @@ func _move_head(head: Head) -> void:
 		head.speed = head.pos - head.was
 		head.steer = head.pos
 	else:
-		if not head.resting and head.seat != Vector3.ZERO:
-			head.was += (seat - head.seat) * CARRY
+		if head.seat != Vector3.ZERO:
+			head.was += _carried(head, seat, seat - head.seat)
 		if head.has_skull() and health > 0.0 and kneel <= RISE_FRAMES and _depth < 1.0:
 			head.goal = _leashed(head, head.goal)
 		if Coast.at(head.goal) > 8.0:
@@ -731,6 +731,13 @@ func _move_head(head: Head) -> void:
 	head.flow()
 	head.jaw = lerpf(head.jaw, head.jaw_to, 0.25)
 	head.flat = lerpf(head.flat, head.flat_to, 0.16)
+
+
+func _carried(head: Head, seat: Vector3, far: Vector3) -> Vector3:
+	if not head.resting:
+		return far * CARRY
+	var ahead := _frame.basis.z
+	return ahead * maxf(far.dot(ahead), 0.0) * smoothstep(NECK_AHEAD + 2.0, NECK_AHEAD, (head.nape() - seat).dot(ahead))
 
 
 func _paddle() -> void:
