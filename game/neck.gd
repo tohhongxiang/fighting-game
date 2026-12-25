@@ -8,7 +8,7 @@ const EASE := 4
 const EASE_MOST := 40
 const BEND := 0.62
 const ROOT_SHARE := 0.25
-const ROOT_TURN := 0.45
+const ROOT_TURN := 0.38
 const SKULL_SHARE := 0.8
 const SKULL_TURN := 1.0
 const SLIM := 0.68
@@ -20,8 +20,8 @@ const QUAY := 1.2
 const TUCK := 3.0
 const STEM := 3
 const STEM_LONG := 3.0
-const STEM_LEAST := 1.2
-const ROOT_CLOSE := Vector2(0.75, 0.85)
+const STEM_LEAST := 1.8
+const ROOT_CLOSE := 0.75
 const COIL := 7.0
 
 var joints := PackedVector3Array()
@@ -37,7 +37,7 @@ var _pull := aside.duplicate()
 
 func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3, coil := 0.0, flex := Vector3.ZERO) -> void:
 	var room := smoothstep(5.0, 13.0, root.distance_to(nape))
-	var out := toward(rise, (nape - root).normalized(), lerpf(ROOT_CLOSE.x, ROOT_SHARE, room), lerpf(ROOT_CLOSE.y, ROOT_TURN, room))
+	var out := toward(rise, (nape - root).normalized(), lerpf(ROOT_CLOSE, ROOT_SHARE, room), ROOT_TURN)
 	base = out
 	var stem := root + out * clampf(0.35 * root.distance_to(nape), STEM_LEAST, STEM_LONG)
 	var gap := nape - stem

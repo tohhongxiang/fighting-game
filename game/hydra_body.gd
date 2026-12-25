@@ -30,7 +30,7 @@ const LEAN_AWAY := 5.0
 const COVER_ROOM := 0.35
 const COVER_FADE := 2.0
 const LEASH_PULL := 0.6
-const INDOORS := 3.5
+const INDOORS := 4.5
 const BITE_ROOM := 12.0
 const FOLLOW := 0.75
 const ROUND := 28.0
@@ -722,7 +722,7 @@ func _move_head(head: Head) -> void:
 		head.pos = head.was + head.speed
 		if head.has_skull() and health > 0.0 and not _greeting and _depth < 1.0:
 			if kneel <= RISE_FRAMES:
-				head.pos = head.pos.lerp(_leashed(head, head.pos, NECK_NEAR), LEASH_PULL * (0.4 if head.resting else 1.0))
+				head.pos = head.pos.lerp(_leashed(head, head.pos, NECK_NEAR), LEASH_PULL * (0.3 if head.resting else 1.0))
 	if head.life == Life.WHOLE and Coast.at(head.pos) > 0.0 and _depth < 1.0:
 		head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
 	head.was = head.pos
