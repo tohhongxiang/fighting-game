@@ -31,6 +31,7 @@ const CHARGE_LOCK := 13
 const CHARGE_LEAST := 16.0
 const GATE_FAR := 26.0
 const GATE_PAST := 18.0
+const GATE_GRIP := 2.5
 const GATE_REEL := 58
 const BLIND_TELL := 10
 const RUN_LEAST := 6.0
@@ -593,7 +594,7 @@ func _charge(t: int) -> bool:
 		if pillar.node.position.y > -1.0 and gap.dot(_way) < pillar.size + PILLAR_GRIP and gap.dot(_way) > -3.0 and gap.slide(_way).length() < CHARGE_HALF + 0.5:
 			_catch(pillar)
 			return false
-	if main.arena.breach(horns, 1.0):
+	if main.arena.breach(horns, GATE_GRIP):
 		_start_reel(GATE_REEL)
 		return false
 	if left < 1.0 + SKID_ROOM * _speed.length() and not _reaches_gate(GATE_FAR) or k > 80:
@@ -613,7 +614,7 @@ func _warned_ring(at: Vector3) -> void:
 
 func _reaches_gate(most: float) -> bool:
 	var far: float = main.arena.gate_ahead(frame.at, _way)
-	return far < most and _free_run(_way) + HORNS_AHEAD > far - 1.0
+	return far < most and _free_run(_way) + HORNS_AHEAD > far - GATE_GRIP
 
 
 func _lay_charge(moving: bool) -> void:

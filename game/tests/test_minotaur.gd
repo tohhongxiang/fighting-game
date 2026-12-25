@@ -1018,7 +1018,7 @@ func _his_charge_opens_each_wing() -> void:
 			var plan: Dictionary = main.arena.WINGS[title]
 			var off: Vector3 = plan.out.cross(Vector3.UP) * aside
 			main.player.position = plan.at - plan.out * 4.0 + off
-			_face(-plan.out * 7.0 + off, plan.at + off)
+			_face(-plan.out * 7.0 - off * 4.0, plan.at + off)
 			_play(4)
 			_force("charge")
 			var opened := -1

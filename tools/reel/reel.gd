@@ -49,7 +49,7 @@ func _initialize() -> void:
 			await _fight(int(beat[2]) if beat.size() > 2 else 900)
 		"dire":
 			await _dire(beat[2] if beat.size() > 2 else "play")
-		"warn", "fire", "crash", "after", "water", "puddle", "glass", "trees", "title", "intro", "end":
+		"warn", "fire", "crash", "after", "water", "puddle", "glass", "trees", "title", "intro", "end", "arena", "cloth", "stone", "mirror", "wing", "ledge":
 			await call("_" + beat[0])
 	quit()
 
@@ -386,4 +386,86 @@ func _end() -> void:
 		left -= 1
 		await _step(Bot.idle())
 	for i in 90:
+		await _step(Bot.idle())
+
+
+func _arena() -> void:
+	_hud(false)
+	_settle(150)
+	for i in 300:
+		var u := smoothstep(0.0, 1.0, i / 299.0)
+		_see(Vector3(lerpf(-9.0, 9.0, u), 66.0, 40.0), Vector3(0, 0, -3), 52.0)
+		await _step(Bot.idle())
+
+
+func _cloth() -> void:
+	_hud(false)
+	_fresh(Vector3(2, 0, 11))
+	main.arena.columns.clear()
+	_settle(150)
+	for i in 420:
+		if i == 130:
+			_deed("charge")
+		if i == 290:
+			_deed("whirl")
+		var frame: Node3D = main.titan.frame
+		var way: Vector3 = frame.way()
+		var side := way.cross(Vector3.UP) * (1.0 if i > 130 else 0.35)
+		_see(frame.at + (way * (0.45 if i > 130 else 1.0) + side).normalized() * 15.0 + Vector3.UP * 4.0, frame.at + Vector3.UP * 4.6, 42.0)
+		await _step(Bot.idle())
+
+
+func _stone() -> void:
+	_hud(false)
+	_settle(150)
+	_deed("hurl")
+	var left := 330
+	while main.hazards.boulders().is_empty() and left > 0:
+		left -= 1
+		await _step(Bot.idle())
+	for i in 60:
+		main.player.position = HERO[boss] + Vector3(9, 0, 3)
+		await _step(Bot.idle())
+	var stone: Node3D = main.hazards.boulders()[0]
+	var at := stone.position
+	main.titan.visible = false
+	for i in 250:
+		var a := lerpf(-0.6, 0.9, smoothstep(0.0, 1.0, minf(i / 170.0, 1.0)))
+		_see(at + Vector3(sin(a), 0.42, cos(a)) * 7.0, at, 46.0)
+		if i == 180:
+			main.hazards.shatter(stone)
+		await _step(Bot.idle())
+
+
+func _mirror() -> void:
+	_hud(false)
+	_settle(150)
+	for i in 330:
+		if i == 30:
+			main.arena.shatter(main.arena.panels[1])
+			main.arena.shatter(main.arena.panels[0])
+		if i == 90:
+			main.arena.restock(2)
+		await _step(Bot.idle())
+
+
+func _wing() -> void:
+	_hud(false)
+	_fresh(Vector3(25, 0, 0))
+	main.arena.columns.clear()
+	main.arena.walls.clear()
+	_settle(120)
+	_deed("charge")
+	for i in 230:
+		await _step(Bot.idle())
+
+
+func _ledge() -> void:
+	_hud(false)
+	_fresh(Vector3(35, 0, 5))
+	_settle(120)
+	for i in 330:
+		if i in [30, 120]:
+			main.arena.pound(Vector3(18, 0, 5), Vector3(40, 0, 5))
+			main.crash(Vector3(32, 0, 2), 3.0, "", 0.8)
 		await _step(Bot.idle())
