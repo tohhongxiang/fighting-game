@@ -1106,7 +1106,7 @@ func _tide(t: int) -> bool:
 
 
 func _beam(t: int, king: Head) -> bool:
-	var tell := 60 if _fury else 72
+	var tell := _haste(72, 60)
 	var pace := 40 if _fury else 48
 	var gap := 26
 	if t == 0:

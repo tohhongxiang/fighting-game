@@ -85,6 +85,7 @@ const SPRING := 0.42
 const SOFT := 0.35
 const BRUSH_EVERY := 2
 const SKULL_CONE := 1.2
+const SCENE_CONE := 1.55
 const CORE := Vector3(0.3, 0.5, 0.0)
 const EDGE := 24.0
 const LAST_SHARE := 0.25
@@ -1003,9 +1004,10 @@ func _overlap(a: Head, b: Head, one: PackedVector3Array, two: PackedVector3Array
 func _within_neck(head: Head) -> Vector3:
 	var reach := head.nape() - _root(head)
 	var turn := reach.angle_to(head.look_to)
-	if not head.has_skull() or turn <= SKULL_CONE or turn > PI - 0.05:
+	var cone := SCENE_CONE if _greeting or _depth > SUNK else SKULL_CONE
+	if not head.has_skull() or turn <= cone or turn > PI - 0.05:
 		return head.look_to
-	return head.look_to.rotated(head.look_to.cross(reach).normalized(), turn - SKULL_CONE)
+	return head.look_to.rotated(head.look_to.cross(reach).normalized(), turn - cone)
 
 
 func _along_neck(head: Head) -> Vector3:
