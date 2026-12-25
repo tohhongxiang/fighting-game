@@ -36,6 +36,8 @@ const TWIST := 1.0
 const ARM_FROM := 11
 const BEND := 3
 const ROOTED := 5.0
+const HUMP := Vector2(1.5, 0.7)
+const STIR := 0.55
 const LIMP_LEAST := 0.05
 const LIMP_MOST := 50
 const LIMP_DRAG := 0.6
@@ -55,8 +57,6 @@ const FRONT := 0.6
 const PALM_ROOM := 1.1
 const CHIN := Vector3(0, 12.6, 0.8)
 const CHIN_LEAST := 1.5
-const BEAM_SIDE := 0.52
-const BEAM_LONG := 4.6
 const CRUST_GAP := 3.4
 const CRUST_LIFE := 420
 const VEIL_RATE := 0.06
@@ -65,9 +65,12 @@ const VEIL_WIDE := 0.5
 
 static var CRUST := Build.stone(Color("a7abad"))
 
-const SETTLE := 0.4
 const RUB := 0.12
-const TAIL_TURN := 0.42
+const TURNED := 1.65
+const MUSING := -7.0
+const IDOL := 4.4
+const PLINTH := 4.6
+const FACE_FRONT := 0.12
 const LOW := 2.6
 const COIL_WIDE := 9.0
 const COIL_GAP := 0.74
@@ -100,7 +103,7 @@ var _crest := Vector3.ZERO
 var _thrown := 0
 var _dire := false
 var _dread := 0.0
-var _burns: Array[Gaze] = []
+var _bleed := 0.0
 var _crusted := HOME
 var _lean := Vector3.ZERO
 var _lean_to := Vector3.ZERO
@@ -116,7 +119,6 @@ var _stone := 0.0
 var _slain := false
 var _yaw_goal := PackedFloat32Array()
 var _pitch_goal := PackedFloat32Array()
-var _tail_gain := 0.1
 var _hair := Callable()
 var _hair_t := 0
 var _hair_pause := 130
@@ -124,15 +126,19 @@ var _shoved := -1
 var _shove := 0.0
 var _last_gaze := 0
 var _greeting := false
+var _idol: Node3D
 var _bowed := false
 var _beat := 0.0
 var _slither := Slither.new()
 var _loose := false
 var _lies := 0.0
-var _lay := PackedFloat32Array()
 var _pivot := ARM_FROM
 var _whip := Whip.new()
-var _arm := 0
+var _cast := {}
+var _film: Array[PackedVector3Array] = []
+var _frame := 0
+var _pulse := 0.0
+var _stir := 0.0
 var _laid := PackedVector3Array()
 var _seat := Vector3.ZERO
 var _limp := 0
@@ -166,10 +172,6 @@ func _ready() -> void:
 		asp.was = asp.pos
 	_halo = Build.add(self, Build.hoop(0.9, 1.0), Build.paint(Color(Build.ACT, 0.9), true))
 	_halo.visible = false
-	for i in 2:
-		_burns.append(Gaze.new())
-		add_child(_burns[i])
-		_burns[i].visible = false
 	_loose = true
 	_pose()
 	_loose = false
@@ -202,6 +204,7 @@ func eyes() -> Vector3:
 
 func greet() -> void:
 	_greeting = true
+	_muse()
 	_pause = 6
 	_last = ""
 	main._camera.shot = main.cinema.wake
@@ -479,10 +482,72 @@ func idle() -> void:
 	_clock += 1
 	_rest()
 	if main.phase == main.Phase.START:
-		_look_to = Vector3(-0.35, -0.12, 1.0).normalized()
-		_forth_to = -7.0
-		_lift_to -= 1.0
+		_muse()
 	_settle()
+
+
+func _muse() -> void:
+	var ahead := Rig.way(TURNED, 0.0)
+	if not _idol:
+		_idol = Node3D.new()
+		add_child(_idol)
+		_idol.position = HOME + Vector3(0, PLINTH, MUSING) + ahead * 8.2
+		_idol.rotation.y = TURNED + PI
+		var drum := Build.add(_idol, Build.box(Vector3(4.6, PLINTH, 4.6)), Build.stone(Color("8f9396")), Vector3(0, -0.4 * IDOL - PLINTH * 0.5, 0))
+		drum.rotation.y = PI / 4.0
+		for title: String in ["Warrior", "WarriorHead"]:
+			var part: Node3D = main.street.bit(title)
+			part.name = title
+			part.scale = Vector3.ONE * IDOL
+			main.street.stony(part, Color("a9adb0"), 1.0)
+			_idol.add_child(part)
+	_rig.facing = TURNED
+	_gleam = 0.0
+	_forth_to = MUSING
+	_lift_to = -1.2 + 0.25 * sin(_beat * 0.03)
+	_lean_to = Vector3(0.34 + 0.03 * sin(_beat * 0.026), 0.12, 0.06)
+	var face := _idol_face()
+	_look_to = (face - _rig.head.origin).normalized()
+	_look = _look_to if _look.dot(ahead) < 0.0 else _look
+	_jaw_to = 0.06
+	_caress(face, 0.7 * sin(_beat * 0.045), 0.35)
+	_rig.hands[0].goal = _rig.chest * Vector3(-5.6, 1.8, 1.5)
+	for asp in snakes():
+		asp.look = asp.look.slerp((face + Vector3.UP * 2.0 - asp.pos).normalized(), 0.2).normalized()
+
+
+func _idol_face() -> Vector3:
+	return _idol.position + Vector3.UP * 1.78 * IDOL if _idol else _rig.head.origin
+
+
+func _caress(face: Vector3, stroke: float, curl: float) -> void:
+	var hand: Hand = _rig.hands[1]
+	var turn := Basis(Vector3.UP, TURNED)
+	var fingers := (turn * Vector3(-0.25, 0.45, 0.85)).normalized()
+	var back := (turn * Vector3(1.0, 0.1, 0.2)).slide(fingers).normalized()
+	hand.grip = Basis(back.cross(fingers), back, fingers)
+	hand.hook_to = 1.0
+	hand.gain = 2.0
+	hand.curl_to = curl
+	hand.goal = face + back * 1.25 - fingers * 2.7 + Vector3.UP * stroke
+
+
+func _behead() -> void:
+	var head: Node3D = _idol.get_node_or_null("WarriorHead")
+	if head:
+		head.free()
+		main.hazards.rocks(_idol_face(), 14, 0.12, 0.9, Color("a9aaa8"))
+		main.hazards.spray("chips", _idol_face(), 1.4, Color("a9aaa8"))
+		main.hazards.spray("plume", _idol_face(), 0.7)
+		main.sfx.play("rock")
+
+
+func _topple_idol() -> void:
+	main.hazards.rocks(_idol.position + Vector3.UP * 3.0, 16, 0.2, 1.4, Color("a9aaa8"))
+	main.hazards.spray("dust_ring", Build.flat(_idol.position), 1.6)
+	main.sfx.play("crumble")
+	_idol.queue_free()
+	_idol = null
 
 
 func _guard(hand: Hand) -> Vector3:
@@ -510,8 +575,10 @@ func _rest() -> void:
 	_jaw_to = 0.08 + 0.3 * pow(maxf(sin(_beat * 0.021), 0.0), 4.0)
 	_heat = move_toward(_heat, 0.0, 0.05)
 	_hair_heat = move_toward(_hair_heat, 0.0, 0.05)
+	_rig.facing = lerpf(_rig.facing, 0.0, FACE_FRONT) if absf(_rig.facing) > 0.001 else 0.0
 	for hand in _rig.hands:
 		hand.driven = false
+		hand.hook_to = 0.0
 		if hand.busy:
 			continue
 		hand.gain = 1.0
@@ -553,7 +620,8 @@ func _toward(at: Vector3) -> Vector3:
 func _let_loose() -> void:
 	if _loose:
 		return
-	_arm = 0
+	_cast = {}
+	_film.clear()
 	_drag = LIMP_DRAG
 	_rub = LIMP_DRAG
 	_limp = LIMP_MOST
@@ -565,6 +633,7 @@ func _lie_down() -> void:
 	if not _loose:
 		_loose = true
 		_limp = 0
+		_stir = 0.0
 		_slither.begin(_rig.tail.joints, _rig.pitches)
 
 
@@ -578,10 +647,10 @@ func _grab_tail(pivot: int) -> void:
 	_whip.begin(_rig.tail.joints)
 	_laid = _whip.line.duplicate()
 	_lies = _rig.yaws[_pivot]
-	_lay = _rig.yaws.duplicate()
 	_yaw_goal = _rig.yaws.duplicate()
 	_pitch_goal = _rig.pitches.duplicate()
-	_arm = 0
+	_cast = {}
+	_film.clear()
 
 
 func _coil_up() -> void:
@@ -599,37 +668,47 @@ static func _wide(i: int) -> float:
 	return sqrt(9.0 + 2.0 * COIL_GAP * LINK * i)
 
 
-func _reach(yaw: float) -> PackedVector3Array:
-	var path := _whip.line.slice(0, _pivot + 1)
-	for i in range(_pivot, LINKS):
-		var way := Vector3.BACK.rotated(Vector3.UP, lerpf(_lies, yaw, smoothstep(-1.0, BEND, i - _pivot)))
+func _reach(yaw: float, pivot := _pivot, lies := _lies) -> PackedVector3Array:
+	var path := _rig.tail.joints.slice(LINKS - pivot)
+	path.reverse()
+	var last: float = _rig.yaws[pivot - 1]
+	for i in range(pivot, LINKS):
+		last += clampf(wrapf(lerpf(lies, yaw, smoothstep(-1.0, BEND, i - pivot)) - last, -PI, PI), -Whip.FOLD, Whip.FOLD)
+		var way := Vector3.BACK.rotated(Vector3.UP, last)
 		path.append(Vector3(path[i].x, Whip.thick(i + 1), path[i].z) + way * LINK)
 	return path
 
 
-func _bear(yaw: float, lift: float, arm: int, gain: float) -> void:
-	_arm = arm
-	_tail_gain = gain
-	for i in range(_pivot, LINKS):
-		var k := i - _pivot
-		_yaw_goal[i] = lerpf(_lies, yaw, smoothstep(-1.0, BEND, k))
-		_pitch_goal[i] = lift * pow(minf((k + 1.0) / arm, 1.0), 1.4) - SETTLE * (1.0 - minf(lift, 1.0))
+func _shape(yaw: float, curl: float, tall: Vector2, beat: float) -> PackedVector3Array:
+	var ways := PackedVector3Array()
+	var count := LINKS - _pivot
+	for k in count:
+		var u := (k + 1.0) / count
+		var turn := lerpf(_lies, yaw, smoothstep(-1.0, BEND, k)) + curl * u * u
+		var stir := 0.09 * u * sin(beat * 0.23 - k * 0.85)
+		var drop := Whip.thick(_pivot + k + 1) - Whip.thick(_pivot + k) - maxf(_laid[_pivot].y - Whip.thick(_pivot), 0.0) / BEND * float(k < BEND)
+		ways.append(Rig.way(turn + stir, asin(clampf(drop / LINK, -0.5, 0.5)) + lerpf(tall.x, tall.y, pow(u, 0.6)) + stir * float(tall.y > 0.5)))
+	return ways
 
 
 func _flex() -> void:
 	var shift := _rig.root() - _seat
 	var led := PackedVector3Array()
+	var front := _pulse * (_pivot + 2.0) - 1.0
 	for i in _pivot + 1:
 		var spot := _laid[i] + shift * maxf(1.0 - i / ROOTED, 0.0)
+		var hump := exp(-pow((i - front) / 1.4, 2.0)) * minf((_pivot - i) * 0.5, 1.0) * float(_pulse > 0.0 and i > 0)
+		var along := Build.flat(_laid[i] - _laid[maxi(i - 1, 0)]).normalized()
+		spot += (Vector3.UP * HUMP.x + along.cross(Vector3.UP) * HUMP.y) * hump
 		led.append(Vector3(spot.x, maxf(spot.y, Whip.thick(i)), spot.z))
-	for i in range(_pivot, _pivot + _arm):
-		_rig.yaws[i] += clampf((_yaw_goal[i] - _rig.yaws[i]) * _tail_gain, -TAIL_TURN, TAIL_TURN)
-		_rig.pitches[i] += clampf((_pitch_goal[i] - _rig.pitches[i]) * _tail_gain, -TAIL_TURN, TAIL_TURN)
-		var next := led[i] + Rig.way(_rig.yaws[i], _rig.pitches[i]) * LINK
-		next.y = maxf(next.y, Whip.thick(i + 1))
-		led.append(next)
-	_whip.step(led, _drag, _rub)
-	_rig.read(_whip.line, _pivot + _arm)
+	_pulse = 0.0
+	if _film.size() > _frame:
+		_whip.play(led + _film[_frame].slice(_pivot + 1))
+	else:
+		if _cast:
+			led = _whip.cast(led, _cast.ways, _cast.beat, _cast.plan)
+		_whip.step(led, _drag, _rub)
+	_rig.read(_whip.line, _pivot)
 	_rig.lay(_whip.line)
 
 
@@ -732,6 +811,7 @@ func _move_hand(hand: Hand) -> void:
 	hand.was = hand.pos
 	hand.curl = lerpf(hand.curl, hand.curl_to, 0.2)
 	hand.tilt = lerpf(hand.tilt, hand.tilt_to, 0.2)
+	hand.hook = lerpf(hand.hook, hand.hook_to, 0.2)
 
 
 func _looks() -> Dictionary:
@@ -758,8 +838,9 @@ func _pose() -> void:
 			asp.speed += (asp.goal - asp.pos) * 0.05 * asp.gain - asp.speed * 0.36 * sqrt(asp.gain)
 			asp.pos = asp.was + asp.speed
 		asp.was = asp.pos
+	_bleed = move_toward(_bleed, 1.0, 0.012) if _dire or _bleed > 0.0 else 0.0
+	_rig.bleed(_bleed, _dire)
 	_rig.pose(_look, _jaw, _stone, _looks())
-	_burn()
 	for asp in _rig.asps:
 		asp.tell("heat", maxf(_heat * 0.5, _hair_heat))
 		asp.tell("lit", float(_lit.has("hair")))
@@ -767,8 +848,11 @@ func _pose() -> void:
 		gem.material_override.set_shader_parameter("glow", Build.ACT if _bowed or kneel > RISE_FRAMES else Rig.Hide.LOOKS.gorgon.glow)
 	if _loose:
 		var line := _rig.coil(_rig.root(), _rig.yaws, _rig.pitches)
+		_stir = move_toward(_stir, STIR, 0.006)
 		for i in range(1, _slither.joints.size()):
-			line[i] = Vector3(_slither.joints[i].x, line[i].y, _slither.joints[i].z)
+			var aside := (_slither.joints[i] - _slither.joints[i - 1]).cross(Vector3.UP).normalized()
+			var spot := _slither.joints[i] + aside * _stir * pow(float(i) / LINKS, 2.0) * sin(_beat * 0.07 - i * 0.8)
+			line[i] = Whip.clear(Vector3(spot.x, line[i].y, spot.z), 0.0)
 		_rig.lay(line)
 	else:
 		_flex()
@@ -794,15 +878,6 @@ func _hides_hero() -> bool:
 	return bars.any(func(bar: Array) -> bool:
 		var near := Geometry3D.get_closest_points_between_segments(from, to, bar[0], bar[1])
 		return near[0].distance_to(near[1]) < bar[2] + VEIL_WIDE)
-
-
-func _burn() -> void:
-	var lit := _dread > 0.5 and crown_health > 0.0 and health > 0.0 and kneel == 0 and not _bowed
-	for i in 2:
-		_burns[i].visible = lit
-		if lit:
-			var from := _rig.face(Rig.EYES + Vector3((i * 2 - 1) * BEAM_SIDE, 0, 0.1))
-			_burns[i].aim(from, from + _look * BEAM_LONG * (0.85 + 0.15 * sin(_clock * 0.9 + i)), 0.5, 0.55 + 0.1 * sin(_clock * 0.7))
 
 
 func _tick_kneel() -> void:

@@ -16,12 +16,12 @@ const STAGES := [
 	{title = "Talos", note = "Bronze guardian of Crete", voice = "horn", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, overhead = true, aside = 4.0, ground = CROSSING, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
 	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 0.98, ground = BANK, boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
 	{title = "Minotaur", note = "Asterion, loose in the museum", won = "Asterion has fallen", save = "minotaur_open", back = 1.0, overhead = true, ground = HALL, boss = preload("res://minotaur.gd"), place = preload("res://museum.gd"), props = preload("res://gallery.gd"), cinema = preload("res://labyrinth.gd")},
-	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.94, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
+	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 1.0, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
 ]
 const CROSSING: PackedVector2Array = [Vector2(-14, -40), Vector2(14, -40), Vector2(14, -26.5), Vector2(17.5, -24.4), Vector2(20.6, -21.8), Vector2(23.4, -18.8), Vector2(25.7, -15.5), Vector2(27.6, -11.8), Vector2(28.9, -8), Vector2(43, -8), Vector2(43, 8), Vector2(28.9, 8), Vector2(27.6, 11.8), Vector2(25.7, 15.5), Vector2(23.4, 18.8), Vector2(20.6, 21.8), Vector2(17.5, 24.4), Vector2(14, 26.5), Vector2(14, 30), Vector2(-14, 30), Vector2(-14, 26.5), Vector2(-17.5, 24.4), Vector2(-20.6, 21.8), Vector2(-23.4, 18.8), Vector2(-25.7, 15.5), Vector2(-27.6, 11.8), Vector2(-28.9, 8), Vector2(-43, 8), Vector2(-43, -8), Vector2(-28.9, -8), Vector2(-27.6, -11.8), Vector2(-25.7, -15.5), Vector2(-23.4, -18.8), Vector2(-20.6, -21.8), Vector2(-17.5, -24.4), Vector2(-14, -26.5)]
 const HALL: PackedVector2Array = [Vector2(-16, -23), Vector2(16, -23), Vector2(30, -9), Vector2(30, 9), Vector2(16, 23), Vector2(-16, 23), Vector2(-30, 9), Vector2(-30, -9)]
 const BANK: PackedVector2Array = [Vector2(-28, -5.5), Vector2(28, -5.5), Vector2(28, 18), Vector2(-28, 18)]
-const TERRACE: PackedVector2Array = [Vector2(-27, -10), Vector2(27, -10), Vector2(27, 18), Vector2(-27, 18)]
+const TERRACE: PackedVector2Array = preload("res://towers.gd").MOON
 const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 15.0
 const BULLET_PUSH := 6.0

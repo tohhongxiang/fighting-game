@@ -1,7 +1,10 @@
 extends "res://medusa_body.gd"
 
+const Swathe = preload("res://swathe.gd")
 const LOCK := 22
-const ROAM := Rect2(-20.0, -17.0, 40.0, 20.0)
+const ROAM := Rect2(-23.0, -20.0, 46.0, 29.0)
+const ASIDE := 17.0
+const NEAR_FRONT := 15.0
 const PROWL_MOST := 140
 const HUNT_MOST := 46
 const HUNT_NEAR := 9.0
@@ -10,17 +13,13 @@ const BRAKE := 0.022
 const NEAR_HERO := 22.0
 const PACE := Vector3(0.5, 0.62, 0.74)
 const LOCK_LINE := 10
-const SLAM_LAG := 2.6
-const SLAM_SOON := 8.0
-const SLAM_HOP := 0.2
-const SLAM_RUB := 0.4
-const SLAM_FALL := 9
-const SLAM_LIFT := 2.0
-const SLAM_ARM := 4
 const SLAM_NEAR := 4.0
+const WIDEST := 1.9
+const BEHIND := 1.8
+const ROOM := 1.0
+const APPROACH := 0.25
+const SHIFTS := 20
 const SLAM_TURN := 0.1
-const GUIDE := 7.0
-const RIPPLE := 0.7
 const STARE_HALF := 1.5
 const STARE_ROOT := 6.0
 const STARE_DRAG := 0.06
@@ -29,23 +28,32 @@ const MIRROR := 15
 const FAN_HALF := 1.7
 const FAN_GAP := 0.5
 const FAN_TIME := 18
-const SWEEP_PAST := 0.75
-const SWEEP_COCK := 1.7
-const SWEEP_WIDEST := 2.3
-const SWEEP_ARM := 5
-const SWEEP_LIFT := 0.22
-const SWEEP_STRIKE := 26.0
+const SWEEP_PAST := 0.14
+const SWEEP_COCK := 1.9
+const SWEEP_MOST := 9.0
+const SWEEP_LIFT := 0.14
+const SWEEP_CURL := 1.7
+const SWEEP_HALF := 2.4
+const SWEEP_CAST := {time = 24.0, handle = 0.42, wide = Vector2(11.0, 4.0), curve = 1.8}
+const SLAM_CAST := {time = 19.0, handle = 0.6, wide = Vector2(9.0, 3.0), curve = 2.2}
+const SLAM_REAR := Vector2(0.9, 3.7)
+const SLAM_ARCH := 0.5
+const SLAM_HOP := 0.4
+const HIPS := 8
+const HELD := 3
+const RECOIL := 0.4
+const AFTER := 2
 const SCRAPE := 1.2
-const ARM_LEAST := 7
+const ARM_LEAST := 10
 const RING_LAP := 20.0
 const RING_FROM := 4
 const RING_LIFT := 0.25
 const SLAM_HALF := 2.5
 const RING_RADIUS := 4.6
-const RING_WALL := 25.0
+const RING_WALL := 42.0
 const RING_TIGHT := 2.9
 const CLAW_RADIUS := 4.3
-const CLAW_LINE := 4.0
+const CLAW_LINE := 11.5
 const CLAW_SIDE := 3.5
 const CLAW_STRIKE := 8
 const CLAW_RAKE := 14
@@ -53,7 +61,7 @@ const CLAW_HOLD := 8
 const CLAW_LEAST := 5.0
 const SHARD_RADIUS := 2.7
 const LUNGE_HALF := 3.5
-const LUNGE_LONG := 11.0
+const LUNGE_LONG := 16.0
 const SKID := 18
 const BITE_LATE := 5
 const LASH_RADIUS := 3.6
@@ -67,6 +75,14 @@ const VENOM_WIDE := 1.7
 const VENOM_LEAST := 7.0
 const BAG := ["stare", "fan", "sweep", "slam", "constrict", "claw", "scream", "lunge"]
 const HUNT := ["crack", "glare", "pounce", "sweep", "claw", "lunge", "pounce", "crack", "fan", "glare", "constrict", "scream"]
+const NOTICE := 46
+const CRUSH := 106
+const TURNS := Vector2(134, 190)
+const GLIDES := Vector2(186, 244)
+const OPENS := 268
+const LOOMS := 10.5
+const LASHES := ["sweep", "slam", "crack"]
+const LAST_ONLY := ["glare", "pounce"]
 const STEADY := ["_despair", "_scream", "_pant", "_wake"]
 const HASTE := 6
 const CHAIN := 4
@@ -74,28 +90,32 @@ const GASP := 20
 const CRACKS := [0.5, 0.24, 0.0]
 const CRACK_HALF := 2.1
 const CRACK_TELL := 56
-const CRACK_GAP := 38
+const CRACK_GAP := 44
+const CRACK_REST := 6
 const TAIL_LOCK := 26
 const GLARE_RATE := 0.013
 const GLARE_SLIDE := 0.22
 const GLARE_DEEP := 3.5
 const POUNCE_RADIUS := 6.0
 const POUNCE_LEAP := 12
-const POUNCE_LONG := 12.5
-const POUNCE_WIDE := 20.0
+const POUNCE_LONG := 18.0
+const POUNCE_WIDE := 23.0
 const TIRED := 92
 const POUNCE_LIFT := -2.0
 const POUNCE_LEAN := Vector2(1.2, 1.8)
 const POUNCE_LOOK := -0.8
 const POUNCE_WING := Vector3(11.5, 10.5, 2.0)
 const DRY := 90
+const BLIND := 0.55
+const RIP := 92
+const GOUGES := [[24, -1.0, 0.7], [33, 1.0, 0.75], [40, -1.0, 0.8], [47, 1.0, 0.7], [54, 0.0, 0.95], [66, 1.0, 0.9], [72, -1.0, 0.95], [80, 0.0, 1.1]]
+const CLAW_OUT := 1.15
+const CLAW_LONG := 3.4
 const HAIR_BAG := ["volley", "lash", "drip"]
 const QUIET := ["_wake", "_roar", "_constrict", "_scream", "_sweep", "_crack", "_fan", "_despair", "_pant"]
 const TAIL := ["_sweep", "_slam", "_crack", "_constrict"]
 const VENOMOUS := ["_volley", "_drip"]
 const FAINT := 0.6
-const SWEEP_HALF := 3.0
-const SWEEP_LEAD := 0.32
 const GLOBS := 3
 const SPIT_LOAD := 10
 const DRIP_LIFE := 180
@@ -119,12 +139,15 @@ var _goal := HOME
 var _landed := 0
 var _caught := false
 var _run := 0.0
+var _done := ""
 var _turn := 0.0
 var _chain := 0
 var _faint := 0.0
 var _dry := 0
 var _rush := false
 var _blow := -Vector2i.ONE
+var _ghost: Whip
+var _ribbon: Swathe
 var _from := Vector3.ZERO
 
 
@@ -136,6 +159,8 @@ func tick() -> void:
 		fallen += 1
 		return
 	_clock += 1
+	if _idol and not _greeting:
+		_topple_idol()
 	_tick_lit()
 	_rest()
 	if _dire:
@@ -208,7 +233,7 @@ func _choose() -> void:
 	if not _bag.any(open):
 		_bag.assign(HUNT if _dire else BAG)
 	var ready: Array = _bag.filter(open)
-	var near: bool = main.player.position.z < CLAW_LINE and options.has("claw") and _last != "claw" and rng.randf() < 0.3
+	var near: bool = options.has("claw") and _last != "claw" and rng.randf() < 0.3
 	if _dire and _chain == 0 and _last == "despair":
 		_last = ["crack", "glare", "pounce", "lunge"].filter(open)[0]
 	else:
@@ -223,12 +248,13 @@ func _plan_route(title: String) -> void:
 	var hero: Vector3 = main.player.position
 	var x := clampf(-signf(_body.x + 0.01) * rng.randf_range(5.0, ROAM.end.x), ROAM.position.x, ROAM.end.x)
 	match title:
-		"claw", "lunge", "slam", "constrict":
+		"claw", "lunge", "constrict":
 			x = clampf(hero.x + rng.randf_range(-3.0, 3.0), ROAM.position.x + 2.0, ROAM.end.x - 2.0)
 	x = clampf(x, hero.x - NEAR_HERO, hero.x + NEAR_HERO)
 	if _dire:
 		x = clampf(x, hero.x - HUNT_NEAR, hero.x + HUNT_NEAR)
-	_goal = Vector3(clampf(x, -14.0, 14.0), 0, HOME.z + rng.randf_range(-1.0, 2.0) + (2.0 if _dire else 0.0))
+	var far := NEAR_FRONT - (4.0 if title == "claw" else 2.0 if _dire else 0.0)
+	_goal = Vector3(clampf(x, -ASIDE, ASIDE), 0, clampf(hero.z - far, HOME.z, ROAM.end.y - 3.0) + rng.randf_range(-1.0, 2.0))
 	_landed = 0
 
 
@@ -267,9 +293,14 @@ func _prowl(t: int, title: String) -> bool:
 	_glide *= 0.6
 	main.hazards.spray("drag_dust", _spot, 1.6, Color.WHITE, _pace + Vector3.UP * 0.3)
 	var options := _options()
-	if not options.has(title):
-		_last = "lunge"
-	_attack = options.get(title, options.lunge)
+	var ready := _bag.filter(func(other: String) -> bool: return other in LASHES and options.has(other) and other != _done)
+	if title not in LASHES + LAST_ONLY and ready or not options.has(title):
+		_bag.append(title)
+		title = ready[0] if ready else "lunge"
+		_bag.erase(title)
+		_last = title
+	_done = title
+	_attack = options[title]
 	_t = -1
 	return false
 
@@ -282,7 +313,7 @@ func _options() -> Dictionary:
 		found.merge({stare = _stare, fan = _fan})
 	if blade_health > 0.0 and _arm_for(main.player.position) >= 0:
 		found.merge({sweep = _sweep, slam = _slam})
-	if main.player.position.z < CLAW_LINE and _rig.hands.any(func(h: Hand) -> bool: return h.able()):
+	if main.player.position.z < _body.z + CLAW_LINE and _rig.hands.any(func(h: Hand) -> bool: return h.able()):
 		found.claw = _claw
 	if _dire:
 		if found.has("slam"):
@@ -325,37 +356,74 @@ func _bow() -> void:
 
 
 func _wake(t: int) -> bool:
-	_gleam = smoothstep(46.0, 60.0, t)
-	_lift_to = lerpf(-1.8, 0.8, smoothstep(30.0, 66.0, t))
-	_lean_to = Vector3(lerpf(0.6, -0.06, smoothstep(30.0, 66.0, t)), 0, 0)
-	_look_to = Vector3(0, lerpf(-0.5, -0.12, smoothstep(20.0, 60.0, t)), 1).normalized()
-	_jaw_to = 0.0 if t < 62 else 0.75
-	for hand in _rig.hands:
-		hand.goal = _rig.chest * (Vector3(2.2 * hand.side, 12.0, 4.2) if t < 44 else Vector3(10.0 * hand.side, 9.5, 4.0))
-		hand.gain = 1.2
-		hand.tilt_to = -1.35
-		hand.curl_to = 0.5 if t < 44 else 0.1
-	if t == 1:
-		main.sfx.play("stoke")
-	if t == 50:
-		main.glint(eyes(), 12.0)
-	if t == 64:
-		_heat = 1.0
-		main.scream(eyes())
-		for asp in snakes():
-			main.sfx.play("hiss")
-	if t > 64:
-		_heat = maxf(_heat, 0.5)
-		if t % 6 == 0:
-			main.hazards.wave(eyes(), 18.0, Build.hue("stone"))
-		for asp in snakes():
-			asp.jaw = 0.95
-			asp.goal += (asp.pos - _rig.head.origin).normalized() * 1.2
-	if t >= 112:
-		_gleam = 1.0
+	if main._camera._leaving or not main._camera.shot.is_valid():
 		_greeting = false
-		main.curtain()
+		_gleam = 1.0
+		main.arena.silver(0, 0.0)
 		return true
+	var hero: Vector3 = main.player.position
+	if t < TURNS.x:
+		_muse()
+		if t >= CRUSH - 14:
+			_caress(_idol_face(), 0.8, lerpf(0.35, 1.35, smoothstep(CRUSH - 6.0, CRUSH + 3.0, t)))
+		if t == CRUSH:
+			_behead()
+	else:
+		var u := smoothstep(TURNS.x - 24.0, TURNS.y - 8.0, t)
+		_rig.facing = TURNED * (1.0 - u)
+		_gleam = smoothstep(OPENS, OPENS + 16.0, t)
+		_look_to = ((main._camera.position if t < GLIDES.x else hero + Vector3.UP) - _rig.head.origin).normalized()
+		_look = _look.slerp(_look_to, 0.2).normalized()
+		for hand in _rig.hands:
+			hand.goal = _rig.chest * Vector3(7.0 * hand.side, 2.6, 2.0)
+	for asp in snakes():
+		var since := t - NOTICE - asp.id * 5
+		if since >= 0 and t < GLIDES.x + 30:
+			asp.look = asp.look.slerp((main._camera.position - asp.pos).normalized(), 0.3).normalized()
+			asp.goal += (hero - _rig.head.origin).normalized() * 2.4 * smoothstep(0.0, 8.0, since)
+			asp.jaw = 0.5 if since < 12 else 0.2
+			asp.gain = 2.2
+			if since == 0 and asp.id % 3 == 0:
+				main.sfx.play("hiss")
+	if t == TURNS.x - 6:
+		main.arena.silver(0, 1.0)
+	if t == GLIDES.x:
+		main.arena.silver(0, 0.0)
+		main.sfx.play("scrape")
+	if t >= GLIDES.x:
+		var u := smoothstep(GLIDES.x, GLIDES.y, t)
+		var bow := smoothstep(GLIDES.y - 16.0, GLIDES.y + 26.0, t)
+		_fly(1.8 * sin(u * TAU) * (1.0 - u), lerpf(MUSING, hero.z - LOOMS - HOME.z, u))
+		_forth_to = _forth
+		_lift_to = lerpf(0.6, -1.9, bow)
+		_lean_to = Vector3(lerpf(0.1, 1.22, bow) + 0.03 * sin(t * 0.09), 0.0, 0.14 * sin((t - GLIDES.y) * 0.05) * bow)
+		_vigor = 1.5
+		_jaw_to = 0.2 * bow
+		for hand in _rig.hands:
+			hand.goal = _rig.chest * Vector3(7.8 * hand.side, 5.5, 3.5) if bow < 0.05 else Vector3(_body.x + 6.4 * hand.side, Hand.PALM + 1.2 * (1.0 - bow), hero.z - 2.6)
+			hand.gain = 1.4
+			hand.tilt_to = lerpf(-0.4, 0.05, bow)
+			hand.curl_to = 0.3 + 0.35 * maxf(sin(t * 0.3 + hand.side), 0.0) * bow
+		for asp in snakes():
+			var turn: float = 0.31 * ceilf(asp.id / 2.0) * signf(ASP_HOME[asp.id].x)
+			asp.goal = asp.goal.lerp(_rig.head.origin + Vector3(sin(turn) * 8.6, cos(turn) * 7.6 + 1.2, -1.2) + Vector3(sin(t * 0.07 + asp.id), cos(t * 0.09 + asp.id), 0) * 0.4, bow)
+			asp.look = asp.look.slerp((hero + Vector3.UP * 2.0 - asp.pos).normalized(), 0.25 * bow).normalized()
+			asp.jaw = lerpf(asp.jaw, 0.9, 0.2 * smoothstep(OPENS - 10.0, OPENS, t))
+			asp.gain = 1.8
+		if t % 5 == 0 and u < 1.0:
+			main.hazards.spray("step_dust", Build.flat(_tail_at(2 + t / 5 % 6)), 1.5)
+	if t == GLIDES.y + 12:
+		main.crash(Vector3(_body.x, 0, hero.z - 2.6), 1.6, "", 0.3, false)
+	if t == OPENS:
+		main.glint(eyes(), 9.0)
+		main.sfx.play("glint")
+	if t >= OPENS:
+		_heat = maxf(_heat, 0.55 * smoothstep(OPENS, OPENS + 20.0, t))
+		main.player.gust(eyes(), 0.1)
+		if t % 9 == 0 and t < OPENS + 44:
+			main.sfx.play("hiss")
+	if t == OPENS + 62:
+		main.curtain()
 	return false
 
 
@@ -376,8 +444,10 @@ func _roar(t: int) -> bool:
 	if t == 30:
 		_enraged = true
 		main.roar(eyes())
+		main.sfx.stop("roar")
 		main.surge(eyes())
-		main.sfx.play("wail")
+		main.sfx.play("frost")
+		main.sfx.play("hiss")
 		main.arena.restock(2)
 	return t >= 80
 
@@ -404,7 +474,8 @@ func _shine(beam: Gaze, from: Vector3, way: Vector3, half: float, power: float) 
 	if is_instance_valid(beam):
 		beam.get_meta("state").idle = 0
 		beam.set_meta("line", [from, end])
-		beam.aim(eyes(), end + Vector3.UP * (0.4 if hit.is_empty() else 2.4), half, power)
+		var wild := _tremble(BLIND) if _dire else Vector3.ZERO
+		beam.aim(eyes() + wild * 0.2, end + wild + Vector3.UP * (0.4 if hit.is_empty() else 2.4), half, power * (1.0 - 0.45 * absf(sin(_clock * 1.7) * sin(_clock * 0.61)) * float(_dire)))
 	var stop := end - way * (0.0 if hit.is_empty() else half + 0.4)
 	if from.distance_to(stop) > STARE_ROOT + half:
 		main.hit_lane(from + way * (STARE_ROOT + half), stop, half - 0.2, "Petrifying gaze", "stone")
@@ -558,7 +629,11 @@ func _tail_at(link: int) -> Vector3:
 func _arm_for(at: Vector3) -> int:
 	for pivot in range(ARM_FROM, ARM_LEAST - 1, -1):
 		var long := (LINKS - pivot - BEND) * LINK
-		if absf(Build.flat(_tail_at(pivot) - at).length() - BEND * LINK * 0.7 - long * 0.5) < long * 0.5 - SLAM_HALF:
+		var gap := Build.flat(at - _tail_at(pivot))
+		var lies := _rig.yaws[pivot]
+		var behind := absf(wrapf(atan2(gap.x, gap.z) - lies, -PI, PI)) > BEHIND
+		var near := absf(gap.length() - BEND * LINK * 0.7 - long * 0.5) < long * 0.5 - SLAM_HALF
+		if near and not behind and _free(_lane_yaw(at, lies, pivot, lies), pivot, lies):
 			return pivot
 	return -1
 
@@ -571,85 +646,200 @@ func _ring_for(at: Vector3) -> int:
 	return -1
 
 
-func _arm_yaw(at: Vector3, near := _lies) -> float:
-	var gap := Build.flat(at - _tail_at(_pivot))
+func _arm_yaw(at: Vector3, near := _lies, pivot := _pivot) -> float:
+	var gap := Build.flat(at - _tail_at(pivot))
 	return near + wrapf(atan2(gap.x, gap.z) - near, -PI, PI)
 
 
-func _tail_hits(first: int, title: String) -> void:
-	for i in range(first, LINKS - 1):
-		var a := _tail_at(i)
-		var b := _tail_at(i + 1)
-		if a.y < 3.5 and main.near_line(main.player.position, Build.flat(a), Build.flat(b), BLOCK + main.Player.RADIUS):
-			main.hit_point(main.player.position + (Build.flat(a) - main.player.position).normalized() * 0.4, 1.0, title)
+func _lane_yaw(at: Vector3, near := _lies, pivot := _pivot, lies := _lies) -> float:
+	var yaw := _arm_yaw(at, near, pivot)
+	for i in 3:
+		var gap := Build.flat(at - _reach(yaw, pivot, lies)[pivot + BEND])
+		yaw += wrapf(atan2(gap.x, gap.z) - yaw, -PI, PI)
+	return yaw
+
+
+func _free(yaw: float, pivot := _pivot, lies := _lies) -> bool:
+	return [yaw, move_toward(yaw, lies, APPROACH)].all(func(turn: float) -> bool:
+		return Array(_reach(turn, pivot, lies).slice(pivot + 1)).all(func(spot: Vector3) -> bool: return Whip.room(spot) > ROOM))
+
+
+func _held(yaw: float) -> float:
+	yaw = clampf(yaw, _lies - WIDEST, _lies + WIDEST)
+	for i in SHIFTS:
+		for side: float in [-1.0, 1.0]:
+			var other := yaw + side * i * SLAM_TURN
+			if absf(other - _lies) <= WIDEST and _free(other):
+				return other
+	return yaw
+
+
+func _follow(turn: float) -> void:
+	var yaw := clampf(_swing + clampf(turn, -SLAM_TURN, SLAM_TURN), _lies - WIDEST, _lies + WIDEST)
+	if _free(yaw):
+		_swing = yaw
+
+
+func _rehearse(hero: float, side: float, tell: int, gap: int) -> bool:
+	_swing = side
+	_arc = Vector2(clampf(hero - side * SWEEP_COCK, _lies - WIDEST, _lies + WIDEST), hero + side * SWEEP_PAST)
+	_ghost = _whip.twin()
+	_ghost.rest()
+	_film.clear()
+	for beat in gap:
+		_sweep_frame(beat, tell)
+		if beat > 0 and range(_pivot, LINKS + 1).any(func(i: int) -> bool: return _film[beat][i].distance_to(_film[beat - 1][i]) > SWEEP_MOST):
+			_film.clear()
+			return false
+	return true
+
+
+func _coil(time: float) -> Dictionary:
+	return {time = time, handle = 0.15, wide = Vector2(0.6, 0.45) * time, curve = -1.5}
+
+
+func _hurl(beat: int, tell: int) -> void:
+	_pulse = clampf(float(beat - tell + HIPS) / HIPS, 0.0, 1.0) if beat <= tell else 0.0
+	_vigor = 3.2 if beat > tell - HIPS else 1.4
+
+
+func _sweep_frame(beat: int, tell: int) -> void:
+	var s := beat - tell
+	var led := _ghost.line.slice(0, _pivot + 1)
+	if s < 0:
+		var hold := smoothstep(0.0, tell, beat)
+		var ways := _shape(_arc.x - 0.35 * _swing * smoothstep(-16.0, -1.0, s), -_swing * SWEEP_CURL * hold, Vector2(SWEEP_LIFT, 0) * hold, beat)
+		led = _ghost.cast(led, ways, beat + 1, _coil(tell * 0.8))
+	else:
+		if s == 0:
+			_ghost.rest()
+		var time: float = SWEEP_CAST.time
+		var ways := _shape(_arc.y - _swing * RECOIL * (1.0 - exp(-maxf(s - time, 0.0) / 9.0)), 0.0, Vector2(SWEEP_LIFT, 0) * maxf(1.0 - s / time, 0.0), beat)
+		led = _ghost.cast(led, ways if s <= time else ways.slice(0, HELD), s, SWEEP_CAST)
+	_ghost.step(led, AIR if s < SWEEP_CAST.time + 8.0 else 0.08, RUB)
+	_film.append(_ghost.line.duplicate())
+
+
+func _swept(from: int, to: int) -> Array[PackedVector2Array]:
+	var all: Array[PackedVector2Array] = []
+	for beat in range(from, to + 1):
+		for path in _between(beat):
+			all = Swathe.join(all, Swathe.trail(path, SWEEP_HALF + 0.3))
+	return all
+
+
+func _between(beat: int) -> Array[PackedVector3Array]:
+	var paths: Array[PackedVector3Array] = []
+	for part in 3:
+		var path := PackedVector3Array()
+		for i in range(_pivot, LINKS + 1):
+			path.append(_film[beat - 1][i].lerp(_film[beat][i], (part + 1) / 3.0))
+		paths.append(path)
+	return paths
+
+
+func _tail_hits(beat: int, title: String) -> void:
+	for path in _between(beat):
+		for i in path.size() - 1:
+			if main.near_line(main.player.position, Build.flat(path[i]), Build.flat(path[i + 1]), SWEEP_HALF):
+				main.hit_point(main.player.position + (Build.flat(path[i]) - main.player.position).normalized() * 0.4, 1.0, title)
+
+
+func _warn_swathe(at: Vector3, tell: int, stay: int, bright := 0.0) -> Swathe:
+	var mark := Swathe.new(at, _swing, (_arc.x + _arc.y) * 0.5, bright)
+	main.hazards._track("warning", mark, func(t: int, node: Node3D) -> bool:
+		main.hazards._heat(node, t, tell)
+		return t >= tell + stay)
+	return mark
 
 
 func _sweep(t: int) -> bool:
 	var tell := 50 if _fury else 62
-	var across := 50 if _fury else 58
-	var gap := tell + across + 4
+	var time := int(SWEEP_CAST.time)
+	var across := time + (22 if _fury else 26)
+	var gap := tell + across
 	var turn := t / gap
 	var beat := t % gap
 	var turns := 2 if _fury else 1
 	if t == 0:
 		_grab_tail(_arm_for(main.player.position))
 	_side_to = _body.x
-	var root := Build.flat(_tail_at(_pivot))
 	if turn >= turns:
-		_bear(_arc.y, 0.0, SWEEP_ARM, 0.2)
-		_lean_to = Vector3(0.3, 0.45 * _swing * exp(-(t - gap * turns) / 16.0), 0.0)
+		_film.clear()
 		_drag = 0.12
+		_lean_to = Vector3(0.2, 0.0, 0.0)
 		return t - gap * turns >= 40
 	if beat == 0:
-		var hero := _arm_yaw(main.player.position)
+		var hero := _held(_lane_yaw(main.player.position))
 		var from := _arc.y if turn > 0 else _arm_yaw(_tail_at(LINKS))
-		_swing = 1.0 if hero > from else -1.0
+		var side := 1.0 if hero > from else -1.0
+		if not _rehearse(hero, side, tell, gap) and not _rehearse(hero, -side, tell, gap):
+			return true
 		_blow = Vector2i(t + tell, t + tell + across)
-		_arc = Vector2(clampf(hero - _swing * SWEEP_COCK, _lies - SWEEP_WIDEST, _lies + SWEEP_WIDEST), hero + _swing * SWEEP_PAST)
-		var floor_: Node3D = main.hazards.warn_circle(root, (LINKS - _pivot) * LINK + SWEEP_HALF, tell + across)
-		floor_.set_meta("veil", true)
-		floor_.get_meta("paint").set_shader_parameter("veil", 0.3)
-		floor_.get_meta("paint").set_shader_parameter("bleach", 0.0)
-		_marks = [main.hazards.warn_rake(Vector3.ZERO, Vector3.FORWARD, SWEEP_HALF, tell, "warning", across)] as Array[Node3D]
+		_marks = [_warn_swathe(_tail_at(_pivot), tell, time + AFTER)] as Array[Node3D]
+		_marks[0].lay(_swept(tell, tell + time + AFTER))
+		_ribbon = _warn_swathe(_tail_at(_pivot), tell, time + AFTER, 1.0)
 		main.sfx.play("groan")
-	var u := clampf((beat - tell) / SWEEP_STRIKE, 0.0, 1.0)
-	var s := pow(u, 2.2) / (pow(u, 2.2) + pow(1.0 - u, 1.4))
-	var hold := smoothstep(0.0, 1.0, float(beat) / tell)
-	_drag = 0.01 if beat < tell + SWEEP_STRIKE + 12.0 else 0.08
-	if beat < tell:
-		_bear(_arc.x, SWEEP_LIFT * hold, SWEEP_ARM, 0.05 + 0.08 * hold)
-		_lean_to = Vector3(0.15, -0.6 * _swing * hold, 0.16 * _swing * hold)
-		if beat == tell - GLINT_FRAMES:
-			main.glint(_rig.blade.position, 9.0)
+	_frame = beat
+	_striking = beat >= tell
+	_hurl(beat, tell)
+	if beat < tell - HIPS:
+		var hold := smoothstep(0.0, 1.0, float(beat) / tell)
+		_lift_to = -0.9 * hold
+		_lean_to = Vector3(0.28 * hold, -0.95 * _swing * hold, 0.2 * _swing * hold)
+	elif beat < tell + time * 0.35:
+		_lift_to = 0.5
+		_lean_to = Vector3(0.3, 1.15 * _swing, -0.26 * _swing)
 	else:
-		_bear(lerpf(_arc.x, _arc.y, s), SWEEP_LIFT * (1.0 - s), SWEEP_ARM, 0.7)
-		_vigor = 2.4
-		_lean_to = Vector3(0.36, lerpf(-0.6, 0.95, s) * _swing, -0.2 * _swing * s)
-		if beat == tell:
-			main.sfx.play("swing_heavy")
-			main.sfx.play("scrape")
-	if is_instance_valid(_marks[0]):
-		var way := Vector3.BACK.rotated(Vector3.UP, _rig.yaws[_pivot + SWEEP_ARM - 1] + SWEEP_LEAD * _swing)
-		var elbow := Build.flat(_tail_at(_pivot + 2))
-		main.hazards.lay_rake(_marks[0], elbow, elbow + way * (LINKS - _pivot - 2) * LINK, SWEEP_HALF)
-	if beat >= tell and beat < tell + across:
-		_tail_hits(_pivot, "Tail sweep")
-		var tip := _tail_at(LINKS - 1)
-		main.arena.smash(_tail_at(_pivot), tip, 1.5)
-		for stone: Node3D in main.hazards.boulders():
-			if main.near_line(Build.flat(stone.position), Build.flat(_tail_at(_pivot + 1)), Build.flat(tip), 2.6):
-				main.arena.fling(stone, _ahead(rng.randf_range(4.0, 22.0)))
-		for i: int in [LINKS, LINKS - 3]:
-			if _tail_at(i).y < 1.4 and _whip.speed[i].length() > SCRAPE:
-				main.hazards.grind("tail %d" % i, _tail_at(i), 0.5 if i == LINKS else 1.2)
-		if beat == tell + int(SWEEP_STRIKE):
-			main.sfx.play("zap")
-			main.hazards.flash(tip, 7.0, Color("fff1c8"), main.hazards.STAR, 5)
-		if beat % 3 == 0:
-			main.hazards.spray("drag_dust", Build.flat(_tail_at(_pivot + SWEEP_ARM + rng.randi() % 5)), 1.6, Color.WHITE, _whip.speed[LINKS] + Vector3.UP)
-			main.street.crush(tip, 1.8)
-			main.jolt(0.2)
+		_lean_to = Vector3(0.1, 0.35 * _swing, -0.05 * _swing)
+	if beat == tell - GLINT_FRAMES:
+		main.glint(_rig.blade.position, 9.0)
+	if beat == tell - HIPS:
+		main.sfx.play("scrape")
+	if beat == tell + int(time * SWEEP_CAST.handle):
+		main.sfx.play("swing_heavy")
+	if beat >= tell - GLINT_FRAMES and is_instance_valid(_ribbon):
+		_ribbon.lay(_swept(beat, beat))
+	if beat < tell or beat > tell + time + AFTER:
+		return false
+	_tail_hits(beat, "Tail sweep")
+	var line := _film[beat]
+	for i in range(_pivot, LINKS):
+		main.arena.smash(line[i], line[i + 1], 1.5)
+	for stone: Node3D in main.hazards.boulders():
+		if range(_pivot, LINKS).any(func(i: int) -> bool: return main.near_line(Build.flat(stone.position), Build.flat(line[i]), Build.flat(line[i + 1]), 2.6)):
+			main.arena.fling(stone, _ahead(rng.randf_range(4.0, 22.0)))
+	for i: int in [LINKS, LINKS - 3]:
+		if line[i].y < 1.4 and _whip.speed[i].length() > SCRAPE:
+			main.hazards.grind("tail %d" % i, line[i], 0.5 if i == LINKS else 1.2)
+	if beat % 3 == 0:
+		main.hazards.spray("drag_dust", Build.flat(line[_pivot + 4 + rng.randi() % 5]), 1.6, Color.WHITE, _whip.speed[LINKS] + Vector3.UP)
+		main.street.crush(line[LINKS], 1.8)
+		main.jolt(0.16)
+	if beat == tell + time:
+		_report(line[LINKS], line[LINKS] - line[LINKS - 2])
 	return false
+
+
+func _report(tip: Vector3, way: Vector3) -> void:
+	way = way.normalized()
+	var paint := Build.paint(Color(1.5, 1.45, 1.35, 0.7), true)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.1
+	cone.bottom_radius = 1.0
+	cone.height = 1.0
+	cone.cap_bottom = false
+	var puff := Build.add(main.hazards, cone, paint, tip)
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	main.hazards._track("bit", puff, func(t: int, node: Node3D) -> bool:
+		var wide := 0.6 + 0.45 * t
+		node.basis = Basis(Quaternion(Vector3.UP, way)).scaled_local(Vector3(wide, 1.2 + 0.3 * t, wide))
+		paint.albedo_color.a = 0.7 * (1.0 - t / 8.0)
+		return t >= 8)
+	main.hazards.flash(tip, 8.0, Color("fff1c8"), main.hazards.STAR, 5)
+	main.hazards.wave(tip, 8.0)
+	main.sfx.play("zap")
+	main.jolt(0.45)
 
 
 func _slam(t: int) -> bool:
@@ -664,16 +854,16 @@ func _slam(t: int) -> bool:
 		_marks.clear()
 		if t == 0:
 			_grab_tail(_arm_for(_ahead(8.0)))
-		_swing = _arm_yaw(_ahead(8.0), _lies if t == 0 else _swing)
-		_blow = Vector2i(t + tell - _span(), t + tell)
-	var strike := tell - _span()
+		_swing = _held(_lane_yaw(_ahead(8.0), _lies if t == 0 else _swing))
+		_blow = Vector2i(t + tell - int(SLAM_CAST.time), t + tell)
+	var strike := tell - int(SLAM_CAST.time)
 	_drag = AIR
 	_rub = RUB
 	if beat < tell - TAIL_LOCK:
 		if beat > 0:
 			var off := Build.flat(_ahead(8.0) - _aims[0])
 			if off.length() > SLAM_NEAR:
-				_swing += clampf(wrapf(atan2(off.x, off.z) - _swing, -PI, PI) * 0.2, -SLAM_TURN, SLAM_TURN)
+				_follow(wrapf(atan2(off.x, off.z) - _swing, -PI, PI) * 0.2)
 		var path := _reach(_swing)
 		_aims = [Build.flat(path[_pivot + BEND]), Build.flat(path[LINKS]) + Vector3(sin(_swing), 0, cos(_swing)) * 1.5]
 		if beat == 0:
@@ -684,9 +874,9 @@ func _slam(t: int) -> bool:
 	if beat == tell - GLINT_FRAMES:
 		main.glint(_rig.blade.position, 9.0)
 	if beat < strike:
-		_heave(_swing, smoothstep(0.0, 1.0, float(beat) / strike), 0.06)
+		_load(_swing, beat, strike)
 		return false
-	_drop(_swing, beat - strike, tell - beat)
+	_crash_down(_swing, beat - strike)
 	if beat == tell:
 		_land(_aims, SLAM_HALF, "Tail slam", 0.9)
 		if _fury and turn == 1:
@@ -694,30 +884,42 @@ func _slam(t: int) -> bool:
 	return turn == turns - 1 and beat >= gap + 10
 
 
-func _span() -> int:
-	return SLAM_FALL + int((LINKS - _pivot - SLAM_ARM) * SLAM_LAG - SLAM_SOON)
+func _load(yaw: float, beat: int, time: int) -> void:
+	if beat == 0:
+		_whip.rest()
+	var hold := smoothstep(0.0, time, beat)
+	_cast = {ways = _shape(yaw, 0.0, SLAM_REAR + Vector2(0.25, 0.35) * smoothstep(time - 12.0, time, beat), beat), beat = beat + 1, plan = _coil(time * 0.8)}
+	_hurl(beat, time)
+	if beat < time - HIPS:
+		_lift_to = 1.2 * hold
+		_lean_to = Vector3(-0.42 * hold, -0.6 * sin(yaw) * hold, 0.2 * sin(yaw) * hold)
+	else:
+		_lift_to = -1.4
+		_lean_to = Vector3(0.85, 0.5 * sin(yaw), 0.0)
 
 
-func _heave(yaw: float, hold: float, soft: float) -> void:
-	_bear(yaw, SLAM_LIFT * hold, SLAM_ARM, soft + 0.24 * hold)
-	_lift_to = 0.8 * hold
-	_lean_to = Vector3(-0.3 * hold, -0.3 * sin(yaw) * hold, 0.12 * sin(yaw) * hold)
-
-
-func _drop(yaw: float, since: int, left: int) -> void:
-	_striking = left >= 0
-	if since == 0:
+func _crash_down(yaw: float, s: int) -> void:
+	var time := int(SLAM_CAST.time)
+	_striking = s <= time
+	if s == 0:
+		_whip.rest()
+	if s == int(time * SLAM_CAST.handle):
 		main.sfx.play("swing_heavy")
-	var fall := pow(clampf((since + 1.0) / SLAM_FALL, 0.0, 1.0), 2.0)
-	_bear(yaw, SLAM_LIFT * (1.0 - fall), SLAM_ARM, 0.85)
-	_drag = AIR if left >= 0 else 0.06
-	_rub = RUB if left >= 0 else SLAM_RUB
-	if left >= 0:
-		_guide(left - 3)
-	_vigor = 2.6 if left > -8 else 1.0
-	var bent := 1.0 if left > -8 else exp((left + 8) / 14.0)
-	_lift_to = -1.4 * bent
-	_lean_to = Vector3(0.14 + 0.6 * bent, 0.35 * sin(yaw) * bent, 0)
+	var fall := 1.0 - pow(minf(float(s) / time, 1.0), 3.0)
+	var ways := _shape(yaw, 0.0, Vector2(1.0, -0.4) * SLAM_ARCH * fall, s)
+	_cast = {ways = ways if _striking else ways.slice(0, HELD), beat = s, plan = SLAM_CAST}
+	if s == time + 1:
+		for i in range(_pivot + HELD, LINKS + 1):
+			_whip.speed[i] = Build.flat(_whip.speed[i]) * 0.3 + Vector3.UP * SLAM_HOP * (i - _pivot) / (LINKS - _pivot)
+	_drag = AIR if s < time + 8 else 0.06
+	_vigor = 3.0 if s < time else 1.0
+	if s < time * 0.4:
+		_lift_to = -1.4
+		_lean_to = Vector3(0.85, 0.5 * sin(yaw), 0.0)
+	else:
+		var settle := exp(-maxf(s - time - 8.0, 0.0) / 14.0)
+		_lift_to = -0.6 * settle
+		_lean_to = Vector3(0.14 + 0.2 * settle, 0.25 * sin(yaw) * settle, 0.0)
 
 
 func _land(lane: Array[Vector3], half: float, title: String, power: float) -> void:
@@ -725,27 +927,15 @@ func _land(lane: Array[Vector3], half: float, title: String, power: float) -> vo
 	var way := (lane[1] - lane[0]).normalized()
 	for i in 4:
 		main.crash(lane[0].lerp(lane[1], (i + 1) / 4.0) - way * 1.5 * float(i == 3), 2.0, "", power if i == 3 else power * 0.5, false)
-	var tip := _tail_at(LINKS)
+	var tip := lane[1] - way * 1.5 + Vector3.UP * 0.4
 	main.hazards.scar("split", lane[0].lerp(lane[1], 0.5), way, lane[0].distance_to(lane[1]) * 0.5)
 	main.hazards.impact(tip, 1.2, way + Vector3.UP * 0.6)
-	main.hazards.flash(tip + Vector3.UP, 8.0, Color("fff1c8"), main.hazards.STAR, 6)
-	main.hazards.wave(tip + Vector3.UP * 0.4, 9.0)
+	_report(tip, way)
+	for i in 6:
+		main.hazards.spray("step_dust", lane[0].lerp(lane[1], (i + 0.5) / 6.0), 2.0)
 	main.arena.smash(lane[0], lane[1], 1.2)
+	main.arena.pound(lane[0], lane[1])
 	main.sfx.play("land")
-	main.sfx.play("zap")
-
-
-func _guide(left: int) -> void:
-	var elbow := _pivot + _arm
-	var spot := _whip.line[elbow]
-	for i in range(elbow + 1, LINKS + 1):
-		spot += Vector3(sin(_yaw_goal[i - 1]), 0, cos(_yaw_goal[i - 1])) * LINK
-		spot.y = Whip.thick(i)
-		var due := left - (LINKS - i) * RIPPLE
-		if left == -3:
-			_whip.speed[i] = Vector3.UP * SLAM_HOP
-		elif due < GUIDE:
-			_whip.steer(i, spot, maxf(due, 0.0) + 1.0, 1.0 - pow(maxf(due, 0.0) / GUIDE, 2.0))
 
 
 func _wrap(at: Vector3, radius: float, lift := 0.0) -> void:
@@ -841,7 +1031,7 @@ func _claw(t: int) -> bool:
 	var gap := 24 if _fury else 30
 	var able := _rig.hands.filter(func(h: Hand) -> bool: return h.able())
 	var hits := 4 if _fury else 3
-	_forth_to = maxf(_forth_to, 4.5)
+	_forth_to = maxf(_forth_to, _base + 4.5)
 	_lean_to = Vector3(0.5, 0, 0)
 	_look_to = (_look_to * Vector3(1, 0, 1) + Vector3(0, 0.05, 0)).normalized()
 	_lift_to = -2.4
@@ -944,7 +1134,9 @@ func _scream(t: int) -> bool:
 		main.sfx.play("stoke")
 	if t == start - 8:
 		main.roar(eyes())
-		main.sfx.play("cry")
+		main.sfx.stop("roar")
+		main.sfx.play("frost")
+		main.sfx.play("hiss")
 		for i in 12:
 			var side := 1.0 if i % 2 else -1.0
 			var pane := Vector3(main.street.SIDE * side, rng.randf_range(8.0, 24.0), rng.randf_range(-6.0, 16.0))
@@ -1024,7 +1216,7 @@ func _lunge(t: int) -> bool:
 		_bow()
 		_look_to = Vector3(_aims[2].x * 0.5, 0.05, 1.0).normalized()
 		_forth_to = clampf(goal.z - HOME.z, 0.0, LUNGE_LONG)
-		_side_to = clampf(goal.x, -14.0, 14.0)
+		_side_to = clampf(goal.x, -ASIDE, ASIDE)
 	if t < tell + dash:
 		var u := pow(float(t - tell + 1) / dash, 1.9)
 		_fly(lerpf(_from.x, _side_to, u), lerpf(_from.z, _forth_to, u))
@@ -1055,6 +1247,27 @@ func _drag_hands() -> void:
 				main.hazards.grind("claw %d %d" % [hand.side, k], hand.palm() + Vector3((k - 1) * 0.75, 0, 0.6), 0.34)
 
 
+func _gouge(t: int, side: float) -> float:
+	var pull := 0.0
+	for tear: Array in GOUGES:
+		if tear[1] == side or tear[1] == 0.0:
+			var gone: float = t - tear[0]
+			if gone >= 0.0 and gone < 12.0:
+				pull = maxf(pull, tear[2] * (gone / 3.0 if gone < 3.0 else 1.0 - smoothstep(4.0, 12.0, gone)))
+	return pull
+
+
+func _hook(hand: Hand, pull: float) -> void:
+	var fingers := Vector3(-0.84 * hand.side, 0.26 - 0.3 * pull, -0.4).normalized()
+	var back := Vector3(0.3 * hand.side, 0.3, 1.0).slide(fingers).normalized()
+	var face := _rig.head.basis.orthonormalized()
+	hand.grip = face * Basis(back.cross(fingers), back, fingers)
+	hand.hook_to = 1.0
+	hand.goal = _rig.face(Vector3((0.62 + 0.16 * pull) * hand.side, 1.9 - 0.85 * pull, 1.6 + 0.1 * pull)) + face * (back * CLAW_OUT - fingers * CLAW_LONG)
+	hand.curl_to = 0.75 + 0.35 * pull
+	hand.gain = 5.0
+
+
 func _despair(t: int) -> bool:
 	_side_to = _body.x
 	if t == 0:
@@ -1062,43 +1275,65 @@ func _despair(t: int) -> bool:
 		_hush()
 		main._camera.shot = main.cinema.despair
 		main.sfx.play("groan")
-	var rise := smoothstep(78.0, 96.0, t)
-	var claw := smoothstep(10.0, 26.0, t) * (1.0 - smoothstep(84.0, 92.0, t))
-	var rake := fmod(t * 0.045, 1.0) if t > 34 else 0.0
-	_vigor = 1.0 if t < 78 else 2.6
-	_lift_to = lerpf(-2.4, 2.2, rise)
-	_lean_to = Vector3(lerpf(0.95, -0.42, rise), 0.16 * sin(t * 0.21) * (1.0 - rise), 0.12 * sin(t * 0.16) * (1.0 - rise))
-	_look_to = Vector3(0.25 * sin(t * 0.24), lerpf(-0.5, 0.12, rise), 1.0).normalized()
-	_jaw_to = 0.25 + 0.7 * rise + 0.2 * rake
-	_heat = maxf(_heat, 0.9 * smoothstep(30.0, 84.0, t))
+	var rise := smoothstep(RIP + 8.0, RIP + 20.0, t)
+	var left := _gouge(t, -1.0)
+	var right := _gouge(t, 1.0)
+	var pain := smoothstep(14.0, 60.0, t)
+	var clawing := t >= 12 and t < RIP
+	_vigor = 2.6
+	_lift_to = lerpf(-1.6 - 0.8 * maxf(left, right), 1.6, rise)
+	_lean_to = Vector3(lerpf(0.5 + 0.35 * maxf(left, right), -0.3, rise), 0.35 * (right - left) + 0.05 * sin(t * 1.9) * pain * (1.0 - rise), 0.3 * (left - right) + 0.05 * sin(t * 2.3) * pain * (1.0 - rise))
+	_look_to = Vector3(0.7 * (left - right) + 0.2 * sin(t * 0.37) * pain * (1.0 - rise), lerpf(-0.12 + 0.5 * minf(left, right), 0.05, rise), 1.0).normalized()
+	if t < 12:
+		_lean_to.x = -0.3
+		_look_to = Vector3(0.0, 0.3, 1.0).normalized()
+	_look = _look.slerp(_look_to, 0.2).normalized()
+	_jaw_to = 0.95 if t >= RIP + 10 else 0.25 + 0.6 * maxf(left, right) + 0.12 * sin(t * 1.1)
+	_heat = maxf(_heat, 0.75 * pain * (1.0 - smoothstep(RIP, RIP + 6.0, t)))
 	for hand in _rig.hands:
-		hand.gain = 2.2
-		var face := _rig.face(Vector3(0.95 * hand.side, 2.7 - 1.7 * rake, 2.9))
-		hand.goal = (_rig.chest * Vector3(10.4 * hand.side, 11.5, 2.0)).lerp(face, claw)
-		hand.tilt_to = lerpf(-1.3, -1.9, claw)
-		hand.curl_to = lerpf(-0.3, 0.9, claw)
-	if t > 34 and t < 84 and t % 11 == 0:
-		main.sfx.play("scrape")
-		main.hazards.spray("sparks", eyes(), 1.0, BLOOD)
-		main.hazards.spray("chips", eyes(), 1.1, BLOOD)
+		if clawing:
+			_hook(hand, right if hand.side > 0.0 else left)
+		else:
+			hand.goal = _rig.chest * (Vector3(9.2 * hand.side, 12.6, 3.4) if t < 12 or t >= RIP + 10 else Vector3(10.2 * hand.side, 8.6, 6.5)) + _tremble(0.18 * rise)
+			hand.gain = 4.0 if t < RIP + 10 else 2.0
+			hand.tilt_to = -0.9 if t < RIP + 10 else -1.35
+			hand.curl_to = 0.5 if t < RIP + 10 else 0.2 + 0.2 * sin(t * 0.7)
+	for tear: Array in GOUGES:
+		if t == tear[0]:
+			var from := _rig.face(Vector3(0.7 * tear[1], 1.9, 2.0))
+			main.sfx.play("scrape")
+			main.sfx.play("bite")
+			main.hazards.spray("chips", from, 0.9, BLOOD, Vector3(tear[1], 0.3, 0.6))
+			main.jolt(0.18)
+			_bleed = maxf(_bleed, 0.05)
 	for asp in snakes():
-		asp.jaw = 0.25 + 0.7 * rise
-		asp.goal += (asp.pos - _rig.head.origin).normalized() * (2.6 * rise - 1.1 * claw) + _tremble(0.5)
-		asp.gain = 1.6
-	if t == 70:
+		asp.jaw = 0.4 + 0.55 * maxf(rise, maxf(left, right))
+		asp.goal += (asp.pos - _rig.head.origin).normalized() * (2.4 * rise - 1.4 * float(clawing)) + Vector3(sin(t * 0.43 + asp.id * 1.7), sin(t * 0.61 + asp.id * 2.3), cos(t * 0.52 + asp.id)) * 1.7 * pain * (1.0 - rise)
+		asp.look = asp.look.slerp((asp.pos - _rig.head.origin + _tremble(4.0)).normalized(), 0.35 * (1.0 - rise)).normalized()
+		asp.gain = 2.4
+	if t == RIP:
 		_dire = true
+		main.sfx.play("shatter")
 		main.sfx.play("hiss")
-	if t == 88:
-		main.despair(eyes())
+		main.freeze = maxi(main.freeze, 8)
+		main.jolt(0.5)
+		for side: float in [-1.0, 1.0]:
+			var from := _rig.face(Vector3(0.7 * side, 1.95, 2.0))
+			main.hazards.spray("sparks", from, 1.2, BLOOD, Vector3(side, 0.35, 0.5))
+			main.hazards.spray("chips", from, 2.0, BLOOD, Vector3(side, 0.4, 0.5))
+	if t > RIP and t % 9 == 0:
+		main.hazards.spray("chips", _rig.face(Vector3(0.6 * (1.0 if t % 2 else -1.0), 0.8, 2.0)), 0.5, BLOOD, Vector3.DOWN)
+	if t == RIP + 14:
+		main.despair(_rig.chest * Vector3(0, 6.5, 2.0))
 		main.sfx.play("wail")
 		main.sfx.play("cry")
 		main.arena.restock(3)
-	if t >= 88 and t < 136 and t % 8 == 0:
+	if t >= RIP + 14 and t < RIP + 66 and t % 9 == 0:
 		main.hazards.wave(eyes(), 20.0, Build.hue("stone"))
 		main.hazards.spray("drag_dust", _spot + Vector3(0, 0, 3), 2.0)
-	if t == 120:
+	if t == RIP + 62:
 		main.curtain()
-	if t < 178:
+	if t < RIP + 118:
 		return false
 	_chain = 0
 	return true
@@ -1123,19 +1358,19 @@ func _crack(t: int) -> bool:
 		_grab_tail(_arm_for(_ahead(8.0)))
 		_arc.x = 1.0 if rng.randf() < 0.5 else -1.0
 		main.sfx.play("groan")
-	var i := clampi((t - CRACK_TELL + CRACK_GAP - 1) / CRACK_GAP, 0, CRACKS.size() - 1)
+	var i := clampi((t - CRACK_TELL + CRACK_GAP - 1 - CRACK_REST) / CRACK_GAP, 0, CRACKS.size() - 1)
 	var left := CRACK_TELL + i * CRACK_GAP - t
-	var span := _span()
-	var show := CRACK_TELL if i == 0 else CRACK_GAP - 1
+	var span := int(SLAM_CAST.time)
+	var show := CRACK_TELL if i == 0 else CRACK_GAP - 1 - CRACK_REST
 	if left == show:
 		_blow = Vector2i(t + left - span, t + left)
-		_swing = _arm_yaw(_ahead(8.0), _lies) + CRACKS[i] * _arc.x
+		_swing = _held(_lane_yaw(_ahead(8.0)) + CRACKS[i] * _arc.x)
 		_marks.append(main.hazards.warn_rake(Vector3.ZERO, Vector3.BACK, CRACK_HALF, left))
 		_aims.resize(2)
 	if left > TAIL_LOCK or left == show:
 		var off := Build.flat(_ahead(8.0) - (_aims[0] if left < show or i > 0 else _tail_at(_pivot)))
 		var want := _swing + wrapf(atan2(off.x, off.z) + CRACKS[i] * _arc.x - _swing, -PI, PI)
-		_swing += clampf(want - _swing, -SLAM_TURN, SLAM_TURN)
+		_follow(want - _swing)
 		var path := _reach(_swing)
 		_aims[0] = Build.flat(path[_pivot + BEND])
 		_aims[1] = Build.flat(path[LINKS]) + Vector3(sin(_swing), 0, cos(_swing)) * 1.5
@@ -1146,9 +1381,9 @@ func _crack(t: int) -> bool:
 	if left == GLINT_FRAMES:
 		main.glint(_rig.blade.position, 9.0)
 	if left > span:
-		_heave(_swing, smoothstep(0.0, 1.0, float(show - left) / (show - span)), 0.06 if i == 0 else 0.2)
+		_load(_swing, show - left, show - span)
 		return false
-	_drop(_swing, span - left, left)
+	_crash_down(_swing, span - left)
 	if left == 0:
 		_land(_aims, CRACK_HALF, "Tail crack", 0.6 + 0.15 * i)
 	return left < -26
@@ -1165,7 +1400,7 @@ func _glare(t: int) -> bool:
 		_aims = [Build.flat(_ahead(4.0) - from).normalized().rotated(Vector3.UP, -0.5 * _swing)]
 		_marks.clear()
 		_mark_lane(from + _aims[0] * STARE_ROOT, _aims[0], STARE_HALF, tell, 0)
-		_goal = Vector3(-15.0 * signf(_body.x + 0.01), 0, HOME.z + 1.0)
+		_goal = Vector3(-ASIDE * signf(_body.x + 0.01), 0, _body.z)
 		_run = 0.0
 		_arc.x = 0.0
 		main.sfx.play("stoke")
@@ -1198,7 +1433,7 @@ func _glare(t: int) -> bool:
 	else:
 		_bow()
 	if t < tell + time:
-		_look_to = (_aims[0] + Vector3.DOWN * 0.3).normalized()
+		_look_to = (_aims[0] + Vector3.DOWN * 0.3 + Vector3(0.22 * sin(t * 0.9), 0.12 * sin(t * 1.6), 0)).normalized()
 		_look = _look.slerp(_look_to, 0.35).normalized()
 	return t >= tell + time + GASP
 
@@ -1209,7 +1444,7 @@ func _slide_on(most: float) -> void:
 		_goal.x = -_goal.x
 	_run = minf(_run + PUSH * 0.5, most)
 	var spot := _slither.swim(from, _goal, _run)
-	_fly(clampf(spot.x, ROAM.position.x, ROAM.end.x), clampf(spot.z, ROAM.position.y, maxf(HOME.z + GLARE_DEEP, from.z)) - HOME.z)
+	_fly(clampf(spot.x, ROAM.position.x, ROAM.end.x), clampf(spot.z, ROAM.position.y, maxf(_base + HOME.z + GLARE_DEEP, from.z)) - HOME.z)
 	_side_to = _body.x
 	_forth_to = _forth
 	_base = _forth
@@ -1256,7 +1491,7 @@ func _pounce(t: int) -> bool:
 		main.sfx.play("cry")
 		for hand in _rig.hands:
 			hand.from = hand.pos
-	var goal := Vector3(clampf(_aims[0].x, -14.0, 14.0), 0, clampf(_aims[0].z - 10.5 - HOME.z, 0.0, LUNGE_LONG))
+	var goal := Vector3(clampf(_aims[0].x, -ASIDE, ASIDE), 0, clampf(_aims[0].z - 10.5 - HOME.z, 0.0, LUNGE_LONG))
 	_bow()
 	_lift_to = POUNCE_LIFT
 	_lean_to.x = lerpf(POUNCE_LEAN.x, POUNCE_LEAN.y, smoothstep(tell + 4.0, tell + 26.0, t)) if t > tell else 1.6

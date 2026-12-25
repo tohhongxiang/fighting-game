@@ -27,6 +27,10 @@ var curl := 0.0
 var curl_to := 0.0
 var tilt := 0.0
 var tilt_to := 0.0
+var yaw := 0.0
+var hook := 0.0
+var hook_to := 0.0
+var grip := Basis.IDENTITY
 var limb: Limb
 
 var _rest := {}
@@ -67,13 +71,14 @@ func palm() -> Vector3:
 
 
 func _turn() -> Basis:
-	return Basis(Vector3.UP, 0.25 * side) * Basis(Vector3.RIGHT, tilt)
+	var free := Basis(Vector3.UP, yaw + 0.25 * side) * Basis(Vector3.RIGHT, tilt)
+	return Basis(Quaternion(free).slerp(Quaternion(grip), hook)) if hook > 0.01 else free
 
 
 func bones(chest: Transform3D) -> Dictionary:
 	var top := shoulder(chest)
 	var prone := clampf(-chest.basis.z.normalized().y, 0.0, 1.0)
-	var pole := chest.basis * Vector3(side, 0.1, lerpf(-0.5, 0.0, prone))
+	var pole := chest.basis * Vector3(side, lerpf(0.1, 0.45, hook), lerpf(lerpf(-0.5, 0.0, prone), 0.25, hook))
 	limb.bend(pole.slide((pos - top).normalized()), 0.25)
 	limb.pose(top, pos, pole, Vector3.RIGHT, PI)
 	var hand := Transform3D(_turn(), pos) * Transform3D(Basis.IDENTITY, -_own(WRIST))
