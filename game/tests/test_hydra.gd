@@ -20,7 +20,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(1)
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _burning_acid_burns_a_stump, _elements_react, _each_element_hurts_in_its_own_way, _a_broken_claw_stays_broken, _claws_land_on_their_circle, _no_joint_leaves_the_body, _necks_stay_out_of_each_other, _the_necks_leave_the_front_of_the_chest, _the_low_neck_leaves_the_middle, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _one_head_does_one_attack, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _a_slam_ends_on_the_ground, _a_brush_gives_no_pause, _a_stunned_head_sinks_in_a_pause, _sweep_stops_at_cover, _a_slam_on_a_chimney_stuns_the_head, _cover_stops_the_beam, _a_pole_stuns_all_heads, _a_burning_blade_seals_a_stump, _a_struck_tank_flies_to_the_stump, _idle_heads_leave_the_chimneys, _a_burning_blade_lights_a_tree, _tanks_come_back, _tanks_glow_when_a_stump_lives, _a_bitten_tank_stuns_the_head, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_dodged, _the_last_stand_can_be_dodged, _a_walk_does_not_escape_the_chain, _the_beam_strikes_twice, _a_struck_boulder_flies_back, _a_kneel_stops_the_beam, _the_wave_has_no_safe_spot, _bodies_stir_the_pond, _claws_dig_holes_that_close, _she_does_not_fell_herself, _claws_hold_the_ledge, _her_heads_quarrel_before_the_fight, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _the_dead_hero_stays_in_sight, _she_makes_a_last_stand, _old_pools_dry_in_the_last_stand, _she_tires_in_the_last_stand, _the_last_stand_is_faster, _a_shot_pushes_the_head_back, _a_thrown_thing_keeps_its_speed, _she_swims_with_weight, _talos_leads_to_the_hydra]
+	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _burning_acid_burns_a_stump, _elements_react, _each_element_hurts_in_its_own_way, _a_broken_claw_stays_broken, _claws_land_on_their_circle, _no_joint_leaves_the_body, _necks_stay_out_of_each_other, _the_necks_leave_the_front_of_the_chest, _the_low_neck_leaves_the_middle, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _one_head_does_one_attack, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _a_slam_ends_on_the_ground, _a_brush_gives_no_pause, _a_stunned_head_sinks_in_a_pause, _sweep_stops_at_cover, _a_slam_on_a_chimney_stuns_the_head, _cover_stops_the_beam, _a_pole_stuns_all_heads, _a_burning_blade_seals_a_stump, _a_struck_tank_flies_to_the_stump, _idle_heads_leave_the_chimneys, _a_burning_blade_lights_a_tree, _tanks_come_back, _tanks_glow_when_a_stump_lives, _a_bitten_tank_stuns_the_head, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_dodged, _the_last_stand_can_be_dodged, _a_walk_does_not_escape_the_chain, _the_beam_strikes_twice, _a_struck_boulder_flies_back, _a_kneel_stops_the_beam, _the_wave_has_no_safe_spot, _no_place_on_the_bank_is_safe, _bodies_stir_the_pond, _claws_dig_holes_that_close, _she_does_not_fell_herself, _claws_hold_the_ledge, _her_heads_quarrel_before_the_fight, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _the_dead_hero_stays_in_sight, _she_makes_a_last_stand, _old_pools_dry_in_the_last_stand, _she_tires_in_the_last_stand, _the_last_stand_is_faster, _a_shot_pushes_the_head_back, _a_thrown_thing_keeps_its_speed, _she_swims_with_weight, _talos_leads_to_the_hydra]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -903,6 +903,28 @@ func _a_kneel_stops_the_beam() -> void:
 		hydra.take("body", 0.0, 200.0, false)
 		_play(1)
 		_check(hydra.kneel > 0 and main.hazards.count("sweep") + main.hazards.count("breath") == 0, "a kneel stops the %s" % title)
+
+
+func _no_place_on_the_bank_is_safe() -> void:
+	for place: Vector2 in [Vector2(0, 5), Vector2(-36, 2), Vector2(36, 2), Vector2(0, 19.5), Vector2(-30, 14), Vector2(30, 14)]:
+		var longest := 0
+		var hits := 0
+		for number in 3:
+			main.restart(number + 1)
+			hydra = main.titan
+			held = false
+			var spot := _spot(place.x, place.y)
+			var quiet := 0
+			for i in 1500:
+				main.player.position = spot
+				_play(1, {}, true)
+				quiet += 1
+				if main.player.health < 5:
+					hits += 1
+					quiet = 0
+				main.player.health = 5
+				longest = maxi(longest, quiet if i > 260 else 0)
+		_check(hits >= 30 and longest < 420, "she hits a hero who stands at %s, %d times in 75 s, longest rest %.1f s" % [place, hits, longest / 60.0])
 
 
 func _the_wave_has_no_safe_spot() -> void:
