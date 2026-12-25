@@ -565,6 +565,23 @@ func _every_attack_appears() -> void:
 			if title.is_valid():
 				seen[title.get_method()] = true
 	_check(seen.size() >= 11, "each attack appears within 100 seconds, %s" % [seen.keys()])
+	var tail := 0
+	var all := 0
+	var bot := Bot.new()
+	_fresh()
+	held = false
+	var last := ""
+	for i in 7200:
+		main.step(bot.think(main))
+		main.player.health = 5
+		medusa.health = Medusa.MAX_HEALTH
+		medusa.blade_health = 300.0
+		var now: String = medusa._attack.get_method() if medusa._attack.is_valid() else ""
+		if now != last and now not in ["", "_prowl"]:
+			all += 1
+			tail += int(now in ["_sweep", "_slam"])
+		last = now
+	_check(tail > all * 0.15, "her tail does its share, %d of %d attacks" % [tail, all])
 
 
 func _her_face_stays_on_the_screen() -> void:

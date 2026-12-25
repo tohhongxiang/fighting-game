@@ -78,6 +78,8 @@ const TURNS := Vector2(134, 190)
 const GLIDES := Vector2(186, 244)
 const OPENS := 268
 const LOOMS := 10.5
+const LASHES := ["sweep", "slam"]
+const LAST_ONLY := ["crack", "glare", "pounce"]
 const STEADY := ["_despair", "_scream", "_pant", "_wake"]
 const HASTE := 6
 const CHAIN := 4
@@ -134,6 +136,7 @@ var _goal := HOME
 var _landed := 0
 var _caught := false
 var _run := 0.0
+var _done := ""
 var _turn := 0.0
 var _chain := 0
 var _faint := 0.0
@@ -242,7 +245,7 @@ func _plan_route(title: String) -> void:
 	var hero: Vector3 = main.player.position
 	var x := clampf(-signf(_body.x + 0.01) * rng.randf_range(5.0, ROAM.end.x), ROAM.position.x, ROAM.end.x)
 	match title:
-		"claw", "lunge", "slam", "constrict":
+		"claw", "lunge", "constrict":
 			x = clampf(hero.x + rng.randf_range(-3.0, 3.0), ROAM.position.x + 2.0, ROAM.end.x - 2.0)
 	x = clampf(x, hero.x - NEAR_HERO, hero.x + NEAR_HERO)
 	if _dire:
@@ -287,9 +290,14 @@ func _prowl(t: int, title: String) -> bool:
 	_glide *= 0.6
 	main.hazards.spray("drag_dust", _spot, 1.6, Color.WHITE, _pace + Vector3.UP * 0.3)
 	var options := _options()
-	if not options.has(title):
-		_last = "lunge"
-	_attack = options.get(title, options.lunge)
+	var ready := _bag.filter(func(other: String) -> bool: return other in LASHES and options.has(other) and other != _done)
+	if title not in LASHES + LAST_ONLY and ready or not options.has(title):
+		_bag.append(title)
+		title = ready[0] if ready else "lunge"
+		_bag.erase(title)
+		_last = title
+	_done = title
+	_attack = options[title]
 	_t = -1
 	return false
 
