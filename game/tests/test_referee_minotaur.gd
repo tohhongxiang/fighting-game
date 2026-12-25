@@ -21,7 +21,7 @@ func _initialize() -> void:
 	var f := func() -> Node3D: return main.titan.frame
 	var faults := {
 		"in his own body | arm in torso": func() -> void: _reach(0, f.call().chest * Vector3(0, 11.0, 0.5)),
-		"in a building | arm": func() -> void: _reach(0, Vector3(-37, 6, -10)),
+		"in a building | arm": func() -> void: _reach(0, Vector3(-49, 6, -10)),
 		"in the road | arm": func() -> void: _reach(0, f.call().at + Vector3(-7, -1.5, 5)),
 		"in an object | arm": func() -> void: _reach(0, main.arena.columns[0].pos + Vector3.UP * 3.0),
 		"in an object | leg": func() -> void:

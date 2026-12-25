@@ -39,9 +39,13 @@ func _move(title: String, move: Transform3D) -> void:
 func _process(_delta: float) -> void:
 	if _now.is_empty():
 		return
-	var part := Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() and Engine.get_physics_frames() == _bent else 1.0
+	var part := _share()
 	for i in _now.size():
 		_rig.set_bone_global_pose(i, _was[i].interpolate_with(_now[i], part))
+
+
+func _share() -> float:
+	return Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() and Engine.get_physics_frames() == _bent else 1.0
 
 
 static func about(at: Vector3, turn: Basis) -> Transform3D:

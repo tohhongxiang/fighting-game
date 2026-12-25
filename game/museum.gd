@@ -7,26 +7,27 @@ const CASE = preload("res://shaders/vitrine.gdshader")
 const LINEN = preload("res://shaders/linen.gdshader")
 const Flora = preload("res://flora.gd")
 const Reflection = preload("res://reflection.gd")
-const BACK := -34.0
-const SIDE := 37.0
+const BACK := -46.0
+const SIDE := 49.0
 const BAY := 12.0
-const STAND := 28.5
-const EDGES := Rect2(-27, -21, 54, 39)
-const FRONT_WALL := 62.0
+const STAND := 31.5
+const ROPE := 3.9
+const DOORS := 8.4
+const FRONT_WALL := 74.0
 const ROOF := 30.0
-const BAYS := ["Window", "PassageA", "Window", "PassageB", "Window", "PassageA", "Window", "Window"]
-const REAR := ["Window", "PassageA", "Window", "Window", "PassageB", "Window"]
+const BAYS := ["Window", "Window", "PassageA", "Window", "PassageB", "Window", "PassageA", "Window", "Window", "Window"]
+const REAR := ["Window", "PassageA", "Window", "Window", "Window", "Window", "PassageB", "Window"]
 const PANES := {Window = "Glass", PassageA = "Lunette", PassageB = "Lunette"}
 const GLASSES := {CaseA = "CaseGlass", CaseB = "CaseGlass", LongCase = "LongGlass"}
 const FINE := ["Sconce", "Globe"]
 const HIDDEN := 26.0
 const LAMPS := 2.6
 const WARM := Color("ffdcae")
-const SHOWN := [["Spearman", Vector3(-31.5, 0, -6), 1.7, 1.2], ["Dancer", Vector3(31.5, 0, -6), 1.7, -1.2], ["Dancer", Vector3(-31.5, 0, 18), 1.6, 1.4], ["Spearman", Vector3(31.5, 0, 18), 1.6, -1.4], ["Spearman", Vector3(-6, 0, -30.4), 1.9, 0.1], ["Dancer", Vector3(6, 0, -30.4), 1.9, -0.1]]
-const EXHIBITS := [["Bull", Vector3(0, 0, -26.2), 1.3, 1.571], ["CaseA", Vector3(-11.4, 0, -25.8), 1.25, 0.0], ["CaseB", Vector3(11.4, 0, -25.8), 1.25, 0.0], ["LongCase", Vector3(-24.4, 0, -26.2), 1.15, 1.571], ["Tomb", Vector3(24.4, 0, -26.4), 1.15, 1.571], ["Bench", Vector3(-18.0, 0, -25.4), 1.2, 0.0], ["Bench", Vector3(18.0, 0, -25.4), 1.2, 0.0], ["Stele", Vector3(-30.8, 0, -27.0), 1.35, 0.7], ["Armour", Vector3(30.8, 0, -27.0), 1.1, -0.7], ["Sage", Vector3(-18.0, 0, -39.0), 1.3, 0.0], ["Captain", Vector3(18.0, 0, -39.0), 1.3, 0.0]]
-const FLANK := [["Lekythos", Vector3(31.0, 0, -19.4), 1.25, 0.0], ["Bench", Vector3(30.8, 0, -15.8), 1.2, 1.571], ["Krater", Vector3(31.0, 0, -12.4), 1.3, 0.0], ["CaseA", Vector3(30.9, 0, -1.4), 1.25, 1.571], ["Sage", Vector3(31.0, 0, 4.8), 1.2, -1.571], ["Bench", Vector3(30.8, 0, 8.2), 1.2, 1.571], ["Armour", Vector3(31.0, 0, 11.6), 1.05, -1.571], ["CaseB", Vector3(30.9, 0, 23.0), 1.25, 1.571], ["Ruin", Vector3(31.4, 0, 32.0), 1.0, 0.1], ["Captain", Vector3(44.0, 0, -16.0), 1.4, -1.571], ["Krater", Vector3(44.0, 0, 8.0), 1.5, 0.0], ["Crate", Vector3(35.0, 0, -31.0), 1.2, 0.3], ["Crate", Vector3(35.4, 0, -28.2), 0.9, 1.1], ["Crate", Vector3(35.1, 1.8, -30.8), 0.8, 0.9]]
-const GREENS := [Vector3(30.6, 0, -23.2), Vector3(35.0, 0, 13.0), Vector3(35.0, 0, 3.0), Vector3(30.6, 0, 27.0)]
-const BANNERS := [Vector3(-24.0, 22.2, -28.1), Vector3(-12.0, 22.2, -28.1), Vector3(12.0, 22.2, -28.1), Vector3(24.0, 22.2, -28.1)]
+const SHOWN := [["Spearman", Vector3(-26.8, 0, -22.4), 1.9, 0.8], ["Dancer", Vector3(26.8, 0, -22.4), 1.9, -0.8], ["Dancer", Vector3(-46.2, 0, 8.0), 1.7, 1.7], ["Spearman", Vector3(46.2, 0, 8.0), 1.7, -1.7], ["Dancer", Vector3(-14.5, 0, -31.0), 1.9, 0.1], ["Spearman", Vector3(14.5, 0, -31.0), 1.9, -0.1]]
+const EXHIBITS := [["Bull", Vector3(-21.5, 0, -31.5), 1.3, 1.2], ["LongCase", Vector3(21.5, 0, -31.0), 1.15, 1.4]]
+const FLANK := [["CaseA", Vector3(13.0, 0, -26.4), 1.25, 0.0], ["Bench", Vector3(19.4, 0, -25.6), 1.2, 0.4], ["Krater", Vector3(31.4, 0, -16.2), 1.4, 0.0], ["CaseB", Vector3(35.4, 0, -11.2), 1.25, -0.9], ["Tomb", Vector3(40.0, 0, -15.0), 1.15, -0.7], ["Stele", Vector3(33.4, 0, -21.4), 1.35, -0.8], ["Armour", Vector3(37.4, 0, -20.6), 1.1, -0.9], ["Sage", Vector3(28.0, 0, -33.0), 1.4, -0.4], ["Captain", Vector3(35.0, 0, -31.0), 1.5, -0.6], ["Lekythos", Vector3(10.8, 0, -36.5), 1.4, 0.0], ["CaseA", Vector3(30.4, 0, 19.0), 1.25, 2.36], ["Bench", Vector3(32.8, 0, 12.0), 1.2, -0.8], ["Krater", Vector3(22.8, 0, 21.8), 1.3, 0.0], ["Ruin", Vector3(33.0, 0, 24.0), 1.0, 0.1], ["Sage", Vector3(44.0, 0, -2.0), 1.4, -1.571], ["Captain", Vector3(39.0, 0, 20.0), 1.4, -2.2], ["Crate", Vector3(44.0, 0, -36.0), 1.2, 0.3], ["Crate", Vector3(44.4, 0, -33.2), 0.9, 1.1], ["Crate", Vector3(44.1, 1.8, -35.8), 0.8, 0.9]]
+const GREENS := [Vector3(23.2, 0, -26.6), Vector3(34.6, 0, 9.4), Vector3(31.0, 0, -26.0), Vector3(36.8, 0, 19.0)]
+const BANNERS := [Vector3(-36.0, 22.2, -40.1), Vector3(-12.0, 22.2, -40.1), Vector3(12.0, 22.2, -40.1), Vector3(36.0, 22.2, -40.1)]
 const BANNER := Vector2(2.6, 8.6)
 
 var paint := ShaderMaterial.new()
@@ -47,8 +48,6 @@ func _build() -> void:
 	paint.shader = MARBLE
 	_pane.shader = PANE
 	_floor.shader = FLOOR
-	_floor.set_shader_parameter("low", EDGES.position)
-	_floor.set_shader_parameter("high", EDGES.end)
 	var scene: Node = load("res://assets/minotaur/hall.glb").instantiate()
 	for part in scene.get_children():
 		scene.remove_child(part)
@@ -60,51 +59,51 @@ func _build() -> void:
 	_linen.shader = LINEN
 	_linen.set_shader_parameter("size", BANNER)
 	var sheet := PlaneMesh.new()
-	sheet.size = Vector2(102, 118)
-	var ground := Build.add(self, sheet, _floor, Vector3(0, 0, 10))
+	sheet.size = Vector2(SIDE * 2.0 + 28.0, 146)
+	var ground := Build.add(self, sheet, _floor, Vector3(0, 0, 14))
 	ground.layers = Build.WATER
 	if DisplayServer.get_name() != "headless":
 		var mirrored := Reflection.of(main)
 		mirrored.lay(ground, _floor, sheet.size)
 		_floor.set_shader_parameter("glassy", 1.0)
-	for i in 6:
-		var x := (i - 2.5) * BAY
+	for i in REAR.size():
+		var x := (i - 3.5) * BAY
 		_bay(REAR[i], Vector3(x, 0, BACK), 0.0)
 		_bay(REAR[i], Vector3(x, 0, FRONT_WALL), PI)
 		piece("Cornice", Vector3(x, 22.4, BACK + 2.7), 1.0, 0.0)
 		piece("Cornice", Vector3(x, 22.4, FRONT_WALL - 2.7), 1.0, PI)
-		_lamp(Vector3(x, 12.2, BACK + 3.4), i % 5 != 0)
+		_lamp(Vector3(x, 12.2, BACK + 3.4), i in [2, 3, 4, 5])
 	for side: float in [-1.0, 1.0]:
 		var turn := -side * PI / 2.0
 		for z: float in [BACK, FRONT_WALL]:
 			piece("Corner", Vector3(SIDE * side, 0, z), 1.0, 0.0)
-		for i in 8:
+		for i in BAYS.size():
 			var z := BACK + BAY * (i + 0.5)
 			_bay(BAYS[i], Vector3(SIDE * side, 0, z), turn)
 			piece("Cornice", Vector3((SIDE - 2.7) * side, 22.4, z), 1.0, turn)
-			_lamp(Vector3((SIDE - 3.4) * side, 12.2, z), i in [1, 2, 3, 4])
+			_lamp(Vector3((SIDE - 3.4) * side, 12.2, z), i in [2, 3, 4, 5])
 			if i > 0:
 				_column(Vector3((SIDE - 3.4) * side, 0, BACK + BAY * i), turn)
-	for i in 5:
-		_column(Vector3((i - 2.0) * BAY, 0, BACK + 3.4), 0.0)
-		_column(Vector3((i - 2.0) * BAY, 0, FRONT_WALL - 3.4), PI)
+	for i in 7:
+		_column(Vector3((i - 3.0) * BAY, 0, BACK + 3.4), 0.0)
+		_column(Vector3((i - 3.0) * BAY, 0, FRONT_WALL - 3.4), PI)
 	add_child(_roof)
-	for i in 6:
-		for j in 8:
-			var open := i in [1, 2, 3, 4]
-			var at := Vector3((i - 2.5) * BAY * 1.03, ROOF, BACK + BAY * (j + 0.5))
-			piece("Skylight" if open else "Coffer", at, 1.03, 0.0, _roof)
+	for i in REAR.size():
+		for j in BAYS.size():
+			var open := i in [1, 2, 3, 4, 5, 6]
+			var at := Vector3((i - 3.5) * BAY * 1.02, ROOF, BACK + BAY * (j + 0.5))
+			piece("Skylight" if open else "Coffer", at, 1.02, 0.0, _roof)
 			if open:
-				_glaze(piece("Roofglass", at, 1.03, 0.0, _roof), _pane)
+				_glaze(piece("Roofglass", at, 1.02, 0.0, _roof), _pane)
 	for spot: Array in SHOWN:
 		piece(spot[0], spot[1], spot[2], spot[3])
 		_spot(spot[1], 6.0 * spot[2])
 	for at: Vector3 in BANNERS:
 		_banner(at, 0.0)
 	for side: float in [-1.0, 1.0]:
-		for z: float in [-28.0, -4.0, 20.0]:
+		for z: float in [-40.0, -16.0, 8.0]:
 			_banner(Vector3((SIDE - 1.3) * side, 19.6, z), -side * PI / 2.0)
-		_exit(Vector3((SIDE - 0.4) * side, 9.2, -16.0), -side * PI / 2.0)
+		_exit(Vector3((SIDE - 0.4) * side, 9.2, -28.0), -side * PI / 2.0)
 	_litter()
 	for i in 4:
 		_pots.append(Flora.potted(i + 20, 4.6, "cypress"))
@@ -187,7 +186,7 @@ func _litter() -> void:
 		crowd.instance_count = 150
 		for i in crowd.instance_count:
 			var side := -1.0 if i % 2 else 1.0
-			var at := Vector3(side * dice.randf_range(28.8, 36.4), 0, dice.randf_range(-33.0, 30.0)) if i % 3 else Vector3(dice.randf_range(-30.0, 30.0), 0, -22.6 - 11.0 * dice.randf())
+			var at := Vector3(side * dice.randf_range(36.0, 48.0), 0, dice.randf_range(-44.0, 30.0)) if i % 3 else Vector3(dice.randf_range(-34.0, 34.0), 0, -36.0 - 9.0 * dice.randf())
 			var wide := 0.08 + 0.42 * pow(dice.randf(), 4.0)
 			crowd.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(dice.randf(), dice.randf(), dice.randf()) * TAU).scaled(Vector3.ONE * wide), at + Vector3.UP * wide * 0.25))
 		var node := MultiMeshInstance3D.new()
@@ -265,18 +264,19 @@ func furnish() -> void:
 	_furniture = Node3D.new()
 	add_child(_furniture)
 	props.clear()
-	var rows := []
-	for i in 14:
-		rows.append([Vector3(-25.4 + 3.9 * i, 0, EDGES.position.y - 1.2), 0.0])
-	for side: float in [-1.0, 1.0]:
-		for i in 10:
-			rows.append([Vector3(STAND * side, 0, EDGES.position.y + 1.8 + 3.9 * i), PI / 2.0])
-	for row: Array in rows:
-		var node := copy("Rope")
-		node.position = row[0]
-		node.rotation.y = row[1]
-		_furniture.add_child(node)
-		props.append({pos = row[0], node = node, barrier = true})
+	for i in main.HALL.size():
+		var from := _at(main.HALL[i - 1])
+		var to := _at(main.HALL[i])
+		var way := (to - from).normalized()
+		for k in int(from.distance_to(to) / ROPE):
+			var at := (from + to) * 0.5 + way * ROPE * (k - int(from.distance_to(to) / ROPE) * 0.5 + 0.5)
+			if minf(absf(at.x), absf(at.z)) < DOORS and absf(way.x * way.z) < 0.01:
+				continue
+			var node := copy("Rope")
+			node.position = at + way.cross(Vector3.UP) * 0.9
+			node.rotation.y = atan2(-way.z, way.x)
+			_furniture.add_child(node)
+			props.append({pos = at, node = node, barrier = true})
 	for spot: Array in EXHIBITS:
 		_exhibit(spot)
 	for side: float in [-1.0, 1.0]:
@@ -287,6 +287,10 @@ func furnish() -> void:
 			plant.position = GREENS[i] * Vector3(side, 1, 1)
 			_furniture.add_child(plant)
 			props.append({pos = plant.position, node = plant})
+
+
+static func _at(spot: Vector2) -> Vector3:
+	return Vector3(spot.x, 0, spot.y)
 
 
 func front(_z: float) -> float:

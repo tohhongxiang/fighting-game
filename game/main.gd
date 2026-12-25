@@ -19,7 +19,7 @@ const STAGES := [
 	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.94, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
 ]
 const CROSSING: PackedVector2Array = [Vector2(-14, -40), Vector2(14, -40), Vector2(14, -26.5), Vector2(17.5, -24.4), Vector2(20.6, -21.8), Vector2(23.4, -18.8), Vector2(25.7, -15.5), Vector2(27.6, -11.8), Vector2(28.9, -8), Vector2(43, -8), Vector2(43, 8), Vector2(28.9, 8), Vector2(27.6, 11.8), Vector2(25.7, 15.5), Vector2(23.4, 18.8), Vector2(20.6, 21.8), Vector2(17.5, 24.4), Vector2(14, 26.5), Vector2(14, 30), Vector2(-14, 30), Vector2(-14, 26.5), Vector2(-17.5, 24.4), Vector2(-20.6, 21.8), Vector2(-23.4, 18.8), Vector2(-25.7, 15.5), Vector2(-27.6, 11.8), Vector2(-28.9, 8), Vector2(-43, 8), Vector2(-43, -8), Vector2(-28.9, -8), Vector2(-27.6, -11.8), Vector2(-25.7, -15.5), Vector2(-23.4, -18.8), Vector2(-20.6, -21.8), Vector2(-17.5, -24.4), Vector2(-14, -26.5)]
-const HALL: PackedVector2Array = [Vector2(-27, -21), Vector2(27, -21), Vector2(27, 18), Vector2(-27, 18)]
+const HALL: PackedVector2Array = [Vector2(-16, -23), Vector2(16, -23), Vector2(30, -9), Vector2(30, 9), Vector2(16, 23), Vector2(-16, 23), Vector2(-30, 9), Vector2(-30, -9)]
 const BANK: PackedVector2Array = [Vector2(-28, -5.5), Vector2(28, -5.5), Vector2(28, 18), Vector2(-28, 18)]
 const TERRACE: PackedVector2Array = [Vector2(-27, -10), Vector2(27, -10), Vector2(27, 18), Vector2(-27, 18)]
 const BEST_PATH := "user://best.cfg"
@@ -283,6 +283,8 @@ func _step_fight(input: Dictionary) -> void:
 	var watching: bool = _camera.shot.is_valid() and titan.health > 0.0
 	if not watching:
 		player.press(input)
+	elif input.roll:
+		curtain()
 	if titan.fallen == 0 and not watching:
 		frame += 1
 	if freeze > 0:
@@ -293,8 +295,6 @@ func _step_fight(input: Dictionary) -> void:
 	if titan.health <= 0.0:
 		_step_finale(input)
 	elif watching:
-		if input.roll:
-			curtain()
 		player.idle()
 		player.facing = Build.flat(titan.center() - player.position).normalized()
 	else:
