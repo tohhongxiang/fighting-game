@@ -1,5 +1,6 @@
 extends "res://medusa_body.gd"
 
+const Swathe = preload("res://swathe.gd")
 const LOCK := 22
 const ROAM := Rect2(-23.0, -20.0, 46.0, 29.0)
 const ASIDE := 17.0
@@ -12,17 +13,8 @@ const BRAKE := 0.022
 const NEAR_HERO := 22.0
 const PACE := Vector3(0.5, 0.62, 0.74)
 const LOCK_LINE := 10
-const SLAM_LAG := 2.6
-const SLAM_SOON := 8.0
-const SLAM_HOP := 0.2
-const SLAM_RUB := 0.4
-const SLAM_FALL := 9
-const SLAM_LIFT := 2.0
-const SLAM_ARM := 4
 const SLAM_NEAR := 4.0
 const SLAM_TURN := 0.1
-const GUIDE := 7.0
-const RIPPLE := 0.7
 const STARE_HALF := 1.5
 const STARE_ROOT := 6.0
 const STARE_DRAG := 0.06
@@ -31,12 +23,22 @@ const MIRROR := 15
 const FAN_HALF := 1.7
 const FAN_GAP := 0.5
 const FAN_TIME := 18
-const SWEEP_PAST := 0.75
-const SWEEP_COCK := 1.7
+const SWEEP_PAST := 0.14
+const SWEEP_COCK := 1.9
 const SWEEP_WIDEST := 2.3
-const SWEEP_ARM := 5
-const SWEEP_LIFT := 0.22
-const SWEEP_STRIKE := 26.0
+const SWEEP_LIFT := 0.14
+const SWEEP_CURL := 1.7
+const SWEEP_HALF := 2.4
+const SWEEP_CAST := {time = 24.0, handle = 0.42, wide = Vector2(11.0, 4.0), curve = 1.8, back = 0.9}
+const SLAM_CAST := {time = 19.0, handle = 0.4, wide = Vector2(9.0, 4.0), curve = 1.8, back = 0.9}
+const SLAM_REAR := Vector2(0.9, 3.7)
+const SLAM_ARCH := 0.5
+const SLAM_HOP := 0.4
+const HIPS := 8
+const HELD := 3
+const RECOIL := 0.4
+const AFTER := 2
+const AHEAD := 7
 const SCRAPE := 1.2
 const ARM_LEAST := 7
 const RING_LAP := 20.0
@@ -76,7 +78,8 @@ const GASP := 20
 const CRACKS := [0.5, 0.24, 0.0]
 const CRACK_HALF := 2.1
 const CRACK_TELL := 56
-const CRACK_GAP := 38
+const CRACK_GAP := 44
+const CRACK_REST := 6
 const TAIL_LOCK := 26
 const GLARE_RATE := 0.013
 const GLARE_SLIDE := 0.22
@@ -96,8 +99,6 @@ const QUIET := ["_wake", "_roar", "_constrict", "_scream", "_sweep", "_crack", "
 const TAIL := ["_sweep", "_slam", "_crack", "_constrict"]
 const VENOMOUS := ["_volley", "_drip"]
 const FAINT := 0.6
-const SWEEP_HALF := 3.0
-const SWEEP_LEAD := 0.32
 const GLOBS := 3
 const SPIT_LOAD := 10
 const DRIP_LIFE := 180
@@ -127,6 +128,8 @@ var _faint := 0.0
 var _dry := 0
 var _rush := false
 var _blow := -Vector2i.ONE
+var _ghost: Whip
+var _ribbon: Swathe
 var _from := Vector3.ZERO
 
 
@@ -579,80 +582,166 @@ func _arm_yaw(at: Vector3, near := _lies) -> float:
 	return near + wrapf(atan2(gap.x, gap.z) - near, -PI, PI)
 
 
-func _tail_hits(first: int, title: String) -> void:
-	for i in range(first, LINKS - 1):
-		var a := _tail_at(i)
-		var b := _tail_at(i + 1)
-		if a.y < 3.5 and main.near_line(main.player.position, Build.flat(a), Build.flat(b), BLOCK + main.Player.RADIUS):
-			main.hit_point(main.player.position + (Build.flat(a) - main.player.position).normalized() * 0.4, 1.0, title)
+func _lane_yaw(at: Vector3, near := _lies) -> float:
+	var yaw := _arm_yaw(at, near)
+	for i in 3:
+		var gap := Build.flat(at - _reach(yaw)[_pivot + BEND])
+		yaw += wrapf(atan2(gap.x, gap.z) - yaw, -PI, PI)
+	return yaw
+
+
+func _coil(time: float) -> Dictionary:
+	return {time = time, handle = 0.15, wide = Vector2(0.6, 0.45) * time, curve = -1.5, back = PI}
+
+
+func _hurl(beat: int, tell: int) -> void:
+	_pulse = clampf(float(beat - tell + HIPS) / HIPS, 0.0, 1.0) if beat <= tell else 0.0
+	_vigor = 3.2 if beat > tell - HIPS else 1.4
+
+
+func _sweep_frame(beat: int, tell: int) -> void:
+	var s := beat - tell
+	var led := _ghost.line.slice(0, _pivot + 1)
+	if s < 0:
+		var hold := smoothstep(0.0, tell, beat)
+		var ways := _shape(_arc.x - 0.35 * _swing * smoothstep(-16.0, -1.0, s), -_swing * SWEEP_CURL * hold, Vector2(SWEEP_LIFT, 0) * hold, beat)
+		led = _ghost.cast(led, ways, Rig.way(_arc.x + PI / 2.0, 0.0), beat + 1, _coil(tell * 0.8))
+	else:
+		if s == 0:
+			_ghost.rest()
+		var time: float = SWEEP_CAST.time
+		var ways := _shape(_arc.y - _swing * RECOIL * (1.0 - exp(-maxf(s - time, 0.0) / 9.0)), 0.0, Vector2(SWEEP_LIFT, 0) * maxf(1.0 - s / time, 0.0), beat)
+		led = _ghost.cast(led, ways if s <= time else ways.slice(0, HELD), Rig.way(_arc.y - _swing * PI / 2.0, 0.0), s, SWEEP_CAST)
+	_ghost.step(led, AIR if s < SWEEP_CAST.time + 8.0 else 0.08, RUB)
+	_film.append(_ghost.line.duplicate())
+
+
+func _swept(from: int, to: int) -> Array[PackedVector2Array]:
+	var all: Array[PackedVector2Array] = []
+	for beat in range(from, to + 1):
+		for path in _between(beat):
+			all = Swathe.join(all, Swathe.trail(path, SWEEP_HALF + 0.1))
+	return all
+
+
+func _between(beat: int) -> Array[PackedVector3Array]:
+	var paths: Array[PackedVector3Array] = []
+	for part in 3:
+		var path := PackedVector3Array()
+		for i in range(_pivot, LINKS + 1):
+			path.append(_film[beat - 1][i].lerp(_film[beat][i], (part + 1) / 3.0))
+		paths.append(path)
+	return paths
+
+
+func _tail_hits(beat: int, title: String) -> void:
+	for path in _between(beat):
+		for i in path.size() - 1:
+			if main.near_line(main.player.position, Build.flat(path[i]), Build.flat(path[i + 1]), SWEEP_HALF):
+				main.hit_point(main.player.position + (Build.flat(path[i]) - main.player.position).normalized() * 0.4, 1.0, title)
+
+
+func _warn_swathe(at: Vector3, tell: int, stay: int, bright := 0.0) -> Swathe:
+	var mark := Swathe.new(at, _swing, (_arc.x + _arc.y) * 0.5, bright)
+	main.hazards._track("warning", mark, func(t: int, node: Node3D) -> bool:
+		main.hazards._heat(node, t, tell)
+		return t >= tell + stay)
+	return mark
 
 
 func _sweep(t: int) -> bool:
 	var tell := 50 if _fury else 62
-	var across := 50 if _fury else 58
-	var gap := tell + across + 4
+	var time := int(SWEEP_CAST.time)
+	var across := time + (22 if _fury else 26)
+	var gap := tell + across
 	var turn := t / gap
 	var beat := t % gap
 	var turns := 2 if _fury else 1
 	if t == 0:
 		_grab_tail(_arm_for(main.player.position))
 	_side_to = _body.x
-	var root := Build.flat(_tail_at(_pivot))
 	if turn >= turns:
-		_bear(_arc.y, 0.0, SWEEP_ARM, 0.2)
-		_lean_to = Vector3(0.3, 0.45 * _swing * exp(-(t - gap * turns) / 16.0), 0.0)
+		_film.clear()
 		_drag = 0.12
+		_lean_to = Vector3(0.2, 0.0, 0.0)
 		return t - gap * turns >= 40
 	if beat == 0:
-		var hero := _arm_yaw(main.player.position)
+		var hero := _lane_yaw(main.player.position)
 		var from := _arc.y if turn > 0 else _arm_yaw(_tail_at(LINKS))
 		_swing = 1.0 if hero > from else -1.0
 		_blow = Vector2i(t + tell, t + tell + across)
 		_arc = Vector2(clampf(hero - _swing * SWEEP_COCK, _lies - SWEEP_WIDEST, _lies + SWEEP_WIDEST), hero + _swing * SWEEP_PAST)
-		var floor_: Node3D = main.hazards.warn_circle(root, (LINKS - _pivot) * LINK + SWEEP_HALF, tell + across)
-		floor_.set_meta("veil", true)
-		floor_.get_meta("paint").set_shader_parameter("veil", 0.3)
-		floor_.get_meta("paint").set_shader_parameter("bleach", 0.0)
-		_marks = [main.hazards.warn_rake(Vector3.ZERO, Vector3.FORWARD, SWEEP_HALF, tell, "warning", across)] as Array[Node3D]
+		_film.clear()
+		_marks.clear()
+		_ghost = _whip.twin()
+		_ghost.rest()
 		main.sfx.play("groan")
-	var u := clampf((beat - tell) / SWEEP_STRIKE, 0.0, 1.0)
-	var s := pow(u, 2.2) / (pow(u, 2.2) + pow(1.0 - u, 1.4))
-	var hold := smoothstep(0.0, 1.0, float(beat) / tell)
-	_drag = 0.01 if beat < tell + SWEEP_STRIKE + 12.0 else 0.08
-	if beat < tell:
-		_bear(_arc.x, SWEEP_LIFT * hold, SWEEP_ARM, 0.05 + 0.08 * hold)
-		_lean_to = Vector3(0.15, -0.6 * _swing * hold, 0.16 * _swing * hold)
-		if beat == tell - GLINT_FRAMES:
-			main.glint(_rig.blade.position, 9.0)
+	for i in mini(AHEAD, gap - _film.size()):
+		_sweep_frame(_film.size(), tell)
+	_frame = beat
+	if _film.size() == gap and _marks.is_empty():
+		_marks.append(_warn_swathe(_tail_at(_pivot), tell - beat, time + AFTER))
+		_marks[0].lay(_swept(tell, tell + time + AFTER))
+		_ribbon = _warn_swathe(_tail_at(_pivot), tell - beat, time + AFTER, 1.0)
+	_striking = beat >= tell
+	_hurl(beat, tell)
+	if beat < tell - HIPS:
+		var hold := smoothstep(0.0, 1.0, float(beat) / tell)
+		_lift_to = -0.9 * hold
+		_lean_to = Vector3(0.28 * hold, -0.95 * _swing * hold, 0.2 * _swing * hold)
+	elif beat < tell + time * 0.35:
+		_lift_to = 0.5
+		_lean_to = Vector3(0.3, 1.15 * _swing, -0.26 * _swing)
 	else:
-		_bear(lerpf(_arc.x, _arc.y, s), SWEEP_LIFT * (1.0 - s), SWEEP_ARM, 0.7)
-		_vigor = 2.4
-		_lean_to = Vector3(0.36, lerpf(-0.6, 0.95, s) * _swing, -0.2 * _swing * s)
-		if beat == tell:
-			main.sfx.play("swing_heavy")
-			main.sfx.play("scrape")
-	if is_instance_valid(_marks[0]):
-		var way := Vector3.BACK.rotated(Vector3.UP, _rig.yaws[_pivot + SWEEP_ARM - 1] + SWEEP_LEAD * _swing)
-		var elbow := Build.flat(_tail_at(_pivot + 2))
-		main.hazards.lay_rake(_marks[0], elbow, elbow + way * (LINKS - _pivot - 2) * LINK, SWEEP_HALF)
-	if beat >= tell and beat < tell + across:
-		_tail_hits(_pivot, "Tail sweep")
-		var tip := _tail_at(LINKS - 1)
-		main.arena.smash(_tail_at(_pivot), tip, 1.5)
-		for stone: Node3D in main.hazards.boulders():
-			if main.near_line(Build.flat(stone.position), Build.flat(_tail_at(_pivot + 1)), Build.flat(tip), 2.6):
-				main.arena.fling(stone, _ahead(rng.randf_range(4.0, 22.0)))
-		for i: int in [LINKS, LINKS - 3]:
-			if _tail_at(i).y < 1.4 and _whip.speed[i].length() > SCRAPE:
-				main.hazards.grind("tail %d" % i, _tail_at(i), 0.5 if i == LINKS else 1.2)
-		if beat == tell + int(SWEEP_STRIKE):
-			main.sfx.play("zap")
-			main.hazards.flash(tip, 7.0, Color("fff1c8"), main.hazards.STAR, 5)
-		if beat % 3 == 0:
-			main.hazards.spray("drag_dust", Build.flat(_tail_at(_pivot + SWEEP_ARM + rng.randi() % 5)), 1.6, Color.WHITE, _whip.speed[LINKS] + Vector3.UP)
-			main.street.crush(tip, 1.8)
-			main.jolt(0.2)
+		_lean_to = Vector3(0.1, 0.35 * _swing, -0.05 * _swing)
+	if beat == tell - GLINT_FRAMES:
+		main.glint(_rig.blade.position, 9.0)
+	if beat == tell - HIPS:
+		main.sfx.play("scrape")
+	if beat == tell + int(time * SWEEP_CAST.handle):
+		main.sfx.play("swing_heavy")
+	if beat >= tell - GLINT_FRAMES and is_instance_valid(_ribbon):
+		_ribbon.lay(_swept(beat, beat))
+	if beat < tell or beat > tell + time + AFTER:
+		return false
+	_tail_hits(beat, "Tail sweep")
+	var line := _film[beat]
+	for i in range(_pivot, LINKS):
+		main.arena.smash(line[i], line[i + 1], 1.5)
+	for stone: Node3D in main.hazards.boulders():
+		if range(_pivot, LINKS).any(func(i: int) -> bool: return main.near_line(Build.flat(stone.position), Build.flat(line[i]), Build.flat(line[i + 1]), 2.6)):
+			main.arena.fling(stone, _ahead(rng.randf_range(4.0, 22.0)))
+	for i: int in [LINKS, LINKS - 3]:
+		if line[i].y < 1.4 and _whip.speed[i].length() > SCRAPE:
+			main.hazards.grind("tail %d" % i, line[i], 0.5 if i == LINKS else 1.2)
+	if beat % 3 == 0:
+		main.hazards.spray("drag_dust", Build.flat(line[_pivot + 4 + rng.randi() % 5]), 1.6, Color.WHITE, _whip.speed[LINKS] + Vector3.UP)
+		main.street.crush(line[LINKS], 1.8)
+		main.jolt(0.16)
+	if beat == tell + time:
+		_report(line[LINKS], line[LINKS] - line[LINKS - 2])
 	return false
+
+
+func _report(tip: Vector3, way: Vector3) -> void:
+	way = way.normalized()
+	var paint := Build.paint(Color(1.5, 1.45, 1.35, 0.7), true)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.1
+	cone.bottom_radius = 1.0
+	cone.height = 1.0
+	cone.cap_bottom = false
+	var puff := Build.add(main.hazards, cone, paint, tip)
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	main.hazards._track("bit", puff, func(t: int, node: Node3D) -> bool:
+		var wide := 0.6 + 0.45 * t
+		node.basis = Basis(Quaternion(Vector3.UP, way)).scaled_local(Vector3(wide, 1.2 + 0.3 * t, wide))
+		paint.albedo_color.a = 0.7 * (1.0 - t / 8.0)
+		return t >= 8)
+	main.hazards.flash(tip, 8.0, Color("fff1c8"), main.hazards.STAR, 5)
+	main.hazards.wave(tip, 8.0)
+	main.sfx.play("zap")
+	main.jolt(0.45)
 
 
 func _slam(t: int) -> bool:
@@ -667,9 +756,9 @@ func _slam(t: int) -> bool:
 		_marks.clear()
 		if t == 0:
 			_grab_tail(_arm_for(_ahead(8.0)))
-		_swing = _arm_yaw(_ahead(8.0), _lies if t == 0 else _swing)
-		_blow = Vector2i(t + tell - _span(), t + tell)
-	var strike := tell - _span()
+		_swing = _lane_yaw(_ahead(8.0), _lies if t == 0 else _swing)
+		_blow = Vector2i(t + tell - int(SLAM_CAST.time), t + tell)
+	var strike := tell - int(SLAM_CAST.time)
 	_drag = AIR
 	_rub = RUB
 	if beat < tell - TAIL_LOCK:
@@ -687,9 +776,9 @@ func _slam(t: int) -> bool:
 	if beat == tell - GLINT_FRAMES:
 		main.glint(_rig.blade.position, 9.0)
 	if beat < strike:
-		_heave(_swing, smoothstep(0.0, 1.0, float(beat) / strike), 0.06)
+		_load(_swing, beat, strike)
 		return false
-	_drop(_swing, beat - strike, tell - beat)
+	_crash_down(_swing, beat - strike)
 	if beat == tell:
 		_land(_aims, SLAM_HALF, "Tail slam", 0.9)
 		if _fury and turn == 1:
@@ -697,30 +786,42 @@ func _slam(t: int) -> bool:
 	return turn == turns - 1 and beat >= gap + 10
 
 
-func _span() -> int:
-	return SLAM_FALL + int((LINKS - _pivot - SLAM_ARM) * SLAM_LAG - SLAM_SOON)
+func _load(yaw: float, beat: int, time: int) -> void:
+	if beat == 0:
+		_whip.rest()
+	var hold := smoothstep(0.0, time, beat)
+	_cast = {ways = _shape(yaw, 0.0, SLAM_REAR + Vector2(0.25, 0.35) * smoothstep(time - 12.0, time, beat), beat), side = Vector3.UP, beat = beat + 1, plan = _coil(time * 0.8)}
+	_hurl(beat, time)
+	if beat < time - HIPS:
+		_lift_to = 1.2 * hold
+		_lean_to = Vector3(-0.42 * hold, -0.6 * sin(yaw) * hold, 0.2 * sin(yaw) * hold)
+	else:
+		_lift_to = -1.4
+		_lean_to = Vector3(0.85, 0.5 * sin(yaw), 0.0)
 
 
-func _heave(yaw: float, hold: float, soft: float) -> void:
-	_bear(yaw, SLAM_LIFT * hold, SLAM_ARM, soft + 0.24 * hold)
-	_lift_to = 0.8 * hold
-	_lean_to = Vector3(-0.3 * hold, -0.3 * sin(yaw) * hold, 0.12 * sin(yaw) * hold)
-
-
-func _drop(yaw: float, since: int, left: int) -> void:
-	_striking = left >= 0
-	if since == 0:
+func _crash_down(yaw: float, s: int) -> void:
+	var time := int(SLAM_CAST.time)
+	_striking = s <= time
+	if s == 0:
+		_whip.rest()
+	if s == int(time * SLAM_CAST.handle):
 		main.sfx.play("swing_heavy")
-	var fall := pow(clampf((since + 1.0) / SLAM_FALL, 0.0, 1.0), 2.0)
-	_bear(yaw, SLAM_LIFT * (1.0 - fall), SLAM_ARM, 0.85)
-	_drag = AIR if left >= 0 else 0.06
-	_rub = RUB if left >= 0 else SLAM_RUB
-	if left >= 0:
-		_guide(left - 3)
-	_vigor = 2.6 if left > -8 else 1.0
-	var bent := 1.0 if left > -8 else exp((left + 8) / 14.0)
-	_lift_to = -1.4 * bent
-	_lean_to = Vector3(0.14 + 0.6 * bent, 0.35 * sin(yaw) * bent, 0)
+	var fall := 1.0 - pow(minf(float(s) / time, 1.0), 3.0)
+	var ways := _shape(yaw, 0.0, Vector2(1.0, -0.4) * SLAM_ARCH * fall, s)
+	_cast = {ways = ways if _striking else ways.slice(0, HELD), side = Vector3.UP, beat = s, plan = SLAM_CAST}
+	if s == time + 1:
+		for i in range(_pivot + HELD, LINKS + 1):
+			_whip.speed[i] = Build.flat(_whip.speed[i]) * 0.3 + Vector3.UP * SLAM_HOP * (i - _pivot) / (LINKS - _pivot)
+	_drag = AIR if s < time + 8 else 0.06
+	_vigor = 3.0 if s < time else 1.0
+	if s < time * 0.4:
+		_lift_to = -1.4
+		_lean_to = Vector3(0.85, 0.5 * sin(yaw), 0.0)
+	else:
+		var settle := exp(-maxf(s - time - 8.0, 0.0) / 14.0)
+		_lift_to = -0.6 * settle
+		_lean_to = Vector3(0.14 + 0.2 * settle, 0.25 * sin(yaw) * settle, 0.0)
 
 
 func _land(lane: Array[Vector3], half: float, title: String, power: float) -> void:
@@ -728,27 +829,14 @@ func _land(lane: Array[Vector3], half: float, title: String, power: float) -> vo
 	var way := (lane[1] - lane[0]).normalized()
 	for i in 4:
 		main.crash(lane[0].lerp(lane[1], (i + 1) / 4.0) - way * 1.5 * float(i == 3), 2.0, "", power if i == 3 else power * 0.5, false)
-	var tip := _tail_at(LINKS)
+	var tip := lane[1] - way * 1.5 + Vector3.UP * 0.4
 	main.hazards.scar("split", lane[0].lerp(lane[1], 0.5), way, lane[0].distance_to(lane[1]) * 0.5)
 	main.hazards.impact(tip, 1.2, way + Vector3.UP * 0.6)
-	main.hazards.flash(tip + Vector3.UP, 8.0, Color("fff1c8"), main.hazards.STAR, 6)
-	main.hazards.wave(tip + Vector3.UP * 0.4, 9.0)
+	_report(tip, way)
+	for i in 6:
+		main.hazards.spray("step_dust", lane[0].lerp(lane[1], (i + 0.5) / 6.0), 2.0)
 	main.arena.smash(lane[0], lane[1], 1.2)
 	main.sfx.play("land")
-	main.sfx.play("zap")
-
-
-func _guide(left: int) -> void:
-	var elbow := _pivot + _arm
-	var spot := _whip.line[elbow]
-	for i in range(elbow + 1, LINKS + 1):
-		spot += Vector3(sin(_yaw_goal[i - 1]), 0, cos(_yaw_goal[i - 1])) * LINK
-		spot.y = Whip.thick(i)
-		var due := left - (LINKS - i) * RIPPLE
-		if left == -3:
-			_whip.speed[i] = Vector3.UP * SLAM_HOP
-		elif due < GUIDE:
-			_whip.steer(i, spot, maxf(due, 0.0) + 1.0, 1.0 - pow(maxf(due, 0.0) / GUIDE, 2.0))
 
 
 func _wrap(at: Vector3, radius: float, lift := 0.0) -> void:
@@ -1126,13 +1214,13 @@ func _crack(t: int) -> bool:
 		_grab_tail(_arm_for(_ahead(8.0)))
 		_arc.x = 1.0 if rng.randf() < 0.5 else -1.0
 		main.sfx.play("groan")
-	var i := clampi((t - CRACK_TELL + CRACK_GAP - 1) / CRACK_GAP, 0, CRACKS.size() - 1)
+	var i := clampi((t - CRACK_TELL + CRACK_GAP - 1 - CRACK_REST) / CRACK_GAP, 0, CRACKS.size() - 1)
 	var left := CRACK_TELL + i * CRACK_GAP - t
-	var span := _span()
-	var show := CRACK_TELL if i == 0 else CRACK_GAP - 1
+	var span := int(SLAM_CAST.time)
+	var show := CRACK_TELL if i == 0 else CRACK_GAP - 1 - CRACK_REST
 	if left == show:
 		_blow = Vector2i(t + left - span, t + left)
-		_swing = _arm_yaw(_ahead(8.0), _lies) + CRACKS[i] * _arc.x
+		_swing = _lane_yaw(_ahead(8.0)) + CRACKS[i] * _arc.x
 		_marks.append(main.hazards.warn_rake(Vector3.ZERO, Vector3.BACK, CRACK_HALF, left))
 		_aims.resize(2)
 	if left > TAIL_LOCK or left == show:
@@ -1149,9 +1237,9 @@ func _crack(t: int) -> bool:
 	if left == GLINT_FRAMES:
 		main.glint(_rig.blade.position, 9.0)
 	if left > span:
-		_heave(_swing, smoothstep(0.0, 1.0, float(show - left) / (show - span)), 0.06 if i == 0 else 0.2)
+		_load(_swing, show - left, show - span)
 		return false
-	_drop(_swing, span - left, left)
+	_crash_down(_swing, span - left)
 	if left == 0:
 		_land(_aims, CRACK_HALF, "Tail crack", 0.6 + 0.15 * i)
 	return left < -26

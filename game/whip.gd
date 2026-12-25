@@ -5,14 +5,17 @@ const LINKS := Rig.LINKS
 const LINK := Rig.LINK
 const STEPS := 6
 const FALL := 0.022
-const FASTEST := 5.6
+const FASTEST := 8.0
 const FOLD := 1.0
 const WALL := 30.0
+const UNROLL := 1.8
+const GRAVE := 0.6
 
 var line := PackedVector3Array()
 var speed := PackedVector3Array()
 var fastest := 0.0
 
+var _taken := PackedVector2Array()
 var _light := PackedFloat32Array()
 var _thick := PackedFloat32Array()
 
@@ -33,10 +36,64 @@ func begin(joints: PackedVector3Array) -> void:
 	speed.resize(LINKS + 1)
 	speed.fill(Vector3.ZERO)
 	fastest = 0.0
+	rest()
+
+
+func twin() -> RefCounted:
+	var other: RefCounted = get_script().new()
+	other.line = line.duplicate()
+	other.speed = speed.duplicate()
+	other._taken = _taken.duplicate()
+	return other
+
+
+func rest() -> void:
+	_taken.clear()
+
+
+func cast(led: PackedVector3Array, ways: PackedVector3Array, side: Vector3, beat: float, plan: Dictionary) -> PackedVector3Array:
+	var last := 0.0
+	for k in ways.size():
+		var u := (k + 1.0) / ways.size()
+		var due: float = plan.time * lerpf(plan.handle, 1.0, pow(u, 1.0 / UNROLL))
+		var part := 1.0 - (due - beat) / minf(lerpf(plan.wide.x, plan.wide.y, u), due)
+		if part <= 0.0:
+			break
+		var i := led.size()
+		var way := ways[k]
+		var up := side.slide(way).normalized()
+		var over := way.cross(up)
+		if _taken.size() == k:
+			var from := (line[i] - line[i - 1]).normalized()
+			var least: float = -plan.back if k == 0 else last - PI
+			if side == Vector3.UP:
+				least = -GRAVE - (fposmod(atan2(way.y, way.dot(Vector3(ways[0].x, 0, ways[0].z).normalized())) + GRAVE, TAU) - GRAVE)
+			_taken.append(Vector2(least + fposmod(atan2(from.dot(up), from.dot(way)) - least, TAU), asin(clampf(from.dot(over), -1.0, 1.0))))
+		var left := 1.0 - ease(minf(part, 1.0), plan.curve)
+		var angle := _taken[k].x * left
+		if k > 0:
+			angle = clampf(angle, last - FOLD, last + FOLD)
+		last = angle
+		way = (way * cos(angle) + up * sin(angle)) * cos(_taken[k].y * left) + over * sin(_taken[k].y * left)
+		var spot := led[i - 1] + way * LINK
+		if absf(spot.x) > WALL:
+			spot.x = clampf(spot.x, -WALL, WALL)
+			spot.z = led[i - 1].z + (1.0 if way.z > 0.0 else -1.0) * sqrt(maxf(LINK * LINK - pow(spot.x - led[i - 1].x, 2.0) - pow(spot.y - led[i - 1].y, 2.0), 0.0))
+		spot.y = maxf(spot.y, _thick[i])
+		led.append(spot)
+	return led
 
 
 func steer(i: int, spot: Vector3, left: float, share: float, most := FASTEST) -> void:
 	speed[i] = speed[i].lerp(((spot - line[i]) / left).limit_length(most), share)
+
+
+func play(path: PackedVector3Array) -> void:
+	fastest = 0.0
+	for i in LINKS + 1:
+		speed[i] = path[i] - line[i]
+		fastest = maxf(fastest, speed[i].length())
+	line = path
 
 
 func step(led: PackedVector3Array, drag: float, grip: float) -> void:
@@ -70,7 +127,7 @@ func step(led: PackedVector3Array, drag: float, grip: float) -> void:
 
 func _unfold(first: int) -> void:
 	var least := 2.0 * LINK * cos(FOLD * 0.5)
-	for i in range(maxi(first, 2), LINKS + 1):
+	for i in range(first + 1, LINKS + 1):
 		var gap := line[i] - line[i - 2]
 		var far := gap.length()
 		if far < least:

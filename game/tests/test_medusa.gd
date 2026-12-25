@@ -19,7 +19,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("medusa"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _useful_things_light_up, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _a_break_during_each_attack_is_safe, _kneel_offers_the_brow, _her_face_stays_on_the_screen, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death, _her_last_quarter_makes_her_desperate, _desperate_hits_stay_inside_their_warning, _every_desperate_attack_can_be_dodged, _the_glass_answers_the_moving_gaze, _she_tires_in_her_last_quarter, _the_tail_cracks_at_its_tip, _her_haste_spares_the_strike, _her_body_carries_its_momentum, _the_whip_stays_whole, _a_prowl_keeps_the_next_warning_in_step, _her_last_stand_stays_clear]
+	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _useful_things_light_up, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _a_break_during_each_attack_is_safe, _kneel_offers_the_brow, _her_face_stays_on_the_screen, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death, _her_last_quarter_makes_her_desperate, _desperate_hits_stay_inside_their_warning, _every_desperate_attack_can_be_dodged, _the_glass_answers_the_moving_gaze, _she_tires_in_her_last_quarter, _the_whip_runs_from_her_hips_to_the_tip, _the_sweep_hits_only_where_it_shows, _the_slam_lands_in_its_lane, _her_haste_spares_the_strike, _her_body_carries_its_momentum, _the_whip_stays_whole, _a_prowl_keeps_the_next_warning_in_step, _her_last_stand_stays_clear]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -326,6 +326,9 @@ func _check_warnings(titles: Array, moods: Array) -> void:
 					for i in 210:
 						for item: Dictionary in main.hazards._items:
 							if item.kind in ["warning", "stray"]:
+								if item.node.has_meta("swathe"):
+									warned = i if item.node.holds(main.player.position) else warned
+									continue
 								var half: Vector2 = item.node.get_meta("half") + Vector2.ONE * 0.5
 								var local: Vector3 = item.node.transform.affine_inverse() * main.player.position
 								if absf(local.x) < half.x and absf(local.z) < half.y if item.node.get_meta("lane") else Build.flat(local).length() < half.x:
@@ -404,7 +407,7 @@ func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false)
 					now = true
 					if title in ["stare", "glare"]:
 						way = -Vector2(off.x, off.z).normalized()
-			elif item.node.has_meta("half") and item.kind in ["warning", "stray", "splat"] and not item.node.has_meta("veil"):
+			elif item.node.has_meta("half") and item.kind in ["warning", "stray", "splat"]:
 				var half: Vector2 = item.node.get_meta("half")
 				var local: Vector3 = item.node.transform.affine_inverse() * me
 				var inside := absf(local.x) < half.x + 0.4 and absf(local.z) < half.y + 0.4
@@ -649,7 +652,7 @@ func _her_tail_strikes_from_where_it_lies() -> void:
 		_check(not medusa._attack.is_valid(), "%s ends" % title)
 		_check(whirl < 3.5, "%s: the tail does not turn a full circle to its second strike, %.1f rad" % [title, whirl])
 		_check(drift < 1.2, "%s: the tail below the striking part stays where it lies, %.2f m" % [title, drift])
-		_check(fastest < {sweep = 6.5, slam = 9.0, constrict = 3.2}[title], "%s: no part of the tail jumps, %.2f m in a frame" % [title, fastest])
+		_check(fastest < {sweep = 8.5, slam = 9.0, constrict = 3.2}[title], "%s: no part of the tail jumps, %.2f m in a frame" % [title, fastest])
 		_check(after < 0.3, "%s: the tail stays where the strike left it, %.2f m in a frame" % [title, after])
 
 
@@ -871,27 +874,85 @@ func _she_tires_in_her_last_quarter() -> void:
 	_check(spot.pos.y - spot.radius < 2.6, "a tired Medusa lowers her brow, %.1f m high" % spot.pos.y)
 
 
-func _the_tail_cracks_at_its_tip() -> void:
-	for title: String in ["slam", "sweep"]:
+func _the_whip_runs_from_her_hips_to_the_tip() -> void:
+	for title: String in ["sweep", "slam", "crack"]:
 		_trail_her_tail()
+		_anger(title, title == "crack")
+		var plan: Dictionary = Medusa.SWEEP_CAST if title == "sweep" else Medusa.SLAM_CAST
 		_force(title)
-		_play(1)
-		var root := 0.0
-		var tip := 0.0
-		var when := Vector2i.ZERO
-		var elbow: int = medusa._pivot + 2
-		var was := [medusa._tail_at(elbow), medusa._tail_at(Medusa.LINKS)]
-		for i in {slam = 58, sweep = 104}[title]:
+		var start: int = {sweep = 62, slam = 39, crack = 37}[title]
+		while medusa._t < start - 12:
 			_play(1)
-			var now := [medusa._tail_at(elbow), medusa._tail_at(Medusa.LINKS)]
-			if now[0].distance_to(was[0]) > root:
-				root = now[0].distance_to(was[0])
-				when.x = i
-			if now[1].distance_to(was[1]) > tip:
-				tip = now[1].distance_to(was[1])
-				when.y = i
+		var peaks := {}
+		var chest := Vector2.ZERO
+		var facing: Vector3 = medusa._rig.chest.basis.z
+		var was: PackedVector3Array = medusa._rig.tail.joints
+		var curled := 0.0
+		var i := -12
+		while i < plan.time:
+			_play(1)
+			i = medusa._t - 1 - start
+			main.freeze = 0
+			var turn := facing.angle_to(medusa._rig.chest.basis.z)
+			facing = medusa._rig.chest.basis.z
+			if turn > chest.x:
+				chest = Vector2(turn, i)
+			var now: PackedVector3Array = medusa._rig.tail.joints
+			for link in range(medusa._pivot + 1, Medusa.LINKS + 1):
+				var pace := now[Medusa.LINKS - link].distance_to(was[Medusa.LINKS - link])
+				if i >= 0 and pace > peaks.get(link, Vector2.ZERO).x:
+					peaks[link] = Vector2(pace, i)
+			if i > plan.time * 0.6 and i < plan.time - 3:
+				curled = maxf(curled, (now[0] - now[2]).angle_to(now[Medusa.LINKS - medusa._pivot - 4] - now[Medusa.LINKS - medusa._pivot - 2]))
 			was = now
-		_check(tip > root * 1.8 and when.y > when.x, "%s: the tip is faster and later than the base, %.1f and %.1f m a frame, frames %s" % [title, tip, root, when])
+		print("  %s: chest %.2f rad a frame at %d" % [title, chest.x, chest.y])
+		var root: int = medusa._pivot + 2
+		for link in range(root - 1, Medusa.LINKS + 1):
+			print("    link %d peaks at %.1f m a frame in frame %d" % [link, peaks[link].x, peaks[link].y])
+			if link > root:
+				_check(peaks[link].x > peaks[link - 1].x * 0.95 and peaks[link].y >= peaks[link - 1].y - 1, "%s: link %d is faster and later than the link before it, %s after %s" % [title, link, peaks[link], peaks[link - 1]])
+		_check(chest.y < peaks[root].y - 5, "%s: her chest turns before the tail moves, frames %d and %d" % [title, chest.y, peaks[root].y])
+		_check(peaks[Medusa.LINKS].x > peaks[root].x * 3.0 and peaks[Medusa.LINKS].y >= plan.time - 4, "%s: the tip cracks last and three times as fast, %s and %s" % [title, peaks[Medusa.LINKS], peaks[root]])
+		_check(curled > 1.3, "%s: the tip is curled on its way, %.1f rad" % [title, curled])
+
+
+func _the_sweep_hits_only_where_it_shows() -> void:
+	var hits := 0
+	for x in range(-14, 11, 4):
+		for z in range(0, 17, 4):
+			_trail_her_tail()
+			_force("sweep")
+			_play(61)
+			var marks: Array = medusa._marks + [medusa._ribbon]
+			main.player.position = Vector3(x, 0, z)
+			for i in Medusa.SWEEP_CAST.time + Medusa.AFTER:
+				var at: Vector3 = main.player.position
+				main.freeze = 0
+				_play(1, {}, true)
+				if not marks.all(func(mark: Variant) -> bool: return is_instance_valid(mark)):
+					break
+				for link in range(medusa._pivot, Medusa.LINKS + 1):
+					_check(marks[1].holds(medusa._tail_at(link)) and marks[0].holds(medusa._tail_at(link)), "the ribbon lies below link %d in frame %d" % [link, i])
+				if main.player.health < 5:
+					hits += 1
+					_check(marks[0].holds(at) and marks[1].holds(at), "the sweep hits at %s only where it shows" % at)
+					break
+			main.player.health = 5
+	_check(hits > 8, "the sweep hits, %d of 35 places" % hits)
+
+
+func _the_slam_lands_in_its_lane() -> void:
+	for x: float in [-10.0, -2.0, 6.0]:
+		_trail_her_tail()
+		main.player.position = Vector3(x, 0, 8)
+		_play(2)
+		_force("slam")
+		_play(59)
+		var lane: Array[Vector3] = medusa._aims
+		for link in range(medusa._pivot + Medusa.BEND, Medusa.LINKS + 1):
+			var joint: Vector3 = medusa._tail_at(link)
+			var off := Build.flat(joint).distance_to(Geometry3D.get_closest_point_to_segment(Build.flat(joint), lane[0], lane[1]))
+			_check(off < 0.6 and joint.y < 2.0, "link %d lies in the lane on the hit, %.1f m off, %.1f m up" % [link, off, joint.y])
 
 
 func _her_haste_spares_the_strike() -> void:

@@ -36,6 +36,8 @@ const TWIST := 1.0
 const ARM_FROM := 11
 const BEND := 3
 const ROOTED := 5.0
+const HUMP := Vector2(1.5, 0.7)
+const STIR := 0.55
 const LIMP_LEAST := 0.05
 const LIMP_MOST := 50
 const LIMP_DRAG := 0.6
@@ -65,9 +67,7 @@ const VEIL_WIDE := 0.5
 
 static var CRUST := Build.stone(Color("a7abad"))
 
-const SETTLE := 0.4
 const RUB := 0.12
-const TAIL_TURN := 0.42
 const LOW := 2.6
 const COIL_WIDE := 9.0
 const COIL_GAP := 0.74
@@ -116,7 +116,6 @@ var _stone := 0.0
 var _slain := false
 var _yaw_goal := PackedFloat32Array()
 var _pitch_goal := PackedFloat32Array()
-var _tail_gain := 0.1
 var _hair := Callable()
 var _hair_t := 0
 var _hair_pause := 130
@@ -129,10 +128,13 @@ var _beat := 0.0
 var _slither := Slither.new()
 var _loose := false
 var _lies := 0.0
-var _lay := PackedFloat32Array()
 var _pivot := ARM_FROM
 var _whip := Whip.new()
-var _arm := 0
+var _cast := {}
+var _film: Array[PackedVector3Array] = []
+var _frame := 0
+var _pulse := 0.0
+var _stir := 0.0
 var _laid := PackedVector3Array()
 var _seat := Vector3.ZERO
 var _limp := 0
@@ -553,7 +555,8 @@ func _toward(at: Vector3) -> Vector3:
 func _let_loose() -> void:
 	if _loose:
 		return
-	_arm = 0
+	_cast = {}
+	_film.clear()
 	_drag = LIMP_DRAG
 	_rub = LIMP_DRAG
 	_limp = LIMP_MOST
@@ -565,6 +568,7 @@ func _lie_down() -> void:
 	if not _loose:
 		_loose = true
 		_limp = 0
+		_stir = 0.0
 		_slither.begin(_rig.tail.joints, _rig.pitches)
 
 
@@ -578,10 +582,10 @@ func _grab_tail(pivot: int) -> void:
 	_whip.begin(_rig.tail.joints)
 	_laid = _whip.line.duplicate()
 	_lies = _rig.yaws[_pivot]
-	_lay = _rig.yaws.duplicate()
 	_yaw_goal = _rig.yaws.duplicate()
 	_pitch_goal = _rig.pitches.duplicate()
-	_arm = 0
+	_cast = {}
+	_film.clear()
 
 
 func _coil_up() -> void:
@@ -607,29 +611,36 @@ func _reach(yaw: float) -> PackedVector3Array:
 	return path
 
 
-func _bear(yaw: float, lift: float, arm: int, gain: float) -> void:
-	_arm = arm
-	_tail_gain = gain
-	for i in range(_pivot, LINKS):
-		var k := i - _pivot
-		_yaw_goal[i] = lerpf(_lies, yaw, smoothstep(-1.0, BEND, k))
-		_pitch_goal[i] = lift * pow(minf((k + 1.0) / arm, 1.0), 1.4) - SETTLE * (1.0 - minf(lift, 1.0))
+func _shape(yaw: float, curl: float, tall: Vector2, beat: float) -> PackedVector3Array:
+	var ways := PackedVector3Array()
+	var count := LINKS - _pivot
+	for k in count:
+		var u := (k + 1.0) / count
+		var turn := lerpf(_lies, yaw, smoothstep(-1.0, BEND, k)) + curl * u * u
+		var stir := 0.09 * u * sin(beat * 0.23 - k * 0.85)
+		var drop := Whip.thick(_pivot + k + 1) - Whip.thick(_pivot + k) - maxf(_laid[_pivot].y - Whip.thick(_pivot), 0.0) / BEND * float(k < BEND)
+		ways.append(Rig.way(turn + stir, asin(clampf(drop / LINK, -0.5, 0.5)) + lerpf(tall.x, tall.y, pow(u, 0.6)) + stir * float(tall.y > 0.5)))
+	return ways
 
 
 func _flex() -> void:
 	var shift := _rig.root() - _seat
 	var led := PackedVector3Array()
+	var front := _pulse * (_pivot + 2.0) - 1.0
 	for i in _pivot + 1:
 		var spot := _laid[i] + shift * maxf(1.0 - i / ROOTED, 0.0)
+		var hump := exp(-pow((i - front) / 1.4, 2.0)) * minf((_pivot - i) * 0.5, 1.0) * float(_pulse > 0.0 and i > 0)
+		var along := Build.flat(_laid[i] - _laid[maxi(i - 1, 0)]).normalized()
+		spot += (Vector3.UP * HUMP.x + along.cross(Vector3.UP) * HUMP.y) * hump
 		led.append(Vector3(spot.x, maxf(spot.y, Whip.thick(i)), spot.z))
-	for i in range(_pivot, _pivot + _arm):
-		_rig.yaws[i] += clampf((_yaw_goal[i] - _rig.yaws[i]) * _tail_gain, -TAIL_TURN, TAIL_TURN)
-		_rig.pitches[i] += clampf((_pitch_goal[i] - _rig.pitches[i]) * _tail_gain, -TAIL_TURN, TAIL_TURN)
-		var next := led[i] + Rig.way(_rig.yaws[i], _rig.pitches[i]) * LINK
-		next.y = maxf(next.y, Whip.thick(i + 1))
-		led.append(next)
-	_whip.step(led, _drag, _rub)
-	_rig.read(_whip.line, _pivot + _arm)
+	_pulse = 0.0
+	if _film.size() > _frame:
+		_whip.play(led + _film[_frame].slice(_pivot + 1))
+	else:
+		if _cast:
+			led = _whip.cast(led, _cast.ways, _cast.side, _cast.beat, _cast.plan)
+		_whip.step(led, _drag, _rub)
+	_rig.read(_whip.line, _pivot)
 	_rig.lay(_whip.line)
 
 
@@ -767,8 +778,11 @@ func _pose() -> void:
 		gem.material_override.set_shader_parameter("glow", Build.ACT if _bowed or kneel > RISE_FRAMES else Rig.Hide.LOOKS.gorgon.glow)
 	if _loose:
 		var line := _rig.coil(_rig.root(), _rig.yaws, _rig.pitches)
+		_stir = move_toward(_stir, STIR, 0.006)
 		for i in range(1, _slither.joints.size()):
-			line[i] = Vector3(_slither.joints[i].x, line[i].y, _slither.joints[i].z)
+			var aside := (_slither.joints[i] - _slither.joints[i - 1]).cross(Vector3.UP).normalized()
+			var spot := _slither.joints[i] + aside * _stir * pow(float(i) / LINKS, 2.0) * sin(_beat * 0.07 - i * 0.8)
+			line[i] = Vector3(spot.x, line[i].y, spot.z)
 		_rig.lay(line)
 	else:
 		_flex()

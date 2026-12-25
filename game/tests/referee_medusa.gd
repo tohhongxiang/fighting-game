@@ -139,4 +139,6 @@ func _covers(item: Dictionary, at: Vector3) -> bool:
 	if item.kind == "gaze" and item.node.has_meta("line"):
 		var line: Array = item.node.get_meta("line")
 		return Geometry3D.get_closest_point_to_segment(at, line[0], line[1]).distance_to(at) < DASH + 1.6
+	if item.node.has_meta("swathe"):
+		return item.node.holds(at) or item.node.holds(at.move_toward(item.node.position, DASH))
 	return super(item, at)
