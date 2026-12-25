@@ -10,11 +10,11 @@ const BEND := 0.62
 const ROOT_SHARE := 0.25
 const ROOT_TURN := 0.45
 const SKULL_SHARE := 0.8
-const SKULL_TURN := 1.25
+const SKULL_TURN := 1.0
 const SLIM := 0.68
 const KNOTS := [3, 6, 9, 12, 15, 18, 21]
 const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.0]
-const EASE_AWAY := 0.22
+const EASE_AWAY := 0.32
 const FOOT := 5.0
 const QUAY := 1.2
 const TUCK := 3.0
@@ -31,6 +31,7 @@ var curve := PackedVector3Array()
 var aside := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
 
 var _ends: Array = []
+var _pull := aside.duplicate()
 
 
 func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3, coil := 0.0, flex := Vector3.ZERO) -> void:
@@ -54,7 +55,8 @@ func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3,
 
 func move_aside(push: PackedVector3Array) -> void:
 	for i in KNOTS.size():
-		aside[i] = aside[i].lerp(push[i], EASE_AWAY)
+		_pull[i] = _pull[i].lerp(push[i], EASE_AWAY)
+		aside[i] = aside[i].lerp(_pull[i], EASE_AWAY)
 
 
 func _ease(least: int) -> void:

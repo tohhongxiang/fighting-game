@@ -1083,7 +1083,7 @@ func _tide(t: int) -> bool:
 		_push.x += 0.38 * (1.0 - smoothstep(tell + 10.0, tell + 40.0, t))
 	for head in whole():
 		if head.kind == "poison" and not head.busy and t < tell + gap * waves:
-			head.goal += _frame.basis * Vector3(0, 2.0, -5.0)
+			head.goal += _frame.basis * Vector3(0, 0.8, -1.5)
 	if t == tell - 3:
 		_jar(Vector3(0.09, 0, 0))
 		_surge(0.5)

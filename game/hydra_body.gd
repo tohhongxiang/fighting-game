@@ -80,9 +80,9 @@ const SHY := Vector3(0, 2.2, -3.0)
 const LOW_NECK := 2.6
 const BED_ROOM := 1.25
 const BED_TURNS := 12
-const SPRING := 0.2
+const SPRING := 0.3
 const BRUSH_EVERY := 2
-const SKULL_CONE := 1.55
+const SKULL_CONE := 1.35
 const CORE := Vector3(0.3, 0.5, 0.0)
 const EDGE := 24.0
 const LAST_SHARE := 0.25
@@ -644,7 +644,7 @@ func _rest(head: Head) -> void:
 				head.goal = _shored(clampf((head.pos * _frame).x, root.x - NUMB_FAR, root.x + NUMB_FAR), head.low(0.3) + 0.2 * sin(_clock * 0.1 + head.id), _strand() + 5.5)
 				head.look_to = _frame.basis * Vector3(0.2 * sin(_clock * 0.07), -0.3, 1.0).normalized()
 				head.jaw_to = 0.5
-				head.resting = Build.flat(head.goal - head.pos).length() < 2.0
+				head.resting = Build.flat(head.goal - head.pos).length() < (5.0 if head.resting else 2.0)
 
 
 func _toward(head: Head, at: Vector3) -> Vector3:
@@ -718,7 +718,7 @@ func _move_head(head: Head) -> void:
 		head.pos = head.was + head.speed
 		if head.has_skull() and health > 0.0 and not _greeting and _depth < 1.0:
 			if kneel <= RISE_FRAMES:
-				head.pos = head.pos.lerp(_leashed(head, head.pos), LEASH_PULL)
+				head.pos = head.pos.lerp(_leashed(head, head.pos), LEASH_PULL * (0.4 if head.resting else 1.0))
 	if head.life == Life.WHOLE and Coast.at(head.pos) > 0.0 and _depth < 1.0:
 		head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
 	head.was = head.pos
