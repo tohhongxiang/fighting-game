@@ -65,6 +65,7 @@ func tick() -> void:
 		head.heat = move_toward(head.heat, 0.0, 0.05)
 		head.numb = maxi(head.numb - 1, 0)
 		head.driven = false
+		head.waits = false
 		_live(head)
 		_rest(head)
 	if doomed():
@@ -359,6 +360,7 @@ func _mourn(head: Head, t: int) -> void:
 
 
 func _cock(head: Head, load: float) -> void:
+	head.waits = true
 	head.goal = _home(head) + _frame.basis * Vector3(0, 0.8, -4.5) * load
 	head.gain = 1.8
 	head.coil_to = 0.8 * load

@@ -67,6 +67,7 @@ var mood := 0
 var from := Vector3.ZERO
 var driven := false
 var busy := false
+var waits := false
 var resting := false
 var heat := 0.0
 var gleam := 1.0

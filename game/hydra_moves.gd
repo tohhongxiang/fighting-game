@@ -90,8 +90,12 @@ func _ahead(frames: float) -> Vector3:
 
 func _ready_heads(near: Vector3, kind := "") -> Array[Head]:
 	var ready: Array[Head] = whole().filter(func(h: Head) -> bool: return h.able() and not h.busy and (kind == "" or h.kind == kind))
-	ready.sort_custom(func(a: Head, b: Head) -> bool: return _home(a).distance_to(near) < _home(b).distance_to(near))
+	ready.sort_custom(func(a: Head, b: Head) -> bool: return _astray(a, near) < _astray(b, near))
 	return ready
+
+
+func _astray(head: Head, near: Vector3) -> float:
+	return absf(wrapf(Coast.angle(_home(head)) - Coast.angle(near), -PI, PI))
 
 
 func _biter(ready: Array[Head]) -> Head:
@@ -1137,7 +1141,7 @@ func _beam(t: int, king: Head) -> bool:
 		_push += Vector3(0.12, 0.03 * sin(t * 1.1), 0)
 	for head in whole():
 		if not head.busy:
-			head.goal += _frame.basis * (Vector3(signf(LANES[head.lane].home.x) * 1.5, 1.5, -3.0) if head.kind != "poison" else Vector3(0, -2.8, -3.8))
+			head.goal += _frame.basis * (Vector3(signf(LANES[head.lane].home.x) * 1.5, 1.5, -3.0) if head.kind != "poison" else Vector3(-9.0, 1.0, -2.0))
 	if t >= tell and i < BEAM_SWEEPS:
 		if beat < pace:
 			king.look = king.look.slerp(aim, 0.8).normalized()

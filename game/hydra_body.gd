@@ -24,21 +24,27 @@ const SHORE := -5.5
 const HUB := Vector3(0, 0, SHORE - Coast.RADIUS)
 const TURN_MOST := 0.85
 const SIGHT := 0.6
+const SPLAY := 0.6
+const LEVEL := 0.08
+const LEAN_AWAY := 5.0
+const COVER_ROOM := 0.35
+const COVER_PUSH := 0.3
 const FOLLOW := 0.75
 const ROUND := 28.0
 const LANES := [
-	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-4.6, 4.9, 3.7), way = Vector3(-0.5, -0.05, 1), home = Vector3(-16.8, 9.4, 10.4)},
-	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 8.2, 3.3), way = Vector3(-0.35, 0.35, 1), home = Vector3(-9.6, 15.4, 9.6)},
-	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 10.0, 2.6), way = Vector3(0, 0.65, 1), home = Vector3(0.0, 16.0, 10.8)},
-	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 8.2, 3.3), way = Vector3(0.35, 0.35, 1), home = Vector3(9.6, 15.4, 9.6)},
-	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(4.6, 4.9, 3.7), way = Vector3(0.5, -0.05, 1), home = Vector3(16.8, 9.4, 10.4)},
-	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 5.6, 4.8), way = Vector3(0, 0.05, 1), home = Vector3(-0.6, 7.6, 14.8)},
+	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-4.6, 4.9, 3.7), way = Vector3(-0.42, 0.0, 1), home = Vector3(-19.5, 8.4, 11.5)},
+	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 8.2, 3.3), way = Vector3(-0.35, 0.35, 1), home = Vector3(-11.4, 15.6, 9.0)},
+	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 10.0, 2.6), way = Vector3(0, 0.65, 1), home = Vector3(0.0, 18.0, 8.4)},
+	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 8.2, 3.3), way = Vector3(0.35, 0.35, 1), home = Vector3(11.4, 15.6, 9.0)},
+	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(4.6, 4.9, 3.7), way = Vector3(0.42, 0.0, 1), home = Vector3(19.5, 8.4, 11.5)},
+	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 5.6, 4.8), way = Vector3(0, 0.05, 1), home = Vector3(-0.6, 6.2, 13.6)},
 ]
 const SINGLE := {size = 1.8, health = 110.0, sear = 170.0}
 const TWIN := {size = 1.35, health = 65.0, sear = 95.0}
 const CROWN_SIZE := 2.35
-const TWIN_APART := 1.15
-const TWIN_SPREAD := 0.2
+const TWIN_APART := 1.35
+const TWIN_SPREAD := 0.25
+const TWIN_WIDE := Vector3(2.8, 2.6, 0)
 const GROW_FRAMES := Head.GROW_FRAMES
 const NUMB_FRAMES := 260
 const NUMB_FAR := 14.0
@@ -71,6 +77,7 @@ const LOW_NECK := 2.6
 const BED_ROOM := 1.25
 const BED_TURNS := 12
 const SPRING := 0.13
+const SHOVE := 0.12
 const BRUSH_EVERY := 2
 const SKULL_CONE := 1.55
 const CORE := Vector3(0.3, 0.5, 0.0)
@@ -521,7 +528,8 @@ func _fall() -> void:
 	for tank: Dictionary in main.arena.cars:
 		tank.node.visible = false
 	main.arena.cars.clear()
-	main.arena.drop_columns(_shored(-EDGE, 0, 7.5), _shored(EDGE, 0, 7.5), 3.0)
+	for i in range(-2, 2):
+		main.arena.drop_columns(_shored(0.5 * EDGE * i, 0, 9.0), _shored(0.5 * EDGE * (i + 1), 0, 9.0), 5.0)
 	for tree: Dictionary in main.arena.columns:
 		tree.node.find_child("*Line", true, false).visible = false
 
@@ -577,7 +585,7 @@ func idle() -> void:
 
 func _home(head: Head) -> Vector3:
 	var lane: Dictionary = LANES[head.lane]
-	var apart := Vector3(head.twin * 1.9, 1.8 * head.twin * signf(lane.home.x), 0)
+	var apart := TWIN_WIDE * Vector3(head.twin, head.twin * signf(lane.home.x), 0)
 	var sway := Vector3(1.5 * sin(_clock * (0.02 + 0.004 * (head.id % 4)) + head.id * 1.9), 1.2 * sin(_clock * (0.029 + 0.005 * (head.id % 3)) + head.id * 2.7), 1.3 * sin(_clock * (0.016 + 0.003 * (head.id % 5)) + head.id))
 	var carried: Vector3 = (_trunk.chest * (lane.root as Vector3) - _body) * _frame.basis - lane.root + Vector3(0, _depth, 0)
 	if head.kind == "poison":
@@ -590,7 +598,7 @@ func _rest(head: Head) -> void:
 	head.gain = 1.0
 	head.coil_to = 0.0
 	head.goal = _home(head)
-	head.look_to = _toward(head, main.player.position + Vector3(0, 1.5, 0))
+	head.look_to = _toward(head, main.player.position + Vector3(0, 1.5, 0) + _frame.basis.x * LANES[head.lane].home.x * SPLAY)
 	head.look_to = Vector3(head.look_to.x, maxf(head.look_to.y, CHIN), head.look_to.z).normalized()
 	if not stumps().is_empty() and head.kind == "fire":
 		head.look_to = _toward(head, stumps()[0].pos)
@@ -600,7 +608,7 @@ func _rest(head: Head) -> void:
 		head.flat_to = 0.0
 		if head.daze > 0:
 			head.look_to = (head.look_to + Vector3.UP.cross(head.look_to) * 0.7 * sin(head.daze * 0.55) * head.daze / Head.DAZE).normalized()
-	head.goal += _frame.basis * SHY * smoothstep(13.0, 5.5, Coast.at(main.player.position)) * (1.0 if head.kind == "poison" else 0.7)
+	head.goal += _frame.basis * SHY * smoothstep(13.0, 5.5, Coast.at(main.player.position)) * (1.0 if head.kind == "poison" else 0.4)
 	match head.life:
 		Life.STUMP:
 			var beat := _clock * 0.13 + head.id
@@ -609,7 +617,7 @@ func _rest(head: Head) -> void:
 			head.gain = 1.6
 		Life.BURNT:
 			var from: Vector3 = LANES[head.lane].root
-			head.goal = _body + _frame.basis * ((from + Vector3(0, -0.5, 6.8) if from.y > 6.0 else Vector3(from.x * 1.9, 1.6, 13.4)) + Vector3(head.twin * 2.0, -_depth * 1.7, 0.5 * absf(head.twin)))
+			head.goal = _body + _frame.basis * ((from + Vector3(0, -0.5, 6.8) if from.y > 6.0 else Vector3(from.x * 2.0, 2.6, 11.6)) + Vector3(head.twin * 2.0, -_depth * 1.7, 0.5 * absf(head.twin)))
 			head.look_to = _frame.basis * Vector3(0.1 * signf(LANES[head.lane].root.x), -0.35, 1.0).normalized()
 			head.gain = 0.5
 		Life.GROWING:
@@ -692,6 +700,8 @@ func _move_head(head: Head) -> void:
 		head.speed += (head.goal - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
 		head.speed = head.speed.limit_length(1.3)
 		head.pos = head.was + head.speed
+		if head.has_skull() and health > 0.0 and not _greeting:
+			head.pos = head.pos.lerp(_off_cover(head, _leashed(head, head.pos) if kneel <= RISE_FRAMES and _depth < 1.0 else head.pos), COVER_PUSH)
 	if head.life == Life.WHOLE and Coast.at(head.pos) > 0.0 and _depth < 1.0:
 		head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
 	head.was = head.pos
@@ -843,7 +853,7 @@ func _stand(paw: Paw) -> void:
 func _give_way() -> void:
 	if kneel > 0 or health <= 0.0 or _greeting or _depth > SUNK:
 		return
-	var free := heads.filter(func(h: Head) -> bool: return h.life == Life.WHOLE and not h.busy and not h.resting)
+	var free := heads.filter(func(h: Head) -> bool: return h.life == Life.WHOLE and (not h.busy or h.waits) and not h.resting)
 	for head: Head in free:
 		if _doing(["_sweep"]) and head.lane in [0, 4]:
 			head.goal += _frame.basis * Vector3(0, 6.0, -3.0)
@@ -855,25 +865,29 @@ func _give_way() -> void:
 			head.goal = _clear(head, paw.shoulder(_trunk.chest), paw.goal, 3.0 + 1.7 * head.size, signf(LANES[head.lane].home.x * (0.9 if _doing(["_claw"]) else 1.1) - (paw.goal * _frame).x + 0.01))
 	var hero: Vector3 = main.player.position + Vector3.UP
 	for head: Head in free:
+		for other in heads:
+			if other.busy and not other.waits and other.life == Life.WHOLE:
+				var apart: float = absf(LANES[head.lane].home.x - LANES[other.lane].home.x)
+				head.goal += _frame.basis.x * _side_of(head, other) * LEAN_AWAY * smoothstep(22.0, 6.0, apart)
 		head.goal = _clear(head, hero, hero.lerp(main._camera.position, SIGHT), 2.6 * head.size, _side_from(head, hero))
 	for turn in APART_TURNS:
 		for i in heads.size():
 			for k in range(i + 1, heads.size()):
 				_part_ways(heads[i], heads[k])
 		for head: Head in free:
-			_off_cover(head)
 			for paw in _trunk.paws:
 				_off_arm(head, paw)
-			head.goal = _leashed(head, head.goal)
+			head.goal = _off_cover(head, _leashed(head, head.goal))
 
 
-func _off_cover(head: Head) -> void:
+func _off_cover(head: Head, at: Vector3) -> Vector3:
 	for thing: Dictionary in main.arena.columns:
-		for ahead: float in [0.0, 1.5]:
-			var gap := Build.flat(head.goal + head.look * ahead * head.size - thing.pos)
-			var room: float = thing.size + SKULL_ROOM * head.size
-			if head.goal.y < thing.tall + head.size and gap.length() < room:
-				head.goal += (gap.normalized() + _frame.basis * Vector3(0, 0.0 if kneel > 0 else 0.5, -0.6)).normalized() * (room - gap.length())
+		for ahead: float in [0.0, 1.7]:
+			var gap := Build.flat(at + head.look * ahead * head.size - thing.pos)
+			var room: float = thing.size + SKULL_ROOM * head.size + COVER_ROOM
+			if at.y < thing.tall + head.size and gap.length() < room:
+				at += (gap.normalized() + _frame.basis * Vector3(0, 0.0 if head.resting or kneel > 0 else 0.5, -0.4)).normalized() * (room - gap.length())
+	return at
 
 
 func _brush_cover() -> void:
@@ -926,7 +940,7 @@ func _yields(head: Head) -> float:
 		return 0.0
 	if head.resting:
 		return 0.0 if head.flat > 0.3 else 0.15
-	return 0.5 if head.busy or head.life == Life.GROWING else 1.0
+	return 0.5 if head.busy and not head.waits or head.life == Life.GROWING else 1.0
 
 
 func _part_ways(a: Head, b: Head) -> void:
@@ -983,12 +997,11 @@ func _nudge() -> void:
 			var two := _yields(b)
 			if one + two == 0.0:
 				continue
-			var push := _overlap(a, b, lines[a], lines[b]) * SPRING / (one + two)
-			a.speed += push * one
-			b.speed -= push * two
-	for head in heads:
-		if head.has_skull() and not head.driven and health > 0.0 and kneel <= RISE_FRAMES and _depth < 1.0:
-			head.speed += (_leashed(head, head.pos) - head.pos) * SPRING
+			var push := _overlap(a, b, lines[a], lines[b]) / (one + two)
+			a.speed += push * one * SPRING
+			b.speed -= push * two * SPRING
+			a.was += push * one * SHOVE
+			b.was -= push * two * SHOVE
 
 
 func _lines(head: Head, drawn := false) -> PackedVector3Array:
@@ -1096,7 +1109,7 @@ func _tick_kneel() -> void:
 		head.goal = _shored(_bank(head), head.low(0.34), _strand() + (8.5 if king else 5.2 - head.twin))
 		head.gain = 1.5
 		head.look_to = _frame.basis * Vector3(clampf(_bank(head) * 0.045, -0.8, 0.8), -0.28 + 0.06 * sin(_clock * 0.09 + head.id), 1.0).normalized()
-		_off_cover(head)
+		head.goal = _off_cover(head, head.goal)
 		head.jaw_to = 0.5 + 0.12 * sin(_clock * 0.12 + head.id)
 		head.resting = head.pos.y < head.low() + 1.0
 
@@ -1202,7 +1215,8 @@ func _root(head: Head) -> Vector3:
 
 
 func _way(head: Head) -> Vector3:
-	return (_trunk.chest.basis * (LANES[head.lane].way + Vector3(head.twin * TWIN_SPREAD, 0, 0))).normalized()
+	var way: Vector3 = (_trunk.chest.basis * (LANES[head.lane].way + Vector3(head.twin * TWIN_SPREAD, 0, 0))).normalized()
+	return Vector3(way.x, maxf(way.y, LEVEL), way.z).normalized()
 
 
 func _bend(head: Head) -> void:
