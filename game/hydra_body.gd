@@ -29,6 +29,8 @@ const LEVEL := 0.08
 const LEAN_AWAY := 5.0
 const COVER_ROOM := 0.35
 const COVER_PUSH := 0.3
+const LEASH_PULL := 0.6
+const BITE_ROOM := 12.0
 const FOLLOW := 0.75
 const ROUND := 28.0
 const LANES := [
@@ -77,7 +79,7 @@ const LOW_NECK := 2.6
 const BED_ROOM := 1.25
 const BED_TURNS := 12
 const SPRING := 0.13
-const SHOVE := 0.12
+const SHOVE := 0.16
 const BRUSH_EVERY := 2
 const SKULL_CONE := 1.55
 const CORE := Vector3(0.3, 0.5, 0.0)
@@ -614,10 +616,11 @@ func _rest(head: Head) -> void:
 			var beat := _clock * 0.13 + head.id
 			head.goal = head.bed + Vector3(0.8 * sin(beat), 2.3 + 0.7 * sin(beat * 1.7), 0.5 * cos(beat))
 			head.look_to = _frame.basis * Vector3(0.35 * sin(beat * 0.7), -0.25 + 0.2 * sin(beat), 1.0).normalized()
+			head.look_to = _along_neck(head)
 			head.gain = 1.6
 		Life.BURNT:
 			var from: Vector3 = LANES[head.lane].root
-			head.goal = _body + _frame.basis * ((from + Vector3(0, -0.5, 6.8) if from.y > 6.0 else Vector3(from.x * 2.0, 2.6, 11.6)) + Vector3(head.twin * 2.0, -_depth * 1.7, 0.5 * absf(head.twin)))
+			head.goal = _body + _frame.basis * ((from + Vector3(0, -0.5, 6.8) if from.y > 6.0 else Vector3(from.x * 2.0, 3.4, 12.0)) + Vector3(head.twin * 2.0, -_depth * 1.7, 0.5 * absf(head.twin)))
 			head.look_to = _frame.basis * Vector3(0.1 * signf(LANES[head.lane].root.x), -0.35, 1.0).normalized()
 			head.gain = 0.5
 		Life.GROWING:
@@ -653,7 +656,15 @@ func _bare(head: Head, at: Vector3, chin := 0.12) -> Vector3:
 	return Vector3(way.x, chin, way.z).normalized()
 
 
+func _make_way(at: Vector3) -> void:
+	if _hands.is_empty():
+		_forth_to = minf(_forth_to, maxf((at * _frame).z - HOME.z - BITE_ROOM, -SLIDE))
+
+
 func _settle() -> void:
+	for head in whole():
+		if head.resting and kneel == 0 and _depth < 1.0:
+			_make_way(head.pos)
 	_paddle()
 	_boil()
 	_depth = lerpf(_depth, _depth_to, 0.05)
@@ -701,7 +712,9 @@ func _move_head(head: Head) -> void:
 		head.speed = head.speed.limit_length(1.3)
 		head.pos = head.was + head.speed
 		if head.has_skull() and health > 0.0 and not _greeting:
-			head.pos = head.pos.lerp(_off_cover(head, _leashed(head, head.pos) if kneel <= RISE_FRAMES and _depth < 1.0 else head.pos), COVER_PUSH)
+			if kneel <= RISE_FRAMES and _depth < 1.0:
+				head.pos = head.pos.lerp(_leashed(head, head.pos), LEASH_PULL)
+			head.pos = head.pos.lerp(_off_cover(head, head.pos), COVER_PUSH)
 	if head.life == Life.WHOLE and Coast.at(head.pos) > 0.0 and _depth < 1.0:
 		head.pos.y = maxf(head.pos.y, head.low(-head.look.y))
 	head.was = head.pos

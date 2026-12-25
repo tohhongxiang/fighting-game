@@ -342,6 +342,8 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 	var strike := tell - STRIKE_FRAMES
 	var down := Build.flat(spot) + Vector3(0, head.low(), 0)
 	head.resting = t > tell and t < tell + rest
+	if t <= tell:
+		_make_way(spot)
 	if t < strike:
 		var load := smoothstep(strike * 0.1, strike * 0.75, t)
 		var cock := smoothstep(strike - 9.0, strike, t)
