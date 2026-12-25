@@ -165,6 +165,21 @@ Thirteen agents rebuilt the look and the motion of all four bosses in one night 
 - `tests/perf.gd` adds the mirror cameras to its number. Compare GPU numbers only inside one quiet run.
 - A constant in `street.gd` must not have the name of a constant in `suburb.gd`, `museum.gd` or `towers.gd`. The game then does not load.
 
+## Lessons from the arena round
+
+- **The warning comes from the same points as the hit.** For a limb that bends, simulate the strike ahead on a copy and paint the area that it covers. A straight box beside a curved tail was the first thing that the user saw.
+- **A whip starts in the body.** The hips turn first and then brake. Release each link later than the link before it. Do not steer the tip to its goal: that looks solid. Print the peak speed and its frame for each link. Both must rise toward the tip.
+- **A falling thing speeds up until the ground**, and it comes from a place that the player can see. A height of `u * u` with `u` from 1 to 0 brakes. That is why the old mirrors floated.
+- **Cloth of a giant is the cloth of the hero in a space divided by his scale**, with slower time and more weight. Put the pins outside the collision capsules first, or the cloth tears.
+- **Give each intro its own emotion and its own first action.** Four screams were one intro four times. Start from the title pose, let the skip work at each moment, and test the rest before the first attack after a skip.
+- **The shape of the arena tells who lives there:** a roundabout for a guard, a crescent around a pool, a maze, a garden of victims. Something in it changes during the fight.
+- **Write a round shore as one distance function**, not as a line with a constant z. Waves, sweeps, plants and hits then use the same shape. Keep the poses in the frame of the boss, and turn the frame.
+- **Plan an attack with the walls.** Move or refuse a strike whose path touches a wall. A clamp during the strike throws the limb aside.
+- **Test an attack from many random places.** Fixed scenes passed while 17 of 100 bot games had the fault.
+- **A push that keeps limbs apart is a damped speed, not a jump of the position.** An exact solution in each frame made the heads shake.
+- **Look at a strike at an angle, too.** A charge at the wall worked on the centre line and stopped 1.2 m short at 45 degrees.
+- **A wait before a hit keeps its own warning.** A stagger clears the live warnings, and a ring that still waits then hits without one. Give such a warning another kind.
+
 ## Attacks that must be dodged
 
 - A circle that follows the hero until about 22 frames before the hit cannot be left by foot. A lane that is fixed at the start can.
