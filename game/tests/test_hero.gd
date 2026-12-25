@@ -56,7 +56,7 @@ func _act(act: String) -> void:
 	main.titan._last = "rake"
 	for i in 100:
 		main.step(Bot.idle())
-	main.player.position = Vector3(0, 0, 4)
+	main.player.position = Vector3(0, 0, -7 if act == "run" else 4)
 	_last = {}
 	for i in 220:
 		var input := Bot.idle()
