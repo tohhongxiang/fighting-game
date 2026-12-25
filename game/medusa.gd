@@ -16,6 +16,9 @@ const LOCK_LINE := 10
 const SLAM_NEAR := 4.0
 const WIDEST := 1.9
 const BEHIND := 1.8
+const ROOM := 1.0
+const APPROACH := 0.25
+const SHIFTS := 20
 const SLAM_TURN := 0.1
 const STARE_HALF := 1.5
 const STARE_ROOT := 6.0
@@ -27,6 +30,7 @@ const FAN_GAP := 0.5
 const FAN_TIME := 18
 const SWEEP_PAST := 0.14
 const SWEEP_COCK := 1.9
+const SWEEP_MOST := 9.0
 const SWEEP_LIFT := 0.14
 const SWEEP_CURL := 1.7
 const SWEEP_HALF := 2.4
@@ -39,9 +43,8 @@ const HIPS := 8
 const HELD := 3
 const RECOIL := 0.4
 const AFTER := 2
-const AHEAD := 7
 const SCRAPE := 1.2
-const ARM_LEAST := 9
+const ARM_LEAST := 10
 const RING_LAP := 20.0
 const RING_FROM := 4
 const RING_LIFT := 0.25
@@ -78,8 +81,8 @@ const TURNS := Vector2(134, 190)
 const GLIDES := Vector2(186, 244)
 const OPENS := 268
 const LOOMS := 10.5
-const LASHES := ["sweep", "slam"]
-const LAST_ONLY := ["crack", "glare", "pounce"]
+const LASHES := ["sweep", "slam", "crack"]
+const LAST_ONLY := ["glare", "pounce"]
 const STEADY := ["_despair", "_scream", "_pant", "_wake"]
 const HASTE := 6
 const CHAIN := 4
@@ -627,8 +630,10 @@ func _arm_for(at: Vector3) -> int:
 	for pivot in range(ARM_FROM, ARM_LEAST - 1, -1):
 		var long := (LINKS - pivot - BEND) * LINK
 		var gap := Build.flat(at - _tail_at(pivot))
-		var behind := absf(wrapf(atan2(gap.x, gap.z) - _rig.yaws[pivot], -PI, PI)) > BEHIND
-		if not behind and absf(gap.length() - BEND * LINK * 0.7 - long * 0.5) < long * 0.5 - SLAM_HALF:
+		var lies := _rig.yaws[pivot]
+		var behind := absf(wrapf(atan2(gap.x, gap.z) - lies, -PI, PI)) > BEHIND
+		var near := absf(gap.length() - BEND * LINK * 0.7 - long * 0.5) < long * 0.5 - SLAM_HALF
+		if near and not behind and _free(_lane_yaw(at, lies, pivot, lies), pivot, lies):
 			return pivot
 	return -1
 
@@ -641,21 +646,52 @@ func _ring_for(at: Vector3) -> int:
 	return -1
 
 
-func _arm_yaw(at: Vector3, near := _lies) -> float:
-	var gap := Build.flat(at - _tail_at(_pivot))
+func _arm_yaw(at: Vector3, near := _lies, pivot := _pivot) -> float:
+	var gap := Build.flat(at - _tail_at(pivot))
 	return near + wrapf(atan2(gap.x, gap.z) - near, -PI, PI)
 
 
-func _lane_yaw(at: Vector3, near := _lies) -> float:
-	var yaw := _arm_yaw(at, near)
+func _lane_yaw(at: Vector3, near := _lies, pivot := _pivot, lies := _lies) -> float:
+	var yaw := _arm_yaw(at, near, pivot)
 	for i in 3:
-		var gap := Build.flat(at - _reach(yaw)[_pivot + BEND])
+		var gap := Build.flat(at - _reach(yaw, pivot, lies)[pivot + BEND])
 		yaw += wrapf(atan2(gap.x, gap.z) - yaw, -PI, PI)
 	return yaw
 
 
+func _free(yaw: float, pivot := _pivot, lies := _lies) -> bool:
+	return [yaw, move_toward(yaw, lies, APPROACH)].all(func(turn: float) -> bool:
+		return Array(_reach(turn, pivot, lies).slice(pivot + 1)).all(func(spot: Vector3) -> bool: return Whip.room(spot) > ROOM))
+
+
 func _held(yaw: float) -> float:
-	return clampf(yaw, _lies - WIDEST, _lies + WIDEST)
+	yaw = clampf(yaw, _lies - WIDEST, _lies + WIDEST)
+	for i in SHIFTS:
+		for side: float in [-1.0, 1.0]:
+			var other := yaw + side * i * SLAM_TURN
+			if absf(other - _lies) <= WIDEST and _free(other):
+				return other
+	return yaw
+
+
+func _follow(turn: float) -> void:
+	var yaw := clampf(_swing + clampf(turn, -SLAM_TURN, SLAM_TURN), _lies - WIDEST, _lies + WIDEST)
+	if _free(yaw):
+		_swing = yaw
+
+
+func _rehearse(hero: float, side: float, tell: int, gap: int) -> bool:
+	_swing = side
+	_arc = Vector2(clampf(hero - side * SWEEP_COCK, _lies - WIDEST, _lies + WIDEST), hero + side * SWEEP_PAST)
+	_ghost = _whip.twin()
+	_ghost.rest()
+	_film.clear()
+	for beat in gap:
+		_sweep_frame(beat, tell)
+		if beat > 0 and range(_pivot, LINKS + 1).any(func(i: int) -> bool: return _film[beat][i].distance_to(_film[beat - 1][i]) > SWEEP_MOST):
+			_film.clear()
+			return false
+	return true
 
 
 func _coil(time: float) -> Dictionary:
@@ -734,23 +770,17 @@ func _sweep(t: int) -> bool:
 		_lean_to = Vector3(0.2, 0.0, 0.0)
 		return t - gap * turns >= 40
 	if beat == 0:
-		var hero := _lane_yaw(main.player.position)
+		var hero := _held(_lane_yaw(main.player.position))
 		var from := _arc.y if turn > 0 else _arm_yaw(_tail_at(LINKS))
-		_swing = 1.0 if hero > from else -1.0
+		var side := 1.0 if hero > from else -1.0
+		if not _rehearse(hero, side, tell, gap) and not _rehearse(hero, -side, tell, gap):
+			return true
 		_blow = Vector2i(t + tell, t + tell + across)
-		_arc = Vector2(clampf(hero - _swing * SWEEP_COCK, _lies - WIDEST, _lies + WIDEST), hero + _swing * SWEEP_PAST)
-		_film.clear()
-		_marks.clear()
-		_ghost = _whip.twin()
-		_ghost.rest()
-		main.sfx.play("groan")
-	for i in mini(AHEAD, gap - _film.size()):
-		_sweep_frame(_film.size(), tell)
-	_frame = beat
-	if _film.size() == gap and _marks.is_empty():
-		_marks.append(_warn_swathe(_tail_at(_pivot), tell - beat, time + AFTER))
+		_marks = [_warn_swathe(_tail_at(_pivot), tell, time + AFTER)] as Array[Node3D]
 		_marks[0].lay(_swept(tell, tell + time + AFTER))
-		_ribbon = _warn_swathe(_tail_at(_pivot), tell - beat, time + AFTER, 1.0)
+		_ribbon = _warn_swathe(_tail_at(_pivot), tell, time + AFTER, 1.0)
+		main.sfx.play("groan")
+	_frame = beat
 	_striking = beat >= tell
 	_hurl(beat, tell)
 	if beat < tell - HIPS:
@@ -833,7 +863,7 @@ func _slam(t: int) -> bool:
 		if beat > 0:
 			var off := Build.flat(_ahead(8.0) - _aims[0])
 			if off.length() > SLAM_NEAR:
-				_swing = _held(_swing + clampf(wrapf(atan2(off.x, off.z) - _swing, -PI, PI) * 0.2, -SLAM_TURN, SLAM_TURN))
+				_follow(wrapf(atan2(off.x, off.z) - _swing, -PI, PI) * 0.2)
 		var path := _reach(_swing)
 		_aims = [Build.flat(path[_pivot + BEND]), Build.flat(path[LINKS]) + Vector3(sin(_swing), 0, cos(_swing)) * 1.5]
 		if beat == 0:
@@ -1340,7 +1370,7 @@ func _crack(t: int) -> bool:
 	if left > TAIL_LOCK or left == show:
 		var off := Build.flat(_ahead(8.0) - (_aims[0] if left < show or i > 0 else _tail_at(_pivot)))
 		var want := _swing + wrapf(atan2(off.x, off.z) + CRACKS[i] * _arc.x - _swing, -PI, PI)
-		_swing = _held(_swing + clampf(want - _swing, -SLAM_TURN, SLAM_TURN))
+		_follow(want - _swing)
 		var path := _reach(_swing)
 		_aims[0] = Build.flat(path[_pivot + BEND])
 		_aims[1] = Build.flat(path[LINKS]) + Vector3(sin(_swing), 0, cos(_swing)) * 1.5

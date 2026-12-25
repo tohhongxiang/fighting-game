@@ -668,10 +668,11 @@ static func _wide(i: int) -> float:
 	return sqrt(9.0 + 2.0 * COIL_GAP * LINK * i)
 
 
-func _reach(yaw: float) -> PackedVector3Array:
-	var path := _whip.line.slice(0, _pivot + 1)
-	for i in range(_pivot, LINKS):
-		var way := Vector3.BACK.rotated(Vector3.UP, lerpf(_lies, yaw, smoothstep(-1.0, BEND, i - _pivot)))
+func _reach(yaw: float, pivot := _pivot, lies := _lies) -> PackedVector3Array:
+	var path := _rig.tail.joints.slice(LINKS - pivot)
+	path.reverse()
+	for i in range(pivot, LINKS):
+		var way := Vector3.BACK.rotated(Vector3.UP, lerpf(lies, yaw, smoothstep(-1.0, BEND, i - pivot)))
 		path.append(Vector3(path[i].x, Whip.thick(i + 1), path[i].z) + way * LINK)
 	return path
 

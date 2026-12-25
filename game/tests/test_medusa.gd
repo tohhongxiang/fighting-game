@@ -1120,27 +1120,34 @@ func _the_slam_lands_in_its_lane() -> void:
 
 
 func _the_whip_works_from_every_place() -> void:
-	var hits := 0
-	for number in 60:
+	var hits := {}
+	for number in 200:
 		_fresh()
 		var dice := RandomNumberGenerator.new()
 		dice.seed = number
+		var where: String = ["anywhere", "tower", "balcony", "tower", "balcony"][number % 5]
+		var side := 1.0 if number % 2 else -1.0
 		for k in 2:
-			medusa._attack = medusa._prowl.bind("scream")
+			medusa._attack = medusa._prowl.bind("glare")
 			medusa._t = 0
-			medusa._goal = Vector3(dice.randf_range(-17, 17), 0, dice.randf_range(-8, 5))
+			medusa._goal = Vector3(dice.randf_range(-17, 17) if where == "anywhere" else side * [4.0, 15.0][k] + dice.randf_range(-3, 3), 0, dice.randf_range(-9, 6))
 			medusa._landed = 0
 			_play(60)
 			medusa._stop()
-		main.player.position = main.clamp_to_street(Vector3(dice.randf_range(-40, 40), 0, dice.randf_range(-12, 27)))
+		var spot: Vector3 = {
+			anywhere = Vector3(dice.randf_range(-40, 40), 0, dice.randf_range(-12, 27)), tower = Vector3(side * dice.randf_range(20, 31), 0, dice.randf_range(-12, -2)),
+			balcony = Vector3(side * dice.randf_range(26, 40), 0, dice.randf_range(-1, 11)),
+		}[where]
+		main.player.position = main.clamp_to_street(spot)
 		_play(2)
 		if medusa._arm_for(main.player.position) < 0:
 			continue
 		var title: String = ["slam", "crack", "sweep"][number % 3]
-		_anger(title, title == "crack")
+		_anger(title, title == "crack" or number % 4 == 0)
 		_force(title)
-		var way := Vector2.from_angle(dice.randf() * TAU)
+		var way := Vector2.from_angle(dice.randf() * TAU) if number % 7 else Vector2.ZERO
 		var most := 0.0
+		var place := "%s from place %d (%s)" % [title, number, where]
 		while medusa._attack.is_valid():
 			var struck: bool = medusa._striking
 			var was: PackedVector3Array = medusa._rig.tail.joints
@@ -1148,11 +1155,14 @@ func _the_whip_works_from_every_place() -> void:
 			var now: PackedVector3Array = medusa._rig.tail.joints
 			for k in now.size():
 				most = maxf(most, now[k].distance_to(was[k]) * (0.5 if medusa.hasty() else 1.0))
-			if struck and not medusa._striking and title != "sweep":
-				hits += 1
-				_check(was[0].y < 0.6, "%s from place %d: the tip is on the ground when it hits, %.1f m up" % [title, number, was[0].y])
-		_check(most < 12.0, "%s from place %d: the tail does not jump, %.1f m in a frame" % [title, number, most])
-	_check(hits > 10, "enough places are in reach, %d hits" % hits)
+			if struck and not medusa._striking and medusa._attack.is_valid():
+				hits[where + str(side)] = hits.get(where + str(side), 0) + 1
+				if title != "sweep":
+					var tip := Build.flat(was[0])
+					var off := tip.distance_to(Geometry3D.get_closest_point_to_segment(tip, medusa._aims[0], medusa._aims[1]))
+					_check(was[0].y < 0.6 and off < 0.6, "%s: the tip is on the ground in its lane when it hits, %.1f m up, %.1f m off" % [place, was[0].y, off])
+		_check(most < 12.0, "%s: the tail does not jump, %.1f m in a frame" % [place, most])
+	_check(hits.size() == 6, "she strikes at both towers and both balconies, %s" % hits)
 
 
 func _her_haste_spares_the_strike() -> void:

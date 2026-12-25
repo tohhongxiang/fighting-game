@@ -76,9 +76,12 @@ static func _folded(way: Vector3) -> Vector3:
 	return Vector3.BACK.slerp(way, minf(FOLD / maxf(Vector3.BACK.angle_to(way), 0.01), 1.0)) if way.z > -0.999 else Vector3.BACK
 
 
+static func room(spot: Vector3) -> float:
+	return clampf(remap(spot.z, WALL.y, OPEN.y, WALL.x, OPEN.x), WALL.x, OPEN.x) - absf(spot.x)
+
+
 static func clear(spot: Vector3, low: float) -> Vector3:
-	var wide := clampf(remap(spot.z, WALL.y, OPEN.y, WALL.x, OPEN.x), WALL.x, OPEN.x)
-	return Vector3(clampf(spot.x, -wide, wide), maxf(spot.y, low), spot.z)
+	return Vector3(spot.x + minf(room(spot), 0.0) * signf(spot.x), maxf(spot.y, low), spot.z)
 
 
 func steer(i: int, spot: Vector3, left: float, share: float, most := FASTEST) -> void:
