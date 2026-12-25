@@ -82,7 +82,7 @@ func _initialize() -> void:
 				shot += 1
 	if asked.size() == 1:
 		await _states(asked[0])
-	for title: String in ["finale", "death", "combo", "angles", "climb", "legs", "fall", "fallside", "fallleft", "shoot", "place", "rebuff", "stones"]:
+	for title: String in ["finale", "death", "combo", "angles", "climb", "legs", "fall", "fallside", "fallleft", "shoot", "place", "rebuff", "stones", "intro", "skip"]:
 		if title in asked:
 			await call("_" + title, asked[0])
 	quit()
@@ -206,7 +206,7 @@ func _place(folder: String) -> void:
 	main.restart(11)
 	main._camera.title = 0.0
 	var shot := 0
-	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-34, 0, 8), Vector3(34, 0, 14), Vector3(0, 0, -20)]:
+	for spot: Vector3 in [Vector3(0, 0, 10), Vector3(-42, 0, 6), Vector3(42, 0, -6), Vector3(12, 0, -38), Vector3(-12, 0, 29), Vector3(22, 0, 19), Vector3(-19, 0, -21), Vector3(0, 0, -10)]:
 		main.player.position = spot
 		await _hold(170, "%s/place_%d.png" % [folder, shot])
 		shot += 1
@@ -227,6 +227,43 @@ func _rebuff(folder: String) -> void:
 		if i in [40, 60, 66, 70, 80, 90, 104, 120, 140, 160, 180, 215]:
 			await _snap("%s/rebuff_%d.png" % [folder, shot])
 			shot += 1
+
+
+func _intro(folder: String) -> void:
+	main.restart(11)
+	main.phase = main.Phase.START
+	main._camera.title = 1.0
+	for i in 40:
+		main.step(Bot.idle())
+		await physics_frame
+	await _snap("%s/intro_0.png" % folder)
+	var input := Bot.idle()
+	input.roll = true
+	main.step(input)
+	var shot := 1
+	for i in range(1, 460):
+		main.step(Bot.idle())
+		await physics_frame
+		if i % 19 == 0:
+			await _snap("%s/intro_%d.png" % [folder, shot])
+			shot += 1
+
+
+func _skip(folder: String) -> void:
+	var shot := 0
+	for wait: int in [30, 120, 150, 190, 300]:
+		main.restart(11)
+		main.phase = main.Phase.START
+		for i in 20:
+			main.step(Bot.idle())
+		var input := Bot.idle()
+		input.roll = true
+		main.step(input)
+		await _hold(wait, "")
+		main.step(input)
+		await _hold(4, "%s/skip_%d.png" % [folder, shot])
+		await _hold(40, "%s/skip_%d.png" % [folder, shot + 1])
+		shot += 2
 
 
 func _stones(folder: String) -> void:

@@ -6,6 +6,7 @@ render_mode fog_disabled;
 global uniform float boss_dire;
 uniform float fury : hint_range(0.0, 1.0) = 0.0;
 uniform float weak : hint_range(0.0, 1.0) = 0.0;
+uniform float still : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 heart;
 uniform vec3 wound;
 uniform float span = 4.0;
@@ -92,6 +93,9 @@ void fragment() {
 	float pale = smoothstep(0.0, 8.0, weak * 44.0 - distance(spot, wound) - 5.0 * rag);
 	metal = mix(metal, vec3(dot(metal, vec3(0.3, 0.59, 0.11))) * vec3(0.62, 0.74, 0.95), pale * 0.6);
 
+	float crust = still * smoothstep(0.25, 0.6, layers(at * 0.7 + 31.0) + 0.35 * nook + 0.25 * NORMAL.y);
+	metal = mix(metal * (1.0 - 0.35 * still), mix(vec3(0.13, 0.235, 0.19), vec3(0.24, 0.31, 0.25), rag) * mix(0.7, 1.15, grit), crust * 0.8);
+
 	float worn = max(boss_dire, 0.6 * fury);
 	metal = mix(metal, vec3(dot(metal, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.9), 0.35 * worn) * (1.0 - 0.22 * worn);
 	vec2 split_ = torn(at, hurt > 0.0 ? 1.3 : 2.6, 0.1, max(boss_dire * reach(at, core, rag), hurt * 0.7));
@@ -104,10 +108,10 @@ void fragment() {
 	float near = exp(-rest.w * rest.w * 9.0) * fury * (1.0 - pale) * (1.0 - 0.85 * smoothstep(span, span * 2.75, distance(spot, heart)));
 	vec3 ember = mix(vec3(1.0, 0.17, 0.015), vec3(1.0, 0.3, 0.05), boss_dire);
 	ALBEDO = metal;
-	METALLIC = mix(0.85, 0.15, max(max(grime * 0.6, soot), streak * 0.7));
-	ROUGHNESS = clamp(mix(mix(0.36, 0.26, gold), 0.8, max(grime * 0.85, soot)) - 0.14 * rim + 0.2 * (grit - 0.5) * (1.0 - rim), 0.14, 1.0);
+	METALLIC = mix(0.85, 0.15, max(max(max(grime * 0.6, soot), streak * 0.7), 0.4 * still + 0.6 * crust));
+	ROUGHNESS = clamp(mix(mix(0.36, 0.26, gold), 0.8, max(max(grime * 0.85, soot), 0.6 * still + 0.4 * crust)) - 0.14 * rim + 0.2 * (grit - 0.5) * (1.0 - rim), 0.14, 1.0);
 	AO = 1.0 - 0.6 * max(nook, crack);
-	EMISSION = metal * sheen * 0.42 * (1.0 - 0.5 * boss_dire) * (1.0 - 0.85 * grime) * (1.0 - soot);
+	EMISSION = metal * sheen * 0.42 * (1.0 - 0.75 * still) * (1.0 - 0.5 * boss_dire) * (1.0 - 0.85 * grime) * (1.0 - soot);
 	EMISSION += edge * mix(vec3(0.1, 0.07, 0.035), vec3(0.5, 0.12, 0.015), 0.3 * fury * (1.0 - 0.75 * boss_dire));
 	EMISSION += (near * mix(0.08, 0.05, boss_dire) + fury * 0.015 * (1.0 - boss_dire) * (1.0 - grime) + seam * 0.4) * ember * mix(0.5, 1.0, grain);
 	EMISSION = mix(EMISSION, mix(vec3(1.7, 0.4, 0.05), vec3(2.2, 1.15, 0.36), boss_dire) * (0.8 + 0.2 * sin(TIME * 5.0 + at.y * 2.0)), crack);

@@ -17,6 +17,7 @@ const SETS := {
 	hiss = {files = ["steam"], db = -9.0, pitch = 1.7}, bite = {files = ["smash"], db = -2.0, pitch = 1.35}, splash = {files = ["erupt"], db = 1.0, pitch = 0.7},
 	spit = {files = ["whistle"], db = -9.0, pitch = 0.6}, cry = {files = ["roar"], db = -4.0, pitch = 1.6},
 	zap = {files = ["shot_1", "shot_2"], db = 1.0, pitch = 0.55}, frost = {files = ["break"], db = -3.0, pitch = 1.5},
+	horn = {files = ["horn"], db = 5.0}, hum = {files = ["hum"], db = -4.0},
 	perfect = {files = ["perfect"], db = -7.0}, select = {files = ["select"], db = -6.0},
 }
 

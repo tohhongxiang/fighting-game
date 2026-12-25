@@ -12,15 +12,13 @@ const Eye = preload("res://camera.gd")
 const IMPACT = preload("res://shaders/impact.gdshader")
 const GRADE = preload("res://shaders/grade.gdshader")
 
-const STREET := Rect2(-22, -24, 44, 42)
-const PLAZA := Rect2(-38, -7, 76, 25)
 const STAGES := [
-	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, ground = CROSSING, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
+	{title = "Talos", note = "Bronze guardian of Crete", voice = "horn", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, overhead = true, aside = 4.0, ground = CROSSING, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
 	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 0.98, ground = BANK, boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
 	{title = "Minotaur", note = "Asterion, loose in the museum", won = "Asterion has fallen", save = "minotaur_open", back = 1.0, overhead = true, ground = HALL, boss = preload("res://minotaur.gd"), place = preload("res://museum.gd"), props = preload("res://gallery.gd"), cinema = preload("res://labyrinth.gd")},
 	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.94, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
 ]
-const CROSSING: PackedVector2Array = [Vector2(-22, -24), Vector2(22, -24), Vector2(22, -7), Vector2(38, -7), Vector2(38, 18), Vector2(-38, 18), Vector2(-38, -7), Vector2(-22, -7)]
+const CROSSING: PackedVector2Array = [Vector2(-14, -40), Vector2(14, -40), Vector2(14, -26.5), Vector2(17.5, -24.4), Vector2(20.6, -21.8), Vector2(23.4, -18.8), Vector2(25.7, -15.5), Vector2(27.6, -11.8), Vector2(28.9, -8), Vector2(43, -8), Vector2(43, 8), Vector2(28.9, 8), Vector2(27.6, 11.8), Vector2(25.7, 15.5), Vector2(23.4, 18.8), Vector2(20.6, 21.8), Vector2(17.5, 24.4), Vector2(14, 26.5), Vector2(14, 30), Vector2(-14, 30), Vector2(-14, 26.5), Vector2(-17.5, 24.4), Vector2(-20.6, 21.8), Vector2(-23.4, 18.8), Vector2(-25.7, 15.5), Vector2(-27.6, 11.8), Vector2(-28.9, 8), Vector2(-43, 8), Vector2(-43, -8), Vector2(-28.9, -8), Vector2(-27.6, -11.8), Vector2(-25.7, -15.5), Vector2(-23.4, -18.8), Vector2(-20.6, -21.8), Vector2(-17.5, -24.4), Vector2(-14, -26.5)]
 const HALL: PackedVector2Array = [Vector2(-27, -21), Vector2(27, -21), Vector2(27, 18), Vector2(-27, 18)]
 const BANK: PackedVector2Array = [Vector2(-28, -5.5), Vector2(28, -5.5), Vector2(28, 18), Vector2(-28, 18)]
 const TERRACE: PackedVector2Array = [Vector2(-27, -10), Vector2(27, -10), Vector2(27, 18), Vector2(-27, 18)]
@@ -882,7 +880,7 @@ func erupt(at: Vector3) -> void:
 
 
 func roar(at: Vector3) -> void:
-	sfx.play("roar")
+	sfx.play(stage.get("voice", "roar"))
 	jolt(0.8)
 	player.gust(titan.center(), 0.6)
 	_camera.zoom = -5.0
@@ -972,7 +970,7 @@ func despair(at: Vector3) -> void:
 	jolt(1.0)
 	_camera.zoom = -6.0
 	ink(at, 9)
-	sfx.play("roar")
+	sfx.play(stage.get("voice", "roar"))
 	sfx.play("toll")
 	sfx.music(true, 1.3)
 

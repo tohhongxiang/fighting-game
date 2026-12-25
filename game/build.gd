@@ -117,6 +117,10 @@ static func flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z)
 
 
+static func level(v: Vector2) -> Vector3:
+	return Vector3(v.x, 0.0, v.y)
+
+
 static func parts(path: String) -> Dictionary:
 	var scene: Node = load(path).instantiate()
 	var found := {}

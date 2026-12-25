@@ -104,7 +104,7 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 	var from := [Vector3.ZERO]
 	_track("boulder", stone, func(t: int, _stone: Node3D) -> bool:
 		if state.rest:
-			if t <= tell + COOLING:
+			if stone is Boulder and t <= tell + COOLING:
 				stone.strain(lerpf(1.0, SPLIT, smoothstep(0.0, COOLING, t - tell)))
 			if pace.hard and t <= tell + SKID:
 				var gone := float(t - tell) / SKID
@@ -237,7 +237,7 @@ func shatter(stone: Node3D) -> void:
 		return true)
 
 
-func _burst(stone: Node3D) -> void:
+func _burst(stone: Node3D, push := Vector3.ZERO) -> void:
 	rocks(stone.position, 14, 0.24, 1.2)
 	spray("debris", stone.position, 0.8)
 	spray("plume", stone.position, 0.7)
@@ -248,7 +248,7 @@ func _burst(stone: Node3D) -> void:
 	for part: Node3D in stone.pieces():
 		add_child(part)
 		var out := (part.position - stone.position).normalized()
-		toss(part, out * randf_range(0.1, 0.2) + Vector3.UP * randf_range(0.14, 0.3), Vector3(out.z, randf_range(-1, 1), -out.x) * randf_range(0.08, 0.2), 130, 0.6)
+		toss(part, push + out * randf_range(0.1, 0.2) + Vector3.UP * randf_range(0.14, 0.3), Vector3(out.z, randf_range(-1, 1), -out.x) * randf_range(0.08, 0.2), 130, 0.6)
 
 
 func _release(stone: Node3D) -> void:
