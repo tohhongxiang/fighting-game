@@ -289,7 +289,7 @@ func _hits_stay_inside_their_warning() -> void:
 					var warned := false
 					for i in 130:
 						for item: Dictionary in main.hazards._items:
-							if item.kind in ["warning", "stray"]:
+							if item.kind in ["warning", "stray", "blast"]:
 								var half: Vector2 = item.node.get_meta("half") + Vector2.ONE * 0.4
 								var local: Vector3 = main.hazards.lane_at(item.node, main.player.position)
 								warned = warned or absf(local.x) < half.x and absf(local.z) < half.y

@@ -22,7 +22,7 @@ func _initialize() -> void:
 		"in his own body | neck in neck": func() -> void: _shift(0, _neck(1).joints[3] - _neck(0).joints[3]),
 		"in his own body | head in head": func() -> void:
 			main.titan.heads[0].skull.position = main.titan.heads[1].skull.position,
-		"in a building | neck": func() -> void: _shift(0, Vector3(-19, 0, 6)),
+		"in a building | neck": func() -> void: _shift(0, Vector3(-30, 0, 6)),
 		"in the road | head": func() -> void: main.titan.heads[4].skull.position = Vector3(8, -0.6, 4),
 		"in an object | head": func() -> void: main.titan.heads[4].skull.position = main.arena.cars[1].pos + Vector3.UP,
 		"jumps | neck": func() -> void: _shift(0, Vector3(0, 3.0 if referee.step % 40 > 20 else 0.0, 0)),

@@ -913,13 +913,13 @@ func _swipe(t: int, paw: Paw) -> bool:
 
 
 func _arc(way: float, u: float) -> Vector3:
-	var along := way * (u * 2.0 - 1.0) * (SWIPE_LONG - 1.5) / Coast.RADIUS
+	var along := way * (u * 2.0 - 1.0) * (SWIPE_LONG - 1.5) / (Coast.RADIUS + SWIPE_DEEP)
 	return Coast.point(_aims[0].x + along, 0.6 + 2.6 * sin(PI * u)) + Vector3.UP * Paw.PALM
 
 
 func _hit_arc(at: Vector3, along: float, away: float, half: float, title: String, element := "") -> void:
 	var hero: Vector3 = main.player.position
-	var off := absf(wrapf(Coast.angle(hero) - Coast.angle(at), -PI, PI)) * hero.distance_to(Coast.HUB)
+	var off := absf(wrapf(Coast.angle(hero) - Coast.angle(at), -PI, PI)) * (Coast.RADIUS + away)
 	if off < along + main.Player.RADIUS and absf(Coast.at(hero) - away) < half + main.Player.RADIUS:
 		main._hurt(at, title, element)
 
