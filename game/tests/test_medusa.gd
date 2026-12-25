@@ -311,12 +311,12 @@ func _check_warnings(titles: Array, moods: Array) -> void:
 		for fury: bool in moods:
 			var outside := {}
 			var turn := 0
-			for x in range(-26, 27, 13):
-				for z in range(-8, 18, 5):
+			for x in range(-28, 29, 14):
+				for z in range(-11, 23, 6):
 					_fresh()
 					_clear_floor()
 					_anger(title, fury)
-					main.player.position = [Vector3(2, 0, 4), Vector3(-26, 0, 0), Vector3(26, 0, 17)][turn % 3]
+					main.player.position = [Vector3(2, 0, 4), Vector3(-29, 0, 0), Vector3(29, 0, 22)][turn % 3]
 					turn += 1
 					_play(20)
 					_force(title)
@@ -521,7 +521,7 @@ func _a_break_during_each_attack_is_safe() -> void:
 
 func _every_attack_ends_at_the_edges() -> void:
 	for fury: bool in [false, true]:
-		for spot: Vector3 in [Vector3(-27, 0, -10), Vector3(27, 0, -10), Vector3(-27, 0, 18), Vector3(27, 0, 18)]:
+		for spot: Vector3 in [Vector3(-30, 0, -13), Vector3(30, 0, -13), Vector3(-30, 0, 23), Vector3(30, 0, 23)]:
 			for title: String in _attacks():
 				_fresh()
 				medusa._fury = fury
@@ -724,7 +724,7 @@ func _limbs() -> Array:
 
 
 func _nothing_moves_after_death() -> void:
-	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-27, 0, -5), Vector3(27, 0, 17)]:
+	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-30, 0, -8), Vector3(30, 0, 22)]:
 		var ends: Array[Array] = []
 		for skip: bool in [false, true]:
 			_fresh()

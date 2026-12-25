@@ -1,7 +1,9 @@
 extends "res://medusa_body.gd"
 
 const LOCK := 22
-const ROAM := Rect2(-20.0, -17.0, 40.0, 20.0)
+const ROAM := Rect2(-23.0, -20.0, 46.0, 29.0)
+const ASIDE := 17.0
+const NEAR_FRONT := 15.0
 const PROWL_MOST := 140
 const HUNT_MOST := 46
 const HUNT_NEAR := 9.0
@@ -42,10 +44,10 @@ const RING_FROM := 4
 const RING_LIFT := 0.25
 const SLAM_HALF := 2.5
 const RING_RADIUS := 4.6
-const RING_WALL := 25.0
+const RING_WALL := 28.0
 const RING_TIGHT := 2.9
 const CLAW_RADIUS := 4.3
-const CLAW_LINE := 4.0
+const CLAW_LINE := 11.5
 const CLAW_SIDE := 3.5
 const CLAW_STRIKE := 8
 const CLAW_RAKE := 14
@@ -53,7 +55,7 @@ const CLAW_HOLD := 8
 const CLAW_LEAST := 5.0
 const SHARD_RADIUS := 2.7
 const LUNGE_HALF := 3.5
-const LUNGE_LONG := 11.0
+const LUNGE_LONG := 16.0
 const SKID := 18
 const BITE_LATE := 5
 const LASH_RADIUS := 3.6
@@ -81,8 +83,8 @@ const GLARE_SLIDE := 0.22
 const GLARE_DEEP := 3.5
 const POUNCE_RADIUS := 6.0
 const POUNCE_LEAP := 12
-const POUNCE_LONG := 12.5
-const POUNCE_WIDE := 20.0
+const POUNCE_LONG := 18.0
+const POUNCE_WIDE := 23.0
 const TIRED := 92
 const POUNCE_LIFT := -2.0
 const POUNCE_LEAN := Vector2(1.2, 1.8)
@@ -208,7 +210,7 @@ func _choose() -> void:
 	if not _bag.any(open):
 		_bag.assign(HUNT if _dire else BAG)
 	var ready: Array = _bag.filter(open)
-	var near: bool = main.player.position.z < CLAW_LINE and options.has("claw") and _last != "claw" and rng.randf() < 0.3
+	var near: bool = options.has("claw") and _last != "claw" and rng.randf() < 0.3
 	if _dire and _chain == 0 and _last == "despair":
 		_last = ["crack", "glare", "pounce", "lunge"].filter(open)[0]
 	else:
@@ -228,7 +230,8 @@ func _plan_route(title: String) -> void:
 	x = clampf(x, hero.x - NEAR_HERO, hero.x + NEAR_HERO)
 	if _dire:
 		x = clampf(x, hero.x - HUNT_NEAR, hero.x + HUNT_NEAR)
-	_goal = Vector3(clampf(x, -14.0, 14.0), 0, HOME.z + rng.randf_range(-1.0, 2.0) + (2.0 if _dire else 0.0))
+	var far := NEAR_FRONT - (4.0 if title == "claw" else 2.0 if _dire else 0.0)
+	_goal = Vector3(clampf(x, -ASIDE, ASIDE), 0, clampf(hero.z - far, HOME.z, ROAM.end.y - 3.0) + rng.randf_range(-1.0, 2.0))
 	_landed = 0
 
 
@@ -282,7 +285,7 @@ func _options() -> Dictionary:
 		found.merge({stare = _stare, fan = _fan})
 	if blade_health > 0.0 and _arm_for(main.player.position) >= 0:
 		found.merge({sweep = _sweep, slam = _slam})
-	if main.player.position.z < CLAW_LINE and _rig.hands.any(func(h: Hand) -> bool: return h.able()):
+	if main.player.position.z < _body.z + CLAW_LINE and _rig.hands.any(func(h: Hand) -> bool: return h.able()):
 		found.claw = _claw
 	if _dire:
 		if found.has("slam"):
@@ -841,7 +844,7 @@ func _claw(t: int) -> bool:
 	var gap := 24 if _fury else 30
 	var able := _rig.hands.filter(func(h: Hand) -> bool: return h.able())
 	var hits := 4 if _fury else 3
-	_forth_to = maxf(_forth_to, 4.5)
+	_forth_to = maxf(_forth_to, _base + 4.5)
 	_lean_to = Vector3(0.5, 0, 0)
 	_look_to = (_look_to * Vector3(1, 0, 1) + Vector3(0, 0.05, 0)).normalized()
 	_lift_to = -2.4
@@ -1024,7 +1027,7 @@ func _lunge(t: int) -> bool:
 		_bow()
 		_look_to = Vector3(_aims[2].x * 0.5, 0.05, 1.0).normalized()
 		_forth_to = clampf(goal.z - HOME.z, 0.0, LUNGE_LONG)
-		_side_to = clampf(goal.x, -14.0, 14.0)
+		_side_to = clampf(goal.x, -ASIDE, ASIDE)
 	if t < tell + dash:
 		var u := pow(float(t - tell + 1) / dash, 1.9)
 		_fly(lerpf(_from.x, _side_to, u), lerpf(_from.z, _forth_to, u))
@@ -1165,7 +1168,7 @@ func _glare(t: int) -> bool:
 		_aims = [Build.flat(_ahead(4.0) - from).normalized().rotated(Vector3.UP, -0.5 * _swing)]
 		_marks.clear()
 		_mark_lane(from + _aims[0] * STARE_ROOT, _aims[0], STARE_HALF, tell, 0)
-		_goal = Vector3(-15.0 * signf(_body.x + 0.01), 0, HOME.z + 1.0)
+		_goal = Vector3(-ASIDE * signf(_body.x + 0.01), 0, _body.z)
 		_run = 0.0
 		_arc.x = 0.0
 		main.sfx.play("stoke")
@@ -1209,7 +1212,7 @@ func _slide_on(most: float) -> void:
 		_goal.x = -_goal.x
 	_run = minf(_run + PUSH * 0.5, most)
 	var spot := _slither.swim(from, _goal, _run)
-	_fly(clampf(spot.x, ROAM.position.x, ROAM.end.x), clampf(spot.z, ROAM.position.y, maxf(HOME.z + GLARE_DEEP, from.z)) - HOME.z)
+	_fly(clampf(spot.x, ROAM.position.x, ROAM.end.x), clampf(spot.z, ROAM.position.y, maxf(_base + HOME.z + GLARE_DEEP, from.z)) - HOME.z)
 	_side_to = _body.x
 	_forth_to = _forth
 	_base = _forth
@@ -1256,7 +1259,7 @@ func _pounce(t: int) -> bool:
 		main.sfx.play("cry")
 		for hand in _rig.hands:
 			hand.from = hand.pos
-	var goal := Vector3(clampf(_aims[0].x, -14.0, 14.0), 0, clampf(_aims[0].z - 10.5 - HOME.z, 0.0, LUNGE_LONG))
+	var goal := Vector3(clampf(_aims[0].x, -ASIDE, ASIDE), 0, clampf(_aims[0].z - 10.5 - HOME.z, 0.0, LUNGE_LONG))
 	_bow()
 	_lift_to = POUNCE_LIFT
 	_lean_to.x = lerpf(POUNCE_LEAN.x, POUNCE_LEAN.y, smoothstep(tell + 4.0, tell + 26.0, t)) if t > tell else 1.6

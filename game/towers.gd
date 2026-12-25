@@ -5,15 +5,15 @@ const Flora = preload("res://flora.gd")
 const FACADE = preload("res://shaders/facade.gdshader")
 const RELIC = preload("res://shaders/relic.gdshader")
 const CRYSTAL = preload("res://shaders/crystal.gdshader")
-const SIDE := 29.5
-const EDGE_Z := -11.2
-const BRINK := -25.0
+const SIDE := 32.5
+const EDGE_Z := -14.2
+const BRINK := -28.0
 const BELOW := -46.0
 const PITCH := 17.0
 const SPAN := 2.5
 const SIDES := [[1, 61.0, 13.0, 36.0], [1, 48.0, 13.5, 44.0], [1, 34.0, 13.0, 30.0], [1, 20.5, 11.0, 46.0], [1, 9.0, 14.0, 38.0], [1, -5.5, 12.0, 58.0], [1, -18.0, 14.0, 42.0], [1, -33.0, 13.0, 66.0], [-1, 61.0, 13.0, 40.0], [-1, 48.0, 13.5, 32.0], [-1, 34.0, 13.0, 34.0], [-1, 20.5, 11.0, 51.0], [-1, 9.0, 14.0, 42.0], [-1, -5.5, 12.0, 10.0], [-1, -18.0, 14.0, -9.0], [-1, -33.0, 13.0, 8.0]]
 const BACK := [[-66.0, -58.0, 20.0, 26.0], [-50.0, -92.0, 18.0, 28.0], [-27.0, -78.0, 15.0, 6.0], [-9.0, -104.0, 15.0, -8.0], [11.0, -84.0, 16.0, -14.0], [30.0, -72.0, 15.0, 12.0], [38.0, -108.0, 20.0, 64.0], [-30.0, -150.0, 22.0, 46.0], [20.0, -168.0, 24.0, 58.0], [-78.0, -140.0, 24.0, 50.0], [76.0, -150.0, 26.0, 88.0], [0.0, 80.0, 78.0, 52.0]]
-const PEOPLE := [[Vector3(-13.5, 0, -14.5), 0, 0.6], [Vector3(-11.6, 0, -16.2), 1, 0.9], [Vector3(-9.0, 0, -19.6), 2, 0.2], [Vector3(16.6, 0, -14.4), 2, -0.5], [Vector3(24.0, 0, -13.6), 1, -0.8], [Vector3(27.6, 0, 3.0), 0, -1.5], [Vector3(-27.6, 0, 7.5), 2, 1.5], [Vector3(-27.4, 0, -5.0), 1, 1.2], [Vector3(27.5, 0, 13.0), 1, -1.4], [Vector3(-12.0, 0, 20.4), 0, 3.0], [Vector3(13.0, 0, 20.6), 2, 3.3]]
+const PEOPLE := [[Vector3(-13.5, 0, -17.5), 0, 0.6], [Vector3(-11.6, 0, -19.2), 1, 0.9], [Vector3(-9.0, 0, -22.6), 2, 0.2], [Vector3(16.6, 0, -17.4), 2, -0.5], [Vector3(24.0, 0, -16.6), 1, -0.8], [Vector3(30.6, 0, 3.0), 0, -1.5], [Vector3(-30.6, 0, 7.5), 2, 1.5], [Vector3(-30.4, 0, -5.0), 1, 1.2], [Vector3(30.5, 0, 13.0), 1, -1.4], [Vector3(-12.0, 0, 25.4), 0, 3.0], [Vector3(13.0, 0, 25.6), 2, 3.3]]
 
 var paving := ShaderMaterial.new()
 
@@ -54,8 +54,8 @@ func _build() -> void:
 		_tower(Vector3(row[0], 0, row[1]), Vector3(row[2], row[3], 14.0))
 	_town()
 	_brink()
-	for i in 14:
-		var x := -26.0 + i * 4.0
+	for i in 16:
+		var x := -30.0 + i * 4.0
 		var whole := absf(x) > 13.0
 		_put("Trough" if whole else "Rubble", Vector3(x, 0, EDGE_Z), 1.0, 0.0 if whole else i * 2.0, whole)
 		if whole:
@@ -63,7 +63,7 @@ func _build() -> void:
 				var bush := Flora.bush(i * 3 + k, [1.5, 1.1, 1.3][k], ["bush", "bloom", "fern"][(i + k) % 3])
 				bush.position = Vector3(x - 1.2 + k * 1.2, 1.0, EDGE_Z)
 				add_child(bush)
-	_put("Fountain", Vector3(-22.8, 0, -19.2), 0.72, 0.0)
+	_put("Fountain", Vector3(-24.8, 0, -22.2), 0.72, 0.0)
 	var pond := CylinderMesh.new()
 	pond.top_radius = 4.8
 	pond.bottom_radius = 4.8
@@ -71,8 +71,8 @@ func _build() -> void:
 	var water := Build.paint(Color("20383c"))
 	water.roughness = 0.03
 	water.metallic_specular = 0.8
-	Build.add(self, pond, water, Vector3(-22.8, 0.62, -19.2))
-	_put("Tram", Vector3(18.6, 0, -20.6), 0.95, 0.1)
+	Build.add(self, pond, water, Vector3(-24.8, 0.62, -22.2))
+	_put("Tram", Vector3(20.6, 0, -23.6), 0.95, 0.1)
 	for row: Array in PEOPLE:
 		_put("Person%d" % row[1], row[0], 1.25, row[2])
 
@@ -126,7 +126,7 @@ func glint(panels: Array[Dictionary]) -> void:
 func _floor() -> void:
 	var sheet := PlaneMesh.new()
 	sheet.size = Vector2(SIDE * 2.0, 90.0)
-	sheet.subdivide_width = 118
+	sheet.subdivide_width = 130
 	sheet.subdivide_depth = 180
 	Build.add(self, sheet, paving, Vector3(0, 0, BRINK + 45.0))
 	Build.add(self, Build.box(Vector3(SIDE * 2.0 + 0.8, 1.6, 0.5)), _fitting, Vector3(0, -0.85, BRINK - 0.1))
@@ -196,17 +196,17 @@ func _town() -> void:
 func _brink() -> void:
 	var posts: Array[Transform3D] = []
 	var glass: Array[Transform3D] = []
-	for i in 23:
-		_span(posts, glass, Transform3D(Basis.IDENTITY, Vector3(-28.75 + i * SPAN, 0, BRINK + 0.3)))
+	for i in 26:
+		_span(posts, glass, Transform3D(Basis.IDENTITY, Vector3(-32.5 + i * SPAN, 0, BRINK + 0.3)))
 	for i in 3:
-		_span(posts, glass, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(-SIDE + 0.4, 0, -17.5 - i * SPAN)))
+		_span(posts, glass, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(-SIDE + 0.4, 0, -20.5 - i * SPAN)))
 	var ribs: Array[Transform3D] = []
 	var roof: Array[Transform3D] = []
 	for side: float in [-1.0, 1.0]:
-		for i in 9:
-			var at := Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3(SIDE * side, 5.1, 19.5 - i * 3.1))
+		for i in 11:
+			var at := Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3(SIDE * side, 5.1, 24.5 - i * 3.1))
 			ribs.append(at)
-			if i < 8:
+			if i < 10:
 				roof.append(at * Transform3D(Basis(Vector3.FORWARD, -0.1) * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(2.6, 3.0, 0.05)), Vector3(-1.38, 0.27, -1.55 * side)))
 	_crowd(_shape("Post"), _fitting, posts)
 	_crowd(_shape("Rib"), _fitting, ribs)
@@ -228,10 +228,10 @@ func furnish() -> void:
 	add_child(_furniture)
 	props.clear()
 	for side: float in [-1.0, 1.0]:
-		for i in 7:
-			_furnish(["plant", "bench", "lamp"][i % 3], Vector3(28.0 * side, 0.0, 15.0 - i * 3.9), -side * PI / 2.0, i + int(side) * 9 + 20)
-	for i in 15:
-		_furnish(["plant", "plant", "bench"][i % 3], Vector3(-28.0 + i * 4.0, 0.0, main.stage.ground[0].end.y + 5.2), PI, i + 40)
+		for i in 9:
+			_furnish(["plant", "bench", "lamp"][i % 3], Vector3(31.0 * side, 0.0, 20.0 - i * 3.9), -side * PI / 2.0, i + int(side) * 9 + 20)
+	for i in 17:
+		_furnish(["plant", "plant", "bench"][i % 3], Vector3(-32.0 + i * 4.0, 0.0, main.stage.ground[0].end.y + 5.2), PI, i + 40)
 
 
 func _furnish(kind: String, at: Vector3, turn: float, seed_: int) -> void:

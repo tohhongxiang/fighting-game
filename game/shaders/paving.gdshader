@@ -7,7 +7,7 @@ render_mode specular_schlick_ggx;
 
 const vec2 SLAB = vec2(3.4, 2.2);
 const vec3 GLASS_TINT = vec3(0.62, 0.9, 0.84);
-const float WALL = 29.5;
+const float WALL = 32.5;
 
 uniform sampler2D web_map : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec4 panes[8];
@@ -15,7 +15,7 @@ varying vec3 at;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float quiet = smoothstep(26.0, 30.0, abs(at.x)) + smoothstep(-10.0, -13.0, at.z);
+	float quiet = smoothstep(29.0, 33.0, abs(at.x)) + smoothstep(-13.0, -16.0, at.z);
 	VERTEX.y -= mix(0.03, 0.09, min(quiet, 1.0)) * noise3(vec3(at.xz * 0.21, 3.0));
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -62,9 +62,9 @@ void fragment() {
 	vec3 travertine = mix(vec3(0.44, 0.39, 0.32), vec3(0.35, 0.305, 0.25), fbm(at.xz * vec2(0.7, 5.0) + own * 9.0)) * mix(0.84, 1.1, mid);
 	vec3 slab = mix(granite, travertine, step(0.86, own_b));
 	vec3 basalt = vec3(0.12, 0.13, 0.15) * mix(0.8, 1.3, mid);
-	float r = length(at.xz - vec2(0.0, 4.0));
-	float band = max(step(abs(abs(at.x) - 21.0), 0.62), max(step(abs(r - 12.6), 0.55), step(abs(r - 4.2), 0.32)));
-	vec4 lines = abs(vec4(abs(at.x) - 20.2, abs(at.x) - 21.8, r - 11.85, r - 13.35));
+	float r = length(at.xz - vec2(0.0, 5.0));
+	float band = max(step(abs(abs(at.x) - 24.0), 0.62), max(step(abs(r - 15.6), 0.55), step(abs(r - 4.2), 0.32)));
+	vec4 lines = abs(vec4(abs(at.x) - 23.2, abs(at.x) - 24.8, r - 14.85, r - 16.35));
 	float line = min(min(lines.x, lines.y), min(lines.z, lines.w));
 	float brass = clamp((0.045 - line) / far + 0.5, 0.0, 1.0) * min(1.0, 0.09 / far);
 	slab = mix(slab, basalt, band * 0.82);
@@ -74,7 +74,7 @@ void fragment() {
 	float crack = (1.0 - smoothstep(0.012, 0.03 + far * 0.6, texture(web_map, at.xz * 0.043 + own * 0.31).r)) * smoothstep(0.55, 0.62, hollow * 0.4 + stain * 0.6 + 0.12 * (own - 0.5));
 	float chip = smoothstep(0.62, 0.7, fbm(at.xz * 2.4 + 21.0)) * (1.0 - smoothstep(0.05, 0.22, gap));
 
-	shade = smoothstep(0.42, 0.62, shade + 0.16 * smoothstep(20.0, 29.0, abs(at.x)) + 0.14 * smoothstep(-9.0, -14.0, at.z));
+	shade = smoothstep(0.42, 0.62, shade + 0.16 * smoothstep(23.0, 32.0, abs(at.x)) + 0.14 * smoothstep(-12.0, -17.0, at.z));
 	float moss = shade * smoothstep(0.02, -0.06, gap - 0.1 - 0.16 * shade * tuft);
 	moss = max(moss, shade * smoothstep(0.6, 0.7, fbm(at.zx * 1.1 + 17.0)) * smoothstep(0.35, 0.6, tuft));
 

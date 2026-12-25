@@ -3,9 +3,9 @@ extends "res://arena.gd"
 const Gaze = preload("res://gaze.gd")
 const Towers = preload("res://towers.gd")
 const Glasswork = preload("res://glasswork.gd")
-const PANELS := [[Vector3(-13.5, 0, 4.0), 0.35], [Vector3(13.5, 0, 4.0), -0.35], [Vector3(-4.5, 0, 13.5), 0.15], [Vector3(-21.0, 0, 11.0), 0.7], [Vector3(21.0, 0, 11.0), -0.7]]
-const STATUES := [[Vector3(-8.0, 0, 8.0), "car_taxi", 0.7], [Vector3(8.0, 0, 11.0), "car_sedan", -0.5], [Vector3(-19.0, 0, -2.0), "car_hatchback", 1.2], [Vector3(19.5, 0, -1.0), "car_stationwagon", 2.0]]
-const GONDOLAS := [Vector3(-24.5, 14.5, -2.0), Vector3(24.5, 14.5, -2.0)]
+const PANELS := [[Vector3(-14.5, 0, 4.0), 0.35], [Vector3(14.5, 0, 4.0), -0.35], [Vector3(-5.0, 0, 16.0), 0.15], [Vector3(-23.5, 0, 14.0), 0.7], [Vector3(23.5, 0, 14.0), -0.7]]
+const STATUES := [[Vector3(-9.0, 0, 9.5), "car_taxi", 0.7], [Vector3(9.0, 0, 13.0), "car_sedan", -0.5], [Vector3(-22.5, 0, -3.5), "car_hatchback", 1.2], [Vector3(23.0, 0, -2.0), "car_stationwagon", 2.0]]
+const GONDOLAS := [Vector3(-27.5, 14.5, -2.0), Vector3(27.5, 14.5, -2.0)]
 const HALF := 3.0
 const POST := 0.75
 const TALL := 5.0

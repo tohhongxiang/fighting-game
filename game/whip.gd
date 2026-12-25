@@ -7,7 +7,7 @@ const STEPS := 6
 const FALL := 0.022
 const FASTEST := 5.6
 const FOLD := 1.0
-const WALL := 27.0
+const WALL := 30.0
 
 var line := PackedVector3Array()
 var speed := PackedVector3Array()
