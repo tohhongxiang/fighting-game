@@ -17,7 +17,7 @@ const SOLO_MOST := 2
 const SIGNS := ["warning", SOLO, "splat"]
 const CROWD := 4
 const SOLO_GAP := 60
-const PAUSE := Vector2i(95, 85)
+const PAUSE := Vector2i(90, 75)
 const LAST_PAUSE := 4
 const LAST_GAP := 10
 const BREATHLESS := 8
@@ -33,7 +33,7 @@ const ROLL_TELL := 42
 const ROLL_GAP := 14
 const HUNT_GAP := 20
 const ROLL_TURN := 62
-const ROLL_REST := Vector2i(90, 24)
+const ROLL_REST := Vector2i(70, 12)
 const ROLL_WIDE := 0.82
 const THRASH_APART := 8.4
 const STORM_HALF := 3.7
@@ -438,11 +438,11 @@ func _thrash(t: int) -> bool:
 			head.marks = [main.hazards.warn_arc(row.x, row.z, BANDS + 0.1, SWEEP_HALF, -side, wait)]
 		elif beat < tell - LOCK_LINE * 2:
 			main.hazards.lay_arc(head.marks[0], row.x, row.z)
-		if _drag(head, beat, wait, across, 56 if part else 40, side, row, part == 1, "Thrash"):
+		if _drag(head, beat, wait, across, 36 if part else 30, side, row, part == 1, "Thrash"):
 			head.release()
 	if beat >= tell and beat < tell + late + across:
 		_crawl(-way * 0.3 * sin(PI * (beat - tell) / (late + across)))
-	return t >= turn + tell + late + across + 56 or not team.any(func(h: Variant) -> bool: return is_instance_valid(h) and h.able())
+	return t >= turn + tell + late + across + 36 or not team.any(func(h: Variant) -> bool: return is_instance_valid(h) and h.able())
 
 
 func _crawl(far: float) -> void:
@@ -498,7 +498,7 @@ func _tempest(t: int, brewer: Head, sparker: Head) -> bool:
 			_mark(_puddle(i), STORM_HALF, tell, sparker.element)
 		elif t == from + tell:
 			_ignite(sparker, _aims[globs + i])
-	return t >= light + tell + 20 + 16
+	return t >= light + tell + 20
 
 
 func _puddle(i: int) -> Vector3:
