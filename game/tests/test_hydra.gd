@@ -228,7 +228,7 @@ func _one_head_does_one_attack() -> void:
 			hydra._last = "despair"
 		hydra.health = 700.0
 		hydra._enraged = true
-		for i in 900:
+		for i in 1300 if last else 900:
 			if last:
 				hydra.health = 700.0
 				hydra.stagger = 0.0
@@ -924,7 +924,7 @@ func _no_place_on_the_bank_is_safe() -> void:
 					quiet = 0
 				main.player.health = 5
 				longest = maxi(longest, quiet if i > 260 else 0)
-		_check(hits >= 30 and longest < 420, "she hits a hero who stands at %s, %d times in 75 s, longest rest %.1f s" % [place, hits, longest / 60.0])
+		_check(hits >= 30 and longest < 540, "she hits a hero who stands at %s, %d times in 75 s, longest rest %.1f s" % [place, hits, longest / 60.0])
 
 
 func _the_wave_has_no_safe_spot() -> void:

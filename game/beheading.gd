@@ -1,9 +1,12 @@
 extends "res://cinema.gd"
 
+const Coast = preload("res://coast.gd")
 const ROOM := 3.5
+const ASIDE := 0.6
 const NEAR := Vector3(3.4, 1.5, 5.4)
 const FAR := Vector3(1.6, 2.3, 9.0)
-const CLEAR := 6.0
+const CLEAR := 11.5
+const BED := 4.0
 const AHEAD := 4.0
 const FREE := 1.6
 const TURNS := 12
@@ -30,20 +33,29 @@ func despair() -> Dictionary:
 	var u := smoothstep(70.0, 126.0, main.titan._t)
 	if main.titan._t < 2:
 		_turn = _free_side(hero)
-	return {from = _behind(hero) + NEAR.lerp(FAR, u) * Vector3(_turn, 1, 1), to = Vector3(lerpf(hero.x, king.pos.x, 0.6), lerpf(2.2, 9.6, u), -8.0), fov = lerpf(58.0, 74.0, u)}
+	return {from = _behind(hero) + _facing() * (NEAR.lerp(FAR, u) * Vector3(_turn, 1, 1)), to = _stage_at(hero, king) + Vector3.UP * lerpf(2.2, 9.6, u), fov = lerpf(58.0, 74.0, u)}
 
 
 func _behind(hero: Vector3) -> Vector3:
-	return Vector3(hero.x, hero.y, maxf(hero.z, CLEAR))
+	return Coast.point(clampf(Coast.angle(hero), -ASIDE, ASIDE), maxf(Coast.at(hero), CLEAR))
+
+
+func _facing(most := ASIDE) -> Basis:
+	return Basis(Vector3.UP, clampf(main.titan._turn, -most, most))
+
+
+func _stage_at(hero: Vector3, king: Node3D) -> Vector3:
+	var frame: Transform3D = main.titan._frame
+	return frame * Vector3(lerpf((hero * frame).x, (king.pos * frame).x, 0.6), 0, -8.0)
 
 
 func _free_side(hero: Vector3) -> float:
 	var best := 0.0
 	var most := -INF
-	var goal := Vector3(lerpf(hero.x, main.titan.crown().pos.x, 0.6), 0, -8.0)
+	var goal := _stage_at(hero, main.titan.crown())
 	for side: float in SIDES:
-		var near := Build.flat(_behind(hero) + NEAR * Vector3(side, 1, 1))
-		var far := Build.flat(_behind(hero) + FAR * Vector3(side, 1, 1))
+		var near := Build.flat(_behind(hero) + _facing() * (NEAR * Vector3(side, 1, 1)))
+		var far := Build.flat(_behind(hero) + _facing() * (FAR * Vector3(side, 1, 1)))
 		var room := minf(main.street.SIDE - maxf(absf(near.x), absf(far.x)), _room([[near, far], [near, near.move_toward(goal, AHEAD)], [far, far.move_toward(goal, AHEAD)]]))
 		var worth := 10.0 * minf(room, FREE) + minf(room, _room([[hero, near], [hero, far]])) - 0.5 * absf(side)
 		if worth > most:
@@ -59,6 +71,10 @@ func _room(lines: Array) -> float:
 			continue
 		for line: Array in lines:
 			room = minf(room, Build.flat(Geometry3D.get_closest_point_to_segment(thing.pos, line[0], line[1]) - thing.pos).length() - thing.size)
+	for head: Node3D in main.titan.whole():
+		var bed: Vector3 = main.titan._shored(main.titan._bank(head), 0, main.titan._strand() + BED)
+		for line: Array in lines:
+			room = minf(room, Geometry3D.get_closest_point_to_segment(bed, line[0], line[1]).distance_to(bed) - 2.0 * head.size)
 	return room
 
 
@@ -78,7 +94,7 @@ func flight() -> Dictionary:
 
 func defeat(at: Vector3) -> Dictionary:
 	var u := smoothstep(0.0, 170.0, main.titan.fallen)
-	return {from = Vector3(at.x * 0.6 + lerpf(9.0, 3.0, u), lerpf(1.8, 7.5, u), at.z + lerpf(15.0, 26.0, u)), to = Vector3(at.x * 0.6, lerpf(3.4, 5.5, u), -7.0), fov = lerpf(60.0, 56.0, u)}
+	return {from = Build.flat(at) + _facing(0.35) * Vector3(lerpf(9.0, 3.0, u), lerpf(1.8, 7.5, u), lerpf(13.0, 24.0, u)), to = main.titan._frame * Vector3(0, lerpf(3.4, 5.5, u), -9.0), fov = lerpf(60.0, 56.0, u)}
 
 
 func death() -> Dictionary:
