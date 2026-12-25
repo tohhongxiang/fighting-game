@@ -310,7 +310,7 @@ func _ahead(frames: float) -> Vector3:
 
 
 func _edge(from: Vector3, way: Vector3) -> Vector3:
-	var area: Rect2 = main.stage.ground[0]
+	var area: Rect2 = main.area
 	var across := ((area.end.x if way.x > 0.0 else area.position.x) - from.x) / way.x if absf(way.x) > 0.001 else INF
 	var along := ((area.end.y if way.z > 0.0 else area.position.y) - from.z) / way.z if absf(way.z) > 0.001 else INF
 	return from + way * maxf(minf(across, along), 1.0)
@@ -1446,7 +1446,7 @@ func _clear_view() -> void:
 		_calm()
 		_hair_pause = 1
 	_faint = move_toward(_faint, FAINT if hidden else 0.0, 0.05)
-	for pool: Node3D in main.hazards.pools("", _body, main.stage.ground[0].size.x):
+	for pool: Node3D in main.hazards.pools("", _body, main.area.size.x):
 		for sheet: MeshInstance3D in pool.find_children("*", "MeshInstance3D", false, false):
 			sheet.material_override.set_shader_parameter("faint", _faint)
 

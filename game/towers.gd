@@ -231,7 +231,7 @@ func furnish() -> void:
 		for i in 9:
 			_furnish(["plant", "bench", "lamp"][i % 3], Vector3(31.0 * side, 0.0, 20.0 - i * 3.9), -side * PI / 2.0, i + int(side) * 9 + 20)
 	for i in 17:
-		_furnish(["plant", "plant", "bench"][i % 3], Vector3(-32.0 + i * 4.0, 0.0, main.stage.ground[0].end.y + 5.2), PI, i + 40)
+		_furnish(["plant", "plant", "bench"][i % 3], Vector3(-32.0 + i * 4.0, 0.0, main.area.end.y + 5.2), PI, i + 40)
 
 
 func _furnish(kind: String, at: Vector3, turn: float, seed_: int) -> void:

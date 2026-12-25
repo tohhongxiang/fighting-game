@@ -15,14 +15,15 @@ const GRADE = preload("res://shaders/grade.gdshader")
 const STREET := Rect2(-22, -24, 44, 42)
 const PLAZA := Rect2(-38, -7, 76, 25)
 const STAGES := [
-	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, ground = [STREET, PLAZA], boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
-	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 0.98, ground = [BANK], boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
-	{title = "Minotaur", note = "Asterion, loose in the museum", won = "Asterion has fallen", save = "minotaur_open", back = 1.0, overhead = true, ground = [HALL], boss = preload("res://minotaur.gd"), place = preload("res://museum.gd"), props = preload("res://gallery.gd"), cinema = preload("res://labyrinth.gd")},
-	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.98, ground = [TERRACE], boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
+	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, ground = CROSSING, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
+	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 0.98, ground = BANK, boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
+	{title = "Minotaur", note = "Asterion, loose in the museum", won = "Asterion has fallen", save = "minotaur_open", back = 1.0, overhead = true, ground = HALL, boss = preload("res://minotaur.gd"), place = preload("res://museum.gd"), props = preload("res://gallery.gd"), cinema = preload("res://labyrinth.gd")},
+	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.94, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
 ]
-const HALL := Rect2(-27, -21, 54, 39)
-const BANK := Rect2(-28, -5.5, 56, 23.5)
-const TERRACE := Rect2(-30, -13, 60, 36)
+const CROSSING: PackedVector2Array = [Vector2(-22, -24), Vector2(22, -24), Vector2(22, -7), Vector2(38, -7), Vector2(38, 18), Vector2(-38, 18), Vector2(-38, -7), Vector2(-22, -7)]
+const HALL: PackedVector2Array = [Vector2(-27, -21), Vector2(27, -21), Vector2(27, 18), Vector2(-27, 18)]
+const BANK: PackedVector2Array = [Vector2(-28, -5.5), Vector2(28, -5.5), Vector2(28, 18), Vector2(-28, 18)]
+const TERRACE: PackedVector2Array = [Vector2(-27, -10), Vector2(27, -10), Vector2(27, 18), Vector2(-27, 18)]
 const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 15.0
 const BULLET_PUSH := 6.0
@@ -72,6 +73,8 @@ var hazards: Hazards
 var sfx: Sfx
 var street: Street
 var arena: Arena
+var outline: PackedVector2Array
+var area: Rect2
 
 var arrow: Node3D
 var struck := false
@@ -94,6 +97,7 @@ var caption := ""
 var said := 0
 var _said_from := 1
 var _leap := [Vector3.ZERO, Vector3.ZERO]
+var _insets := {}
 
 
 func _ready() -> void:
@@ -159,6 +163,7 @@ func restart(rng_seed := 0) -> void:
 		_round.free()
 	_round = Node3D.new()
 	add_child(_round)
+	open_ground(stage.ground)
 	hazards = Hazards.new()
 	hazards.main = self
 	_round.add_child(hazards)
@@ -405,13 +410,30 @@ func keep_inside(pos: Vector3, own := 0.0) -> Vector3:
 
 
 func clamp_to_street(pos: Vector3, inset := 0.0) -> Vector3:
-	var best := Vector3.INF
-	for part: Rect2 in stage.ground:
-		var area := part.grow(-inset)
-		var spot := Vector3(clampf(pos.x, area.position.x, area.end.x), 0, clampf(pos.z, area.position.y, area.end.y))
-		if best == Vector3.INF or spot.distance_to(Build.flat(pos)) < best.distance_to(Build.flat(pos)):
-			best = spot
-	return best
+	var at := Vector2(pos.x, pos.z)
+	var best := Vector2.INF
+	for edge in _inside(inset):
+		if Geometry2D.is_point_in_polygon(at, edge):
+			return Build.flat(pos)
+		for i in edge.size():
+			var spot := Geometry2D.get_closest_point_to_segment(at, edge[i - 1], edge[i])
+			if spot.distance_squared_to(at) < best.distance_squared_to(at):
+				best = spot
+	return Vector3(best.x, 0, best.y)
+
+
+func open_ground(shape: PackedVector2Array) -> void:
+	outline = shape
+	_insets.clear()
+	area = Rect2(shape[0], Vector2.ZERO)
+	for spot in shape:
+		area = area.expand(spot)
+
+
+func _inside(inset: float) -> Array[PackedVector2Array]:
+	if not _insets.has(inset):
+		_insets[inset] = Geometry2D.offset_polygon(outline, -inset, Geometry2D.JOIN_MITER)
+	return _insets[inset]
 
 
 func lock(from: Vector3, way: Vector3) -> Dictionary:
