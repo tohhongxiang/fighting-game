@@ -90,8 +90,12 @@ func _ahead(frames: float) -> Vector3:
 
 func _ready_heads(near: Vector3, kind := "") -> Array[Head]:
 	var ready: Array[Head] = whole().filter(func(h: Head) -> bool: return h.able() and not h.busy and (kind == "" or h.kind == kind))
-	ready.sort_custom(func(a: Head, b: Head) -> bool: return _home(a).distance_to(near) < _home(b).distance_to(near))
+	ready.sort_custom(func(a: Head, b: Head) -> bool: return _astray(a, near) < _astray(b, near))
 	return ready
+
+
+func _astray(head: Head, near: Vector3) -> float:
+	return absf(wrapf(Coast.angle(_home(head)) - Coast.angle(near), -PI, PI))
 
 
 func _biter(ready: Array[Head]) -> Head:
@@ -338,6 +342,8 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 	var strike := tell - STRIKE_FRAMES
 	var down := Build.flat(spot) + Vector3(0, head.low(), 0)
 	head.resting = t > tell and t < tell + rest
+	if t <= tell:
+		_make_way(spot)
 	if t < strike:
 		var load := smoothstep(strike * 0.1, strike * 0.75, t)
 		var cock := smoothstep(strike - 9.0, strike, t)
@@ -546,7 +552,7 @@ func _breath(t: int, head: Head) -> bool:
 		head.start = 3 if _dire and head.kind == "fire" and main.frame - _rested < FRESH else 2
 		main.sfx.play("stoke")
 	var side := clampf(LANES[head.lane].home.x, -13.0, 13.0)
-	head.goal = _frame * Vector3(side, 9.5, -5.0)
+	head.goal = _frame * Vector3(side, 9.5, -1.0)
 	head.gain = 1.6
 	head.heat = 1.0
 	var i := (t - start) / gap
@@ -1058,7 +1064,7 @@ func _jaws(head: Head) -> Vector3:
 
 func _tide(t: int) -> bool:
 	var tell := _haste(74, 62)
-	var waves := 2 if _fury else 1
+	var waves := 3 if _fury and not _dire else 2
 	var gap := 50
 	if t == 0:
 		main.hazards.warn_arc(0.0, BANK_DEEP * 0.5, 1.52, BANK_DEEP * 0.5, 1.0, tell, "", true, maxi(40, gap * (waves - 1) + 14))
@@ -1077,7 +1083,7 @@ func _tide(t: int) -> bool:
 		_push.x += 0.38 * (1.0 - smoothstep(tell + 10.0, tell + 40.0, t))
 	for head in whole():
 		if head.kind == "poison" and not head.busy and t < tell + gap * waves:
-			head.goal += _frame.basis * Vector3(0, 2.0, -5.0)
+			head.goal += _frame.basis * Vector3(0, 0.8, -1.5)
 	if t == tell - 3:
 		_jar(Vector3(0.09, 0, 0))
 		_surge(0.5)
@@ -1100,7 +1106,7 @@ func _tide(t: int) -> bool:
 
 
 func _beam(t: int, king: Head) -> bool:
-	var tell := 60 if _fury else 72
+	var tell := _haste(72, 60)
 	var pace := 40 if _fury else 48
 	var gap := 26
 	if t == 0:
@@ -1136,7 +1142,7 @@ func _beam(t: int, king: Head) -> bool:
 		_push += Vector3(0.12, 0.03 * sin(t * 1.1), 0)
 	for head in whole():
 		if not head.busy:
-			head.goal += _frame.basis * (Vector3(signf(LANES[head.lane].home.x) * 1.5, 1.5, -3.0) if head.kind != "poison" else Vector3(0, -2.8, -3.8))
+			head.goal += _frame.basis * (Vector3(signf(LANES[head.lane].home.x) * 1.5, 1.5, -3.0) if head.kind != "poison" else Vector3(-9.0, 1.0, -2.0))
 	if t >= tell and i < BEAM_SWEEPS:
 		if beat < pace:
 			king.look = king.look.slerp(aim, 0.8).normalized()

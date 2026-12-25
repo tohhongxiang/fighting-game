@@ -8,19 +8,20 @@ const EASE := 4
 const EASE_MOST := 40
 const BEND := 0.62
 const ROOT_SHARE := 0.25
-const ROOT_TURN := 0.45
+const ROOT_TURN := 0.32
 const SKULL_SHARE := 0.8
-const SKULL_TURN := 1.25
+const SKULL_TURN := 1.0
 const SLIM := 0.68
 const KNOTS := [3, 6, 9, 12, 15, 18, 21]
-const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.0]
-const EASE_AWAY := 0.22
+const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.5, 0.0]
+const EASE_AWAY := 0.32
 const FOOT := 5.0
 const QUAY := 1.2
 const TUCK := 3.0
 const STEM := 3
 const STEM_LONG := 3.0
-const STEM_LEAST := 2.2
+const STEM_LEAST := 1.8
+const ROOT_CLOSE := 0.75
 const COIL := 7.0
 
 var joints := PackedVector3Array()
@@ -31,18 +32,20 @@ var curve := PackedVector3Array()
 var aside := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
 
 var _ends: Array = []
+var _pull := aside.duplicate()
 
 
 func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3, coil := 0.0, flex := Vector3.ZERO) -> void:
-	var out := toward(rise, (nape - root).normalized(), ROOT_SHARE, ROOT_TURN)
+	var room := smoothstep(5.0, 13.0, root.distance_to(nape))
+	var out := toward(rise, (nape - root).normalized(), lerpf(ROOT_CLOSE, ROOT_SHARE, room), ROOT_TURN)
 	base = out
 	var stem := root + out * clampf(0.35 * root.distance_to(nape), STEM_LEAST, STEM_LONG)
 	var gap := nape - stem
 	var far := gap.length()
 	var straight := gap / maxf(far, 0.01)
 	var back := toward(way, straight, SKULL_SHARE, SKULL_TURN)
-	var from := stem + out * (far * 0.36 + COIL * 0.6 * coil) + bow * (1.0 - flat) + flex * 0.5
-	var to := nape - back * (far * 0.36 + COIL * coil) - bow * (1.0 - flat) + flex
+	var from := stem + out * (far * 0.36 + COIL * 0.6 * coil * room) + bow * (1.0 - flat) + flex * 0.5 * room
+	var to := nape - back * (far * 0.36 + COIL * coil * room) - bow * (1.0 - flat) + flex * room
 	curve = PackedVector3Array()
 	for i in STEPS - STEM:
 		curve.append(nape.bezier_interpolate(to, from, stem, float(i) / (STEPS - STEM)))
@@ -54,7 +57,8 @@ func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3,
 
 func move_aside(push: PackedVector3Array) -> void:
 	for i in KNOTS.size():
-		aside[i] = aside[i].lerp(push[i], EASE_AWAY)
+		_pull[i] = _pull[i].lerp(push[i], EASE_AWAY)
+		aside[i] = aside[i].lerp(_pull[i], EASE_AWAY)
 
 
 func _ease(least: int) -> void:
@@ -70,7 +74,7 @@ func _lift(free: PackedVector3Array, thick: float) -> void:
 	for i in range(1, STEPS):
 		var ashore := Coast.at(curve[i])
 		var floor_ := thick + QUAY * (1.0 - smoothstep(0.0, 4.0, absf(ashore)))
-		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(-FOOT, 0.0, ashore) * smoothstep(STEPS - STEM, STEPS - 3 * STEM, i) * smoothstep(-3.0, 0.0, curve[-1].y)))
+		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(-FOOT, 0.0, ashore) * smoothstep(STEPS - STEM, STEPS - 2 * STEM, i) * smoothstep(-3.0, 0.0, curve[-1].y)))
 
 
 func close(thick: float) -> void:
