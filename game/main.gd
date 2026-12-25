@@ -16,7 +16,7 @@ const STREET := Rect2(-22, -24, 44, 42)
 const PLAZA := Rect2(-38, -7, 76, 25)
 const STAGES := [
 	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, ground = CROSSING, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
-	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 1.0, overhead = 40.0, ground = BANK, boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
+	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 1.0, gaze = 0.06, overhead = 40.0, ground = BANK, boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
 	{title = "Minotaur", note = "Asterion, loose in the museum", won = "Asterion has fallen", save = "minotaur_open", back = 1.0, overhead = 24.0, ground = HALL, boss = preload("res://minotaur.gd"), place = preload("res://museum.gd"), props = preload("res://gallery.gd"), cinema = preload("res://labyrinth.gd")},
 	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.94, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
 ]

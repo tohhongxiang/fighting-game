@@ -6,7 +6,7 @@ const LAST_BAG := ["cascade", "thrash", "tempest", "chain", "chain", "slam", "sw
 const LAST_RARE := ["thrash", "prism", "beam", "tempest", "cascade"]
 const BAG := ["chain", "slam", "sweep", "prism", "claw", "swipe", "rend", "toss", "quarry", "beam", "tide", "dive"]
 const ALONE := ["prism", "beam", "tide", "dive"]
-const HUSH := ["_dive", "_roar", "_beam", "_tide", "_prism", "_despair", "_cascade", "_gasp"]
+const HUSH := ["_dive", "_roar", "_hunger", "_beam", "_tide", "_prism", "_despair", "_cascade", "_gasp"]
 const LAST_HUSH := ["_roar", "_despair", "_cascade", "_gasp"]
 const LAST_ALONE := ["gasp"]
 const TINTED := ["_tempest", "_prism", "_beam"]
@@ -183,7 +183,7 @@ func _choose() -> void:
 		return
 	if _last == "" or _fury and not _enraged:
 		_last = "roar"
-		_attack = _roar
+		_attack = _hunger if _greeting else _roar
 		return
 	_waited += 1
 	if _next == "" and (_beats >= BREATHLESS or main.frame - _rested > WINDED):

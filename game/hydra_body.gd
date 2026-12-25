@@ -87,6 +87,9 @@ const LAST_PAIN := 24
 const BERTH := 6.2
 const SLUMP := 1.6
 const SLIDE := 3.0
+const DEEP := 21.0
+const SUNK := 6.0
+const LURK := Vector3(1.0, 1.0, -13.5)
 const CARRY := 1.0
 const DROOP := 1.1
 const BACK_OFF := Vector3(0, 3.0, -7.0)
@@ -230,9 +233,27 @@ func weak_spot() -> Vector3:
 
 
 func greet() -> void:
+	if _depth_to < DEEP:
+		_sink()
 	_greeting = true
-	_pause = 14
-	main._camera.shot = main.cinema.scream
+	_pause = 0
+	main._camera.shot = main.cinema.hunger
+
+
+func _sink() -> void:
+	_depth = DEEP
+	_depth_to = DEEP
+	for head in heads:
+		head.goal = _lurking(head)
+		head.pos = head.goal
+		head.was = head.pos
+		head.speed = Vector3.ZERO
+		head.seat = Vector3.ZERO
+	_pose()
+
+
+func _lurking(head: Head) -> Vector3:
+	return _frame * (LURK + Vector3(0.5 * sin(_clock * 0.011), 0.16 * sin(_clock * 0.03), 0)) if head.kind == "poison" else _home(head)
 
 
 func execute() -> void:
@@ -543,8 +564,14 @@ func perch(head: Head) -> Vector3:
 
 func idle() -> void:
 	_clock += 1
+	if _depth_to < DEEP:
+		_sink()
 	for head in heads:
 		_rest(head)
+		head.goal = _lurking(head)
+		head.gain = 0.5
+		head.jaw_to = 0.04
+		head.look_to = _frame.basis * Vector3(0.12 * sin(_clock * 0.013), -0.12, 1).normalized()
 	_settle()
 
 
@@ -814,7 +841,7 @@ func _stand(paw: Paw) -> void:
 
 
 func _give_way() -> void:
-	if kneel > 0 or health <= 0.0:
+	if kneel > 0 or health <= 0.0 or _greeting or _depth > SUNK:
 		return
 	var free := heads.filter(func(h: Head) -> bool: return h.life == Life.WHOLE and not h.busy and not h.resting)
 	for head: Head in free:
@@ -943,6 +970,8 @@ func _along_neck(head: Head) -> Vector3:
 
 
 func _nudge() -> void:
+	if _greeting or _depth > SUNK:
+		return
 	var lines := {}
 	for head in heads:
 		lines[head] = _lines(head, true)

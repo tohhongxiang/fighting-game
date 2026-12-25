@@ -78,7 +78,7 @@ func close(thick: float) -> void:
 	for i in range(1, STEPS):
 		var ashore := Coast.at(curve[i])
 		var floor_ := thick + QUAY * (1.0 - smoothstep(0.0, 4.0, absf(ashore)))
-		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(-FOOT, 0.0, ashore) * smoothstep(STEPS - STEM, STEPS - 3 * STEM, i)))
+		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(-FOOT, 0.0, ashore) * smoothstep(STEPS - STEM, STEPS - 3 * STEM, i) * smoothstep(-3.0, 0.0, curve[-1].y)))
 	var root: Vector3 = _ends[0]
 	var way: Vector3 = _ends[1]
 	var core: Vector3 = _ends[3]

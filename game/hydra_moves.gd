@@ -47,10 +47,23 @@ const PRISM := ["poison", "fire", "acid", "cold", "lightning"]
 const LAST_PRISM := ["fire", "lightning", "fire", "lightning", "fire"]
 const HORNS_UP := -2.6
 const FIN_WIDE := 10.0
+const CLAIM := 100
+const BURST := 176
+const BITTEN := 206
+const TURN := 250
+const STRIKE := 306
+const BACK := 332
+const COURSE := {
+	poison = {up = 4, sees = 92, foe = "fire", spot = Vector3(-2.5, 5.0, -9.5), hush = Vector3(-4.5, 6.0, -9.0), rear = Vector3(-4.0, 6.0, -3.6), end = Vector3(-4.8, 2.4, -1.6)},
+	fire = {up = 50, sees = 80, foe = "poison", spot = Vector3(7.0, 7.6, -11.0), hush = Vector3(11.5, 3.4, -8.0), rear = Vector3(11.0, 9.0, -4.0), end = Vector3(5.8, 3.0, -1.4)},
+	acid = {up = 104, sees = 124, foe = "lightning", spot = Vector3(-12.5, 7.5, -11.0), hush = Vector3(-14.0, 8.5, -10.5), rear = Vector3(-12.0, 9.5, -4.0), end = Vector3(-8.4, 4.6, -1.6)},
+	lightning = {up = 112, sees = 132, foe = "acid", spot = Vector3(-7.0, 12.0, -12.0), hush = Vector3(-8.0, 13.5, -10.5), rear = Vector3(-6.6, 14.0, -4.6), end = Vector3(-4.6, 7.6, -2.6)},
+	cold = {up = 120, sees = 138, foe = "fire", spot = Vector3(4.0, 13.0, -12.0), hush = Vector3(7.5, 14.5, -10.5), rear = Vector3(7.0, 14.0, -4.6), end = Vector3(5.6, 7.8, -2.8)},
+	crown = {up = 172, sees = 1000, foe = "fire", spot = Vector3(0.0, 16.0, -9.0), hush = Vector3(0.0, 16.0, -8.0), rear = Vector3(0.0, 16.0, -4.4), end = Vector3(0.5, 5.4, -2.2)},
+}
 const FIN_DEEP := 7.0
 const TEAM := 3
 const OPENING := 120
-const DEEP := 21.0
 const BANK_DEEP := 25.0
 const BANDS := 0.9
 
@@ -112,35 +125,157 @@ func _roar(t: int) -> bool:
 		head.jaw_to = 0.1 if t < 26 else 0.85
 		if t >= 26:
 			head.look_to = (_bare(head, main.player.position, 0.2) + Vector3(0.25 * sin(t * 0.7 + head.id), 0, 0)).normalized()
-	var peak := 104 if _greeting else 62
-	_push.x += 0.14 if t < 26 else -0.3 if t < peak else 0.2
+	_push.x += 0.14 if t < 26 else -0.3 if t < 62 else 0.2
 	if t == 66:
 		main.jolt(0.5, Vector3.DOWN)
 		main.sfx.play("land")
 		for paw in _trunk.paws:
 			main.hazards.spray("dust_ring", paw.home(), 1.4)
-	if _greeting and t in range(30, 63, 8):
-		var singer := heads[[0, 4, 1, 3, 5][(t - 30) / 8]]
-		main.hazards.wave(singer.pos + singer.look * 2.5, 9.0, singer.glow())
-		main.hazards.flash(_muzzle(singer), 7.0, singer.glow(), main.hazards.FLARE, 9)
-		main.sfx.play("cry")
-	if _greeting and t == 72:
-		main.scream(_muzzle(crown()))
-	if _greeting and t >= 72 and t % 5 == 0 and t < 112:
-		main.hazards.wave(_muzzle(crown()), 26.0, crown().glow())
-		main.street.ripple(_body + _frame.basis * Vector3(0, 0, 4), 0.7)
-		main.jolt(0.55)
 	if t == 28:
 		_enraged = _fury
 		main.roar(crown().pos)
 		if _fury:
 			main.surge(crown().pos)
-	if t == 128 and _greeting:
-		_greeting = false
+	return t >= (92 if _fury else 76)
+
+
+func _hunger(t: int) -> bool:
+	if main._camera.shot.is_valid() and main._camera._leaving and t < BACK:
+		_t = BACK
+		_depth_to = 0.0
+	_push.x += 0.36 * smoothstep(TURN, STRIKE - 14.0, t) * (1.0 - smoothstep(BACK, BACK + 20.0, t)) - 0.1 * float(t > STRIKE - 14 and t < STRIKE)
+	if t >= TURN and t < BACK:
+		_forth_to = LUNGE * 0.5
+	if t >= BURST - 2:
+		_depth_to = 0.0
+		_depth = lerpf(_depth, 0.0, 0.13)
+	if t in [CLAIM, CLAIM + 14, CLAIM + 26]:
+		main.sfx.play("hiss")
+	if t > BURST - 34 and t < BURST and t % 4 == 0:
+		main.street.ripple(_frame * Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-15, -9)), remap(t, BURST - 34, BURST, 0.2, 1.1))
+		main.jolt(0.12)
+	if t == BURST:
+		main.plunge(_frame * Vector3(0, 0, -11.0), 12.0, 1.3)
+		for side: float in [-1.0, 1.0]:
+			main.plunge(_frame * Vector3(8.0 * side, 0, -12.0), 6.0, 0.8)
+		main.sfx.play("splash")
+		main.jolt(0.45)
+	elif t == TURN + 6:
+		main.sfx.play("roar")
+	elif t == TURN + 26:
+		main.sfx.play("land")
+		main.jolt(0.4, Vector3.DOWN)
+		_grapple(1.4)
+	for head in whole():
+		_hungry(head, t)
+	if t == STRIKE:
+		for i in 3:
+			main.hazards.delay(2 * i, func() -> void: main.sfx.play("bite"))
+		main.jolt(0.6)
+		main.player.gust(_body, 0.9)
+		_jar(Vector3(0.03, 0, 0))
+		main.hazards.wave(main.player.position + Vector3.UP * 2.0, 9.0)
+	if t == BACK:
 		_solo_gap = OPENING
-		main.curtain()
-		return true
-	return not _greeting and t >= (92 if _fury else 76)
+		if not main._camera._leaving:
+			main.curtain()
+	if t < BACK + 34:
+		return false
+	_greeting = false
+	return true
+
+
+func _hungry(head: Head, t: int) -> void:
+	var part: Dictionary = COURSE[head.kind]
+	var hero: Vector3 = main.player.position + Vector3.UP
+	var foe := _head_of(part.foe)
+	var eye: Vector3 = main._camera.position
+	head.gain = 1.6
+	head.jaw_to = 0.08
+	head.look_to = _toward(head, hero)
+	if t >= BACK:
+		head.goal = _home(head)
+		head.jaw_to = 0.3
+		return
+	if t >= STRIKE - 8:
+		var end := _frame * Vector3(part.end.x, part.end.y, (hero * _frame).z + part.end.z)
+		if t == STRIKE - 8:
+			_launch(head)
+		var u := minf((t - STRIKE + 9.0) / 9.0, 1.0)
+		head.driven = t <= STRIKE
+		head.goal = end
+		if head.driven:
+			head.pos = head.from.lerp(end, pow(u, 2.2))
+			head.look_to = (eye - head.pos).normalized()
+			head.look = head.look.slerp(head.look_to, 0.35).normalized()
+		head.jaw_to = 1.25 if t < STRIKE - 1 else 0.0
+		head.jaw = lerpf(head.jaw, head.jaw_to, 0.55)
+		if t == STRIKE:
+			head.buck = 0.05
+			main.hazards.spray("spatter", _muzzle(head), 0.8)
+		elif t > STRIKE:
+			head.goal += _tremble(0.12)
+			head.look_to = (eye - head.pos).normalized()
+			if t == STRIKE + 10 + 2 * head.lane:
+				main.hazards.spray("steam", _muzzle(head), 0.7)
+		return
+	if t >= TURN:
+		var load := smoothstep(TURN + 8.0, STRIKE - 10.0, t)
+		head.goal = _frame * (part.rear + Vector3(0, 1.2, -0.8) * load)
+		head.look_to = (hero.lerp(eye, 0.6) - head.pos).normalized()
+		head.look = head.look.slerp(head.look_to, 0.2).normalized()
+		head.coil_to = 0.8 * load
+		head.jaw_to = 0.1 + 0.4 * load
+		return
+	if t < part.up:
+		head.goal = _lurking(head)
+		head.look_to = _frame.basis * Vector3(0, -0.12, 1).normalized()
+		return
+	var spot: Vector3 = _frame * part.spot
+	head.gain = 0.55 if t < part.up + 40 and part.up < CLAIM else 1.5
+	if t == part.up and part.up >= CLAIM and head.kind != "crown":
+		main.plunge(Build.flat(head.pos), 3.0, 0.4)
+	if head.kind == "poison" and t < CLAIM:
+		var sniff := maxf(sin((t - 40) * 0.5), 0.0) * smoothstep(38.0, 46.0, t)
+		spot += (hero - spot).normalized() * (0.6 + 0.7 * sniff) * smoothstep(34.0, 50.0, t)
+		head.look_to = (head.look_to + Vector3.UP * 0.22 * sniff).normalized()
+	elif t < BITTEN and foe and t > part.sees:
+		var gap := foe.pos - head.pos
+		var snap := pow(maxf(sin((t - part.sees) * 0.21), 0.0), 5.0)
+		head.look_to = (gap.normalized() + _frame.basis.z * 0.25).normalized()
+		head.goal = spot + gap.limit_length(3.2) * snap - gap.limit_length(1.0) * (1.0 - snap)
+		head.gain = 3.4
+		head.jaw_to = 0.95 if snap < 0.7 else 0.0
+		if snap > 0.96 and int(t + head.id) % 3 == 0 and head.kind != "crown":
+			main.sfx.play("bite")
+			foe.speed += gap.normalized() * 0.22
+		return
+	elif t >= BITTEN:
+		spot = _frame * part.hush
+		head.gain = 2.6 if t < BITTEN + 18 else 0.8
+		head.look_to = (crown().pos - head.pos + _frame.basis.z * 5.0).normalized()
+		if head.kind == "fire":
+			head.look_to = _frame.basis * Vector3(0.3, -0.5, 1.0).normalized()
+	head.goal = spot
+	if head.kind != "crown":
+		return
+	head.gain = 3.0
+	head.jaw_to = 0.9 if t < BITTEN - 2 else 0.0 if t < BITTEN + 16 else 0.1
+	if t > BITTEN - 9 and t < BITTEN + 14:
+		head.goal = foe.pos + Vector3.UP * 1.8 * head.size
+		head.gain = 5.0
+		head.look_to = (foe.nape() - head.pos).normalized()
+	if t == BITTEN:
+		foe.speed += Vector3.DOWN * 0.9 + _frame.basis.x * 0.5
+		foe.buck = -0.1
+		main.jolt(0.5, Vector3.DOWN)
+		main.sfx.play("bite")
+		main.sfx.play("land")
+
+
+func _head_of(kind: String) -> Head:
+	var found := whole().filter(func(h: Head) -> bool: return h.kind == kind)
+	return null if found.is_empty() else found[0]
 
 
 func _mark(spot: Vector3, radius: float, tell: int, element: String) -> void:

@@ -11,15 +11,17 @@ const SKULL := 1.7
 const SIDES := [-1.0, 1.0, 0.0, -2.6, 2.6, -4.2, 4.2, -5.6, 5.6, -7.0, 7.0]
 
 var _turn := 0.0
-var _scream := 0
 
 
-func scream() -> Dictionary:
-	_scream += 1
+func hunger() -> Dictionary:
+	var titan: Node3D = main.titan
+	var t: float = titan._t if titan._attack.is_valid() else 0.0
 	var hero: Vector3 = main.player.position
-	var king: Node3D = main.titan.crown()
-	var u := smoothstep(0.0, 1.0, clampf(_scream / 105.0, 0.0, 1.0))
-	return {from = hero + Vector3(lerpf(2.6, 1.7, u), lerpf(1.3, 1.9, u), lerpf(6.4, 5.0, u)), to = Vector3(king.pos.x * 0.5, lerpf(5.0, 10.0, u), -9.0), fov = lerpf(66.0, 68.0, u)}
+	var wide := smoothstep(titan.CLAIM - 10.0, titan.BURST + 14.0, t)
+	var low := smoothstep(titan.TURN + 4.0, titan.STRIKE - 12.0, t)
+	var from := hero + Vector3(2.4, 1.6, 6.0).lerp(Vector3(-0.6, 2.0, 9.5), wide).lerp(Vector3(1.6, 1.7, 11.0), low)
+	var to: Vector3 = titan._frame * Vector3(0.5, 3.8, -10.0).lerp(Vector3(1.0, 9.2, -11.0), wide).lerp(Vector3(0.2, 9.0, -6.0), low)
+	return {from = from, to = to, fov = lerpf(lerpf(48.0, 64.0, wide), 70.0, low)}
 
 
 func despair() -> Dictionary:

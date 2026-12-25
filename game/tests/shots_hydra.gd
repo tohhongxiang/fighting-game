@@ -152,7 +152,7 @@ func _intro() -> void:
 	input.roll = true
 	main.step(input)
 	main.player.visible = true
-	for wait: int in [14, 16, 14, 14, 14, 10, 6, 10, 14, 14, 20, 30]:
+	for wait: int in [20, 24, 20, 16, 14, 10, 14, 14, 14, 16, 12, 12, 8, 8, 6, 8, 20, 22, 14, 16, 8, 5, 5, 4, 12, 14, 20, 30]:
 		await _hold(wait)
 		await _snap()
 

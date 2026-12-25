@@ -198,7 +198,7 @@ func stir(at: Vector3, sunk: float) -> void:
 	_clock += 1
 	var here := Vector3(at.x, -sunk, at.z)
 	var speed := here - _last if _last != Vector3.INF else Vector3.ZERO
-	if sunk >= UNDER and sunk + speed.y < UNDER:
+	if sunk >= UNDER and sunk + speed.y < UNDER and speed.y > -UNDER * 0.5:
 		_swallow(Vector3(at.x, 0, at.z))
 	_last = here
 	var pace := speed.length()
