@@ -2,9 +2,9 @@ extends "res://arena.gd"
 
 const Particles = preload("res://particles.gd")
 const Flora = preload("res://flora.gd")
-const TANKS := [[Vector3(-28.0, 0, -9.0), 0.9], [Vector3(21.5, 0, -1.0), -0.8], [Vector3(-16.0, 0, 16.0), 0.2], [Vector3(17.0, 0, 16.5), -0.3], [Vector3(6.0, 0, 3.6), 0.3]]
+const TANKS := [[Vector3(-28.0, 0, -9.0), 0.9], [Vector3(21.5, 0, -1.0), -0.8], [Vector3(-6.5, 0, 19.5), 0.2], [Vector3(10.0, 0, 21.0), -0.3], [Vector3(6.0, 0, 3.6), 0.3]]
 const TREES := [Vector3(-34.5, 0, -4.0), Vector3(34.5, 0, -5.0)]
-const CHIMNEYS := [Vector3(-11.5, 0, 9.5), Vector3(12.0, 0, 10.5), Vector3(-27.0, 0, 2.0), Vector3(26.5, 0, 3.0)]
+const CHIMNEYS := [Vector3(-14.5, 0, 13.0), Vector3(15.0, 0, 14.0), Vector3(-27.0, 0, 2.0), Vector3(26.5, 0, 3.0)]
 const POLES := [Vector3(-22.5, 0, -11.5), Vector3(22.5, 0, -11.5)]
 const PUDDLES := [[Vector3(-6.5, 0, 5.5), 3.4], [Vector3(5.5, 0, 17.0), 3.8], [Vector3(29.0, 0, -9.0), 3.0], [Vector3(-20.0, 0, 11.5), 3.2]]
 const TANK_BLAST := 7.0

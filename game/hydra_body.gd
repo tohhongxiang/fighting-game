@@ -27,11 +27,11 @@ const SIGHT := 0.6
 const FOLLOW := 0.75
 const ROUND := 28.0
 const LANES := [
-	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-4.6, 4.9, 3.7), way = Vector3(-0.4, 0.0, 1), home = Vector3(-15.2, 9.8, 11.0)},
-	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 8.2, 3.3), way = Vector3(-0.2, 0.45, 1), home = Vector3(-8.2, 15.0, 10.4)},
-	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 10.0, 2.6), way = Vector3(0, 0.45, 1), home = Vector3(0.0, 15.4, 12.0)},
-	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 8.2, 3.3), way = Vector3(0.2, 0.45, 1), home = Vector3(8.2, 15.0, 10.4)},
-	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(4.6, 4.9, 3.7), way = Vector3(0.4, 0.0, 1), home = Vector3(15.2, 9.8, 11.0)},
+	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-4.6, 4.9, 3.7), way = Vector3(-0.5, -0.05, 1), home = Vector3(-16.8, 9.4, 10.4)},
+	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 8.2, 3.3), way = Vector3(-0.35, 0.35, 1), home = Vector3(-9.6, 15.4, 9.6)},
+	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 10.0, 2.6), way = Vector3(0, 0.65, 1), home = Vector3(0.0, 16.0, 10.8)},
+	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 8.2, 3.3), way = Vector3(0.35, 0.35, 1), home = Vector3(9.6, 15.4, 9.6)},
+	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(4.6, 4.9, 3.7), way = Vector3(0.5, -0.05, 1), home = Vector3(16.8, 9.4, 10.4)},
 	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 5.6, 4.8), way = Vector3(0, 0.05, 1), home = Vector3(-0.6, 7.6, 14.8)},
 ]
 const SINGLE := {size = 1.8, health = 110.0, sear = 170.0}
@@ -65,7 +65,7 @@ const FORE_THICK := 1.8
 const ARM_ROOM := 1.0
 const NECK_CONE := 1.1
 const NECK_LEAST := 4.5
-const NECK_AHEAD := 3.5
+const NECK_AHEAD := 6.0
 const SHY := Vector3(0, 2.2, -3.0)
 const LOW_NECK := 2.6
 const BED_ROOM := 1.25
@@ -685,7 +685,7 @@ func _move_head(head: Head) -> void:
 	else:
 		if not head.resting and head.seat != Vector3.ZERO:
 			head.was += (seat - head.seat) * CARRY
-		if head.has_skull() and health > 0.0 and kneel == 0 and _depth < 1.0:
+		if head.has_skull() and health > 0.0 and kneel <= RISE_FRAMES and _depth < 1.0:
 			head.goal = _leashed(head, head.goal)
 		if Coast.at(head.goal) > 8.0:
 			head.goal = main.clamp_to_street(head.goal, 1.0) + Vector3.UP * head.goal.y
@@ -987,7 +987,7 @@ func _nudge() -> void:
 			a.speed += push * one
 			b.speed -= push * two
 	for head in heads:
-		if head.has_skull() and not head.driven and health > 0.0 and kneel == 0 and _depth < 1.0:
+		if head.has_skull() and not head.driven and health > 0.0 and kneel <= RISE_FRAMES and _depth < 1.0:
 			head.speed += (_leashed(head, head.pos) - head.pos) * SPRING
 
 
@@ -1010,7 +1010,7 @@ func _leashed(head: Head, at: Vector3) -> Vector3:
 		gap = gap.rotated(gap.cross(way).normalized(), turn - NECK_CONE)
 	gap = gap.normalized() * maxf(gap.length(), NECK_LEAST)
 	var ahead := Build.flat(head.look).normalized()
-	return root + gap + ahead * maxf(NECK_AHEAD * (1.0 if _hands.is_empty() else 0.0) - gap.dot(ahead), 0.0) + skull
+	return root + gap + ahead * maxf(NECK_AHEAD - gap.dot(ahead), 0.0) + skull
 
 
 func _clear(head: Head, from: Vector3, to: Vector3, room: float, side: float) -> Vector3:

@@ -62,8 +62,15 @@ func _ease(least: int) -> void:
 		if pass_ >= least and _sharpest(curve) < BEND / LINK:
 			break
 		var rough := curve.duplicate()
-		for i in range(1, STEPS - STEM + 1):
+		for i in range(1, STEPS - 2):
 			curve[i] = (rough[i - 1] + rough[i] * 2.0 + rough[i + 1]) * 0.25
+
+
+func _lift(free: PackedVector3Array, thick: float) -> void:
+	for i in range(1, STEPS):
+		var ashore := Coast.at(curve[i])
+		var floor_ := thick + QUAY * (1.0 - smoothstep(0.0, 4.0, absf(ashore)))
+		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(-FOOT, 0.0, ashore) * smoothstep(STEPS - STEM, STEPS - 3 * STEM, i) * smoothstep(-3.0, 0.0, curve[-1].y)))
 
 
 func close(thick: float) -> void:
@@ -74,11 +81,9 @@ func close(thick: float) -> void:
 		var from := aside[k] if k >= 0 else Vector3.ZERO
 		var to := aside[k + 1] if k + 1 < aside.size() else Vector3.ZERO
 		curve[i] += from.lerp(to, smoothstep(0.0, 1.0, float(i % gap) / gap))
+	_lift(free, thick)
 	_ease(1)
-	for i in range(1, STEPS):
-		var ashore := Coast.at(curve[i])
-		var floor_ := thick + QUAY * (1.0 - smoothstep(0.0, 4.0, absf(ashore)))
-		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(-FOOT, 0.0, ashore) * smoothstep(STEPS - STEM, STEPS - 3 * STEM, i) * smoothstep(-3.0, 0.0, curve[-1].y)))
+	_lift(free, thick)
 	var root: Vector3 = _ends[0]
 	var way: Vector3 = _ends[1]
 	var core: Vector3 = _ends[3]
