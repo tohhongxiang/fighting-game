@@ -7,7 +7,7 @@ const Tangle = preload("res://tangle.gd")
 const Coast = preload("res://coast.gd")
 const MODELS := ["trunk", "acid", "lightning", "crown", "cold", "fire", "poison"]
 const Life = Head.Life
-const MAX_HEALTH := 3000.0
+const MAX_HEALTH := 2750.0
 const MAX_STAGGER := 150.0
 const KNEEL_FRAMES := 220
 const RISE_FRAMES := 26
@@ -46,6 +46,7 @@ const TWIN := {size = 1.35, health = 65.0, sear = 95.0}
 const CROWN_SIZE := 2.35
 const TWIN_APART := 1.35
 const TWIN_SPREAD := 0.25
+const LONELY := Vector3(0, -5.5, 3.0)
 const TWIN_WIDE := Vector3(2.8, 2.6, 0)
 const GROW_FRAMES := Head.GROW_FRAMES
 const NUMB_FRAMES := 260
@@ -59,8 +60,8 @@ const SOLO := "stray"
 const BREATH := "breath"
 const SHOCK_FRAMES := 200
 const SHOCK_DAMAGE := 130.0
-const SOLO_WAIT := Vector2i(290, 430)
-const SOLO_FURY := Vector2i(220, 340)
+const SOLO_WAIT := Vector2i(145, 250)
+const SOLO_FURY := Vector2i(110, 185)
 const DEATH_FRAMES := 46
 const LAST_FALL := 236
 const ACT_FRAMES := 44
@@ -592,6 +593,8 @@ func _home(head: Head) -> Vector3:
 	var carried: Vector3 = (_trunk.chest * (lane.root as Vector3) - _body) * _frame.basis - lane.root + Vector3(0, _depth, 0)
 	if head.kind == "poison":
 		sway *= 0.5
+	if head.kind == "crown" and whole().size() < 3:
+		apart = LONELY
 	sway.z -= maxf(_forth - ASHORE * _ashore, 0.0)
 	return _body + _frame.basis * (lane.home + CROUCH * _ashore + apart + sway + carried * 0.7 - Vector3(0, _depth * 1.7, 0))
 
@@ -711,7 +714,7 @@ func _move_head(head: Head) -> void:
 		head.speed += (head.goal - head.pos) * 0.021 * head.gain - head.speed * 0.29 * sqrt(head.gain)
 		head.speed = head.speed.limit_length(1.3)
 		head.pos = head.was + head.speed
-		if head.has_skull() and health > 0.0 and not _greeting:
+		if head.has_skull() and health > 0.0 and not _greeting and _depth < 1.0:
 			if kneel <= RISE_FRAMES and _depth < 1.0:
 				head.pos = head.pos.lerp(_leashed(head, head.pos), LEASH_PULL)
 			head.pos = head.pos.lerp(_off_cover(head, head.pos), COVER_PUSH)
