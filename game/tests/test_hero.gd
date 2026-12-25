@@ -57,6 +57,9 @@ func _act(act: String) -> void:
 	for i in 100:
 		main.step(Bot.idle())
 	main.player.position = Vector3(0, 0, -7 if act == "run" else 4)
+	if act == "run":
+		main.arena.columns.clear()
+		main.arena.cars.clear()
 	_last = {}
 	for i in 220:
 		var input := Bot.idle()

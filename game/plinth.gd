@@ -34,12 +34,8 @@ func _ready() -> void:
 	name_.shaded = true
 	name_.position = Vector3(0, 2.45, STEPS[2][0].z * 0.5 + 0.03)
 	_whole.add_child(name_)
-	for heap: Array in HEAPS:
-		var stone := Boulder.new(main.hazards.scars.land, false)
-		_ruin.add_child(stone)
-		stone.position = heap[0]
-		stone.scale = Vector3(1.0, 0.75, 1.0) * heap[1]
-		stone.rotation = heap[0] * 1.7
+	for i in HEAPS.size():
+		Build.add(_ruin, main.hazards._rocks[i % 3], skin, HEAPS[i][0], HEAPS[i][0] * 1.7).scale = Vector3(1.0, 0.75, 1.0) * HEAPS[i][1]
 	stand(false)
 
 
