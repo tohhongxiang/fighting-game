@@ -1,7 +1,0 @@
-intro_hydra
-arena_hydra
-atk_hydra_slam
-atk_hydra_strike_side
-atk_hydra_tide FRAMES=280
-atk_hydra_sweep
-fight_hydra_720
