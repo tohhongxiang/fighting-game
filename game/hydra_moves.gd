@@ -24,8 +24,8 @@ const CLAW_LINE := 1.5
 const CLAW_WIDE := 15.6
 const DRAG := 2.5
 const CLAW_REACH := 10.0
-const LUNGE := 5.0
-const TOSS_LUNGE := 6.5
+const LUNGE := 6.0
+const TOSS_LUNGE := 7.5
 const TOSS_REACH := 12.0
 const SWIPE_DEEP := 4.2
 const SWIPE_LONG := 10.0
@@ -203,8 +203,8 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 	if t < strike:
 		var load := smoothstep(strike * 0.1, strike * 0.75, t)
 		var cock := smoothstep(strike - 9.0, strike, t)
-		var rear := _home(head).lerp(Vector3(spot.x, 0, -9.0), 0.12)
-		head.goal = Vector3(rear.x, clampf(rear.y, 10.0, 12.4) + 2.4 * load + 0.8 * cock, -7.0 - 4.4 * load - 1.6 * cock) + _tremble(0.22 * load)
+		var rear := _home(head).lerp(Vector3(spot.x, 0, -8.0), 0.3)
+		head.goal = Vector3(rear.x, clampf(rear.y, 10.0, 12.4) + 2.4 * load + 0.8 * cock, -4.5 - 2.0 * load - 1.0 * cock) + _tremble(0.22 * load)
 		head.gain = 2.2
 		head.coil_to = 0.45 * load + 0.4 * cock
 		head.look_to = _bare(head, spot)
@@ -221,7 +221,7 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 		var u := (t - strike + 1.0) / (STRIKE_FRAMES + 1.0)
 		head.driven = true
 		head.pos = head.from.lerp(down, pow(u, 2.2)) + Vector3.UP * 1.6 * sin(PI * u) * (1.0 - u)
-		head.look_to = (Build.flat(down - head.from).normalized() - Vector3(0, Head.SNOUT, 0)).normalized()
+		head.look_to = (_front(down - head.from) - Vector3(0, Head.SNOUT, 0)).normalized()
 		head.look = head.look.slerp(head.look_to, 0.42).normalized()
 		head.jaw_to = 1.25
 		head.jaw = lerpf(head.jaw, 1.25, 0.3)
@@ -255,6 +255,11 @@ func _bite(head: Head, t: int, tell: int, rest: int, spot: Vector3, title: Strin
 		_haul(head, down, float(t - tell - rest) / out)
 		return t >= tell + rest + out
 	return false
+
+
+func _front(gap: Vector3) -> Vector3:
+	var way := Build.flat(gap).normalized()
+	return Vector3(way.x, 0, maxf(way.z, 0.7)).normalized()
 
 
 func _haul(head: Head, from: Vector3, u: float) -> void:
@@ -307,7 +312,7 @@ func _slam(t: int) -> bool:
 		head.resting = t > tell and t < tell + rest
 		if t < strike:
 			var hold := smoothstep(strike * 0.2, strike * 0.95, t)
-			head.goal = Build.flat(_root(head)) + Vector3((i - (team.size() - 1) * 0.5) * 3.5, 0, 0) + way * (4.0 - 5.5 * hold) + Vector3(0, 11.8 + 1.7 * hold, 0) + _tremble(0.22 * hold)
+			head.goal = Build.flat(_root(head)) + Vector3((i - (team.size() - 1) * 0.5) * 3.5, 0, 0) + way * (8.5 - 2.5 * hold) + Vector3(0, 11.8 + 1.7 * hold, 0) + _tremble(0.22 * hold)
 			head.gain = 1.9
 			head.coil_to = 0.4 * hold
 			head.look_to = _bare(head, end, 0.12 + 0.12 * hold)
@@ -1156,7 +1161,7 @@ func _dive(t: int) -> bool:
 			head.jaw_to = 0.9
 		elif t < burst + rest:
 			var low := LANES[head.lane].home as Vector3
-			head.goal = Vector3(_bank(head), head.low(0.25) + 0.25 + 0.2 * sin(t * 0.12 + head.id), SHORE + 3.4 + 0.25 * absf(low.x) - head.twin * 1.5)
+			head.goal = Vector3(_bank(head), head.low(0.25) + 0.25 + 0.2 * sin(t * 0.12 + head.id), SHORE + 5.4 + 0.2 * absf(low.x) - head.twin * 1.5)
 			head.gain = 1.4
 			head.look_to = Vector3(low.x * 0.02, -0.25, 1.0).normalized()
 			head.jaw_to = 0.45

@@ -283,6 +283,8 @@ func _despair(t: int) -> bool:
 		main.hazards.clear(LIVE + [SOLO, BREATH, "splat", "glob", "tide", "ring"])
 		main._camera.shot = main.cinema.despair
 		main.sfx.play("groan")
+	if t < GRIP:
+		_forth_to -= SLIDE
 	if t < SAG:
 		_push.x += 0.34
 	elif t < GRIP:
@@ -331,7 +333,7 @@ func _mourn(head: Head, t: int) -> void:
 	head.numb = 0
 	var late := 3 * absi(head.lane - 2)
 	if t < GRIP + late:
-		head.goal = Vector3(_bank(head), head.low(0.34) + 0.12 * sin(t * 0.3 + head.id), _strand() + (5.0 if head.kind == "crown" else 2.6 - head.twin))
+		head.goal = Vector3(_bank(head), head.low(0.34) + 0.12 * sin(t * 0.3 + head.id), _strand() + (6.5 if head.kind == "crown" else 4.6 - head.twin))
 		head.gain = 1.5
 		head.look_to = Vector3(0.06 * sin(t * 0.2 + head.id), -0.34, 1.0).normalized()
 		head.jaw_to = 0.35
@@ -518,13 +520,14 @@ func _gasp(t: int) -> bool:
 	if t == 0:
 		_make_room()
 	_push.x += 0.3 + 0.05 * sin(t * 0.13)
+	_forth_to -= SLIDE
 	_swell = maxf(_swell, 0.05 + 0.05 * sin(t * 0.13))
 	for head in whole():
 		var king := head.kind == "crown"
 		if t > GASP - 22:
 			_haul(head, head.pos, 1.0)
 			continue
-		head.goal = Vector3(_bank(head), head.low(0.34) + 0.15 * sin(t * 0.13 + head.id), _strand() + (7.0 if king else 3.2 - head.twin))
+		head.goal = Vector3(_bank(head), head.low(0.34) + 0.15 * sin(t * 0.13 + head.id), _strand() + (8.5 if king else 5.2 - head.twin))
 		head.gain = 1.3
 		head.look_to = Vector3(0.05 * sin(t * 0.07 + head.id), -0.3 + 0.05 * sin(t * 0.13 + head.id), 1.0).normalized()
 		head.jaw_to = 0.55 + 0.25 * sin(t * 0.13 + head.id)

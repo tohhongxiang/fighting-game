@@ -35,6 +35,7 @@ var age := 0
 var span := STUMP_FRAMES
 var numb := 0
 var bed := Vector3.ZERO
+var seat := Vector3.ZERO
 
 var pos := Vector3.ZERO
 var was := Vector3.ZERO

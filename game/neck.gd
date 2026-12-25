@@ -12,11 +12,15 @@ const SKULL_SHARE := 0.8
 const SKULL_TURN := 1.25
 const SLIM := 0.68
 const KNOTS := [3, 6, 9, 12, 15, 18, 21]
-const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.1]
+const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.0]
 const EASE_AWAY := 0.22
-const FOOT := 1.5
+const FOOT := 5.0
+const QUAY := 1.2
 const SIDE := 27.0
 const TUCK := 3.0
+const STEM := 3
+const STEM_LONG := 3.0
+const STEM_LEAST := 2.2
 const COIL := 7.0
 
 var joints := PackedVector3Array()
@@ -30,17 +34,20 @@ var _ends: Array = []
 
 
 func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3, coil := 0.0, flex := Vector3.ZERO) -> void:
-	var gap := nape - root
+	var out := toward(rise, (nape - root).normalized(), ROOT_SHARE, ROOT_TURN)
+	base = out
+	var stem := root + out * clampf(0.35 * root.distance_to(nape), STEM_LEAST, STEM_LONG)
+	var gap := nape - stem
 	var far := gap.length()
 	var straight := gap / maxf(far, 0.01)
-	var out := toward(rise, straight, ROOT_SHARE, ROOT_TURN)
-	base = out
 	var back := toward(way, straight, SKULL_SHARE, SKULL_TURN)
-	var from := root + out * (far * 0.45 + COIL * 0.6 * coil) + bow * (1.0 - flat) + flex * 0.5
+	var from := stem + out * (far * 0.36 + COIL * 0.6 * coil) + bow * (1.0 - flat) + flex * 0.5
 	var to := nape - back * (far * 0.36 + COIL * coil) - bow * (1.0 - flat) + flex
 	curve = PackedVector3Array()
-	for i in STEPS + 1:
-		curve.append(nape.bezier_interpolate(to, from, root, float(i) / STEPS))
+	for i in STEPS - STEM:
+		curve.append(nape.bezier_interpolate(to, from, stem, float(i) / (STEPS - STEM)))
+	for i in STEM + 1:
+		curve.append(stem.lerp(root, float(i) / STEM))
 	_ease(EASE)
 	_ends = [root, way, up, core, seat]
 
@@ -55,7 +62,7 @@ func _ease(least: int) -> void:
 		if pass_ >= least and _sharpest(curve) < BEND / LINK:
 			break
 		var rough := curve.duplicate()
-		for i in range(1, STEPS):
+		for i in range(1, STEPS - STEM + 1):
 			curve[i] = (rough[i - 1] + rough[i] * 2.0 + rough[i + 1]) * 0.25
 
 
@@ -70,8 +77,8 @@ func close(shore: float, thick: float) -> void:
 		curve[i].x = clampf(curve[i].x, minf(free[i].x, -SIDE), maxf(free[i].x, SIDE))
 	_ease(1)
 	for i in range(1, STEPS):
-		if curve[i].z > shore - FOOT:
-			curve[i].y = maxf(curve[i].y, minf(free[i].y, thick))
+		var floor_ := thick + QUAY * (1.0 - smoothstep(0.0, 4.0, absf(curve[i].z - shore)))
+		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(shore - FOOT, shore, curve[i].z) * smoothstep(STEPS - STEM, STEPS - 3 * STEM, i)))
 	var root: Vector3 = _ends[0]
 	var way: Vector3 = _ends[1]
 	var core: Vector3 = _ends[3]
