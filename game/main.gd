@@ -285,6 +285,8 @@ func _step_fight(input: Dictionary) -> void:
 	var watching: bool = _camera.shot.is_valid() and titan.health > 0.0
 	if not watching:
 		player.press(input)
+	elif input.roll:
+		curtain()
 	if titan.fallen == 0 and not watching:
 		frame += 1
 	if freeze > 0:
@@ -295,8 +297,6 @@ func _step_fight(input: Dictionary) -> void:
 	if titan.health <= 0.0:
 		_step_finale(input)
 	elif watching:
-		if input.roll:
-			curtain()
 		player.idle()
 		player.facing = Build.flat(titan.center() - player.position).normalized()
 	else:

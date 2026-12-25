@@ -204,14 +204,16 @@ func _intro() -> void:
 	main._camera.title = 1.0
 	await _hold(30)
 	await _snap()
-	main.titan._last = ""
 	var input := Bot.idle()
 	input.roll = true
 	main.step(input)
-	main.titan._pause = 10
-	for wait: int in [12, 14, 12, 8, 8, 10, 14, 14, 20, 30]:
-		await _hold(wait)
-		await _snap()
+	var close := OS.get_environment("CLOSE")
+	for i in 400:
+		await _hold(1)
+		if close and (i < int(close.get_slice(",", 0)) or i > int(close.get_slice(",", 1))):
+			continue
+		if close and i % int(close.get_slice(",", 2)) == 0 or not close and i in [6, 20, 34, 48, 58, 68, 80, 92, 104, 116, 126, 134, 139, 143, 147, 151, 156, 164, 174, 184, 194, 206, 214, 232, 250, 258, 264, 270, 280, 292, 304, 316, 330, 350, 390]:
+			await _snap()
 
 
 func _kneel() -> void:

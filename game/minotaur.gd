@@ -1,4 +1,4 @@
-extends "res://minotaur_moves.gd"
+extends "res://minotaur_wake.gd"
 
 const BAG := ["cleave", "charge", "whirl", "throw", "stomp", "hurl", "charge", "gore", "smash"]
 const PAUSE := Vector2i(3, 1)

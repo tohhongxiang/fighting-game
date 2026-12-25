@@ -20,7 +20,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("minotaur"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_roars_before_the_fight, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle, _the_slab_never_leaves_his_palm, _the_last_quarter_starts_his_last_stand, _the_last_stand_works_without_an_axe, _his_last_stand_is_faster, _a_chain_leaves_him_breathless, _a_pillar_stops_the_last_run, _he_breaks_pillars_in_the_first_runs, _the_fall_stops_his_last_attacks, _he_hurries_only_before_a_strike, _nothing_hides_the_hero, _the_loincloth_keeps_its_shape, _the_loincloth_trails_and_comes_to_rest, _the_loincloth_survives_a_cut]
+	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_tears_his_axe_out_of_the_floor, _a_skipped_scene_leaves_no_trace, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle, _the_slab_never_leaves_his_palm, _the_last_quarter_starts_his_last_stand, _the_last_stand_works_without_an_axe, _his_last_stand_is_faster, _a_chain_leaves_him_breathless, _a_pillar_stops_the_last_run, _he_breaks_pillars_in_the_first_runs, _the_fall_stops_his_last_attacks, _he_hurries_only_before_a_strike, _nothing_hides_the_hero, _the_loincloth_keeps_its_shape, _the_loincloth_trails_and_comes_to_rest, _the_loincloth_survives_a_cut]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -459,20 +459,65 @@ func _kneel_offers_the_ring() -> void:
 	_check(him.kneel == 0, "then he rises")
 
 
-func _he_roars_before_the_fight() -> void:
+func _wake() -> void:
 	main.travel(main.stage_of("minotaur"))
 	main.phase = main.Phase.START
 	main.player.position = Vector3(0, 0, 8)
-	held = false
-	_play(1, {roll = true}, true)
 	him = main.titan
-	_play(70, {move = Vector2.RIGHT}, true)
-	_check(main.player.position.distance_to(Vector3(0, 0, 8)) < 0.1 and main._camera.shot.is_valid() and him._attack.get_method() == "_roar", "the hero waits while he roars")
-	for i in 200:
-		if not main._camera.shot.is_valid():
-			break
-		_play(1, {}, true)
+	held = false
+	_play(20)
+	_play(1, {roll = true}, true)
+
+
+func _he_tears_his_axe_out_of_the_floor() -> void:
+	_wake()
+	var stuck: Vector3 = him._blade
+	_check(stuck.y < 1.0 and Build.flat(stuck - him.SUNK - him.START).length() < 0.1, "the axe starts in the floor")
+	var worst := {pulled = 0.0, off = 0.0, wrist = 0.0}
+	var faced := -1.0
+	var lowest := INF
+	var frames := 0
+	while main._camera.shot.is_valid() and not main._camera._leaving and frames < 500:
+		_play(1, {move = Vector2.RIGHT}, true)
+		frames += 1
+		var t: int = him._t
+		if t < him.WAKE.free:
+			worst.pulled = maxf(worst.pulled, him._blade.distance_to(stuck))
+		if t > him.WAKE.take + 6 and t < him.WAKE.free:
+			var shaft: Vector3 = him.frame.axe.transform.basis.y.normalized()
+			for hand: RefCounted in him.frame.hands:
+				worst.off = maxf(worst.off, (hand.pos - him._blade).slide(shaft).length())
+		for hand: RefCounted in him.frame.hands:
+			worst.wrist = maxf(worst.wrist, hand.way.angle_to(hand.limb.lower.transform.basis.y))
+		if t > him.WAKE.roar + 12 and t < him.WAKE.end:
+			var way: Vector3 = (him.frame.head.basis * him.frame._face.basis.z).normalized()
+			faced = maxf(faced, way.angle_to(main._camera.position - him.ankle()))
+			lowest = minf(lowest, him.frame.jaw)
+		if t == him.WAKE.hush + 10:
+			var aim: Vector3 = him.frame.axe.transform.basis.y.normalized()
+			_check(aim.angle_to(main.player.position + Vector3.UP - him._blade) < 0.25, "he points the axe at her")
+	_check(main.player.position.distance_to(Vector3(0, 0, 8)) < 0.1, "the hero waits")
+	_check(worst.pulled < 1.2, "the axe sticks until it breaks out, %.1f m" % worst.pulled)
+	_check(worst.off < 0.35, "both hands stay on the shaft, %.2f m off" % worst.off)
+	_check(worst.wrist < 1.25, "his wrists stay straight, %d deg" % rad_to_deg(worst.wrist))
+	_check(faced > 0.0 and faced < 0.75 and lowest > 0.4, "he roars into the camera, %d deg off, jaw %.2f" % [rad_to_deg(faced), lowest])
+	_check(frames > 240 and frames < 420, "the scene takes %.1f s" % (frames / 60.0))
+	_play(60, {}, true)
 	_check(not main._camera.shot.is_valid() and main.player.health == 5 and main.frame < 60, "then the fight starts")
+
+
+func _a_skipped_scene_leaves_no_trace() -> void:
+	for moment: int in [2, 50, 110, 141, 170, 215, 262, 300]:
+		_wake()
+		_play(moment, {}, true)
+		_play(1, {roll = true}, true)
+		_play(70, {}, true)
+		held = true
+		_check(not main._camera.shot.is_valid() and not him._doing(["_awaken"]) and main.player.health == 5, "Space at frame %d starts the fight" % moment)
+		him._stop()
+		_play(60)
+		_check(not him._sunk and him.armed() and not him._loose and absf(him.frame.blown) < 0.01 and him._blade.y > 2.0 and him.frame.look.length() < 1.2, "he stands ready after Space at frame %d" % moment)
+		_check(main.arena.walls.all(func(w: Dictionary) -> bool: return w.node.visible), "all walls are back after Space at frame %d" % moment)
 
 
 func _every_attack_ends_at_the_edges() -> void:

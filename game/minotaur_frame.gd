@@ -119,6 +119,7 @@ var tilt := Vector3.ZERO
 var lean := Vector3.ZERO
 var look := Vector3.ZERO
 var jaw := 0.0
+var blown := 0.0
 var swing := Vector2.ZERO
 var ears := Vector2.ZERO
 var hands: Array[Hand] = [Hand.new(), Hand.new()]
@@ -284,7 +285,7 @@ func limbs(clock: int, alive: float) -> void:
 		var wave := sin(clock * 0.045 - i * 0.9) * alive
 		last = last * about(TAIL[i][1], Basis.from_euler(Vector3(-0.5 * swing.x - 0.12 * wave, 0, 0.22 * wave * (i + 1) - swing.y)))
 		_move(TAIL[i][0], last)
-	ring.transform = Transform3D(head.basis * _face.basis, on_head(RING)) * Transform3D(Basis(Vector3.RIGHT, -NOD - (look.x + lean.x + tilt.x) * 0.8 + swing.x * 0.5), Vector3.ZERO)
+	ring.transform = Transform3D(head.basis * _face.basis, on_head(RING)) * Transform3D(Basis(Vector3.RIGHT, -NOD - (look.x + lean.x + tilt.x) * 0.8 + swing.x * 0.5 - blown), Vector3.ZERO)
 	_drape(clock, alive)
 	_end_pose()
 

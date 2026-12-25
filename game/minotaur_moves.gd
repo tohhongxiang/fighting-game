@@ -154,7 +154,6 @@ func _swing_arc(from: Vector3, to: Vector3, pivot: Vector3, u: float, over := Ve
 func _roar(t: int) -> bool:
 	_turn_to(main.player.position)
 	_speed *= 0.8
-	var peak := 78 if _greeting else 58
 	_pace = 0.13
 	if t < 26:
 		var u := smoothstep(0.0, 26.0, t)
@@ -162,10 +161,10 @@ func _roar(t: int) -> bool:
 		_lean_to = Vector3(0.5 * u, 0, 0)
 		_look_to = Vector3(0.1, 0, 0)
 		_blade_to = frame.base() * Vector3(11.0, 2.0, 8.0)
-	elif t < peak:
+	elif t < 58:
 		_sink_to = -0.5
-		_lean_to = Vector3(-0.05 if _greeting else -0.32, 0.06 * sin(t * 0.7), 0)
-		_look_to = Vector3(0.16 if _greeting else -0.24, 0.14 * sin(t * 0.55), 0.05 * sin(t * 0.9))
+		_lean_to = Vector3(-0.32, 0.06 * sin(t * 0.7), 0)
+		_look_to = Vector3(-0.24, 0.14 * sin(t * 0.55), 0.05 * sin(t * 0.9))
 		_jaw_to = 0.62
 		_heat = 1.0
 		_blade_to = frame.base() * Vector3(15.0, 13.0, 2.0)
@@ -175,23 +174,11 @@ func _roar(t: int) -> bool:
 		frame.hands[0].open_to = 0.8
 	if t == 30:
 		_enraged = _fury
-		if _greeting:
-			main.scream(ankle())
-		else:
-			main.roar(ankle())
+		main.roar(ankle())
 		if _fury:
 			main.surge(ankle())
 			main.arena.reshape()
-	if _greeting and t > 30 and t < 72 and t % 6 == 0:
-		main.hazards.wave(ankle(), 26.0, BLOOD)
-		main.jolt(0.5)
-	if _greeting:
-		_clear_sight(t < peak + 22)
-	if _greeting and t >= peak + 22:
-		_greeting = false
-		main.curtain()
-		return true
-	return not _greeting and t >= peak + 14
+	return t >= 72
 
 
 func _clear_sight(watched: bool) -> void:

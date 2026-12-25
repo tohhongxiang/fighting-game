@@ -90,6 +90,7 @@ var _blade_to := Vector3.ZERO
 var _blade_gain := 1.0
 var _blade_from := Vector3.ZERO
 var _blade_driven := false
+var _blade_low := BLADE_LOW
 var _normal := Vector3.UP
 var _normal_to := Vector3.UP
 var _both := false
@@ -104,7 +105,6 @@ var _heat := 0.0
 var _axe_heat := 0.0
 var _power := 0.0
 var _slain := false
-var _greeting := false
 var _shoved := -1
 var _shove := 0.0
 var _swing_speed := Vector2.ZERO
@@ -148,6 +148,8 @@ func _ready() -> void:
 
 func _snap_still() -> void:
 	frame.sink = _sink_to
+	frame.slide = _slide_to
+	frame.tilt = _tilt_to
 	frame.lean = _lean_to
 	frame.look = _look_to
 	frame.trunk()
@@ -191,12 +193,6 @@ func weak_spot() -> Vector3:
 
 func ankle() -> Vector3:
 	return frame.on_head(Frame.FACE)
-
-
-func greet() -> void:
-	_greeting = true
-	_pause = 10
-	main._camera.shot = main.cinema.scream
 
 
 func execute() -> void:
@@ -424,7 +420,6 @@ func _start_kneel(frames := KNEEL_FRAMES) -> void:
 	stagger = 0.0
 	kneel = frames
 	_stop()
-	_greeting = false
 	_pause = 26
 	main.hazards.clear(LIVE)
 	main.felled(Build.flat(frame.at + frame.way() * 6.0))
@@ -490,12 +485,6 @@ func loom() -> void:
 	_settle()
 
 
-func idle() -> void:
-	_clock += 1
-	_stand_easy()
-	_settle()
-
-
 func _stand_easy() -> void:
 	var gap: Vector3 = main.player.position - frame.at
 	var off := clampf(wrapf(atan2(gap.x, gap.z) - frame.yaw, -PI, PI), -0.8, 0.8)
@@ -503,6 +492,7 @@ func _stand_easy() -> void:
 	_pace = 0.1
 	_damp = CALM
 	_choke = CHOKE
+	frame.blown *= 0.8
 	var rests := clampf(1.8 * sin(_clock * 0.021), -1.0, 1.0)
 	_sink_to = 0.3 + 0.14 * breath + 0.9 * _dread
 	_slide_to = Vector3(0.6 * rests, 0, 0)
@@ -709,7 +699,7 @@ func _move_blade() -> void:
 		_blade = _off_pillars(_blade, BLADE_ROOM)
 	_blade.x = clampf(_blade.x, -BLADE_SIDE, BLADE_SIDE)
 	_blade.z = maxf(_blade.z, -25.0)
-	_blade.y = maxf(_blade.y, BLADE_LOW)
+	_blade.y = maxf(_blade.y, _blade_low)
 	_blade_was = _blade
 	var face := _normal_to.normalized() * (1.0 if _normal.dot(_normal_to) >= 0.0 else -1.0)
 	_normal = _normal.lerp(face, 0.4 if _blade_driven else 0.14).normalized()
