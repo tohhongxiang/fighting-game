@@ -20,7 +20,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("minotaur"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_roars_before_the_fight, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle, _the_slab_never_leaves_his_palm, _the_last_quarter_starts_his_last_stand, _the_last_stand_works_without_an_axe, _his_last_stand_is_faster, _a_chain_leaves_him_breathless, _a_pillar_stops_the_last_run, _he_breaks_pillars_in_the_first_runs, _the_fall_stops_his_last_attacks, _he_hurries_only_before_a_strike, _nothing_hides_the_hero]
+	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_roars_before_the_fight, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle, _the_slab_never_leaves_his_palm, _the_last_quarter_starts_his_last_stand, _the_last_stand_works_without_an_axe, _his_last_stand_is_faster, _a_chain_leaves_him_breathless, _a_pillar_stops_the_last_run, _he_breaks_pillars_in_the_first_runs, _the_fall_stops_his_last_attacks, _he_hurries_only_before_a_strike, _nothing_hides_the_hero, _the_loincloth_keeps_its_shape, _the_loincloth_trails_and_comes_to_rest, _the_loincloth_survives_a_cut]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -859,3 +859,91 @@ func _nothing_hides_the_hero() -> void:
 	main._camera.leave()
 	_play(120)
 	_check(rope.node.visible, "the ropes come back after a scene")
+
+
+func _worn(faults: Dictionary, when: String) -> void:
+	var worst := {stretch = 0.0, inside = 0.0, above = 0.0, floor = 0.0}
+	for panel in 2:
+		var cloth: RefCounted = him.frame.aprons[panel].cloth
+		for k: int in cloth._weave:
+			worst.stretch = maxf(worst.stretch, cloth.points[cloth._a[k]].distance_to(cloth.points[cloth._b[k]]) / cloth._long[k])
+		for i in range(cloth.cols, cloth.points.size()):
+			var at: Vector3 = cloth.points[i]
+			worst.above = maxf(worst.above, (at.y - cloth.points[i % cloth.cols].y) * Frame.CLOTH)
+			worst.floor = maxf(worst.floor, -at.y * Frame.CLOTH)
+			for bone: String in ["thigh_l", "thigh_r"]:
+				var part: Array = him.frame._solid[bone]
+				worst.inside = maxf(worst.inside, (part[4] - Geometry3D.get_closest_point_to_segment(at, part[1], part[3]).distance_to(at)) * Frame.CLOTH)
+	for title: String in worst:
+		if worst[title] > faults.get(title, [0.0])[0]:
+			faults[title] = [worst[title], when]
+
+
+func _the_loincloth_keeps_its_shape() -> void:
+	var faults := {}
+	for title: String in ["walk", "kneel", "roar", "despair", "gasp"] + ATTACKS + LAST:
+		_fresh()
+		_bare()
+		_play(40)
+		main.player.position = Vector3(16, 0, 10)
+		if title == "kneel":
+			him.take("body", 0.0, 200.0, false)
+		elif title != "walk":
+			_force(title)
+		for i in 330:
+			_play(1)
+			_worn(faults, "%s %d" % [title, i])
+	_fresh()
+	him.take("body", 99999.0, 0.0, false)
+	_play(300)
+	_play(1, {melee = true})
+	for i in RITE + Minotaur.FALL_FRAMES:
+		_play(1)
+		_worn(faults, "death %d" % i)
+	var limits := {stretch = 1.8, inside = 0.8, above = 2.4, floor = 0.05}
+	for title: String in limits:
+		_check(faults.get(title, [0.0])[0] < limits[title], "the loincloth keeps its shape, %s %s" % [title, faults.get(title)])
+
+
+func _hem(panel: int) -> Vector3:
+	var cloth: RefCounted = him.frame.aprons[panel].cloth
+	return (cloth.points[cloth.points.size() - cloth.cols / 2 - 1] - cloth.points[cloth.cols / 2]) * Frame.CLOTH
+
+
+func _the_loincloth_trails_and_comes_to_rest() -> void:
+	_bare()
+	main.player.position = Vector3(14, 0, 14)
+	_play(30)
+	_force("charge")
+	var still := _hem(1).dot(him.frame.way())
+	var trail := 0.0
+	var past := -INF
+	while not _over():
+		_play(1)
+		var out := _hem(1).dot(him.frame.way())
+		if him._speed.length() > 0.7:
+			trail = minf(trail, out)
+		elif trail < 0.0:
+			past = maxf(past, out)
+	_check(trail < still - 1.0, "the hem trails behind the belt in a charge, %.1f m, at rest %.1f m" % [trail, still])
+	_check(past > trail + 1.0, "it swings forward when he stops, %.1f m" % past)
+	_play(260)
+	var worst := 0.0
+	for i in 40:
+		var was := [_hem(0), _hem(1)]
+		_play(1)
+		worst = maxf(worst, maxf(was[0].distance_to(_hem(0)), was[1].distance_to(_hem(1))))
+	_check(worst < 0.04, "then it hangs still, %.3f m in a frame" % worst)
+
+
+func _the_loincloth_survives_a_cut() -> void:
+	_play(60)
+	him.frame.at += Vector3(15, 0, 6)
+	him.frame.yaw += 2.0
+	for foot in him.frame.feet:
+		foot.pos = him.frame.stance(foot)
+	var faults := {}
+	for i in 30:
+		_play(1)
+		_worn(faults, "cut %d" % i)
+	_check(faults.stretch[0] < 1.8 and faults.get("above", [0.0])[0] < 0.5, "a cut carries the loincloth with him, %s" % faults)

@@ -5,6 +5,8 @@ const Hide = preload("res://hide.gd")
 const Limb = preload("res://limb.gd")
 const Grip = preload("res://grip.gd")
 const Particles = preload("res://particles.gd")
+const Sheet = preload("res://hero_sheet.gd")
+const WOOL = preload("res://shaders/loin.gdshader")
 const HIPS := Vector3(0, 7.0, -1.7)
 const WAIST := Vector3(0, 8.2, -1.2)
 const RIBS := Vector3(0, 10.2, 0.0)
@@ -36,7 +38,21 @@ const HOOF := Vector3(3.7, 0.9, -0.7)
 const STANCE := Vector3(3.7, 0, -0.1)
 const TOE := Vector3(0, 0, 1.0)
 const LONG := 11.0
-const CLOTH := {front = Vector3(0, 7.0, 0.6), rear = Vector3(0, 6.6, -3.6)}
+const CLOTH := 3.0
+const HEFT := 3.0
+const WEIGHT := 1.8
+const LOIN := Vector2i(13, 8)
+const LOIN_HEM := [0.0, 0.35, -0.15, 0.2, 0.05, 0.4, -0.2, 0.1]
+const FOLDS := [Vector2(0, -0.2), Vector2(-0.3, 0.7), Vector2(-0.1, -0.5), Vector2(0.35, 1.0), Vector2(0.1, -0.9), Vector2(-0.35, 0.3), Vector2(0.2, -0.2), Vector2(0.4, 0.9), Vector2(0.0, -1.0), Vector2(-0.4, 0.6), Vector2(0.15, -0.4), Vector2(0.35, 0.8), Vector2(0, -0.3)]
+const APRONS := {front = {way = 1.0, half = 0.5, top = 6.45, drop = 4.3, seed = 0.0}, rear = {way = -1.0, half = 0.66, top = 7.3, drop = 4.9, seed = 1.0}}
+const FLESH := {
+	hips = [Vector3(-0.9, 7.0, -1.7), Vector3(0.9, 7.0, -1.7), 2.1], thigh = [Vector3(3.1, 6.6, -0.3), Vector3(3.9, 5.0, 1.7), 1.5],
+	shin = [KNEE, HOCK, 0.95], shank = [HOCK, HOOF, 0.8], taila = [Vector3(0, 6.6, -4.6), Vector3(0, 5.6, -5.5), 0.35], tailb = [Vector3(0, 5.6, -5.5), Vector3(0, 3.6, -6.0), 0.3],
+}
+const CARRIED := 0.11
+const LAG := 0.03
+const STREAM := 0.35
+const FLING := Vector2(10.0, 2.2)
 const TAIL := [["taila", Vector3(0, 7.2, -3.6)], ["tailb", Vector3(0, 5.8, -5.4)], ["tailc", Vector3(0, 3.6, -6.0)]]
 const REACH := 9.2
 const SNAP := 4.6
@@ -119,11 +135,15 @@ var steel := Hide.new("labrys")
 var gold := Hide.new("labrys")
 var puffs: Array[GPUParticles3D] = []
 var eyes: Array[OmniLight3D] = []
+var aprons: Array[Sheet] = []
 
 var _face := Transform3D(Basis(Vector3.RIGHT, NOD).scaled_local(Vector3.ONE * HEAD_SIZE), NAPE)
 var _laid := {}
 var _trunk := {}
 var _faced := 0.0
+var _turned := {}
+var _solid := {}
+var _belt := Transform3D.IDENTITY
 
 
 func _exit_tree() -> void:
@@ -170,6 +190,30 @@ func build() -> void:
 		eye.omni_range = 4.0
 		add_child(eye)
 		eyes.append(eye)
+	_sew()
+
+
+func _sew() -> void:
+	for cut: Dictionary in APRONS.values():
+		var rest := PackedVector3Array()
+		for r in LOIN.y:
+			var v := r / (LOIN.y - 1.0)
+			for c in LOIN.x:
+				var w := lerpf(-1.0, 1.0, (c + FOLDS[c].x) / (LOIN.x - 1.0)) * float(cut.half)
+				var out: float = lerpf(0.1, 0.42, v) * FOLDS[c].y
+				rest.append(Vector3(sin(w) * (3.2 + 0.8 * v), cut.top - cut.drop * v, -1.5 + (cos(w) * 2.65 + 0.2 * v + out) * cut.way) / CLOTH)
+		var sheet := Sheet.new(rest, LOIN.x, false, LOIN_HEM, func(v: float, c: int, half: int) -> Color: return Color.WHITE * (1.0 - 0.12 * v - 0.08 * (c % 2) - 0.06 * half), 3)
+		sheet.paint.shader = WOOL
+		sheet.paint.set_shader_parameter("size", Vector2(LOIN.x * 0.33, cut.drop))
+		sheet.paint.set_shader_parameter("seed", cut.seed)
+		sheet.scale = Vector3.ONE * CLOTH
+		sheet.custom_aabb = FAR
+		sheet.cloth.pace = 1.0 / sqrt(CLOTH)
+		sheet.cloth.heft = HEFT
+		sheet.cloth.steps = 2
+		sheet.cloth.firm = 1.15
+		aprons.append(sheet)
+		add_child(sheet)
 
 
 func _limb(a: Vector3, b: Vector3, c: Vector3, title: String) -> Limb:
@@ -235,17 +279,62 @@ func limbs(clock: int, alive: float) -> void:
 		eyes[i].position = on_head(Vector3(1.3 * side, 0.55, 2.3))
 	_pose_legs()
 	_pose_arms()
-	for title: String in CLOTH:
-		var out := 1.0 if title == "front" else -1.0
-		var give := clampf(swing.x + tilt.x + 0.05 * sin(clock * 0.05), -1.3, 1.3)
-		_move(title, hips * about(CLOTH[title], Basis.from_euler(Vector3(-maxf(give * out, -0.12) * out, 0, swing.y))))
 	var last := hips
 	for i in TAIL.size():
 		var wave := sin(clock * 0.045 - i * 0.9) * alive
 		last = last * about(TAIL[i][1], Basis.from_euler(Vector3(-0.5 * swing.x - 0.12 * wave, 0, 0.22 * wave * (i + 1) - swing.y)))
 		_move(TAIL[i][0], last)
 	ring.transform = Transform3D(head.basis * _face.basis, on_head(RING)) * Transform3D(Basis(Vector3.RIGHT, -NOD - (look.x + lean.x + tilt.x) * 0.8 + swing.x * 0.5), Vector3.ZERO)
+	_drape(clock, alive)
 	_end_pose()
+
+
+func _drape(clock: int, alive: float) -> void:
+	var fresh := _solid.is_empty()
+	var belt := Transform3D(hips.basis, hips * HIPS / CLOTH)
+	var frame := Transform3D(hips.basis, hips.origin / CLOTH)
+	if fresh:
+		_belt = belt
+	var facing := func(turn: Basis) -> float: return atan2(-turn.x.z, turn.x.x)
+	var turn := angle_difference(facing.call(_belt.basis), facing.call(belt.basis))
+	var over := turn - clampf(turn, -LAG, LAG)
+	var moved := belt.origin - _belt.origin
+	var slow := moved.limit_length(CARRIED)
+	var carry := Transform3D(Basis(Vector3.UP, over), belt.origin - slow) * Transform3D(Basis.IDENTITY, -_belt.origin)
+	_belt = belt
+	for title: String in FLESH:
+		var part: Array = FLESH[title]
+		for mark: String in [""] if title in ["hips", "taila", "tailb"] else ["_l", "_r"]:
+			var side := -1.0 if mark == "_l" else 1.0
+			var a: Vector3 = _turned[title + mark] * _own(part[0], side) / CLOTH
+			var b: Vector3 = _turned[title + mark] * _own(part[1], side) / CLOTH
+			var old: Array = _solid.get(title + mark, [a, a, b, b])
+			_solid[title + mark] = [carry * old[1], a, carry * old[3], b, part[2] / CLOTH, Vector3.ZERO]
+	var body := _solid.values()
+	var legs := body.slice(0, 5)
+	for i in aprons.size():
+		var sheet := aprons[i]
+		if fresh:
+			sheet.cloth.settle(sheet.whole(frame))
+		sheet.cloth.carry(carry)
+		var out := belt.basis.z * (1.0 if i == 0 else -1.0)
+		sheet.cloth.haul = Vector3.DOWN * WEIGHT + Build.flat(out).normalized() * minf(absf(turn) * FLING.x, FLING.y)
+		var wind := -moved * STREAM + Vector3(0.01, 0, 0.006) * sin(clock * 0.02) * alive
+		sheet.cloth.step(sheet.pins(frame), body if i else legs, wind, Plane(), turn - over)
+		sheet.keep(Vector3.ZERO, fresh)
+
+
+func _move(title: String, move: Transform3D) -> void:
+	_turned[title] = move
+	super(title, move)
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if _now.is_empty():
+		return
+	for sheet in aprons:
+		sheet.draw(_share())
 
 
 func _pose_legs() -> void:

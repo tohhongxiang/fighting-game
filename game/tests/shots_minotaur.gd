@@ -3,7 +3,7 @@ extends SceneTree
 const Bot = preload("res://tests/bot.gd")
 
 const PLANS := {
-	cleave = [Vector3(1, 0, 5), [10, 34, 46, 52, 55, 58, 70, 88, 100, 112]], whirl = [Vector3(1, 0, 1), [12, 34, 52, 60, 66, 72, 80, 88, 110]],
+	cleave = [Vector3(1, 0, 5), [10, 34, 46, 52, 55, 58, 70, 88, 100, 112]], whirl = [Vector3(1, 0, 1), [12, 34, 44, 50, 54, 58, 62, 66, 70, 74, 80, 86, 92, 98, 104, 110, 118, 130]],
 	charge = [Vector3(2, 0, 11), [12, 34, 60, 76, 82, 90, 98, 106, 120, 140]], pin = [Vector3(-12.0, 0, 4), [30, 60, 76, 84, 92, 96, 104, 130, 180, 250, 270, 290]],
 	gore = [Vector3(1, 0, -2), [10, 28, 36, 39, 42, 46, 52, 62, 80]], throw = [Vector3(3, 0, 8), [16, 40, 56, 62, 72, 82, 92, 104, 112, 124]],
 	stomp = [Vector3(1, 0, -3), [12, 30, 42, 46, 48, 56, 70, 84, 96]], hurl = [Vector3(-2, 0, 8), [24, 40, 46, 50, 52, 54, 56, 59, 64, 76, 86, 98]],
@@ -15,6 +15,8 @@ const PLANS := {
 	leap = [Vector3(2, 0, 10), [10, 30, 36, 40, 46, 52, 55, 58, 62, 72, 84, 100, 116, 122, 128, 132, 136, 150]],
 	gasp = [Vector3(1, 0, 0), [6, 18, 30, 46, 62, 78, 90]], reel = [Vector3(2, 0, 4), [6, 14, 30, 50, 80, 96, 110]],
 }
+
+const CLOSE := {loin = Vector3(4, 5, 13), rump = Vector3(-5, 5, -14), flank = Vector3(13, 5, 1)}
 
 var main: Node3D
 var folder := ""
@@ -83,8 +85,15 @@ func _aside() -> void:
 	var view := OS.get_environment("VIEW")
 	if view == "":
 		return
+	if OS.get_environment("GHOST"):
+		for mesh: MeshInstance3D in main.titan.frame.find_children("*", "MeshInstance3D", true, false):
+			mesh.transparency = 0.0 if mesh in main.titan.frame.aprons else 0.82
+		main.hazards.visible = false
 	main._camera.shot = func() -> Dictionary:
 		var at: Vector3 = main.titan.center()
+		if CLOSE.has(view):
+			var base: Transform3D = main.titan.frame.base()
+			return {from = (base * CLOSE[view]).max(Vector3(-99, 0.6, -99)), to = base * Vector3(0, 4.8, 0), fov = 46.0}
 		var from: Vector3 = {side = Vector3(30, 9, 4), front = Vector3(4, 8, 30), low = Vector3(12, 3, 24), back = Vector3(-16, 14, -24)}[view]
 		return {from = at + from, to = at + Vector3(0, 7.5, 2), fov = 46.0}
 	main._camera.cine = 1.0
