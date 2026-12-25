@@ -1,0 +1,217 @@
+extends SceneTree
+
+const Bot = preload("res://tests/bot.gd")
+
+const PLANS := {
+	cleave = [Vector3(1, 0, 5), [10, 34, 46, 52, 55, 58, 70, 88, 100, 112]], whirl = [Vector3(1, 0, 1), [12, 34, 52, 60, 66, 72, 80, 88, 110]],
+	charge = [Vector3(2, 0, 11), [12, 34, 60, 76, 82, 90, 98, 106, 120, 140]], pin = [Vector3(-12.0, 0, 4), [30, 60, 76, 84, 92, 96, 104, 130, 180, 250, 270, 290]],
+	gore = [Vector3(1, 0, -2), [10, 28, 36, 39, 42, 46, 52, 62, 80]], throw = [Vector3(3, 0, 8), [16, 40, 56, 62, 72, 82, 92, 104, 112, 124]],
+	stomp = [Vector3(1, 0, -3), [12, 30, 42, 46, 48, 56, 70, 84, 96]], hurl = [Vector3(-2, 0, 8), [24, 40, 46, 50, 52, 54, 56, 59, 64, 76, 86, 98]],
+	swat = [Vector3(4.5, 0, -14), [10, 24, 32, 35, 38, 44, 56, 70]], smash = [Vector3(0, 0, 0), [20, 36, 46, 56, 66, 76, 96, 106, 130]],
+	roar = [Vector3(0, 0, 8), [10, 24, 34, 48, 60, 70, 80, 95, 120]], reel = [Vector3(2, 0, 4), [6, 14, 30, 50, 80, 96, 110]],
+}
+
+var main: Node3D
+var folder := ""
+var scene := ""
+var shot := 0
+
+
+func _initialize() -> void:
+	main = load("res://main.tscn").instantiate()
+	main.manual = true
+	root.add_child(main)
+	await process_frame
+	folder = OS.get_cmdline_user_args()[0]
+	scene = OS.get_cmdline_user_args()[1]
+	main.travel(main.stage_of("minotaur"))
+	_fresh(Vector3(3, 0, 6))
+	if PLANS.has(scene):
+		var plan: Array = PLANS[scene]
+		_fresh(plan[0])
+		await _hold(100)
+		var m: Node3D = main.titan
+		if scene == "pin":
+			m.frame.at = Vector3(-4.0, 0, -14.0)
+			m._snap_still()
+			for foot in m.frame.feet:
+				foot.pos = m.frame.stance(foot)
+			main.arena.walls.clear()
+			main.player.position = Vector3(-11.8, 0, -8.8)
+			await _hold(20)
+		if OS.get_environment("FURY"):
+			m.health = 900.0
+			m._enraged = true
+			m._fury = true
+		if scene == "smash":
+			m.take("axe", 999.0, 0.0, false)
+			await _hold(60)
+		_aside()
+		main.arena.clear_floor(m.center(), float(OS.get_environment("BARE")))
+		if scene == "reel":
+			m._start_reel(100)
+		else:
+			m._attack = Callable(m, "_" + ("charge" if scene == "pin" else scene))
+		m._t = 0
+		m._runs = 0
+		m._begun = 0
+		for i in range(1, plan[1][-1] + 1):
+			await _hold(1)
+			if scene == "pin" and i == 62:
+				main.player.position = Vector3(-9, 0, 2)
+			if i in plan[1]:
+				await _snap()
+	else:
+		await call("_" + scene)
+	quit()
+
+
+func _aside() -> void:
+	var view := OS.get_environment("VIEW")
+	if view == "":
+		return
+	main._camera.shot = func() -> Dictionary:
+		var at: Vector3 = main.titan.center()
+		var from: Vector3 = {side = Vector3(30, 9, 4), front = Vector3(4, 8, 30), low = Vector3(12, 3, 24), back = Vector3(-16, 14, -24)}[view]
+		return {from = at + from, to = at + Vector3(0, 7.5, 2), fov = 46.0}
+	main._camera.cine = 1.0
+
+
+func _fresh(at: Vector3) -> void:
+	main.restart(11)
+	main._camera.title = 0.0
+	main.titan._last = "roar"
+	main.titan._pause = 1 << 30
+	main.player.position = at
+
+
+func _look(views: Array) -> void:
+	for view: Array in views:
+		main._camera.shot = func() -> Dictionary: return {from = main.titan.center() + view[0], to = main.titan.center() + view[1], fov = view[2]}
+		main._camera.cine = 1.0
+		await _hold(8)
+		await _snap()
+
+
+func _body() -> void:
+	await _hold(100)
+	await _look([[Vector3(4, 9, 26), Vector3(0, 8, 0), 46.0], [Vector3(24, 9, 6), Vector3(0, 8, 0), 46.0], [Vector3(-18, 13, 18), Vector3(0, 8, 0), 46.0], [Vector3(3, 9.5, 17), Vector3(0, 9.5, 6), 40.0], [Vector3(14, 6, 15), Vector3(7, 4, 5), 46.0], [Vector3(-12, 13, -22), Vector3(0, 8, 0), 46.0]])
+
+
+func _stand() -> void:
+	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-19, 0, -2), Vector3(19, 0, 12), Vector3(4, 0, -4), Vector3(-12, 0, 11), Vector3(0, 0, -17)]:
+		main.player.position = spot
+		await _hold(130)
+		await _snap()
+
+
+func _walk() -> void:
+	main.arena.clear_floor(main.titan.center(), 60.0)
+	main.player.position = Vector3(20, 0, 12)
+	_aside()
+	for i in 18:
+		await _hold(6)
+		await _snap()
+
+
+func _place() -> void:
+	await _hold(30)
+	for spot: Vector3 in [Vector3(0, 0, 14), Vector3(-22, 0, 6), Vector3(22, 0, -8)]:
+		main.player.position = spot
+		await _hold(90)
+		await _snap()
+	main.titan.health = 900.0
+	main.titan._pause = 0
+	for wait: int in [50, 50, 40, 60]:
+		await _hold(wait)
+		main.titan._pause = 1 << 30
+		await _snap()
+
+
+func _intro() -> void:
+	main.phase = main.Phase.START
+	main.player.visible = false
+	main._camera.title = 1.0
+	await _hold(30)
+	await _snap()
+	main.titan._last = ""
+	var input := Bot.idle()
+	input.roll = true
+	main.step(input)
+	main.titan._pause = 10
+	for wait: int in [12, 14, 12, 8, 8, 10, 14, 14, 20, 30]:
+		await _hold(wait)
+		await _snap()
+
+
+func _kneel() -> void:
+	await _hold(60)
+	_aside()
+	main.arena.clear_floor(main.titan.center(), float(OS.get_environment("BARE")))
+	main.titan.take("body", 0.0, 200.0, false)
+	for wait: int in [6, 10, 14, 30, 60, 74, 12, 12, 14, 30]:
+		await _hold(wait)
+		await _snap()
+
+
+func _bones() -> void:
+	await _hold(60)
+	main.arena.shot(main.arena.towers[0].pos + Vector3.ONE, main.arena.towers[0].pos)
+	for wait: int in [10, 14, 10, 6, 6, 20, 60]:
+		await _hold(wait)
+		await _snap()
+
+
+func _play() -> void:
+	main.restart(int(OS.get_environment("SEED")) if OS.get_environment("SEED") else 5)
+	main._camera.title = 0.0
+	var bot := Bot.new()
+	bot.rng.seed = 5
+	if OS.get_environment("FURY"):
+		main.titan.health = 1000.0
+	for i in 24 * 50:
+		main.step(bot.think(main))
+		main.player.health = 5
+		await physics_frame
+		if i % 50 == 49:
+			await _snap()
+
+
+func _finale() -> void:
+	var at := Vector3(18, 0, 6) if OS.get_environment("EDGE") else Vector3(0, 0, -11)
+	main.titan.frame.at = at
+	for foot in main.titan.frame.feet:
+		foot.pos = main.titan.frame.stance(foot)
+	main.player.position = at + Vector3(-4, 0, 9)
+	await _hold(40)
+	var m: Node3D = main.titan
+	m._enraged = true
+	m.health = 1.0
+	m.take("body", 50.0, 0.0, false)
+	for wait: int in [30, 60, 110]:
+		await _hold(wait)
+		await _snap()
+	var input := Bot.idle()
+	input.melee = true
+	while m.doomed():
+		main.step(input)
+		await physics_frame
+	_aside()
+	for i in 21:
+		await _hold(18)
+		await _snap()
+	await _look([[Vector3(0, 9, 32), Vector3(0, 2, 8), 40.0], [Vector3(26, 8, 14), Vector3(0, 2, 6), 40.0], [Vector3(-20, 16, 20), Vector3(0, 2, 6), 46.0], [Vector3(6, 26, 16), Vector3(0, 0, 6), 50.0]])
+
+
+func _hold(frames: int) -> void:
+	for i in frames:
+		main.step(Bot.idle())
+		main.player.health = 5
+		await physics_frame
+
+
+func _snap() -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s_%d.png" % [folder, scene, shot])
+	shot += 1

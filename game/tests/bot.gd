@@ -2,6 +2,9 @@ extends RefCounted
 
 const Build = preload("res://build.gd")
 const Player = preload("res://player.gd")
+const Gorgon = preload("res://tests/sense_medusa.gd")
+const Bull = preload("res://tests/sense_minotaur.gd")
+const VAST := 20.0
 
 var skill := 1.0
 var rng := RandomNumberGenerator.new()
@@ -20,6 +23,11 @@ func think(main: Node3D) -> Dictionary:
 	input.aim = goal.pos
 	if main.titan.doomed():
 		input.shoot = main.cinema.clock % 10 == 0
+		return input
+	var lure: Variant = Bull.lure(main) if main.stage.title == "Minotaur" and main.frame / 900 % 2 == 0 else null
+	if lure != null and main.hazards.count("splat") == 0:
+		var to: Vector3 = Build.flat(lure - me)
+		input.move = Vector2(to.x, to.z).limit_length(1.0)
 		return input
 	var gap: Vector3 = Build.flat(goal.pos - me)
 	var way := Vector3.ZERO
@@ -49,12 +57,12 @@ func _goal(main: Node3D) -> Dictionary:
 		return {pos = stump, part = "bait", reach = 1.0, sword = false}
 	if not main.titan.stumps().is_empty():
 		return {pos = main.titan.stumps()[0].pos, part = "stump", reach = 5.0, sword = true}
-	var worth := {"grip": 9, "plug": 5, "left fist": 3, "right fist": 3, "foot": 1, "body": 0}
+	var worth := {"grip": 9, "plug": 5, "left fist": 3, "right fist": 3, "foot": 1, "body": 0, "blade": 2, "left hand": 2, "right hand": 2}
 	for target in main.titan.targets():
 		var low: bool = target.pos.y - target.radius < 2.6
 		var fist: bool = target.part.ends_with("fist")
 		var value: float = worth.get(target.part, 3) if low or target.part == "grip" else 0
-		if fist or target.part == "foot":
+		if fist or target.part in ["foot", "axe", "horns", "head", "hooves", "leg"]:
 			value -= Build.flat(target.pos - main.player.position).length() * 0.12
 		if fist and not low:
 			value = -1
@@ -82,7 +90,13 @@ static func near_ray(main: Node3D, me: Vector3) -> float:
 
 
 func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
+	if main.stage.title == "Medusa":
+		var sensed := Gorgon.escape(main, me, input, rng.randf() < skill)
+		if sensed != Vector3.ZERO:
+			return sensed
 	for item: Dictionary in main.hazards._items:
+		if item.node.has_meta("half") and not item.node.get_meta("lane") and item.node.get_meta("half").x > VAST:
+			continue
 		var gap: Vector3 = Build.flat(me - item.node.position)
 		if item.kind == "ring" and item.node.visible:
 			var radius: float = item.node.get_meta("radius")

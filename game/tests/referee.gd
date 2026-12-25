@@ -363,6 +363,8 @@ func _solid(title: String, node: Node3D) -> Dictionary:
 	var points := PackedVector3Array()
 	var undo := _rigid(node.global_transform).affine_inverse()
 	var meshes: Array = node.get_children().filter(func(c: Node) -> bool: return c is MeshInstance3D and c.name.ends_with("Skin"))
+	if meshes.is_empty() or title.ends_with("fist"):
+		meshes = node.find_children("*Skin", "MeshInstance3D", true, false)
 	if meshes.is_empty():
 		meshes = node.find_children("*", "MeshInstance3D", true, false)
 	for mesh: MeshInstance3D in meshes:

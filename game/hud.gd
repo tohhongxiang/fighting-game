@@ -98,6 +98,8 @@ func _draw() -> void:
 				_draw_marks()
 			elif main.stalled():
 				_draw_prompt()
+			elif main.said > 0:
+				_write(_title, main.caption, Vector2(size.x * 0.5, size.y * 0.82), 64, Color(PALE, main.spoken()), 0.5)
 		main.Phase.PAUSED:
 			_draw_card("Paused", "", [["Start" if main.on_gamepad else "Esc", "Continue"], ["Y" if main.on_gamepad else "V", "Shake and flashes: " + ("on" if main.full_effects else "off")]], PALE)
 		main.Phase.LOST when _since > 1.5:

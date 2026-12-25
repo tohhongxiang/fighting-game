@@ -1,0 +1,33 @@
+extends "res://cinema.gd"
+
+var _wake := 0
+
+
+func wake() -> Dictionary:
+	_wake += 1
+	var hero: Vector3 = main.player.position
+	var face: Vector3 = main.titan.eyes()
+	var u := smoothstep(0.0, 1.0, clampf(_wake / 100.0, 0.0, 1.0))
+	return {from = hero + Vector3(lerpf(2.4, 1.6, u), lerpf(2.4, 1.9, u), lerpf(4.6, 5.6, u)), to = Vector3(face.x * 0.7, lerpf(9.5, 9.0, u), face.z), fov = lerpf(46.0, 58.0, u)}
+
+
+func aim() -> Dictionary:
+	var hero: Vector3 = main.last_mark()
+	var face: Vector3 = main.titan.weak_spot()
+	var back := Build.flat(hero - face).normalized()
+	var u := smoothstep(0.0, 1.0, clampf(clock / 240.0, 0.0, 1.0))
+	return {from = hero + back * lerpf(7.6, 5.4, u) - back.cross(Vector3.UP) * lerpf(4.4, 3.0, u) + Vector3.UP * lerpf(4.0, 2.6, u), to = hero.lerp(face, 0.6) + Vector3.UP * 2.2, fov = lerpf(58.0, 52.0, u)}
+
+
+func flight() -> Dictionary:
+	var hero: Vector3 = main.player.position
+	var face: Vector3 = main.titan.weak_spot()
+	var back := Build.flat(hero - face).normalized()
+	return {from = hero + back * 3.4 + back.cross(Vector3.UP) * 3.2 + Vector3.UP * 1.6, to = hero.lerp(face, 0.5) + Vector3.UP * 1.4, fov = 58.0}
+
+
+func defeat(_at: Vector3) -> Dictionary:
+	var u := smoothstep(0.0, 210.0, main.titan.fallen)
+	var body: Vector3 = main.titan.center()
+	var side := -1.0 if body.x > 0.0 else 1.0
+	return {from = body + Vector3(side * lerpf(9.0, 5.0, u), lerpf(3.0, 5.0, u), lerpf(20.0, 38.0, u)), to = body + Vector3(0, lerpf(7.5, 8.8, u), 1.0), fov = lerpf(56.0, 54.0, u)}

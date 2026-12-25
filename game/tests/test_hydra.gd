@@ -19,7 +19,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(1)
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _burning_acid_burns_a_stump, _elements_react, _each_element_hurts_in_its_own_way, _a_broken_claw_stays_broken, _claws_land_on_their_circle, _no_joint_leaves_the_body, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _one_head_does_one_attack, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _sweep_stops_at_cover, _a_slam_on_a_chimney_stuns_the_head, _cover_stops_the_beam, _a_pole_stuns_all_heads, _a_burning_blade_seals_a_stump, _a_struck_tank_flies_to_the_stump, _idle_heads_leave_the_chimneys, _a_burning_blade_lights_a_tree, _tanks_come_back, _tanks_glow_when_a_stump_lives, _a_bitten_tank_stuns_the_head, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_dodged, _a_walk_does_not_escape_the_chain, _the_beam_strikes_twice, _a_struck_boulder_flies_back, _a_kneel_stops_the_beam, _the_wave_has_no_safe_spot, _claws_dig_holes_that_close, _she_does_not_fell_herself, _claws_hold_the_ledge, _she_screams_before_the_fight, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
+	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _burning_acid_burns_a_stump, _elements_react, _each_element_hurts_in_its_own_way, _a_broken_claw_stays_broken, _claws_land_on_their_circle, _no_joint_leaves_the_body, _necks_stay_out_of_each_other, _the_low_neck_leaves_the_middle, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _one_head_does_one_attack, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _sweep_stops_at_cover, _a_slam_on_a_chimney_stuns_the_head, _cover_stops_the_beam, _a_pole_stuns_all_heads, _a_burning_blade_seals_a_stump, _a_struck_tank_flies_to_the_stump, _idle_heads_leave_the_chimneys, _a_burning_blade_lights_a_tree, _tanks_come_back, _tanks_glow_when_a_stump_lives, _a_bitten_tank_stuns_the_head, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_dodged, _a_walk_does_not_escape_the_chain, _the_beam_strikes_twice, _a_struck_boulder_flies_back, _a_kneel_stops_the_beam, _the_wave_has_no_safe_spot, _claws_dig_holes_that_close, _she_does_not_fell_herself, _claws_hold_the_ledge, _she_screams_before_the_fight, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _talos_leads_to_the_hydra]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -589,6 +589,46 @@ func _no_joint_leaves_the_body() -> void:
 						worst = gap
 						where = "%s %s" % [title, pair[1]]
 	_check(worst < 0.8, "each bone starts where the last one ends, worst %.2f m in %s" % [worst, where])
+
+
+func _the_low_neck_leaves_the_middle() -> void:
+	for x: float in [0.0, -14.0, 14.0]:
+		main.player.position = Vector3(x, 0, 6)
+		_play(120)
+		var low := _head("poison")
+		var root: Vector3 = hydra._root(low)
+		for joint: Vector3 in low.neck.joints:
+			if joint.distance_to(root) < 6.0 and joint.z > root.z:
+				_check(absf(joint.x - root.x) < 3.0, "the low neck comes straight out of the chest, %.1f m aside" % absf(joint.x - root.x))
+
+
+func _necks_stay_out_of_each_other() -> void:
+	var bad := 0
+	for lane: int in [0, 1, 3, 4]:
+		_cut(hydra.heads.filter(func(h: Node3D) -> bool: return h.lane == lane)[0])
+	_play(420)
+	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-18, 0, 2), Vector3(18, 0, 2)]:
+		main.player.position = spot
+		_play(80)
+		for i in 60:
+			_play(4)
+			for a: Node3D in hydra.heads:
+				for b: Node3D in hydra.heads:
+					if a.id < b.id:
+						bad += int(_neck_gap(a, b) < 0.95 * (a.size + b.size))
+	_check(bad < 42, "necks go through each other in %d of 180 looks" % bad)
+
+
+func _neck_gap(a: Node3D, b: Node3D) -> float:
+	var near := INF
+	for one: Vector3 in _bare_neck(a):
+		for two: Vector3 in _bare_neck(b):
+			near = minf(near, one.distance_to(two))
+	return near
+
+
+func _bare_neck(head: Node3D) -> Array:
+	return head.neck.joints.slice(0, maxi(int(head.neck.length / 2.0) - 3, 1))
 
 
 func _a_still_player_loses() -> void:

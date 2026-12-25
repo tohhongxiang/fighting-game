@@ -11,11 +11,20 @@ const ROOT_TURN := 0.9
 const SKULL_SHARE := 0.8
 const SKULL_TURN := 1.25
 const SLIM := 0.68
+const KNOTS := [3, 6, 9, 12, 15, 18, 21]
+const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.1]
+const EASE_AWAY := 0.22
+const FOOT := 1.5
+const SIDE := 27.0
 
 var joints := PackedVector3Array()
 var backs := PackedVector3Array()
 var length := 40.0
 var base := Vector3.UP
+var curve := PackedVector3Array()
+var aside := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+
+var _ends: Array = []
 
 
 func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3) -> void:
@@ -27,24 +36,52 @@ func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3,
 	var back := toward(way, straight, SKULL_SHARE, SKULL_TURN)
 	var from := root + out * far * 0.36 + bow * (1.0 - flat)
 	var to := nape - back * far * 0.36 - bow * (1.0 - flat)
-	var curve := PackedVector3Array()
+	curve = PackedVector3Array()
 	for i in STEPS + 1:
 		curve.append(nape.bezier_interpolate(to, from, root, float(i) / STEPS))
+	_ease(EASE)
+	_ends = [root, way, up, core, seat]
+
+
+func move_aside(push: PackedVector3Array) -> void:
+	for i in KNOTS.size():
+		aside[i] = aside[i].lerp(push[i], EASE_AWAY)
+
+
+func _ease(least: int) -> void:
 	for pass_ in EASE_MOST:
-		if pass_ >= EASE and _sharpest(curve) < BEND / LINK:
+		if pass_ >= least and _sharpest(curve) < BEND / LINK:
 			break
 		var rough := curve.duplicate()
 		for i in range(1, STEPS):
 			curve[i] = (rough[i - 1] + rough[i] * 2.0 + rough[i + 1]) * 0.25
+
+
+func close(shore: float, thick: float) -> void:
+	var free := curve.duplicate()
+	var gap: int = KNOTS[0]
+	for i in range(1, STEPS):
+		var k := i / gap - 1
+		var from := aside[k] if k >= 0 else Vector3.ZERO
+		var to := aside[k + 1] if k + 1 < aside.size() else Vector3.ZERO
+		curve[i] += from.lerp(to, smoothstep(0.0, 1.0, float(i % gap) / gap))
+		curve[i].x = clampf(curve[i].x, minf(free[i].x, -SIDE), maxf(free[i].x, SIDE))
+	_ease(1)
+	for i in range(1, STEPS):
+		if curve[i].z > shore - FOOT:
+			curve[i].y = maxf(curve[i].y, minf(free[i].y, thick))
+	var root: Vector3 = _ends[0]
+	var way: Vector3 = _ends[1]
+	var core: Vector3 = _ends[3]
 	length = 0.0
 	for i in STEPS:
 		length += curve[i].distance_to(curve[i + 1])
 	curve.append(root.lerp(core, 0.5))
 	curve.append(core)
-	follow(curve, up, way)
+	follow(curve, _ends[2], way)
 	var last := clampi(roundi(length / LINK), 1, COUNT - 1)
 	var y := (joints[last] - joints[last + 1]).normalized()
-	var turn := backs[last].signed_angle_to(seat.slide(y).normalized(), y)
+	var turn := backs[last].signed_angle_to((_ends[4] as Vector3).slide(y).normalized(), y)
 	for i in backs.size():
 		var here := (joints[mini(i, COUNT - 1)] - joints[mini(i, COUNT - 1) + 1]).normalized()
 		backs[i] = backs[i].rotated(here, turn * smoothstep(0.0, last, i))

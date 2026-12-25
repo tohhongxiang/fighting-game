@@ -18,6 +18,11 @@ const LOOKS := {
 	acid = {deep = Color("0a0a12"), skin = Color("2a2b3a"), armour = Color("555a70"), belly = Color("a8b07a"), horn = Color("cfc6a6"), glow = Color("c4ff1a")},
 	poison = {deep = Color("0a2616"), skin = Color("1f7f42"), armour = Color("5db84e"), belly = Color("b9c77a"), horn = Color("ddd6a2"), glow = Color("b03cff")},
 	crown = {deep = Color("2a1024"), skin = Color("6e2f48"), armour = Color("e0b552"), belly = Color("ecd090"), horn = Color("f2e2b4"), glow = Color("ffd070"), mail = Color("8f3d57")},
+	minotaur = {deep = Color("07060f"), skin = Color("26285e"), armour = Color("191838"), belly = Color("a8742c"), horn = Color("cfc0a0"), glow = Color("ffb52a")},
+	labrys = {deep = Color("121118"), skin = Color("5a3c2c"), armour = Color("5d6274"), belly = Color("a8742c"), horn = Color("b4bac8"), glow = Color("ffb52a")},
+	gorgon = {deep = Color("14120f"), skin = Color("b9beb8"), armour = Color("966d34"), belly = Color("1f5a3c"), horn = Color("d9cfa8"), glow = Color("ffbe2e")},
+	serpent = {deep = Color("04100d"), skin = Color("0f382b"), armour = Color("1a573c"), belly = Color("cbbd8c"), horn = Color("d8c078"), glow = Color("ffbe2e")},
+	asp = {deep = Color("06140f"), skin = Color("1b5a3a"), armour = Color("367541"), belly = Color("cfc88e"), horn = Color("dccf9c"), glow = Color("ffbe2e")},
 	trunk = {deep = Color("171628"), skin = Color("3d3f62"), armour = Color("6a6d96"), belly = Color("c4ad84"), horn = Color("d2c3a0"), glow = Color("9443ff")},
 }
 

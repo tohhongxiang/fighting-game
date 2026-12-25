@@ -14,7 +14,7 @@ Talos needed many rounds because each fault got one more rule on top of the old 
 3. **Make the stage.** Extend `boss.gd`, `street.gd`, `arena.gd` and `cinema.gd`, and add a row to `STAGES` in `main.gd`. HANDOFF.md lists the functions that each boss needs. Done when A and D select an empty boss on the start screen, and the other bosses pass `tools/test.sh`.
 4. **Make the model in Blender** with the scripts in `tools/blender` (see [The model](#the-model)). Decide how the body bends: arms and legs use `Limb`, necks need a [chain](#necks-and-tails). Done when the model is in the game, and two judges cannot give a useful change.
 5. **Build the arena and the counter** from the PLAN table, before the attacks. Follow "New arena or terrain" in the `audit-game` skill. Done when the hero can use the counter on a boss that stands still.
-6. **Add the body to the referee** ("New boss" in the `audit-game` skill). Extend `referee.gd`, as `referee_hydra.gd` does. Give the boss its own list, and select it in `tools/audit.sh`. Save its first list only after you looked at each picture. Done when `test_referee.gd` passes for the new boss. For a boss with necks, plant a neck that goes through another neck.
+6. **Add the body to the referee** ("New boss" in the `audit-game` skill). Write `tests/referee_<boss>.gd`, as `referee_hydra.gd` does. The tools find it by its name, and the list is `tools/audit_known_<boss>.json`. Save its first list only after you looked at each picture. Done when `test_referee.gd` passes for the new boss. For a boss with necks, plant a neck that goes through another neck.
 7. **Hold each pose still:** stand, crouch, down on the ground, landing, each wind-up. Write a probe like `_run()` in `test_referee.gd`: give the boss an attack that sets the pose targets in each frame and returns `false`, so that it never ends. Wait until the body is still. Then call `referee.start()`, step the game with `referee.watch()` 100 times, and print `referee.found`. Film the pose from the front and the side with a new scene in `shots.gd`. Change the pose as far as the look permits. Done when the probe reports no row, or you wrote down each row that stays.
 8. **Add one attack at a time.** After each attack, run the tests, a short audit and its film. Done when each new row in the audit is fixed, or you looked at its picture and a player cannot see it.
 9. **Repeat each attack in each state:** wounded, slowed, furious, one part lost. Most late faults of Talos were in the slowed state.
@@ -67,6 +67,8 @@ The Hydra gave these rules. The code is `game/neck.gd`.
 - **Limit both ends of a neck.** Limit the turn at the chest, the turn at the skull and the place of the head (a cone and a least length). Smoothing alone hid the bends and did not remove them.
 - **Two steps keep heads apart:** first part the goals, then a soft spring on the real positions. Goals alone cut the overlap by half, both together by 70%.
 
+- **Give each neck real collision** (`tangle.gd`). Calculate the free curve of each neck first, push all curves apart, smooth them, then lay the mesh. A spring on the heads alone left 400 frames a minute with a neck in a neck. The push on the curves left 90.
+
 ## Hands on an object
 
 Solve the pose with numbers before you look at pictures. A small script searched the finger angles for "the tip ends 0.3 m below the road" and "no part of the finger is inside the ledge". The guessed angles needed three rounds and were still wrong.
@@ -82,6 +84,40 @@ The user wants the arena to swing the fight. The gameplay pass gave these rules:
 - **Show the rule with the same sign on both things:** the stump and each fire source have the same orange ring.
 - Low, wide objects are better than tall ones. Tall columns went through shoulders and hid the fight.
 - A head or limb with its own timer keeps the values of the phase from its start. A change in the middle breaks its warning.
+
+## Grips, throws and slithering
+
+- **A hand that holds a thing needs real fingers.** One sculpted fist cannot hold anything. Give each finger three parts, and let `grip.gd` open each joint until the finger touches the object. The object sits deep in the palm (`STONE`), and it takes its position from the hand, not from a point above it.
+- **Throw like a pitcher:** hands together at the chest and a raised knee, long step with the hand far back, foot plant, hips and chest turn, then the arm, release in front of the head, arm across the body. The foot lands before the arm moves. The scaled time of a person (half a second for Talos) looked like a lob. The user wants a whip of 7 to 9 frames and a flight of 8 to 11 frames.
+- **The hand follows the thing that it throws.** Put the release point at a right angle to the flight, as seen from the shoulder. Then the hand moves along the flight at the release. After the release the arm swings on about the shoulder (`Limb.pitch()`). A hand that stops at the release looks as if it drops the stone.
+- **A fast limb needs its own elbow rule.** The limit of 7° in a frame cannot follow a whip of 9 frames, and the elbow stays on the wrong side. Turn the bend to the middle of the hinge cone (`Limb.bend()`), and start in the wind-up.
+- **A tail attack starts where the tail lies.** Do not gather the tail first. Hold the part near the body, and move only the links after a pivot. Keep the yaws continuous along the chain. A wrap of each link to ±π makes two neighbours turn in opposite directions, and the tail folds.
+- **Wrap an angle that follows the hero around its last value**, not around a fixed value. Else the goal jumps by a full turn when the hero crosses the opposite side.
+- **A solid limb pushes a hero out of the warning.** Lift the tail while it travels to its place.
+- **Check the sign of the chest turn first.** In a wind-up the shoulder of the striking hand goes back. The Minotaur turned the other way, and the user saw "his shoulder turns out of its socket" and "no weight".
+- **Cap the turn of the upper arm about its own axis** (`_untwist()`, about 85°). Give a shoulder plate its own bone that swings half as far as the arm and does not turn with it.
+- **Direct the palm with the axis of the swing** (`Limb.palm()`), not with the speed of the hand. The speed goes to zero after a throw, and the wrist then spins.
+- **A pickup is an attack:** rear up, slam, pull against the ground, tear free, heave. The pull makes the stone heavy.
+- **Speed rises until the hit.** Use a power of 1.8 to 2.4 for the hand, and let the pace of the body rise with it. A body pace that is high from the first frame moves the shoulder 8 m in one frame.
+- **A curved path to the ground.** A straight line from a raised hand to the ground goes through the shoulder, and the arm folds and jumps.
+- **A throw at a hero under the boss** needs a limit for its angle, or the arm swings through behind him.
+- **A tail is a whip.** Let link k repeat the motion of the base k × 2 frames later, and add a running wave. A straight row of links looks like a pole.
+- **A snake never slides sideways.** Each part of the body goes where the hips went (`slither.gd`). Steer with a heading that has a limited turn rate, and add a sine wave to it. Do not draw a wave on a body that stands still.
+- **Idle arms hang, with the elbow behind the line from shoulder to hand.** An elbow that points out and up looks broken from the start screen.
+- **A death can tell the myth.** Ask what the hero did in the story, and let the player do it: a name, a horn, the heart.
+
+## Lessons from the Minotaur and Medusa
+
+- **A boss who walks stays behind the hero's far side.** When he stands between the camera and the hero, he hides her and his own wind-up. Limit his area (`ROOM`) before you change the camera.
+- **Fewer things in the air.** Seven slabs for each impact covered every opening, and the judges called it random. Four slabs, only after the last strike, read well. Get the pressure from shorter wind-ups and a second strike.
+- **A thing that rises from the floor does not block or hit until the player can see it.**
+- **A warning that moves runs ahead of the limb, on the side that it moves to.** Look at two pictures in a row to check the side.
+- **Read the phase once for each attack system.** A boss with a second timer (the hair of Medusa) needs its own copy of the phase.
+- **Clear the state of an opening in `_stop()`.** A hold that broke early left the weak spot open for three seconds.
+- **Mark the next place of an attack that travels** one full turn ahead (the whirl).
+- **Low camera, high head:** in a scene from the ground, tilt the head down. A head that is thrown back shows only the inside of the mouth.
+- **Extra parts on a small target:** take a part that covers the weak spot out of `targets()` during the opening.
+- **Two bosses at the same time** work in two folders. Each one adds its own files and only small edits to shared files.
 
 ## Attacks that must be dodged
 

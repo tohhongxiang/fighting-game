@@ -4,6 +4,8 @@ const SPOT := Vector3(0, 22.0, 28.5)
 const TILT := -0.355
 const FOV := 45.0
 const START := Vector3(0, 0, 8)
+const OVER := Vector3(0, 40.0, 19.0)
+const OVER_TILT := -1.05
 const BLEND_FRAMES := 55.0
 const SHAKE_MOST := 0.75
 const KICK_MOST := 1.1
@@ -19,6 +21,7 @@ var _clock := 0
 var _view := START
 var _shake := 0.0
 var _vista := 0.0
+var _over := 0.0
 var _kick := Vector3.ZERO
 var _noise := FastNoiseLite.new()
 
@@ -41,6 +44,7 @@ func reset() -> void:
 	_clock = 0
 	_shake = 0.0
 	_vista = 0.0
+	_over = 0.0
 	_kick = Vector3.ZERO
 
 
@@ -67,7 +71,10 @@ func tick() -> void:
 	var blend := smoothstep(0.0, 1.0, title)
 	_vista = move_toward(_vista, 1.0 if main.titan.clinging() else 0.0, 0.022)
 	var high := smoothstep(0.0, 1.0, _vista)
-	var place := Transform3D(Basis.from_euler(Vector3(lerpf(TILT, -0.19, high), 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT * main.stage.back).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
+	var him: Vector3 = main.titan.center() - hero
+	var blocked := smoothstep(-8.0, 1.0, him.z) * smoothstep(24.0, 14.0, absf(him.x)) if main.stage.has("overhead") and main.titan.fallen == 0 else 0.0
+	_over = move_toward(_over, blocked, 0.012 if blocked > _over else 0.006)
+	var place := Transform3D(Basis.from_euler(Vector3(lerpf(lerpf(TILT, -0.19, high), OVER_TILT, _over), 0, 0).lerp(Vector3(0.2, -0.34, 0), blend)), (_view + SPOT.lerp(OVER, _over) * main.stage.back).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
 	var wide := lerpf(FOV + 16.0 * high + zoom * 0.6 - 5.0 * main.player.charge(), 52.0, blend)
 	var calm := 1.0
 	if shot.is_valid():

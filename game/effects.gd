@@ -153,6 +153,23 @@ func toss(node: Node3D, way: Vector3, spin: Vector3, frames := 70) -> void:
 		return t >= frames)
 
 
+func keep(node: Node3D, way: Vector3, spin: Vector3, low: float) -> void:
+	var state := {way = way, spin = spin}
+	_track("bit", node, func(_t: int, prop: Node3D) -> bool:
+		if state.way == Vector3.ZERO:
+			return false
+		state.way.y -= FALL
+		prop.position += state.way
+		prop.rotation += state.spin
+		if prop.position.y < low and state.way.y < 0.0:
+			prop.position.y = low
+			spray("dust_ring", Build.flat(prop.position), 0.7)
+			main.sfx.play("rock")
+			state.spin *= 0.4
+			state.way = state.way * Vector3(0.5, -0.4, 0.5) if absf(state.way.y) > 0.12 else Vector3.ZERO
+		return false)
+
+
 func dent(pos: Vector3, out: Vector3, radius: float) -> void:
 	var node := crater(pos, radius)
 	node.remove_meta("half")

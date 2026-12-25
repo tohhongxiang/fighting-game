@@ -25,9 +25,9 @@ def under(parent, bits, name):
 girth = lambda y: 0.68 + 0.3 * float(smooth(2, 18, y))
 if part == 'Body':
     hide_, horn_ = torso_hide(0.09), bones()
-    names, ends, _ = rig(hide_)
-    rigged = skeleton(ends, names)
-    keep += [rigged, dressed(hide_, 'BodyHide', rigged), dressed(horn_, 'BodyHorn', rigged)]
+    names, ends, _ = rig(hide_, BONES, MIDDLE)
+    rigged = skeleton(ends, names, PARENTS, MIDDLE)
+    keep += [rigged, dressed(hide_, 'BodyHide', rigged, BONES, MIDDLE), dressed(horn_, 'BodyHorn', rigged, BONES, MIDDLE)]
 elif part == 'Trunk':
     under(empty('Tail'), neck('Tail', lambda y: 0.12 + 1.3 * float(smooth(0, 34, y))), 'Hide')
     cut = empty('Stump')

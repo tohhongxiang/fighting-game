@@ -17,8 +17,12 @@ const PLAZA := Rect2(-38, -7, 76, 25)
 const STAGES := [
 	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_open", back = 1.0, ground = [STREET, PLAZA], boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
 	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 0.98, ground = [BANK], boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
+	{title = "Minotaur", note = "Asterion, loose in the museum", won = "Asterion has fallen", save = "minotaur_open", back = 1.0, overhead = true, ground = [HALL], boss = preload("res://minotaur.gd"), place = preload("res://museum.gd"), props = preload("res://gallery.gd"), cinema = preload("res://labyrinth.gd")},
+	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.94, ground = [TERRACE], boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
 ]
+const HALL := Rect2(-27, -21, 54, 39)
 const BANK := Rect2(-28, -5.5, 56, 23.5)
+const TERRACE := Rect2(-27, -10, 54, 28)
 const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 15.0
 const BULLET_PUSH := 6.0
@@ -82,6 +86,10 @@ var _slow := 0
 var _wait := 0
 var _round: Node3D
 var _vault := 0
+var rite: RefCounted
+var caption := ""
+var said := 0
+var _said_from := 1
 var _leap := [Vector3.ZERO, Vector3.ZERO]
 
 
@@ -134,6 +142,10 @@ func _present(index: int) -> void:
 	phase = Phase.START
 
 
+func stage_of(boss: String) -> int:
+	return maxi(STAGES.find_custom(func(s: Dictionary) -> bool: return s.title.to_lower() == boss), 0)
+
+
 func next_stage() -> int:
 	return (STAGES.find(stage) + 1) % STAGES.size()
 
@@ -174,6 +186,8 @@ func restart(rng_seed := 0) -> void:
 	arrow = null
 	struck = false
 	_vault = 0
+	rite = null
+	said = 0
 	_camera.reset()
 	_slow = 0
 	Engine.time_scale = 1.0
@@ -285,6 +299,11 @@ func _step_fight(input: Dictionary) -> void:
 
 func _step_finale(input: Dictionary) -> void:
 	cinema.clock += 1
+	said = maxi(said - 1, 0)
+	if rite:
+		if rite.tick():
+			rite = null
+		return
 	if _vault > 0 and _vault < VAULT_FRAMES * 2:
 		_vault += 1
 		var u := float(_vault) / VAULT_FRAMES
@@ -312,6 +331,16 @@ func _step_finale(input: Dictionary) -> void:
 			titan.execute()
 	elif titan.fallen > 60 and input.roll:
 		_win()
+
+
+func say(words: String, frames: int) -> void:
+	caption = words
+	said = frames
+	_said_from = frames
+
+
+func spoken() -> float:
+	return minf(minf(said, _said_from - said) / 16.0, 1.0)
 
 
 func last_mark() -> Vector3:
@@ -382,7 +411,7 @@ func lock(from: Vector3, way: Vector3) -> Dictionary:
 	var found := {}
 	var stones := hazards.boulders().map(func(s: Node3D) -> Dictionary: return {part = "boulder", pos = s.position, radius = BOULDER_REACH})
 	var open: Array = titan.stumps().map(func(s: Node3D) -> Dictionary: return {part = "stump", pos = Build.flat(s.pos), radius = STUMP_REACH}) if player.burning() else []
-	for target: Dictionary in titan.targets() + stones + open:
+	for target: Dictionary in titan.targets() + stones + open + hazards.incoming():
 		var gap := Build.flat(target.pos - from)
 		var far: float = gap.length() - target.radius
 		if target.pos.y - target.radius > 2.6 or far > player.lunge():
@@ -390,7 +419,7 @@ func lock(from: Vector3, way: Vector3) -> Dictionary:
 		var turn := gap.normalized().dot(way.normalized()) if way.length() > 0.2 else 1.0
 		if turn < 0.1 and far > 1.5:
 			continue
-		var score := far - turn * 5.0 - ((12.0 if titan.kneel > 0 else 3.0) if target.part == "plug" else 14.0 if target.part == "stump" else 0.0)
+		var score := far - turn * 5.0 - ((12.0 if titan.kneel > 0 or titan.reeling() else 3.0) if target.part == "plug" else 14.0 if target.part in ["stump", "incoming"] else 0.0)
 		if score < best_score:
 			best_score = score
 			found = target
@@ -414,6 +443,12 @@ func hit_box(center: Vector3, half: Vector2, title: String, element := "") -> vo
 	var gap := player.position - center
 	if absf(gap.x) < half.x + Player.RADIUS and absf(gap.z) < half.y + Player.RADIUS:
 		_hurt(center, title, element)
+
+
+func hit_box_turned(center: Vector3, way: Vector3, half: Vector2, title: String) -> void:
+	var gap := Build.flat(player.position - center)
+	if absf(gap.dot(way)) < half.y + Player.RADIUS and gap.slide(way).length() < half.x + Player.RADIUS:
+		_hurt(center, title)
 
 
 func hit_lane(from: Vector3, to: Vector3, half: float, title: String, element := "") -> void:
@@ -456,11 +491,11 @@ func wither(title: String, element: String) -> void:
 		sfx.play("hurt")
 
 
-func splat(at: Vector3, element: String, wide: float) -> void:
+func splat(at: Vector3, element: String, wide: float, life := 300) -> void:
 	jolt(0.25)
 	hazards.spray("water", at, 0.9, Build.hue(element))
 	hazards.wave(at + Vector3.UP * 0.2, wide * 1.3, Build.hue(element))
-	hazards.leave(element, at, wide)
+	hazards.leave(element, at, wide, life)
 	sfx.play("splash")
 	hit_circle(at, wide, "Acid spit" if element == "acid" else "Poison cloud", false, element)
 
@@ -688,7 +723,7 @@ func crash(at: Vector3, radius: float, title: String, power: float, fire := true
 	sfx.play("slam")
 	hit_circle(at, radius, title, fire, element)
 	if player.position.distance_to(at) < radius * 2.2:
-		freeze = maxi(freeze, 3)
+		freeze = maxi(freeze, 2 + int(4.0 * power))
 
 
 func landing(at: Vector3, radius: float, title: String) -> void:
@@ -704,11 +739,47 @@ func landing(at: Vector3, radius: float, title: String) -> void:
 		arena.restock(1)
 
 
+func bombard(at: Vector3, radius: float, way: Vector3, title: String) -> void:
+	crash(at, radius, title, 0.8)
+	way = Build.flat(way).normalized()
+	for turn: float in [-0.6, 0.0, 0.6]:
+		hazards.fissure(at + way.rotated(Vector3.UP, turn) * radius * 0.6, way.rotated(Vector3.UP, turn), 0.25 if turn else 0.5)
+	hazards.spray("dust_ring", at, radius * 0.7)
+	hazards.spray("debris", at, radius * 0.4, Color.WHITE, way + Vector3.UP * 0.8)
+	hazards.spray("bloom", at + Vector3.UP, 0.8, Color("ffe2b0"))
+	hazards.rocks(at, 14, 0.5, 1.4)
+	hazards.flash(at + Vector3.UP * 1.5, 16.0, Color("ffe2b0"), Hazards.STAR, 6)
+	street.crush(at, radius)
+	sfx.play("land")
+	sfx.play("ground")
+	_camera.zoom = -4.0
+	freeze = maxi(freeze, 7)
+	ink(at, 5)
+
+
+func gouge(at: Vector3, radius: float, title: String) -> void:
+	crash(at, radius, title, 0.6, false)
+	hazards.rocks(at, 8, 0.4, 1.0)
+	sfx.play("ground")
+	_camera.zoom = -2.5
+	freeze = maxi(freeze, 5)
+
+
+func strain(at: Vector3, power: float) -> void:
+	jolt(0.06 + 0.1 * power)
+	hazards.rocks(at, 3, 0.14 + 0.14 * power, 0.7)
+	hazards.spray("step_dust", at, 1.5 + power)
+	sfx.play("crumble")
+
+
 func tear(at: Vector3) -> void:
-	jolt(0.45)
-	hazards.rocks(at, 12, 0.3, 1.2)
+	jolt(0.4, Vector3.UP * 0.6)
+	hazards.rocks(at, 18, 0.45, 1.3)
+	hazards.hole(at, 3.6, func() -> bool: return false)
 	hazards.spray("drag_dust", at, 2.2)
-	hazards.spray("debris", at, 0.7)
+	hazards.spray("plume", at, 1.0)
+	hazards.spray("debris", at, 1.1)
+	freeze = maxi(freeze, 4)
 	sfx.play("crumble")
 	sfx.play("rock")
 

@@ -40,7 +40,7 @@ const SWINGS := [
 	{hit = 9, free = 27, end = 45, damage = 42.0, freeze = 14},
 ]
 
-const ILLS := {cold = 200, fire = 96, lightning = 34, poison = 359, acid = 300}
+const ILLS := {cold = 200, fire = 96, lightning = 34, poison = 359, acid = 300, stone = 45}
 const POISON_BEAT := 180
 const POISON_CURE := 60
 const CHILL := 0.55
@@ -155,10 +155,10 @@ func tick(input: Dictionary) -> void:
 	var aim: Vector3 = Build.flat(input.aim - position)
 	_gaze = input.aim
 	_suffer()
-	if ills.has("lightning"):
+	if ills.has("lightning") or ills.has("stone"):
 		move = Vector3.ZERO
 	match state:
-		State.MOVE when ills.has("lightning"):
+		State.MOVE when ills.has("lightning") or ills.has("stone"):
 			_speed = Vector3.ZERO
 		State.MOVE:
 			var icy: bool = not main.hazards.pools("ice", position, 0.0).is_empty()
@@ -310,6 +310,10 @@ func land(from: Vector3, to: Vector3, u: float) -> void:
 	facing = Build.flat(from - to).normalized()
 	velocity = Vector3.ZERO
 	_pose("land", 30.0 * u)
+
+
+func blade_at() -> Transform3D:
+	return _model.blade_at
 
 
 func drop_blade() -> void:
@@ -473,7 +477,7 @@ func _pose(scene := "", age := 0.0) -> void:
 	for ill: String in _auras:
 		_auras[ill].emitting = ills.has(ill) and state != State.DEAD
 		if ills.has(ill):
-			hue = hue.lerp(Build.hue(ill) * 1.3, 0.45)
+			hue = Color(0.5, 0.51, 0.52) if ill == "stone" else hue.lerp(Build.hue(ill) * 1.3, 0.45)
 	for paint in _model.paints:
 		paint.set_shader_parameter("tint", Vector3(hue.r, hue.g, hue.b))
 	for sheet in _model.sheets:

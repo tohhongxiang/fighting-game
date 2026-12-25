@@ -1,0 +1,305 @@
+extends "res://arena.gd"
+
+const Gaze = preload("res://gaze.gd")
+const Towers = preload("res://towers.gd")
+const GLASS = preload("res://shaders/glass.gdshader")
+const PANELS := [[Vector3(-13.5, 0, 4.0), 0.35], [Vector3(13.5, 0, 4.0), -0.35], [Vector3(-4.5, 0, 13.5), 0.15], [Vector3(-21.0, 0, 11.0), 0.7], [Vector3(21.0, 0, 11.0), -0.7]]
+const STATUES := [[Vector3(-8.0, 0, 8.0), "car_taxi", 0.7], [Vector3(8.0, 0, 11.0), "car_sedan", -0.5], [Vector3(-19.0, 0, -2.0), "car_hatchback", 1.2], [Vector3(19.5, 0, -1.0), "car_stationwagon", 2.0]]
+const GONDOLAS := [Vector3(-24.5, 14.5, -2.0), Vector3(24.5, 14.5, -2.0)]
+const HALF := 3.0
+const POST := 0.75
+const TALL := 5.0
+const GONDOLA_REACH := 40.0
+const GONDOLA_FALL := 38
+const TRICKLE := 420
+const MOST_STONES := 7
+const WEAR := 46.0
+const FLUNG := 34
+const FLUNG_RADIUS := 3.0
+const STONE := Color("a7abad")
+
+var panels: Array[Dictionary] = []
+
+var _clock := 0
+
+
+func _ready() -> void:
+	for i in PANELS.size():
+		_raise(i)
+	for spot: Array in STATUES:
+		statue(spot[0], main.street._piece(spot[1], Vector3.ZERO, 5.0), spot[2])
+	for at: Vector3 in GONDOLAS:
+		var node: Node3D = main.street.bit("Gondola")
+		_edge(node, 0.05)
+		var ropes: Node3D = main.street.bit("Cable")
+		ropes.scale.y = 40.0
+		ropes.position.y = 2.6
+		node.add_child(ropes)
+		node.position = at
+		node.rotation.y = PI / 2.0
+		add_child(node)
+		towers.append({pos = at + Vector3.UP * 1.2, node = node, size = 2.9})
+
+
+func _edge(node: Node3D, wide: float) -> void:
+	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		var paint := Build.paint(Color.WHITE, false, Color("00a3bd"), wide)
+		paint.vertex_color_use_as_albedo = true
+		mesh.material_override = paint
+
+
+func _raise(i: int) -> Dictionary:
+	var node: Node3D = main.street.bit("Panel")
+	_edge(node, 0.06)
+	var paint := ShaderMaterial.new()
+	paint.shader = GLASS
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2(5.8, 4.7)
+	Build.add(node, sheet, paint, Vector3(0, 2.85, 0))
+	node.position = PANELS[i][0]
+	node.rotation.y = PANELS[i][1]
+	add_child(node)
+	var panel := {kind = "panel", home = i, pos = PANELS[i][0], turn = PANELS[i][1], node = node, paint = paint, wear = 0.0, shine = 0.0, charge = 0, drop = 0}
+	panels.append(panel)
+	return panel
+
+
+func _ends(panel: Dictionary) -> Array[Vector3]:
+	var along := Vector3(cos(panel.turn), 0, -sin(panel.turn)) * HALF
+	return [panel.pos - along, panel.pos + along]
+
+
+func blocks() -> Array:
+	var list := []
+	for panel in panels:
+		if panel.drop > 0:
+			continue
+		var ends := _ends(panel)
+		for i in 5:
+			list.append([ends[0].lerp(ends[1], i / 4.0), POST])
+	return list
+
+
+func statue(at: Vector3, node: Node3D, turn := 0.0) -> void:
+	Towers.stony(node, STONE)
+	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override.next_pass = Build.paint(Color.WHITE, false, Color("00a3bd"), 0.02).next_pass
+	var holder := Node3D.new()
+	holder.position = at
+	holder.rotation.y = turn
+	holder.add_child(node)
+	holder.set_meta("state", {aimed = false, rest = true, car = false, to = at})
+	main.hazards._track("boulder", holder, func(_t: int, _node: Node3D) -> bool: return false)
+
+
+func bloom(at: Vector3) -> void:
+	if main.hazards.boulders().size() >= MOST_STONES or not near_things(at, 3.6).is_empty():
+		return
+	var node := Node3D.new()
+	for i in 6:
+		var a := i * 1.05
+		var rock := Build.add(node, main.hazards._rocks[i % 3], null, Vector3(cos(a), 0.45, sin(a)) * (0.0 if i == 0 else 1.0), Vector3(0.5 * cos(a), a, -0.5 * sin(a)))
+		rock.scale = Vector3(1.1, 2.6 if i == 0 else 1.7, 1.1)
+	statue(at, node, at.x)
+	main.hazards.spray("dust_ring", at, 1.1)
+	main.sfx.play("rock")
+
+
+func nudge(at: Vector3, radius: float) -> void:
+	for panel in panels:
+		var ends := _ends(panel)
+		var near := Geometry3D.get_closest_point_to_segment(Build.flat(at), ends[0], ends[1])
+		var gap := near - Build.flat(at)
+		if panel.drop == 0 and gap.length() < radius + 0.5:
+			var from: Vector3 = panel.pos
+			panel.pos = main.clamp_to_street(from + gap.normalized() * minf(radius + 0.5 - gap.length(), NUDGE), HALF)
+			if panel.pos.distance_to(from) < 0.02 and gap.length() < radius * 0.5:
+				shatter(panel)
+				return
+	for stone: Node3D in main.hazards.boulders():
+		var gap := Build.flat(stone.position - at)
+		if gap.length() < radius + 1.4:
+			stone.position = main.clamp_to_street(stone.position + gap.normalized() * minf(radius + 1.4 - gap.length(), NUDGE), 1.0)
+
+
+func near_things(at: Vector3, reach: float) -> Array:
+	var all: Array = panels.map(func(p: Dictionary) -> Vector3: return p.pos) + main.hazards.boulders().map(func(s: Node3D) -> Vector3: return Build.flat(s.position)) + [main.player.position]
+	return all.filter(func(spot: Vector3) -> bool: return spot.distance_to(at) < reach)
+
+
+func fling(stone: Node3D, to: Vector3) -> void:
+	main.hazards._release(stone)
+	var from := stone.position
+	main.hazards.warn_circle(to, FLUNG_RADIUS, FLUNG, "splat")
+	main.sfx.play("whistle")
+	main.hazards._track("flung", stone, func(t: int, node: Node3D) -> bool:
+		var u := float(t) / FLUNG
+		node.position = from.lerp(to, u) + Vector3.UP * 13.0 * u * (1.0 - u)
+		node.rotation += Vector3(0.21, 0.06, 0.1)
+		if t < FLUNG:
+			return false
+		main.crash(to, FLUNG_RADIUS, "Hurled statue", 0.6, false)
+		main.hazards.rocks(to, 9, 0.3, 1.1)
+		return true)
+
+
+func glass_between(from: Vector3, to: Vector3) -> Dictionary:
+	var best := {}
+	var least := INF
+	for panel in panels:
+		if panel.drop > 0:
+			continue
+		var ends := _ends(panel)
+		var hit: Variant = Geometry2D.segment_intersects_segment(Vector2(from.x, from.z), Vector2(to.x, to.z), Vector2(ends[0].x, ends[0].z), Vector2(ends[1].x, ends[1].z))
+		if hit == null:
+			continue
+		var at := Vector3(hit.x, 0, hit.y)
+		if at.distance_to(from) < least:
+			least = at.distance_to(from)
+			best = {panel = panel, at = at}
+	return best
+
+
+func burden(panel: Dictionary, amount: float) -> void:
+	panel.wear += amount
+	panel.shine = 1.0
+	if panel.wear >= WEAR:
+		shatter(panel)
+
+
+func shatter(panel: Dictionary) -> void:
+	if not panel in panels:
+		return
+	panels.erase(panel)
+	var ends := _ends(panel)
+	for i in 14:
+		var bit: Node3D = main.street.bit("Shard")
+		main.hazards.add_child(bit)
+		bit.position = ends[0].lerp(ends[1], randf()) + Vector3.UP * randf_range(0.8, 4.8)
+		bit.rotation = Vector3(randf(), randf(), randf()) * TAU
+		bit.scale = Vector3.ONE * randf_range(0.4, 0.95)
+		main.hazards.toss(bit, Vector3(randf_range(-0.2, 0.2), randf_range(0.05, 0.4), randf_range(-0.2, 0.2)), Vector3(0.2, 0.1, 0.24) * randf_range(-1, 1), 60)
+	main.hazards.spray("sparks", panel.pos + Vector3.UP * 2.5, 2.0, Color("dff4ff"))
+	main.hazards.wave(panel.pos + Vector3.UP * 2.0, 6.0, Color("dff4ff"))
+	main.sfx.play("frost")
+	main.sfx.play("shatter")
+	panel.node.queue_free()
+
+
+func smash(from: Vector3, to: Vector3, radius: float) -> void:
+	for panel in panels.duplicate():
+		var ends := _ends(panel)
+		var near := Geometry3D.get_closest_points_between_segments(from, to, ends[0], ends[1])
+		if panel.drop == 0 and near[0].distance_to(near[1]) < radius + 0.4:
+			shatter(panel)
+
+
+func clear_glass() -> void:
+	for panel in panels.duplicate():
+		shatter(panel)
+
+
+func strike(reaches: Callable, way: Vector3, force: float) -> Vector3:
+	var contact := Vector3.ZERO
+	for item: Dictionary in main.hazards._items.duplicate():
+		if item.kind == "venom" and is_instance_valid(item.node) and reaches.call(item.node.position, 1.2):
+			contact = item.node.position
+			pop(item)
+	if force < 1.0:
+		return contact
+	for panel in panels:
+		if panel.drop > 0 or not _ends(panel).any(func(at: Vector3) -> bool: return reaches.call(at.lerp(panel.pos, 0.35), 1.0)):
+			continue
+		contact = panel.pos + Vector3.UP * 1.6
+		panel.pos = main.clamp_to_street(panel.pos + way * 3.0 * force, HALF)
+		panel.turn = atan2(way.x, way.z)
+		main.hazards.spray("drag_sparks", panel.pos, 1.0)
+	return contact
+
+
+func pop(item: Dictionary) -> void:
+	main.hazards.spray("water", item.node.position, 0.4, Build.hue("acid"))
+	main.hazards.flash(item.node.position, 3.0, Build.hue("acid"))
+	main.hazards.drop([item.node])
+
+
+func shot(from: Vector3, to: Vector3) -> bool:
+	for item: Dictionary in main.hazards._items.duplicate():
+		if item.kind == "venom" and is_instance_valid(item.node) and main.near_line(item.node.position, from, to, 1.3):
+			pop(item)
+			return true
+	for panel in panels:
+		var ends := _ends(panel)
+		var hit: Variant = Geometry2D.segment_intersects_segment(Vector2(from.x, from.z), Vector2(to.x, to.z), Vector2(ends[0].x, ends[0].z), Vector2(ends[1].x, ends[1].z))
+		if panel.drop == 0 and hit != null and lerpf(from.y, to.y, clampf((Vector2(hit) - Vector2(from.x, from.z)).length() / maxf(Vector2(to.x - from.x, to.z - from.z).length(), 0.01), 0.0, 1.0)) < TALL:
+			panel.shine = 0.5
+			return false
+	return super(from, to)
+
+
+func mirror_beam(from: Callable, to: Callable, time: int) -> void:
+	var beam := Gaze.new()
+	main.hazards._track("glare", beam, func(t: int, _node: Node3D) -> bool:
+		beam.aim(from.call(), to.call(), 0.9, clampf((time - t) / 6.0, 0.0, 1.0) * minf(t / 5.0, 1.0))
+		if t % 4 == 0:
+			main.hazards.spray("sparks", to.call(), 1.0, Build.hue("stone"))
+			main.jolt(0.2)
+		return t >= time)
+
+
+func restock(count: int) -> void:
+	for i in PANELS.size():
+		var at: Vector3 = PANELS[i][0]
+		if count <= 0 or panels.any(func(p: Dictionary) -> bool: return p.home == i or p.pos.distance_to(at) < 5.0) or main.player.position.distance_to(at) < 4.5:
+			continue
+		count -= 1
+		var panel := _raise(i)
+		panel.drop = DROP_FRAMES
+		panel.node.position = at + Vector3.UP * 40.0
+
+
+func tick() -> void:
+	_clock += 1
+	if _clock % TRICKLE == 0 and main.titan.health > 0.0:
+		restock(1)
+	for panel in panels:
+		if panel.drop > 0:
+			panel.drop -= 1
+			var u: float = panel.drop / float(DROP_FRAMES)
+			panel.node.position = panel.pos + Vector3.UP * 40.0 * u * u
+			if panel.drop == 0:
+				main.hazards.spray("dust_ring", panel.pos, 1.3)
+				main.sfx.play("step")
+				main.jolt(0.2)
+			continue
+		panel.shine = move_toward(panel.shine, 0.0, 0.06)
+		panel.charge = maxi(panel.charge - 1, 0)
+		panel.node.position = panel.node.position.lerp(panel.pos, 0.2)
+		panel.node.rotation.y = lerp_angle(panel.node.rotation.y, panel.turn, 0.2)
+		panel.paint.set_shader_parameter("wear", panel.wear / WEAR)
+		panel.paint.set_shader_parameter("shine", panel.shine)
+
+
+func _drop(tower: Dictionary) -> void:
+	towers.erase(tower)
+	var from: Vector3 = tower.node.position
+	var spot := Build.flat(main.titan.center()) + Vector3(0, 0, 1.0)
+	var near := spot.distance_to(Build.flat(from)) < GONDOLA_REACH
+	if not near:
+		spot = Vector3(from.x * 0.8, 0, from.z)
+	main.sfx.play("groan")
+	main.hazards.spray("sparks", tower.pos, 1.6)
+	main.hazards.track_prop("falling", tower.node, func(t: int, node: Node3D) -> bool:
+		var u := t / float(GONDOLA_FALL)
+		node.position = from.lerp(spot + Vector3.UP * (9.0 if near else 0.5), pow(u, 1.5)) + Vector3.UP * 7.0 * u * (1.0 - u)
+		node.rotation += Vector3(0.05, 0.02, 0.07)
+		if t < GONDOLA_FALL:
+			return false
+		main.crash(spot, 3.0, "", 0.9, false)
+		main.hazards.spray("bloom", node.position, 1.2, Color("dff4ff"))
+		main.hazards.spray("debris", node.position, 2.0)
+		main.sfx.play("wreck")
+		main.sfx.play("shatter")
+		if near:
+			main.titan.quench()
+		return true)

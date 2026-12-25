@@ -4,6 +4,13 @@ const BOULDER_RADIUS := 3.1
 const CAR_RADIUS := 5.2
 const MAX_BOULDERS := 3
 const FLIGHT := 26
+const DANGER := 4.0
+const LOB := {flight = FLIGHT, arch = 12.0, power = 0.6, glint = 16, size = 1.0, full = 1.0, lock = FLIGHT, hard = false}
+const SKID := 14
+const SKID_FAR := 2.6
+const SMEAR := 0.8
+const FULL := Vector3(4.0, 3.6, 4.0)
+const CROSSWISE := Transform3D(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, -0.8, 0))
 const RING_SPEED := 18.0 / 60.0
 const RING_END := 34.0
 const SLABS := 56
@@ -50,7 +57,7 @@ func warn_lane(center: Vector3, half: float, way: float, tell: int, long := 18.2
 	return node
 
 
-func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius := 0.0, hold := Callable(), follow := Callable()) -> void:
+func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius := 0.0, hold := Callable(), follow := Callable(), pace := LOB) -> void:
 	var state := {aimed = true, rest = false, car = car != null, to = pos}
 	if radius == 0.0:
 		radius = CAR_RADIUS if car else BOULDER_RADIUS
@@ -58,13 +65,14 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 		hold = func() -> Vector3: return hand.pos + Vector3(0, 2.6, 0.4)
 	var paint := Build.stone(Color("a89f94"))
 	paint.next_pass = Build.paint(Color.WHITE, false, Build.INK, 0.03).next_pass
-	var stone := Build.add(self, _rocks[0], paint, hold.call())
-	stone.scale = Vector3(4.0, 3.6, 4.0)
+	var stone := Build.add(self, _rocks[0], paint)
+	stone.scale = FULL
 	if car:
 		stone.scale = Vector3.ONE
 		stone.mesh = null
 		car.reparent(stone, false)
 		car.position = Vector3.ZERO
+	_carry(stone, hold.call(), car, pace.size)
 	stone.set_meta("state", state)
 	var trail := Particles.make("meteor", 1.0)
 	trail.emitting = false
@@ -76,34 +84,58 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 	var from := [Vector3.ZERO]
 	_track("boulder", stone, func(t: int, _stone: Node3D) -> bool:
 		if state.rest:
+			if pace.hard and t <= tell + SKID:
+				var gone := float(t - tell) / SKID
+				var way := Build.flat(state.to - from[0]).normalized()
+				stone.position = state.to.lerp(main.clamp_to_street(state.to + way * SKID_FAR, 1.9), 1.0 - pow(1.0 - gone, 3.0)) + Vector3.UP * (1.0 + 1.3 * sin(PI * gone) * (1.0 - gone))
+				stone.rotate(Vector3.UP.cross(way).normalized(), 0.22 * (1.0 - gone))
 			return false
-		if t < tell - FLIGHT:
+		if t == tell - pace.glint:
+			main.glint(stone.position)
+		if t < tell - pace.flight:
 			if hand.out() or main.titan.kneel > 0 or main.titan.reeling():
 				shatter(stone)
 				return false
-			if follow.is_valid():
+			if follow.is_valid() and t < tell - pace.lock:
 				state.to = follow.call()
-			stone.position = hold.call()
+			_carry(stone, hold.call(), car, pace.size)
 			from[0] = stone.position
 			return false
-		if t == tell - FLIGHT:
+		if t == tell - pace.flight:
+			state.flying = true
 			trail.emitting = true
 			main.sfx.play("swing_heavy")
 			main.sfx.play("whistle")
-		if t == tell - main.titan.GLINT_FRAMES:
-			main.glint(stone.position)
-		var u := float(t - tell + FLIGHT) / FLIGHT
-		stone.position = from[0].lerp(state.to + Vector3(0, 1.0, 0), u) + Vector3(0, 12.0 * u * (1.0 - u), 0)
+			if pace.hard:
+				wave(from[0], 7.0)
+				spray("bloom", from[0], 0.8, Color("ffe2b0"), state.to - from[0])
+		var u: float = float(t - tell + pace.flight) / pace.flight
+		stone.position = from[0].lerp(state.to + Vector3(0, 1.0, 0), u) + Vector3(0, pace.arch * u * (1.0 - u), 0)
+		if car == null:
+			stone.scale = stone.scale.move_toward(FULL * pace.full, 0.2)
 		stone.rotation += Vector3(0.17, 0.05, 0)
+		if pace.hard and t < tell:
+			if t == tell - pace.flight:
+				state.turn = stone.basis.orthonormalized()
+			state.turn = Basis(Vector3.UP.cross(state.to - from[0]).normalized(), 0.5) * state.turn
+			var way: Vector3 = (state.to - from[0]).normalized()
+			stone.basis = Basis(Vector3.RIGHT + way * way.x * SMEAR, Vector3.UP + way * way.y * SMEAR, Vector3.BACK + way * way.z * SMEAR) * state.turn.scaled_local(Vector3.ONE if car else FULL * lerpf(pace.size, pace.full, u))
+			spray("step_dust", Build.flat(stone.position), 2.0)
 		if t < tell:
 			return false
+		if pace.hard:
+			stone.basis = state.turn.scaled_local(Vector3.ONE if car else FULL * pace.full)
 		trail.emitting = false
 		if car:
 			_release(stone)
 			main.wreck(state.to, stone, radius, "Hurled car")
 			return false
-		main.crash(state.to, radius, "Hurled boulder", 0.6)
+		if pace.hard:
+			main.bombard(state.to, radius, state.to - from[0], "Hurled boulder")
+		else:
+			main.crash(state.to, radius, "Hurled boulder", pace.power)
 		state.rest = true
+		state.flying = false
 		paint.next_pass.albedo_color = Build.ACT
 		paint.set_shader_parameter("tint", Color("8fd8ea"))
 		var resting := boulders()
@@ -112,8 +144,21 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 		return false)
 
 
+func _carry(stone: Node3D, at: Variant, car: Node3D, size: float) -> void:
+	if at is Vector3:
+		stone.position = at
+		return
+	stone.transform = (at as Transform3D).scaled_local(Vector3.ONE if car else FULL * size)
+	if car:
+		car.transform = CROSSWISE
+
+
 func stones() -> Array:
 	return _items.filter(func(i: Dictionary) -> bool: return i.kind == "boulder").map(func(i: Dictionary) -> Node3D: return i.node)
+
+
+func incoming() -> Array:
+	return stones().filter(func(s: Node3D) -> bool: return s.get_meta("state").get("flying", false) and s.get_meta("state").to.distance_to(main.player.position) < DANGER).map(func(s: Node3D) -> Dictionary: return {part = "incoming", pos = s.get_meta("state").to + Vector3.UP, radius = 2.0})
 
 
 func boulders() -> Array:
@@ -249,10 +294,10 @@ func stream(from: Vector3, to: Vector3, half: float, time: int, mouth: Callable,
 	return node
 
 
-func rend(from: Vector3, to: Vector3, half: float, time: int) -> void:
+func rend(from: Vector3, to: Vector3, half: float, time: int, title := "Claw rend") -> void:
 	_track("rend", Node3D.new(), func(t: int, _node: Node3D) -> bool:
 		var spot := from.lerp(to, minf(float(t) / time, 1.0))
-		main.hit_point(spot, half + main.Player.RADIUS, "Claw rend")
+		main.hit_point(spot, half + main.Player.RADIUS, title)
 		if t % 2 == 0:
 			crater(spot, half * 0.9)
 			spray("plume", spot, 0.7)
@@ -345,16 +390,16 @@ static func tide_bulge(x: float) -> float:
 	return 1.5 * sin(x * 0.21) + 0.8 * sin(x * 0.47 + 1.7)
 
 
-func leave(element: String, spot: Vector3, wide: float) -> void:
+func leave(element: String, spot: Vector3, wide: float, life := 300) -> void:
 	match element:
 		"fire":
 			fire(spot, wide, 120)
 		"cold":
 			patch("ice", spot, wide * 1.2, ICE_FRAMES)
 		"acid":
-			patch("acid", spot, wide * 1.1, 300)
+			patch("acid", spot, wide * 1.1, life)
 		"poison":
-			patch("gas", spot, wide * 1.4, 300)
+			patch("gas", spot, wide * 1.4, life)
 		"lightning":
 			bolt(spot + Vector3(randf_range(-3, 3), 14, randf_range(-3, 3)), spot)
 
@@ -410,17 +455,22 @@ func _crowd(amount: int, paint: Material, mesh: Mesh = _card) -> MultiMeshInstan
 	return node
 
 
-func glob(from: Vector3, to: Vector3, tell: int, element: String, wide: float) -> void:
-	var sac := ShaderMaterial.new()
-	sac.shader = preload("res://shaders/glob.gdshader")
-	sac.set_shader_parameter("glow", Build.hue(element))
+func sac(at: Vector3, element: String, radius: float, drops: float) -> Node3D:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/glob.gdshader")
+	paint.set_shader_parameter("glow", Build.hue(element))
 	var bead := SphereMesh.new()
-	bead.radius = 1.0
-	bead.height = 2.0
+	bead.radius = radius
+	bead.height = radius * 2.0
 	bead.radial_segments = 9
 	bead.rings = 5
-	var ball := Build.add(self, bead, sac, from)
-	ball.add_child(Particles.make("drops", 1.5, Build.hue(element)))
+	var ball := Build.add(self, bead, paint, at)
+	ball.add_child(Particles.make("drops", drops, Build.hue(element)))
+	return ball
+
+
+func glob(from: Vector3, to: Vector3, tell: int, element: String, wide: float, life := 300) -> void:
+	var ball := sac(from, element, 1.0, 1.5)
 	warn_circle(to, wide, tell, "splat", element)
 	_track("glob", ball, func(t: int, drop: Node3D) -> bool:
 		var u := float(t) / tell
@@ -429,7 +479,7 @@ func glob(from: Vector3, to: Vector3, tell: int, element: String, wide: float) -
 		drop.basis = _along(before - drop.position).scaled_local(Vector3(0.85, 1.5, 0.85) * (0.6 + 0.16 * wide))
 		if t < tell:
 			return false
-		main.splat(to, element, wide)
+		main.splat(to, element, wide, life)
 		return true)
 
 
@@ -573,6 +623,44 @@ func pools(kind: String, at: Vector3, radius: float) -> Array[Node3D]:
 			if state.left > 0 and (kind == "" or state.kind == kind) and Build.flat(item.node.position - at).length() < state.wide + radius:
 				found.append(item.node)
 	return found
+
+
+func delay(wait: int, deed: Callable) -> void:
+	_track("rend", Node3D.new(), func(t: int, _node: Node3D) -> bool:
+		if t < wait:
+			return false
+		deed.call()
+		return true)
+
+
+func shard(from: Vector3, to: Vector3, tell: int, wide: float, title: String) -> void:
+	warn_circle(to, wide, tell, "splat")
+	var stone := Build.add(self, _rocks[1], Build.stone(Color("a9a69e")), from)
+	stone.scale = Vector3.ONE * wide * 0.62
+	_track("glob", stone, func(t: int, _node: Node3D) -> bool:
+		var u := float(t) / tell
+		stone.position = from.lerp(to, u) + Vector3.UP * 26.0 * u * (1.0 - u)
+		stone.rotation += Vector3(0.13, 0.04, 0.07)
+		if t < tell:
+			return false
+		main.crash(to, wide, title, 0.35, false)
+		return true)
+
+
+func falling_stone(spot: Vector3, tell: int, wide: float, title: String) -> void:
+	warn_circle(spot, wide, tell, "splat")
+	var stone := Build.add(self, _rocks[0], Build.stone(Color("a9a69e")), spot + Vector3.UP * 50.0)
+	stone.scale = Vector3.ONE * wide * 0.8
+	stone.visible = false
+	_track("glob", stone, func(t: int, _node: Node3D) -> bool:
+		var u := maxf(1.0 - (tell - t) / 22.0, 0.0)
+		stone.visible = u > 0.0
+		stone.position.y = 34.0 * (1.0 - u * u)
+		stone.rotation += Vector3(0.09, 0.02, 0.05)
+		if t < tell:
+			return false
+		main.crash(spot, wide, title, 0.45, false)
+		return true)
 
 
 func trench(pos: Vector3, wait: int) -> void:

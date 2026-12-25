@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode fog_disabled;
 
+#include "petrify.gdshaderinc"
+
 uniform vec3 deep : source_color = vec3(0.1);
 uniform vec3 horn : source_color = vec3(0.75, 0.7, 0.6);
 uniform vec3 glow : source_color = vec3(0.6, 0.3, 1.0);
@@ -17,4 +19,8 @@ void fragment() {
 	ROUGHNESS = mix(0.6, 0.35, tip);
 	SPECULAR = 0.5;
 	EMISSION = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * color * 0.4 + glow * heat * heat * tip * gleam * 0.7;
+	float rock = petrified((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y / 17.0, 0.5);
+	ALBEDO = mix(ALBEDO, rocky(color * 0.4, tip), rock);
+	ROUGHNESS = mix(ROUGHNESS, 1.0, rock);
+	EMISSION *= 1.0 - rock;
 }

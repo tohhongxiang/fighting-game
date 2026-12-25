@@ -9,7 +9,7 @@ const MOLTEN := Color(2.6, 1.6, 0.35)
 const ELEMENTS := {
 	fire = [Color("fff0a0"), Color("ff8a12"), Color("d62406")], cold = [Color("ffffff"), Color("a6dcff"), Color("4a86d8")],
 	lightning = [Color("ffffff"), Color("6aa8ff"), Color("2a48e8")], acid = [Color("f4ffb0"), Color("bdf01c"), Color("5c8a06")],
-	poison = [Color("f6c8ff"), Color("b545f2"), Color("5a1696")],
+	poison = [Color("f6c8ff"), Color("b545f2"), Color("5a1696")], stone = [Color("fff6d0"), Color("ffcf5a"), Color("8d8a7c")],
 }
 const GASH := Color(2.4, 0.12, 0.4)
 

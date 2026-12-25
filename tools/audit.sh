@@ -1,7 +1,7 @@
 source "$(dirname "$0")/env.sh"
 export BOSS=${BOSS:-talos}
 list="$ROOT/tools/audit_known.json"
-[ "$BOSS" = hydra ] && list="$ROOT/tools/audit_known_hydra.json"
+[ "$BOSS" = talos ] || list="$ROOT/tools/audit_known_$BOSS.json"
 out=$(cygpath -m "$WORK/audit_$BOSS")
 node "$ROOT/tools/audit.mjs" "$GODOT" "$ROOT/game" "$out" "$(cygpath -m "$list")" "$@"
 bad=$?

@@ -1,0 +1,763 @@
+extends SceneTree
+
+const Bot = preload("res://tests/bot.gd")
+const Build = preload("res://build.gd")
+const Medusa = preload("res://medusa.gd")
+const HAIR := ["volley", "lash", "drip"]
+
+var main: Node3D
+var medusa: Node3D
+var failures := 0
+var held := true
+
+
+func _initialize() -> void:
+	main = load("res://main.tscn").instantiate()
+	main.manual = true
+	root.add_child(main)
+	await process_frame
+	main.travel(main.stage_of("medusa"))
+	var asked := OS.get_cmdline_user_args()
+	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _her_face_stays_on_the_screen, _kneel_offers_the_brow, _a_break_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death]
+	if asked.size() == 2:
+		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
+	for test in [_fight_can_be_finished] if "bots" in asked else tests:
+		_fresh()
+		await test.call()
+		print("done ", test.get_method())
+	print("FAILED %d" % failures if failures else "ALL PASSED")
+	quit(1 if failures else 0)
+
+
+func _fresh() -> void:
+	main.restart(11)
+	seed(11)
+	main.best = 0
+	medusa = main.titan
+	medusa._last = "roar"
+	held = true
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("  FAIL: " + what)
+
+
+func _play(frames: int, change := {}, mortal := false) -> void:
+	for i in frames:
+		var input := Bot.idle()
+		input.merge(change, true)
+		if held:
+			medusa._hair_pause = 1 << 30
+			if not medusa._attack.is_valid():
+				medusa._pause = 1 << 30
+		main.step(input)
+		if not mortal:
+			main.player.health = 5
+
+
+func _attacks() -> Dictionary:
+	return {
+		stare = medusa._stare, fan = medusa._fan, sweep = medusa._sweep, slam = medusa._slam, constrict = medusa._constrict, claw = medusa._claw,
+		scream = medusa._scream, lunge = medusa._lunge, roar = medusa._roar, volley = medusa._volley, lash = medusa._lash, drip = medusa._drip,
+	}
+
+
+func _force(title: String) -> void:
+	medusa._stop()
+	medusa._hush()
+	if title in HAIR:
+		medusa._hair = _attacks()[title]
+		medusa._hair_t = 0
+	else:
+		medusa._attack = _attacks()[title]
+		medusa._t = 0
+
+
+func _over() -> bool:
+	return not medusa._attack.is_valid() and not medusa._hair.is_valid()
+
+
+func _clear_floor() -> void:
+	main.arena.panels.map(func(p: Dictionary) -> void: p.node.queue_free())
+	main.arena.panels.clear()
+	for stone: Node3D in main.hazards.boulders():
+		main.hazards.drop([stone])
+
+
+func _shelter(i: int) -> Vector3:
+	var panel: Dictionary = main.arena.panels[i]
+	return panel.pos + Build.flat(panel.pos - medusa.eyes()).normalized() * 2.2
+
+
+func _a_panel_sends_the_gaze_back() -> void:
+	for title: String in ["stare", "fan"]:
+		_fresh()
+		main.player.position = _shelter(0)
+		_play(60)
+		main.player.position = _shelter(0)
+		var health: float = medusa.health
+		_force(title)
+		for i in 110:
+			_play(1, {}, true)
+			if medusa.kneel > 0:
+				break
+		_check(medusa.kneel > 0 and medusa.health < health and main.player.health == 5, "%s behind glass returns to her" % title)
+		_check(main.arena.panels.size() == 4 and medusa.snakes().size() == 11 - Medusa.PETRIFIED, "the panel breaks and three snakes are stone, %d panels, %d snakes" % [main.arena.panels.size(), medusa.snakes().size()])
+
+
+func _a_bare_panel_only_cracks() -> void:
+	main.player.position = Vector3(0, 0, 3)
+	_play(30)
+	var panel: Dictionary = main.arena.panels[0]
+	var way := Build.flat(panel.pos - medusa.eyes()).normalized()
+	for i in 20:
+		medusa._shine(null, Build.flat(medusa.eyes()), way, 1.5, 1.0)
+	_check(panel.wear >= 19.0 and medusa.kneel == 0 and panel in main.arena.panels, "a gaze without the hero behind the glass only cracks it")
+	for i in 40:
+		medusa._shine(null, Build.flat(medusa.eyes()), way, 1.5, 1.0)
+	_check(not panel in main.arena.panels and medusa.kneel == 0, "then the glass breaks")
+
+
+func _the_gaze_turns_the_hero_to_stone() -> void:
+	_clear_floor()
+	main.player.position = Vector3(0, 0, 8)
+	_play(60)
+	_force("stare")
+	for i in 120:
+		_play(1, {}, true)
+		if main.player.health < 5:
+			break
+	var at: Vector3 = main.player.position
+	_check(main.player.ills.has("stone") and main.cause == "Petrifying gaze", "the gaze turns her to stone")
+	medusa._stop()
+	_play(30, {move = Vector2.DOWN})
+	_check(Build.flat(main.player.position - at).length() < 3.6, "stone does not walk, %.1f m" % Build.flat(main.player.position - at).length())
+	at = main.player.position
+	_play(50, {move = Vector2.UP})
+	_check(main.player.position.distance_to(at) > 2.0, "then she walks again")
+
+
+func _panels_come_back() -> void:
+	main.player.position = Vector3(0, 0, 4)
+	main.arena.clear_glass()
+	_check(main.arena.panels.is_empty(), "all glass breaks")
+	_play(main.arena.TRICKLE * 3 + 60)
+	_check(main.arena.panels.size() >= 3, "new glass comes down, %d" % main.arena.panels.size())
+
+
+func _a_heavy_strike_turns_a_panel() -> void:
+	var panel: Dictionary = main.arena.panels[0]
+	var turn: float = panel.turn
+	main.player.position = panel.pos + Vector3(0, 0, 2.2)
+	main.arena.strike(main._in_reach.bind(main.player.position, Vector3(-1, 0, -1).normalized(), 3.0), Vector3(-1, 0, -1).normalized(), 0.0)
+	_check(panel.turn == turn, "a light strike leaves the glass")
+	var at: Vector3 = panel.pos
+	main.arena.strike(main._in_reach.bind(main.player.position, Vector3(-1, 0, -1).normalized(), 3.0), Vector3(-1, 0, -1).normalized(), 1.0)
+	_check(panel.turn != turn and panel.pos.distance_to(at) > 1.0, "a heavy strike turns and shoves it")
+
+
+func _a_struck_statue_stuns_her() -> void:
+	_play(20)
+	var stones: Array = main.hazards.boulders()
+	_check(stones.size() == 4, "statues stand on the terrace, %d" % stones.size())
+	var health: float = medusa.health
+	main.hazards.return_boulder(stones[0], 0.0)
+	_play(20)
+	_check(medusa.health < health and medusa.kneel > 0, "a struck statue flies at her and stuns her")
+
+
+func _a_flung_statue_keeps_its_circle() -> void:
+	_play(20)
+	main.arena.fling(main.hazards.boulders()[0], main.player.position)
+	_play(6)
+	medusa.quench()
+	_play(6)
+	_check(main.hazards.count("flung") == 1 and main.hazards.count("splat") == 1, "a stun keeps the circle of a statue in the air")
+
+
+func _a_lash_keeps_its_pace() -> void:
+	medusa.health = medusa.MAX_HEALTH * 0.51
+	_play(20)
+	held = false
+	medusa._pause = 1 << 30
+	medusa._hair_bag.assign(["lash"])
+	medusa._hair_pause = 1
+	_play(30)
+	_check(medusa._hair.is_valid(), "the lash runs")
+	medusa.health = medusa.MAX_HEALTH * 0.4
+	var early := 0
+	for i in 200:
+		var due: bool = medusa._hair.is_valid() and medusa._hair_t < 46
+		_play(1, {}, true)
+		early += int(due and main.player.health < 5)
+		main.player.health = 5
+	_check(early == 0, "a lash does not speed up at half health")
+
+
+func _a_skipped_intro_stays_skipped() -> void:
+	medusa.greet()
+	_play(20)
+	main.curtain()
+	medusa._start_kneel(40)
+	_play(60)
+	medusa._pause = 0
+	main.step(Bot.idle())
+	_check(not (medusa._attack.is_valid() and medusa._attack.get_method() == "_wake") and medusa._gleam == 1.0, "a stun ends the intro for good")
+
+
+func _the_sweep_throws_statues() -> void:
+	main.player.position = Vector3(0, 0, 5)
+	_play(60)
+	_force("sweep")
+	var flung := 0
+	for i in 130:
+		_play(1)
+		flung = maxi(flung, main.hazards.count("flung"))
+	_check(flung > 0, "the tail throws statues")
+
+
+func _a_gondola_falls_on_her() -> void:
+	_play(20)
+	var health: float = medusa.health
+	var tower: Dictionary = main.arena.towers[0]
+	main.bullet_hit(tower.pos + Vector3(4, -2, 6), tower.pos)
+	_play(60)
+	_check(main.arena.towers.size() == 1 and medusa.kneel > 0 and medusa.health < health - 80.0, "a gondola falls on her")
+
+
+func _venom_can_be_shot() -> void:
+	main.player.position = Vector3(0, 0, 14)
+	_play(30)
+	_force("volley")
+	_play(34)
+	var before: int = main.hazards.count("venom")
+	var drop: Dictionary = main.hazards._items.filter(func(i: Dictionary) -> bool: return i.kind == "venom")[0]
+	main.bullet_hit(drop.node.position + Vector3(0, 0, 4), drop.node.position - Vector3(0, 0, 1))
+	_check(before > 0 and main.hazards.count("venom") == before - 1, "a shot bursts the venom")
+
+
+func _broken_parts_lose_their_attacks() -> void:
+	main.player.position = Vector3(0, 0, 2)
+	_play(20)
+	_check(medusa._options().size() == 8, "she knows eight attacks, %s" % [medusa._options().keys()])
+	medusa.take("crown", 999.0, 0.0, false)
+	_check(not medusa._options().has("stare") and not medusa._options().has("fan") and main.broken == 1, "a broken crown ends the gaze")
+	medusa.health = Medusa.MAX_HEALTH
+	medusa.take("blade", 999.0, 0.0, false)
+	_check(not medusa._options().has("sweep") and not medusa._options().has("slam"), "a broken tail blade ends the sweep and the slam")
+	medusa.health = Medusa.MAX_HEALTH
+	medusa.take("left hand", 999.0, 0.0, false)
+	_check(medusa._options().has("claw"), "one hand still strikes")
+	medusa.health = Medusa.MAX_HEALTH
+	medusa.take("right hand", 999.0, 0.0, false)
+	_check(not medusa._options().has("claw"), "without hands no claws")
+
+
+func _stone_snakes_stop_the_hair() -> void:
+	held = false
+	medusa._pause = 1 << 30
+	medusa._petrify(11)
+	medusa._hair_pause = 1
+	_play(60)
+	_check(medusa.snakes().is_empty() and not medusa._hair.is_valid(), "stone snakes do not attack")
+
+
+func _hits_stay_inside_their_warning() -> void:
+	for title: String in ["fan", "sweep", "slam", "constrict", "lunge", "scream", "claw", "lash"]:
+		for fury: bool in [false, true]:
+			var outside := {}
+			var turn := 0
+			for x in range(-26, 27, 13):
+				for z in range(-8, 18, 5):
+					_fresh()
+					_clear_floor()
+					medusa._fury = fury
+					medusa._enraged = fury
+					medusa.health = 900.0 if fury else 1900.0
+					main.player.position = [Vector3(2, 0, 4), Vector3(-26, 0, 0), Vector3(26, 0, 17)][turn % 3]
+					turn += 1
+					_play(20)
+					_force(title)
+					_play(2)
+					main.player.position = main.keep_inside(Vector3(x, 0, z))
+					var warned := -100
+					for i in 210:
+						for item: Dictionary in main.hazards._items:
+							if item.kind in ["warning", "stray"]:
+								var half: Vector2 = item.node.get_meta("half") + Vector2.ONE * 0.5
+								var local: Vector3 = item.node.transform.affine_inverse() * main.player.position
+								if absf(local.x) < half.x and absf(local.z) < half.y if item.node.get_meta("lane") else Build.flat(local).length() < half.x:
+									warned = i
+						_play(1, {}, true)
+						if main.player.health < 5 and i - warned > 30 and main.cause != "Shock ring":
+							outside[main.cause] = outside.get(main.cause, 0) + 1
+						main.player.health = 5
+			_check(outside.is_empty(), "%s%s hits only where it warns, outside: %s" % [title, " (fury)" if fury else "", outside])
+
+
+func _claws_and_snakes_land_on_their_circle() -> void:
+	for fury: bool in [false, true]:
+		for x: float in [-9.0, 0.0, 9.0]:
+			_fresh()
+			_clear_floor()
+			medusa._fury = fury
+			main.player.position = Vector3(x, 0, 1)
+			_play(80)
+			main.player.position = Vector3(x, 0, 1)
+			_force("claw")
+			_play(37 if fury else 45)
+			var hand: RefCounted = medusa._paws[0]
+			var off := Build.flat(hand.palm() - medusa._aims[0]).length()
+			_check(off < 1.6, "the claw lands on its circle at %.0f, %.1f m off" % [x, off])
+			_fresh()
+			_play(40)
+			_force("lash")
+			_play(47)
+			_check(Build.flat(medusa._team[0].pos - medusa._spots[0]).length() < 0.8, "the snake lands on its circle")
+
+
+func _the_ring_can_be_left() -> void:
+	var free := 0
+	for turn in 8:
+		_fresh()
+		_clear_floor()
+		main.player.position = Vector3(3, 0, 7)
+		_play(40)
+		main.player.health = 5
+		_force("constrict")
+		var way := Vector2.from_angle(turn * PI / 4.0)
+		var hurt := false
+		for i in 130:
+			_play(1, {move = way, roll = i % 30 == 25}, true)
+			hurt = hurt or main.player.health < 5
+			main.player.health = 5
+		free += int(not hurt)
+	_check(free >= 3, "a hero who rolls leaves the ring, %d of 8 ways" % free)
+
+
+func _dodge(title: String, fury: bool, way: Vector2, lead: int, zigzag := false) -> int:
+	_fresh()
+	_clear_floor()
+	medusa.health = 900.0 if fury else 1900.0
+	medusa._fury = fury
+	medusa._enraged = fury
+	main.player.position = Vector3(0, 0, 1.5 if title == "claw" else 7.0)
+	_play(60)
+	main.player.health = 5
+	_force(title)
+	var hits := 0
+	for i in 300:
+		var me: Vector3 = main.player.position
+		var now := false
+		for item: Dictionary in main.hazards._items:
+			var at: Vector3 = me - item.node.position
+			if item.kind == "ring" and item.node.visible:
+				now = now or absf(Build.flat(at).length() - item.node.get_meta("radius")) < 1.6
+			elif item.kind == "venom":
+				now = now or at.length() < 3.6
+			elif item.kind == "pool" and Build.flat(at).length() < Medusa.VENOM_WIDE + 1.0 and lead > 0:
+				way = Vector2(at.x, at.z).normalized()
+			elif item.kind == "gaze" and item.node.has_meta("line"):
+				var line: Array = item.node.get_meta("line")
+				var off := Build.flat(me - Geometry3D.get_closest_point_to_segment(me, line[0], line[1]))
+				if off.length() < 2.0 + lead * 0.05 and main.player.state != main.player.State.ROLL and lead > 0:
+					now = true
+					if title == "stare":
+						way = -Vector2(off.x, off.z).normalized()
+			elif item.node.has_meta("half") and item.kind in ["warning", "stray", "splat"] and not item.node.has_meta("veil"):
+				var half: Vector2 = item.node.get_meta("half")
+				var local: Vector3 = item.node.transform.affine_inverse() * me
+				var inside := absf(local.x) < half.x + 0.4 and absf(local.z) < half.y + 0.4
+				now = now or inside and item.node.get_meta("paint").get_shader_parameter("fill") > 1.0 - lead * 0.01
+		if title == "sweep":
+			for k in range(1, 8):
+				now = now or Build.flat(me - Geometry3D.get_closest_point_to_segment(me, medusa._rig.tail.joints[k], medusa._rig.tail.joints[k + 1])).length() < 4.0 - lead * 0.03
+		_play(1, {move = way, roll = now and lead > 0}, true)
+		if zigzag and main.player.state == main.player.State.ROLL and main.player._t == 1:
+			way = -way
+		hits += 5 - main.player.health
+		main.player.health = 5
+	return hits
+
+
+func _every_attack_can_be_dodged() -> void:
+	for fury: bool in [false, true]:
+		for title: String in ["stare", "fan", "sweep", "slam", "constrict", "claw", "scream", "lunge", "volley", "lash", "drip"]:
+			_check(_dodge(title, fury, Vector2.ZERO, 0) > 0, "%s hits a hero who stands still" % title)
+			var least := 99
+			for lead: int in [12, 20, 30]:
+				for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+					for zigzag: bool in [false, true]:
+						if least > 0:
+							least = mini(least, _dodge(title, fury, way, lead, zigzag))
+			_check(least == 0, "%s%s can be dodged with rolls, best try took %d hits" % [title, " (fury)" if fury else "", least])
+
+
+func _a_still_player_loses() -> void:
+	held = false
+	medusa._pause = 0
+	for i in 4000:
+		if main.phase == main.Phase.LOST:
+			break
+		_play(1, {}, true)
+	_check(main.phase == main.Phase.LOST and main.cause != "", "a still player loses to a named hit")
+	print("  still player lasted %.1f s, last hit: %s" % [main.frame / 60.0, main.cause])
+	_play(31, {}, true)
+	_play(1, {roll = true}, true)
+	_check(main.phase == main.Phase.FIGHT and main.stage.title == "Medusa" and main.titan.snakes().size() == 11, "Space retries the same titan")
+
+
+func _every_attack_appears() -> void:
+	held = false
+	var seen := {}
+	medusa._pause = 0
+	for i in 6000:
+		main.player.position = Vector3(6.0 * sin(i * 0.01), 0, 2.0)
+		_play(1)
+		medusa.health = Medusa.MAX_HEALTH
+		for title: Callable in [medusa._attack, medusa._hair]:
+			if title.is_valid():
+				seen[title.get_method()] = true
+	_check(seen.size() >= 11, "each attack appears within 100 seconds, %s" % [seen.keys()])
+
+
+func _her_face_stays_on_the_screen() -> void:
+	var worst := 0.0
+	var where := ""
+	for title: String in _attacks():
+		_fresh()
+		main._camera.title = 0.0
+		main.player.position = Vector3(0, 0, 5)
+		_play(90)
+		_force(title)
+		for i in 60:
+			_play(1)
+			var seen: Vector3 = main._camera.transform.affine_inverse() * medusa.eyes()
+			var high := seen.y / (-seen.z * tan(deg_to_rad(main._camera.fov * 0.5)))
+			if high > worst:
+				worst = high
+				where = title
+	_check(worst < 0.88, "her eyes stay on the screen, highest %.2f in %s" % [worst, where])
+
+
+func _kneel_offers_the_brow() -> void:
+	_play(30)
+	medusa.take("body", 0.0, 200.0, false)
+	_play(70)
+	var spot: Dictionary = medusa.targets().filter(func(t: Dictionary) -> bool: return t.part == "plug")[0]
+	_check(spot.pos.y - spot.radius < 2.0, "her brow lies in reach, %.1f m high" % spot.pos.y)
+	main.player.health = 2
+	var health: float = medusa.health
+	medusa.take("plug", 40.0, 0.0, true)
+	_check(main.player.health == 3 and medusa.health <= health - 119.0, "a finisher heals and hits three times as hard")
+	_play(Medusa.RISE_FRAMES + 40)
+	_check(medusa.kneel == 0, "then she rises")
+
+
+func _a_break_during_each_attack_is_safe() -> void:
+	for title: String in _attacks():
+		for part: String in ["crown", "blade", "right hand", "hair", "body"]:
+			for moment: int in [5, 40, 62, 90]:
+				_fresh()
+				main.player.position = Vector3(2, 0, 2)
+				_play(20)
+				_force(title)
+				_play(moment)
+				medusa.take(part, 1.0 if part == "body" else 700.0, 200.0 if part == "body" else 0.0, false)
+				for i in 700:
+					_play(1)
+					if _over() and medusa.kneel == 0:
+						break
+				_check(_over() and medusa._rig.tail.joints[0].is_finite() and main.hazards.count("gaze") + main.hazards.count("warning") == 0, "a broken %s in frame %d of %s ends cleanly" % [part, moment, title])
+
+
+func _every_attack_ends_at_the_edges() -> void:
+	for fury: bool in [false, true]:
+		for spot: Vector3 in [Vector3(-27, 0, -10), Vector3(27, 0, -10), Vector3(-27, 0, 18), Vector3(27, 0, 18)]:
+			for title: String in _attacks():
+				_fresh()
+				medusa._fury = fury
+				medusa._enraged = fury
+				main.player.position = spot
+				_play(20)
+				_force(title)
+				var lost := 0.0
+				for i in 460:
+					_play(1)
+					lost = maxf(lost, absf(medusa._rig.head.origin.x))
+					if _over():
+						break
+				_check(_over(), "%s ends at %s" % [title, spot])
+				_check(lost < main.street.SIDE - 3.0, "%s at %s keeps her head between the towers, %.1f" % [title, spot, lost])
+
+
+func _the_hero_never_stands_in_the_coil() -> void:
+	held = false
+	var inside := 0
+	for number in 4:
+		main.restart(number + 1)
+		medusa = main.titan
+		var bot := Bot.new()
+		bot.rng.seed = number
+		for i in 1800:
+			main.step(bot.think(main))
+			main.player.health = 5
+			inside += int(Build.flat(main.player.position - medusa.center()).length() < 1.8 and medusa.health > 0.0)
+	_check(inside < 20, "the hero stays out of her coil, %d frames inside" % inside)
+
+
+func _her_tail_follows_her_track() -> void:
+	_play(30)
+	medusa._attack = medusa._prowl.bind("fan")
+	medusa._t = 0
+	medusa._goal = Vector3(14, 0, -7)
+	var track: Array[Vector3] = []
+	for i in 60:
+		_play(1)
+		track.append(Build.flat(medusa.center()))
+	var start: Vector3 = track[0]
+	_check(start.distance_to(track[-1]) > 9.0, "she slithers through the arena, %.1f m" % start.distance_to(track[-1]))
+	var off := 0.0
+	for link in range(1, 5):
+		var joint := Build.flat(medusa._tail_at(link))
+		off = maxf(off, track.map(func(spot: Vector3) -> float: return spot.distance_to(joint)).min())
+	_check(off < 1.3, "each part of the tail goes where her hips went, %.1f m off" % off)
+
+
+func _trail_her_tail() -> void:
+	_fresh()
+	_clear_floor()
+	for goal: Vector3 in [Vector3(13, 0, -6), Vector3(-5, 0, -8)]:
+		medusa._attack = medusa._prowl.bind("scream")
+		medusa._t = 0
+		medusa._goal = goal
+		medusa._landed = 0
+		_play(70)
+		medusa._stop()
+	_play(20)
+	main.player.position = Vector3(-2, 0, 8)
+
+
+func _a_broken_slam_drops_the_tail() -> void:
+	_trail_her_tail()
+	_force("slam")
+	_play(50)
+	medusa._start_kneel(100)
+	var was: PackedVector3Array = medusa._rig.tail.joints
+	var fastest := 0.0
+	for i in 60:
+		_play(1)
+		var now: PackedVector3Array = medusa._rig.tail.joints
+		for k in now.size():
+			fastest = maxf(fastest, now[k].distance_to(was[k]))
+		was = now
+	_check(fastest < 6.0, "a raised tail falls and does not flip, %.2f m in a frame" % fastest)
+
+
+func _her_tail_strikes_from_where_it_lies() -> void:
+	for title: String in ["sweep", "slam", "constrict", "fury sweep", "fury slam"]:
+		_trail_her_tail()
+		medusa._fury = title.begins_with("fury")
+		medusa._enraged = medusa._fury
+		title = title.trim_prefix("fury ")
+		_force(title)
+		_play(1)
+		var pivot: int = medusa._pivot
+		var root: PackedVector3Array = medusa._rig.tail.joints.slice(Medusa.LINKS - pivot)
+		var was: PackedVector3Array = medusa._rig.tail.joints
+		var fastest := 0.0
+		var after := 0.0
+		var drift := 0.0
+		var whirl := 0.0
+		for i in 400:
+			var busy: bool = medusa._attack.is_valid()
+			var swing: float = medusa._swing
+			_play(1)
+			if busy and title == "slam" and i > 0:
+				whirl = maxf(whirl, absf(medusa._swing - swing))
+			var now: PackedVector3Array = medusa._rig.tail.joints
+			for k in now.size():
+				fastest = maxf(fastest, now[k].distance_to(was[k]))
+				if not busy:
+					after = maxf(after, Build.flat(now[k] - was[k]).length())
+			if medusa._attack.is_valid():
+				for k in root.size():
+					drift = maxf(drift, Build.flat(root[k] - now[Medusa.LINKS - pivot + k]).length())
+			was = now
+		var leap := 0.0
+		for goal: Vector3 in [Vector3(12, 0, -7), Vector3(-10, 0, -6)]:
+			medusa._attack = medusa._prowl.bind("scream")
+			medusa._t = 0
+			medusa._goal = goal
+			medusa._landed = 0
+			for i in 70:
+				_play(1)
+				var now: PackedVector3Array = medusa._rig.tail.joints
+				for k in now.size():
+					leap = maxf(leap, now[k].distance_to(was[k]))
+				was = now
+			medusa._stop()
+		_check(leap < 1.5, "%s: the tail does not jump when she slithers away, %.2f m in a frame" % [title, leap])
+		_check(not medusa._attack.is_valid(), "%s ends" % title)
+		_check(whirl < 3.5, "%s: the tail does not turn a full circle to its second strike, %.1f rad" % [title, whirl])
+		_check(drift < 1.2, "%s: the tail below the striking part stays where it lies, %.2f m" % [title, drift])
+		_check(fastest < {sweep = 6.5, slam = 9.0, constrict = 3.2}[title], "%s: no part of the tail jumps, %.2f m in a frame" % [title, fastest])
+		_check(after < 0.3, "%s: the tail stays where the strike left it, %.2f m in a frame" % [title, after])
+
+
+func _each_prowl_arrives() -> void:
+	held = false
+	medusa._hair_pause = 1 << 30
+	var worst := 0.0
+	var late := 0
+	for i in 20:
+		main.player.position = Vector3([-20, 0, 20, 8][i % 4], 0, 10)
+		medusa._attack = medusa._prowl.bind("scream")
+		medusa._t = 0
+		medusa._plan_route("scream")
+		var was: PackedVector3Array = medusa._rig.tail.joints
+		for k in 150:
+			_play(1)
+			for j in was.size():
+				worst = maxf(worst, was[j].distance_to(medusa._rig.tail.joints[j]))
+			was = medusa._rig.tail.joints
+			if not (medusa._attack.is_valid() and medusa._attack.get_method() == "_prowl"):
+				break
+		late += int(medusa._landed > Medusa.PROWL_MOST)
+		medusa._attack = medusa._lunge if i % 3 == 0 else Callable()
+		medusa._t = 0
+		_play(90 if i % 3 == 0 else 5)
+	_check(late == 0, "she reaches her place, %d of 20 were late" % late)
+	_check(worst < 2.5, "her tail never jumps, %.1f m in a frame" % worst)
+
+
+func _her_eyes_open_before_the_fight() -> void:
+	main.travel(main.stage_of("medusa"))
+	main.phase = main.Phase.START
+	main.player.position = Vector3(0, 0, 8)
+	held = false
+	medusa = main.titan
+	_play(1, {roll = true}, true)
+	_play(40, {move = Vector2.RIGHT}, true)
+	_check(main.player.position.distance_to(Vector3(0, 0, 8)) < 0.1 and main._camera.shot.is_valid() and medusa._gleam < 0.1, "the hero waits while her eyes are closed")
+	for i in 200:
+		if not main._camera.shot.is_valid():
+			break
+		_play(1, {}, true)
+	_check(not main._camera.shot.is_valid() and main.player.health == 5 and medusa._gleam == 1.0, "then her eyes open and the fight starts")
+	main.travel(main.stage_of("medusa"))
+	main.titan.greet()
+	medusa = main.titan
+	_play(20, {}, true)
+	_play(1, {roll = true}, true)
+	_play(60, {}, true)
+	_check(not main._camera.shot.is_valid(), "Space skips the scene")
+
+
+func _her_own_gaze_ends_the_fight() -> void:
+	medusa.take("body", 99999.0, 0.0, false)
+	_play(260, {melee_held = true, shoot_held = true})
+	_check(main.phase == main.Phase.FIGHT and medusa.doomed(), "she waits for the last gaze")
+	_play(1, {melee = true})
+	_play(60)
+	_check(not medusa.doomed() and medusa.targets().is_empty(), "one press sends her gaze back")
+	_play(Medusa.FALL_FRAMES + 80)
+	_check(main.phase == main.Phase.WON and medusa._stone == 1.0, "then she is stone")
+
+
+func _limbs() -> Array:
+	var list := [main.player.position, medusa._rig.chest.origin, medusa._rig.head.origin]
+	list.append_array(medusa._rig.tail.joints)
+	for hand: RefCounted in medusa._rig.hands:
+		list.append(hand.pos)
+	for asp: Node3D in medusa._rig.asps:
+		list.append(asp.pos)
+	return list
+
+
+func _nothing_moves_after_death() -> void:
+	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-27, 0, -5), Vector3(27, 0, 17)]:
+		var ends: Array[Array] = []
+		for skip: bool in [false, true]:
+			_fresh()
+			main.player.position = spot
+			_play(200)
+			medusa.take("body", 99999.0, 0.0, false)
+			_play(260)
+			_play(1, {melee = true})
+			_play(200)
+			if skip:
+				_play(1, {roll = true})
+				_check(main.phase == main.Phase.WON and medusa.fallen < Medusa.FALL_FRAMES, "Space shows the result at once")
+			_play(Medusa.FALL_FRAMES + 40)
+			var still := _limbs()
+			_play(60)
+			var moved := 0.0
+			for i in still.size():
+				moved = maxf(moved, still[i].distance_to(_limbs()[i]))
+			_check(moved < 0.01, "nothing moves after death, %.2f m" % moved)
+			ends.append(still)
+		var gap := 0.0
+		for i in ends[0].size():
+			gap = maxf(gap, ends[0][i].distance_to(ends[1][i]))
+		_check(gap < 0.5, "a skipped death ends in the same pose, %.2f m" % gap)
+
+
+func _fight_can_be_finished() -> void:
+	for run: Array in [[1.0, 1], [0.9, 2]]:
+		main.restart(run[1])
+		seed(run[1])
+		var bot := Bot.new()
+		bot.skill = run[0]
+		bot.rng.seed = run[1]
+		var hits := 0
+		for i in 60 * 300:
+			main.step(bot.think(main))
+			hits += 5 - main.player.health
+			main.player.health = 5
+			if main.phase == main.Phase.WON:
+				break
+		print("  bot skill %.1f: won in %d s, hits taken %d" % [run[0], main.frame / 60, hits])
+		_check(main.phase == main.Phase.WON, "a bot finishes the fight")
+
+
+func _her_tail_stays_supple() -> void:
+	for title: String in ["sweep", "slam", "constrict"]:
+		_trail_her_tail()
+		_force(title)
+		var stiff := 0
+		var most := 0
+		while medusa._attack.is_valid():
+			_play(1)
+			var joints: PackedVector3Array = medusa._rig.tail.joints
+			var bend := 0.0
+			for k in range(1, Medusa.LINKS - medusa._pivot - 1):
+				bend += rad_to_deg((joints[k] - joints[k + 1]).angle_to(joints[k - 1] - joints[k]))
+			stiff = stiff + 1 if bend < 25.0 else 0
+			most = maxi(most, stiff)
+		_check(most < 12, "%s: the tail never stands straight as a pole, %d frames in a row" % [title, most])
+
+
+func _the_slam_finds_a_still_hero() -> void:
+	var tries := 0
+	var hits := 0
+	for x in range(-12, 13, 6):
+		for z: float in [2.0, 7.0, 12.0]:
+			_trail_her_tail()
+			main.player.position = Vector3(x, 0, z)
+			_play(2)
+			if medusa._arm_for(main.player.position) < 0:
+				continue
+			tries += 1
+			_force("slam")
+			for i in 90:
+				_play(1, {}, true)
+				if main.player.health < 5:
+					break
+			if main.player.health < 5:
+				_check(medusa._tail_at(Medusa.LINKS).y < 1.5, "the tail is on the ground when it hits, tip %.1f m up" % medusa._tail_at(Medusa.LINKS).y)
+			hits += int(main.player.health < 5)
+			main.player.health = 5
+	_check(tries > 5 and hits >= tries * 0.8, "the slam hits a hero who stands still, %d of %d" % [hits, tries])

@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://rig.gd"
 
 const Hide = preload("res://hide.gd")
 const Neck = preload("res://neck.gd")
@@ -16,11 +16,6 @@ var chest := Transform3D.IDENTITY
 var _hide := Hide.new("trunk")
 var _tail: Spine
 var _tail_line := Neck.new()
-var _rig: Skeleton3D
-var _rest: Array[Transform3D] = []
-var _was: Array[Transform3D] = []
-var _now: Array[Transform3D] = []
-var _bent := 0
 
 
 func _exit_tree() -> void:
@@ -29,14 +24,8 @@ func _exit_tree() -> void:
 
 
 func build(parts: Dictionary) -> void:
-	var body: Node3D = load("res://assets/hydra/body.glb").instantiate()
-	add_child(body)
-	_rig = body.find_children("*", "Skeleton3D", true, false)[0]
+	_load("res://assets/hydra/body.glb")
 	_hide.wear(_rig)
-	for mesh: MeshInstance3D in _rig.find_children("*", "MeshInstance3D", false, false):
-		mesh.custom_aabb = AABB(Vector3(-60, -40, -60), Vector3(120, 80, 120))
-	for i in _rig.get_bone_count():
-		_rest.append(_rig.get_bone_global_rest(i))
 	for paw in paws:
 		add_child(paw.lamp)
 	_tail = _hide.string(self, parts.Tail, TAIL_SIZE)
@@ -45,18 +34,16 @@ func build(parts: Dictionary) -> void:
 func hold(at: Vector3, sunk: float, lean: Vector3, breath: float) -> void:
 	var half := Basis.from_euler(lean * 0.5)
 	var body := Transform3D(Basis(Vector3.UP, lean.y * 0.3), at + Vector3.DOWN * sunk)
-	var spine := body * _about(WAIST, half)
-	chest = spine * _about(RIBS, half.scaled_local(Vector3.ONE * (1.0 + breath)))
-	_was = _now
-	_now = _now.duplicate()
-	_now.resize(_rest.size())
+	var spine := body * about(WAIST, half)
+	chest = spine * about(RIBS, half.scaled_local(Vector3.ONE * (1.0 + breath)))
+	_begin_pose()
 	_move("hips", body)
 	_move("spine", spine)
 	_move("chest", chest)
 
 
 func collar(title: String, at: Vector3, way: Vector3, out: Vector3) -> void:
-	_move(title, _about(chest * at, Basis(Quaternion((chest.basis * way).normalized(), out.normalized()))) * chest)
+	_move(title, about(chest * at, Basis(Quaternion((chest.basis * way).normalized(), out.normalized()))) * chest)
 
 
 func pose(at: Vector3, sunk: float, clock: int, life: float, looks: Dictionary) -> void:
@@ -68,27 +55,8 @@ func pose(at: Vector3, sunk: float, clock: int, life: float, looks: Dictionary) 
 		paw.lamp.light_energy = 7.0 * paw.heat
 		for title: String in bones:
 			_move(title + ("_l" if paw.side < 0.0 else "_r"), bones[title])
-	if _was.is_empty():
-		_was = _now
-	_bent = Engine.get_physics_frames()
+	_end_pose()
 	_pose_tail(at, sunk, clock, life)
-
-
-func _move(title: String, move: Transform3D) -> void:
-	var i := _rig.find_bone(title)
-	_now[i] = move * _rest[i]
-
-
-func _process(_delta: float) -> void:
-	if _now.is_empty():
-		return
-	var part := Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() and Engine.get_physics_frames() == _bent else 1.0
-	for i in _now.size():
-		_rig.set_bone_global_pose(i, _was[i].interpolate_with(_now[i], part))
-
-
-static func _about(at: Vector3, turn: Basis) -> Transform3D:
-	return Transform3D(turn, at) * Transform3D(Basis.IDENTITY, -at)
 
 
 func _pose_tail(at: Vector3, sunk: float, clock: int, life: float) -> void:

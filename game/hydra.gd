@@ -268,7 +268,7 @@ func _roar(t: int) -> bool:
 	for head in whole():
 		var out := _home(head) + (Vector3(0, -3.0, 1.5) if t < 26 else Vector3(1.5 * sin(t * 0.5 + head.id), 1.0 if head.kind != "crown" else 0.3, 3.5))
 		if head.kind == "poison" and t >= 26:
-			out += Vector3(-4.5, -2.5, -2.0)
+			out += Vector3(0.0, -2.5, -1.0)
 		head.goal = out
 		head.gain = 1.8
 		head.jaw_to = 0.1 if t < 26 else 0.85

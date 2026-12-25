@@ -4,18 +4,26 @@ suite() {
 	log=$1
 	shift
 	suites="$suites $log"
-	timeout 240 "$GODOT" --headless --path . -s "$@" > "$WORK/logs/$log" 2>&1 &
+	timeout 420 "$GODOT" --headless --path . -s "$@" > "$WORK/logs/$log" 2>&1 &
 }
 suite bots tests/test_fight.gd -- bots
 suite referee tests/test_referee.gd
 suite hero tests/test_hero.gd
 suite hydra_referee tests/test_referee_hydra.gd
 suite hydra_bots tests/test_hydra.gd -- bots
-for part in 0 1 2 3 4 5; do
-	suite "hydra$part" tests/test_hydra.gd -- $part 6
+for part in 0 1 2 3 4 5 6 7; do
+	suite "hydra$part" tests/test_hydra.gd -- $part 8
 done
 for part in 0 1 2 3; do
 	suite "rules$part" tests/test_fight.gd -- $part 4
+done
+for boss in minotaur medusa; do
+	[ -f tests/test_$boss.gd ] || continue
+	suite ${boss}_referee tests/test_referee_$boss.gd
+	suite ${boss}_bots tests/test_$boss.gd -- bots
+	for part in 0 1 2 3; do
+		suite "$boss$part" tests/test_$boss.gd -- $part 4
+	done
 done
 wait
 suite input tests/test_input.gd

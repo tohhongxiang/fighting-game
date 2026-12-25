@@ -918,7 +918,7 @@ func _weave(now: float) -> void:
 
 func _band(into: ImmediateMesh, now: float, life: float, inner: Callable) -> void:
 	into.clear_surfaces()
-	var shown := _cuts.filter(func(c: Dictionary) -> bool: return c.time <= now and now - c.time < life)
+	var shown := _cuts.filter(func(c: Dictionary) -> bool: return blade.visible and c.time <= now and now - c.time < life)
 	for id: int in [_swings - 1, _swings]:
 		var cut := shown.filter(func(c: Dictionary) -> bool: return c.id == id)
 		if cut.size() < 2:

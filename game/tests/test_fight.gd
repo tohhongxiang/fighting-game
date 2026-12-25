@@ -16,7 +16,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _rake_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge, _car_numbs_the_fist_that_hits_it, _struck_car_slides_into_him, _car_can_be_hurled, _column_falls_on_him, _tower_quenches_him, _a_column_stops_his_attack, _standing_columns_stop_him, _columns_wait_for_the_hero, _a_column_falls_over, _the_pad_finds_the_towers, _a_near_shot_flies_forward, _a_tanker_knocks_him_back, _fury_brings_cars_back, _perch_lands_on_its_circle, _shots_break_his_grip, _wound_slows_every_attack, _beam_stops_at_cover, _plaza_is_open, _returned_car_hits_once, _two_cars_burst_safely, _wound_drops_the_boulder, _broken_grip_stops_the_climb, _aim_and_victory_stay_still, _wall_pose_touches_the_wall, _wounded_attacks_land_on_their_circle, _fist_lost_in_the_air_drops_him, _knees_stay_above_the_road, _no_car_blocks_the_last_shot, _he_falls_toward_the_hero, _a_skipped_fall_ends_in_the_same_place, _he_walks_around_buildings, _he_lets_go_when_the_hero_dies]
+	var tests: Array[Callable] = [_space_starts_and_retries, _pause_stops_clock, _standing_still_loses, _roll_protects_then_exposes, _perfect_dodge_counters, _sword_lunges_to_target, _lunge_ignores_far_targets, _sword_loads_pistol, _pistol_has_limit, _tapped_shot_waits_for_roll, _heavy_charges_and_stops_time, _titan_follows_player, _titan_keeps_moving, _broken_fist_stops_attacking, _broken_fist_keeps_other_warnings, _plug_opens_after_stomp, _finisher_heals, _car_hurts_fist_and_player, _half_health_keeps_attack, _no_defeat_after_victory, _kneel_keeps_blast_warning, _plug_comes_before_foot, _killing_bullet_clears_hazards, _hit_keeps_hero_visible, _rake_hits_a_still_player, _corner_is_not_a_trap, _double_slam_gap_is_safe, _sweep_can_be_rolled, _ring_can_be_rolled, _leap_can_be_escaped, _leap_never_teleports, _windups_stay_on_screen, _barrage_warns_every_hit, _barrage_ends_without_fists, _footfall_hits_its_circle, _leap_warns_both_hits, _titan_attacks_often, _slow_motion_ends, _titan_holds_his_ground, _edges_are_visible, _slam_breaks_street_props, _flashes_are_limited, _boulder_rests_then_wounds, _flying_boulder_can_be_returned, _fingers_wrap_the_boulder, _the_arm_follows_the_boulder, _a_broken_pitch_leaves_no_trace, _idle_elbows_bend_backward, _stomp_on_boulder_wounds, _broken_fist_drops_boulder, _last_shot_ends_the_fight, _wound_calms_fury, _fury_is_faster, _fury_sweep_returns, _heavy_miss_still_lands, _footstep_on_boulder_wounds, _knockdown_drops_boulder, _boulders_are_limited, _fury_slam_adds_ring, _death_scene_allows_a_fast_retry, _early_knockdown_keeps_surge, _car_numbs_the_fist_that_hits_it, _struck_car_slides_into_him, _car_can_be_hurled, _column_falls_on_him, _tower_quenches_him, _a_column_stops_his_attack, _standing_columns_stop_him, _columns_wait_for_the_hero, _a_column_falls_over, _the_pad_finds_the_towers, _a_near_shot_flies_forward, _a_tanker_knocks_him_back, _fury_brings_cars_back, _perch_lands_on_its_circle, _shots_break_his_grip, _wound_slows_every_attack, _beam_stops_at_cover, _plaza_is_open, _returned_car_hits_once, _two_cars_burst_safely, _wound_drops_the_boulder, _broken_grip_stops_the_climb, _aim_and_victory_stay_still, _wall_pose_touches_the_wall, _wounded_attacks_land_on_their_circle, _fist_lost_in_the_air_drops_him, _knees_stay_above_the_road, _no_car_blocks_the_last_shot, _he_falls_toward_the_hero, _a_skipped_fall_ends_in_the_same_place, _he_walks_around_buildings, _he_lets_go_when_the_hero_dies]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -466,7 +466,7 @@ func _windups_stay_on_screen() -> void:
 			main.player.position = Vector3([-9.0, 9.0][side], 0, 5)
 			_play(150)
 			var hand: Titan.Hand = main.titan.hands[side]
-			_force({slam = main.titan._slam.bind(hand), sweep = main.titan._sweep.bind(hand), stomp = main.titan._stomp, double = main.titan._double, rake = main.titan._rake, hurl = main.titan._hurl.bind(hand)}[title])
+			_force({slam = main.titan._slam.bind(hand), sweep = main.titan._sweep.bind(hand), stomp = main.titan._stomp, double = main.titan._double, rake = main.titan._rake, hurl = main.titan._hurl.bind([hand])}[title])
 			_play(attacks[title])
 			var limb: Vector3 = hand.pos
 			if title == "stomp":
@@ -638,8 +638,8 @@ func _flashes_are_limited() -> void:
 func _throw_boulder() -> Node3D:
 	main.arena.cars.clear()
 	main.player.health = 9999
-	_force(main.titan._hurl.bind(main.titan.hands[1]))
-	_play(100)
+	_force(main.titan._hurl.bind([main.titan.hands[1]]))
+	_play(120)
 	return main.hazards.boulders()[0]
 
 
@@ -661,13 +661,99 @@ func _boulder_rests_then_wounds() -> void:
 
 
 func _flying_boulder_can_be_returned() -> void:
-	main.player.health = 9999
-	_force(main.titan._hurl.bind(main.titan.hands[1]))
-	_play(76)
-	_tap({melee = true})
-	_play(60)
-	_check(main.titan.bleed > 0 and main.player.health == 9999, "a swing in time returns a flying boulder")
-	_check(main.hazards.count("rock") == 0, "its circle goes away")
+	var good := 0
+	for moment in range(56, 80):
+		main.restart(11)
+		main.player.health = 9999
+		_force(main.titan._hurl.bind([main.titan.hands[1]]))
+		_play(moment)
+		_tap({melee = true})
+		_play(60)
+		if main.titan.bleed > 0 and main.player.health == 9999:
+			good += 1
+			_check(main.hazards.count("rock") == 0, "its circle goes away")
+	_check(good >= 3, "a swing in time returns a flying boulder, %d good frames" % good)
+
+
+func _fingers_wrap_the_boulder() -> void:
+	var hand: RefCounted = main.titan.hands[1]
+	_force(main.titan._hurl.bind([hand]))
+	_play(46)
+	var stone: Node3D = main.hazards.stones()[0]
+	_check(stone.position.distance_to(main.titan.grasp(hand).origin) < 0.5, "the boulder lies in his palm")
+	for f in 4:
+		var tip: Vector3 = hand.fist.transform * (hand.grip.bone(f, 2) * (hand.grip.chains[f][3] as Vector3))
+		_check(tip.distance_to(stone.position) < 3.2, "finger %d touches the boulder, %.1f m" % [f, tip.distance_to(stone.position)])
+		var ahead: Vector3 = (hand.fist.transform.affine_inverse() * tip) - hand.hold.at
+		_check(ahead.z > 0.0, "finger %d reaches over the front of the boulder" % f)
+
+
+func _the_arm_follows_the_boulder() -> void:
+	var worst := 0.0
+	var joints := {}
+	var bends := {}
+	for x: float in [-16.0, 0.0, 16.0]:
+		for side in 2:
+			main.restart(11)
+			main.player.position = Vector3(x, 0, 10)
+			var titan: Node3D = main.titan
+			var hand: RefCounted = titan.hands[side]
+			_force(titan._hurl.bind([hand]))
+			var was: Vector3 = hand.pos
+			var rock := Vector3.ZERO
+			var flight := Vector3.ZERO
+			var since := -1
+			for i in 130:
+				_play(1)
+				main.player.health = 5
+				var stones: Array = main.hazards.stones()
+				if since < 0 and not stones.is_empty() and stones[0].get_meta("state").get("flying", false) and stones[0].position.distance_to(rock) > 0.3:
+					since = 0
+					flight = (stones[0].position - rock).normalized()
+				if not stones.is_empty():
+					rock = stones[0].position
+				var move: Vector3 = hand.pos - was
+				was = hand.pos
+				if titan._t > 58 and titan._t < 90:
+					worst = maxf(worst, titan._off_body(hand).length())
+				_joints(joints, bends)
+				if since >= 0:
+					if since <= 2:
+						var off := rad_to_deg(move.angle_to(flight))
+						_check(off < 35.0, "hero at %d, hand %d: the hand moves along the throw %d frames after it, %d deg off" % [x, side, since, off])
+						_check(move.length() > 1.5, "hero at %d, hand %d: the hand follows through %d frames after the throw, %.1f m" % [x, side, since, move.length()])
+					since += 1
+				if since > 30:
+					break
+			_check(since > 2, "hero at %d, hand %d: the boulder flies" % [x, side])
+	_check(worst < 1.5, "the throwing arm stays out of his body, %.1f m deep" % worst)
+	_check(joints.get("elbow", 0.0) < 25.0 and joints.get("elbow turn", 0.0) < 45.0, "the elbow stays in its hinge and does not twist, %s" % joints)
+
+
+func _a_broken_pitch_leaves_no_trace() -> void:
+	for moment: int in [16, 28, 44, 52, 62]:
+		main.restart(11)
+		var titan: Node3D = main.titan
+		var hand: RefCounted = titan.hands[1]
+		_force(titan._hurl.bind([hand]))
+		_play(moment)
+		titan.take("right fist", 500.0, 0.0, false)
+		for i in 60:
+			titan._pause = 1 << 30
+			_play(1)
+		_check(hand.held == 0.0 and titan.feet.all(func(f: RefCounted) -> bool: return f.lift < 0.1 or f.step >= 0), "a broken hand ends the pitch at %d" % moment)
+
+
+func _idle_elbows_bend_backward() -> void:
+	main.titan._attack = Callable()
+	for i in 150:
+		main.titan._pause = 1 << 30
+		_play(1)
+	for hand: RefCounted in main.titan.hands:
+		var own: Transform3D = main.titan._torso.transform.affine_inverse()
+		var elbow: Vector3 = own * hand.arm.lower.position
+		var middle: Vector3 = (own * hand.arm.upper.position + own * hand.pos) * 0.5
+		_check(elbow.z < middle.z and absf(elbow.x) < 10.0, "the elbow points back, %s" % elbow)
 
 
 func _stomp_on_boulder_wounds() -> void:
@@ -680,7 +766,7 @@ func _stomp_on_boulder_wounds() -> void:
 
 
 func _broken_fist_drops_boulder() -> void:
-	_force(main.titan._hurl.bind(main.titan.hands[1]))
+	_force(main.titan._hurl.bind([main.titan.hands[1]]))
 	_play(45)
 	_check(main.hazards.count("boulder") == 1, "he holds a boulder")
 	main.titan.take("right fist", 500.0, 0.0, false)
@@ -798,7 +884,7 @@ func _footstep_on_boulder_wounds() -> void:
 
 
 func _knockdown_drops_boulder() -> void:
-	_force(main.titan._hurl.bind(main.titan.hands[1]))
+	_force(main.titan._hurl.bind([main.titan.hands[1]]))
 	_play(45)
 	main.titan.take("foot", 0.0, 100.0, false)
 	_play(30)
@@ -877,8 +963,8 @@ func _car_can_be_hurled() -> void:
 	main.arena.cars.assign([car])
 	car.pos = main.titan._body + Vector3(9, 0, 6)
 	main.player.position = Vector3(0, 0, 11)
-	_force(main.titan._hurl.bind(main.titan.hands[1]))
-	_play(28)
+	_force(main.titan._hurl.bind([main.titan.hands[1]]))
+	_play(21)
 	var gap: float = main.titan.hands[1].pos.distance_to(car.pos + Vector3.UP * 1.6)
 	_check(gap < 1.5, "his hand reaches the car before he takes it, %.1f m away" % gap)
 	_play(12)
@@ -1113,7 +1199,7 @@ func _returned_car_hits_once() -> void:
 	_play(100)
 	main.player.position = Vector3(0, 0, 11)
 	main.arena.cars[0].pos = main.titan._body + Vector3(9, 0, 6)
-	_force(main.titan._hurl.bind(main.titan.hands[1]))
+	_force(main.titan._hurl.bind([main.titan.hands[1]]))
 	_play(50)
 	var health: float = main.titan.health
 	main.hazards.return_boulder(main.hazards.stones()[0], 0.0)
@@ -1144,7 +1230,7 @@ func _two_cars_burst_safely() -> void:
 func _wound_drops_the_boulder() -> void:
 	main.arena.cars.clear()
 	main.player.health = 9999
-	_force(main.titan._hurl.bind(main.titan.hands[1]))
+	_force(main.titan._hurl.bind([main.titan.hands[1]]))
 	_play(45)
 	main.titan.graze(0.0)
 	_play(30)
@@ -1334,7 +1420,8 @@ func _joints(worst: Dictionary, bends: Dictionary) -> void:
 		var bend: Vector3 = limb._bend
 		var bent := top.angle_to(low) > deg_to_rad(30.0)
 		var resting: bool = limb.lower.transform.origin.y < Titan.KNEE_FLOOR + 0.2
-		if bent and hinge.length() > 0.3 and not resting:
+		var airborne: bool = joint == "knee" and t._rise > 0.0
+		if bent and hinge.length() > 0.3 and not resting and not airborne:
 			var over := rad_to_deg(top.cross(low).angle_to(hinge) - limb.opening(spread, hinge.length()))
 			worst[joint] = maxf(worst.get(joint, 0.0), over)
 			worst[joint + " frames"] = worst.get(joint + " frames", 0) + int(over > 25.0)

@@ -20,6 +20,7 @@ enum Life { WHOLE, STUMP, GROWING, BURNT }
 var id := 0
 var lane := 0
 var twin := 0.0
+var outward := 0.0
 var kind := ""
 var element := ""
 var size := 1.0
@@ -155,12 +156,22 @@ func release() -> void:
 	flat_to = 0.0
 
 
-func pose(root: Vector3, way: Vector3, core: Vector3, seat: Vector3, fury: float, alive: bool, lit: bool) -> void:
+func arch(root: Vector3, way: Vector3, core: Vector3, seat: Vector3) -> void:
 	var side := Vector3.UP.cross(look).normalized()
 	var up := look.cross(side)
 	var reach := nape() - root
-	var bow := side * signf(way.x + 0.01 * twin + 0.001) * BOW * smoothstep(9.0, 20.0, reach.length()) * smoothstep(0.0, 6.0, nape().y)
+	var bow := side * (outward if absf(way.x) < 0.2 else signf(way.x)) * BOW * smoothstep(9.0, 20.0, reach.length()) * smoothstep(0.0, 6.0, nape().y)
 	neck.lay(root, way.slerp(reach.normalized(), 0.75 * flat), nape(), look, up, bow, flat, core, seat)
+
+
+func girth(knot: int) -> float:
+	return size * lerpf(Neck.SLIM, 1.0, smoothstep(0.0, 9.0, Neck.KNOTS[knot]))
+
+
+func pose(shore: float, fury: float, alive: bool, lit: bool) -> void:
+	var side := Vector3.UP.cross(look).normalized()
+	var up := look.cross(side)
+	neck.close(shore, size)
 	_spine.bend(neck)
 	var grown := smoothstep(0.0, GROW_FRAMES, age) if life == Life.GROWING else 1.0
 	skull.visible = has_skull()

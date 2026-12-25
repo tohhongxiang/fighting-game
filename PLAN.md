@@ -1,6 +1,6 @@
 # Game plan
 
-Status: 23 December 2026, seventh version. Stage 0 (Talos) and the Hydra of stage 1 exist in the [game](game) folder. Double-click [play.cmd](play.cmd) to start it.
+Status: 24 December 2026, eighth version. Talos, the Hydra, the Minotaur and Medusa exist in the [game](game) folder. The fights are not linked yet. Double-click [play.cmd](play.cmd) to start it.
 Items marked **(test)** are design guesses that only a prototype can prove.
 
 ## 1. The game in one page
@@ -146,7 +146,7 @@ Each large attack uses the same four steps:
 3. **Glint.** A bright flash and one clear sound appear 16 frames before the hit starts. This is the moment to roll.
 4. **Strike.** The hit takes 6 frames. The ground turns white just before it lands.
 
-A boulder follows the same rule. Talos tears it from a building, lifts it, and throws it at its circle. Nothing falls without a visible cause.
+A boulder follows the same rule. Talos slams his hand down and tears it out of the ground, lifts it, and throws it at its circle. Nothing falls without a visible cause.
 
 ### Feel rules
 
@@ -239,7 +239,7 @@ In [Apollonius](https://www.theoi.com/Gigante/GiganteTalos.html), Talos throws b
 
 | Myth | Rule in the game |
 |---|---|
-| He throws boulders | He tears one from a building, or he picks up a car. A boulder stays on the road with a cyan edge. |
+| He throws boulders | He tears one out of the ground, or he picks up a car. A boulder stays on the road with a cyan edge. |
 | A rock cuts his ankle | Strike the boulder back, or bait a step or a stomp onto it |
 | The Keres | They come for each ankle wound. He drops and holds the wound, then he limps. All his attacks are one third slower for 5.5 seconds. |
 | Ichor is his life | At half health it glows in his veins. A wound dims the glow and takes his fury away. |
@@ -275,7 +275,7 @@ Each titan has one arena rule and one special counter. The counter often comes f
 |---|---|---|---|
 | **Talos**, bronze giant | City street | You fight around his feet while his fists fall | Myth: his ichor runs through one ankle. Strike his own boulder back into it. The Keres then drain him. The pistol ends the fight, as the arrow of Poeas did. |
 | **Hydra** | Flooded jungle suburb | Heads that you cut grow back as two | Burn the stump within 4 seconds. Bait its own fire onto it, or use a fuel tank. |
-| **Medusa** | Glass towers | Her gaze turns everything in its path to stone | Stand behind glass. The reflection turns her own snakes to stone. |
+| **Medusa** | Glass towers | Her gaze turns the hero to stone and grows statues | Stand behind glass. The reflection turns her own snakes to stone. |
 | **Minotaur** | Museum, interior | Its charges break the walls and change the maze | Stand in front of a pillar. The horns stick, and you can reach the nose ring. |
 | **Scylla and Charybdis** | Broken bridge | Heads bite from one side, a whirlpool pulls from the other | Bait a head into a fuel truck. It bites the truck, and the truck explodes. |
 | **Typhon**, father of monsters | Rooftop in a storm | He is larger than the screen, and his storm covers the roof | Lead his lightning to a rod. The rod sends it back to his chest. |
@@ -437,7 +437,7 @@ In order of value for effort:
 - The user found Talos a little easy. This is correct for the first stage.
 - Each later stage must be harder than the stage before it.
 - Make a boss harder with shorter wind-ups, more attacks with a second part, smaller safe gaps and more attacks at the same time. Do not only add health, because more health only makes a fight longer.
-- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 23 December 2026: 2.6 hits a minute and 61 to 104 seconds. Hydra, second version: 11 hits a minute and 111 to 173 seconds (first version: 7.6 hits). After the gameplay pass: Talos 2.5 hits and 78 to 116 seconds, Hydra 11 hits and 87 to 143 seconds. The user called this difficulty good.
+- Measure each boss with `tests/balance.gd`. The bot cannot die, so compare the hits that it takes in each minute. Talos baseline on 23 December 2026: 2.6 hits a minute and 61 to 104 seconds. Hydra, second version: 11 hits a minute and 111 to 173 seconds (first version: 7.6 hits). After the gameplay pass: Talos 2.5 hits and 78 to 116 seconds, Hydra 11 hits and 87 to 143 seconds. The user called this difficulty good. On 24 December: Hydra 13.0 hits, Minotaur 11.8, Medusa 11.7.
 
 **Endless mode**
 

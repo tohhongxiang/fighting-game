@@ -1,4 +1,5 @@
 #include "noise.gdshaderinc"
+#include "petrify.gdshaderinc"
 
 #ifndef ROOT
 #define ROOT
@@ -47,5 +48,12 @@ void fragment() {
 	float surge = heat * pow(0.5 + 0.5 * sin(along * 0.7 + TIME * 16.0), 3.0);
 	EMISSION = ember * COLOR.b * (0.9 * beat + 1.4 * fury + 2.6 * heat + 3.0 * surge) * gleam * (1.0 - ash) * (1.0 - 0.6 * merge);
 	EMISSION += rim * mix(color * 1.2 + vec3(0.05, 0.06, 0.08), ember, 0.15 + 0.35 * fury) * 0.45 * (0.4 + 0.6 * gleam);
+	float grain = stone > 0.0 ? layers(at * 1.1) : 0.0;
+	float front = along > 0.0 ? along / 40.0 : at.y / 17.0;
+	float rock = petrified(front, grain);
+	ALBEDO = mix(ALBEDO, rocky(color, grain), rock);
+	ROUGHNESS = mix(ROUGHNESS, 1.0, rock);
+	METALLIC *= 1.0 - rock;
+	EMISSION = EMISSION * (1.0 - rock) + vec3(1.0, 0.8, 0.35) * petrify_edge(front, grain) * 1.6;
 	EMISSION += vec3(1.0, 0.25, 0.02) * ash * smoothstep(0.62, 0.7, patch_) * 0.5 * gleam;
 }

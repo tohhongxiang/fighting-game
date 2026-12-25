@@ -17,7 +17,7 @@ func _initialize() -> void:
 		rake = [[14, 46, 66, 76, 82, 96, 118, 124], func() -> Callable: return main.titan._rake],
 		leap = [[10, 30, 40, 52, 97, 112], func() -> Callable: return main.titan._leap],
 		back = [[10, 40, 58, 86, 100, 114], func() -> Callable: return main.titan._sweep.bind(main.titan.hands[1])],
-		hurl = [[20, 32, 56, 72, 90, 110], func() -> Callable: return main.titan._hurl.bind(main.titan.hands[1])],
+		hurl = [[22, 30, 38, 44, 50, 56, 62, 66, 69, 72, 76, 80, 86, 92, 104], func() -> Callable: return main.titan._hurl.bind([main.titan.hands[1]])],
 		rage = [[10, 28, 38, 60, 92, 110], func() -> Callable: return main.titan._roar],
 		perch = [[14, 44, 60, 80, 120, 160, 184, 192, 200, 212, 214, 226], func() -> Callable: return main.titan._perch.bind(main.titan.hands[1])],
 		tower = [[4, 20, 34, 41, 48, 70], func() -> Callable: return Callable()],

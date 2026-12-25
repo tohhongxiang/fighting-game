@@ -3,6 +3,7 @@ extends "res://boss.gd"
 const Head = preload("res://hydra_head.gd")
 const Trunk = preload("res://hydra_trunk.gd")
 const Paw = preload("res://hydra_paw.gd")
+const Tangle = preload("res://tangle.gd")
 const MODELS := ["trunk", "acid", "lightning", "crown", "cold", "fire", "poison"]
 const Life = Head.Life
 const MAX_HEALTH := 3000.0
@@ -21,12 +22,12 @@ const HOME := Vector3(0, 0, -15.0)
 const SHORE := -5.5
 const WANDER := 7.0
 const LANES := [
-	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-5.5, 4.0, 2.4), way = Vector3(-0.75, 0.3, 0.8), home = Vector3(-16.9, 9.9, 7.5)},
+	{kind = "acid", collar = "outer_l", bank = -14.5, root = Vector3(-5.5, 4.0, 2.4), way = Vector3(-0.75, 0.3, 0.8), home = Vector3(-16.9, 11.0, 7.5)},
 	{kind = "lightning", collar = "inner_l", bank = -9.4, root = Vector3(-3.7, 6.7, 1.7), way = Vector3(-0.4, 0.8, 0.6), home = Vector3(-10.2, 13.6, 7.0)},
 	{kind = "crown", collar = "top", bank = 0.0, root = Vector3(0, 8.2, 0.4), way = Vector3(0, 1, 0.45), home = Vector3(0.0, 13.8, 6.4)},
 	{kind = "cold", collar = "inner_r", bank = 9.4, root = Vector3(3.7, 6.7, 1.7), way = Vector3(0.4, 0.8, 0.6), home = Vector3(10.2, 13.6, 7.0)},
-	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(5.5, 4.0, 2.4), way = Vector3(0.75, 0.3, 0.8), home = Vector3(16.9, 9.9, 7.5)},
-	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 4.4, 3.6), way = Vector3(0, 0.15, 1), home = Vector3(-4.4, 5.2, 11.3)},
+	{kind = "fire", collar = "outer_r", bank = 14.5, root = Vector3(5.5, 4.0, 2.4), way = Vector3(0.75, 0.3, 0.8), home = Vector3(16.9, 11.0, 7.5)},
+	{kind = "poison", collar = "low", bank = -4.9, root = Vector3(0, 4.4, 3.6), way = Vector3(0, 0.15, 1), home = Vector3(-0.6, 7.4, 12.4)},
 ]
 const SINGLE := {size = 1.8, health = 110.0, sear = 170.0}
 const TWIN := {size = 1.35, health = 65.0, sear = 95.0}
@@ -52,11 +53,16 @@ const CHIN := -0.16
 const APART_TURNS := 3
 const SKULL_ROOM := 1.25
 const NECK_ROOM := 0.95
+const UPPER_THICK := 1.6
+const FORE_THICK := 1.8
 const ARM_ROOM := 1.0
 const NECK_CONE := 1.25
 const NECK_LEAST := 4.5
 const NECK_AHEAD := 2.0
-const SPRING := 0.09
+const LOW_NECK := 2.6
+const BED_ROOM := 1.25
+const BED_TURNS := 12
+const SPRING := 0.13
 const BRUSH_EVERY := 2
 const SKULL_CONE := 1.55
 const WALL_ROOM := 27.5
@@ -88,6 +94,8 @@ var _lean := Vector3.ZERO
 var _push := Vector3.ZERO
 var _swell := 0.0
 var _greeting := false
+var _beds := {}
+var _bedded := -1
 
 
 func _init() -> void:
@@ -126,6 +134,7 @@ func _grow(lane: int, twin: float, build: Dictionary, at := -1) -> Head:
 	_count += 1
 	head.lane = lane
 	head.twin = twin
+	head.outward = signf(LANES[lane].home.x + 0.1 * twin + 0.001) if LANES[lane].kind != "poison" else -0.35
 	head.kind = LANES[lane].kind
 	head.size = build.size
 	head.health = build.health
@@ -210,14 +219,14 @@ func _touch(head: Head) -> Vector3:
 func solids() -> Array[Vector3]:
 	var list: Array[Vector3] = []
 	for head in heads:
+		if not head.driven:
+			for joint: Vector3 in head.neck.joints:
+				if joint.y < LOW_NECK and joint.z > SHORE - 1.0:
+					list.append(Build.flat(joint))
 		if not head.resting:
 			continue
 		for along: float in [-1.4, 0.0, 1.2]:
 			list.append(Build.flat(head.pos + head.look * along * head.size))
-		if head.flat > 0.5:
-			for joint: Vector3 in head.neck.joints:
-				if joint.y < 3.0:
-					list.append(Build.flat(joint))
 	for paw in _trunk.paws:
 		if paw.pos.y < 2.5:
 			list.append(Build.flat(paw.pos + Vector3(0, 0, 1.2)))
@@ -395,6 +404,7 @@ func _regrow(head: Head) -> void:
 func _start_kneel(frames := KNEEL_FRAMES) -> void:
 	stagger = 0.0
 	kneel = frames
+	_greeting = false
 	_call_off()
 	_stop()
 	_pause = 26
@@ -476,7 +486,7 @@ func _rest(head: Head) -> void:
 	if not head.busy:
 		head.flat_to = 0.0
 	if head.kind == "poison":
-		head.goal += Vector3(0, 3.0, -4.0) * smoothstep(7.0, 0.0, main.player.position.z)
+		head.goal += Vector3(0, 2.0, -3.0) * smoothstep(7.0, 0.0, main.player.position.z)
 	match head.life:
 		Life.STUMP:
 			var beat := _clock * 0.13 + head.id
@@ -642,7 +652,7 @@ func _give_way() -> void:
 	for turn in APART_TURNS:
 		for i in heads.size():
 			for k in range(i + 1, heads.size()):
-				_part_ways(heads[i], heads[k], heads[i] in free, heads[k] in free)
+				_part_ways(heads[i], heads[k])
 		for head: Head in free:
 			_off_cover(head)
 			for paw in _trunk.paws:
@@ -693,14 +703,31 @@ func _off_arm(head: Head, paw: Paw) -> void:
 				line = _lines(head)
 
 
-func _part_ways(a: Head, b: Head, a_free: bool, b_free: bool) -> void:
-	if not (a_free or b_free) or a.life == Life.BURNT and b.life == Life.BURNT:
+func _limbs() -> Array:
+	var list := []
+	for paw in _trunk.paws:
+		var joint: Vector3 = paw.limb.lower.transform.origin
+		list.append([paw.shoulder(_trunk.chest), joint, UPPER_THICK])
+		list.append([joint, paw.pos, FORE_THICK])
+	return list
+
+
+func _yields(head: Head) -> float:
+	if head.driven or not head.has_skull():
+		return 0.0
+	if head.resting:
+		return 0.0 if head.flat > 0.3 else 0.15
+	return 0.5 if head.busy or head.life == Life.GROWING else 1.0
+
+
+func _part_ways(a: Head, b: Head) -> void:
+	var one := _yields(a)
+	var two := _yields(b)
+	if one + two == 0.0:
 		return
-	var push := _overlap(a, b, _lines(a), _lines(b)) * (0.5 if a_free and b_free else 1.0)
-	if a_free:
-		a.goal += push
-	if b_free:
-		b.goal -= push
+	var push := _overlap(a, b, _lines(a), _lines(b)) / (one + two)
+	a.goal += push * one
+	b.goal -= push * two
 
 
 func _overlap(a: Head, b: Head, one: PackedVector3Array, two: PackedVector3Array) -> Vector3:
@@ -728,7 +755,6 @@ func _within_neck(head: Head) -> Vector3:
 
 
 func _nudge() -> void:
-	var loose := heads.filter(func(h: Head) -> bool: return h.has_skull() and not h.driven)
 	var lines := {}
 	for head in heads:
 		lines[head] = _lines(head, true)
@@ -736,15 +762,15 @@ func _nudge() -> void:
 		for k in range(i + 1, heads.size()):
 			var a := heads[i]
 			var b := heads[k]
-			if not (a in loose or b in loose):
+			var one := _yields(a)
+			var two := _yields(b)
+			if one + two == 0.0:
 				continue
-			var push := _overlap(a, b, lines[a], lines[b]) * SPRING * (0.5 if a in loose and b in loose else 1.0)
-			if a in loose:
-				a.speed += push
-			if b in loose:
-				b.speed -= push
-	for head: Head in loose:
-		if health > 0.0 and kneel == 0 and _depth < 1.0:
+			var push := _overlap(a, b, lines[a], lines[b]) * SPRING / (one + two)
+			a.speed += push * one
+			b.speed -= push * two
+	for head in heads:
+		if head.has_skull() and not head.driven and health > 0.0 and kneel == 0 and _depth < 1.0:
 			head.speed += (_leashed(head, head.pos) - head.pos) * SPRING
 
 
@@ -844,18 +870,34 @@ func _tick_kneel() -> void:
 		if not down:
 			head.resting = false
 			continue
-		var home: Vector3 = LANES[head.lane].home
 		var king := head.kind == "crown"
 		head.goal = Vector3(_bank(head), head.low(0.34), SHORE + (7.0 if king else 3.2 - head.twin))
 		head.gain = 1.5
-		head.look_to = Vector3(home.x * 0.03, -0.28 + 0.06 * sin(_clock * 0.09 + head.id), 1.0).normalized()
+		head.look_to = Vector3(clampf((head.goal.x - _body.x) * 0.045, -0.8, 0.8), -0.28 + 0.06 * sin(_clock * 0.09 + head.id), 1.0).normalized()
 		_off_cover(head)
 		head.jaw_to = 0.5 + 0.12 * sin(_clock * 0.12 + head.id)
 		head.resting = head.pos.y < head.low() + 1.0
 
 
 func _bank(head: Head) -> float:
-	return clampf(_body.x * 0.5 + LANES[head.lane].bank + head.twin * 2.2, -EDGE, EDGE)
+	if _bedded != _clock:
+		_bedded = _clock
+		_make_beds()
+	return _beds[head]
+
+
+func _make_beds() -> void:
+	_beds.clear()
+	for head in heads:
+		_beds[head] = clampf(_body.x * 0.5 + LANES[head.lane].bank + head.twin * 2.2, -EDGE, EDGE)
+	var row := heads.duplicate()
+	row.sort_custom(func(a: Head, b: Head) -> bool: return LANES[a.lane].bank + a.twin * 2.2 < LANES[b.lane].bank + b.twin * 2.2)
+	for turn in BED_TURNS:
+		for i in row.size() - 1:
+			var short: float = BED_ROOM * (row[i].size + row[i + 1].size) - (_beds[row[i + 1]] - _beds[row[i]])
+			if short > 0.0:
+				_beds[row[i]] = maxf(_beds[row[i]] - short * 0.5, -EDGE)
+				_beds[row[i + 1]] = minf(_beds[row[i + 1]] + short * 0.5, EDGE)
 
 
 func _mourning_spot() -> Vector3:
@@ -881,7 +923,7 @@ func _tick_fall() -> void:
 	for i in others.size():
 		var head: Head = others[i]
 		_die(head, 60 + 120 * i / others.size(), Vector3(_bank(head), 0.72 * head.size, SHORE + (0.6 if head.life == Life.BURNT else 3.6 - 1.4 * absf(head.twin))))
-	_die(king, LAST_FALL - DEATH_FRAMES, Vector3(clampf(_body.x, -8.0, 8.0) + 1.0, 0.72 * CROWN_SIZE, 3.5))
+	_die(king, LAST_FALL - DEATH_FRAMES, Vector3(_bank(king), 0.72 * CROWN_SIZE, 3.5))
 	_push.x += 0.38 * smoothstep(LAST_FALL - 30.0, LAST_FALL, fallen)
 	if fallen == LAST_FALL:
 		_depth_to = 1.0
@@ -930,7 +972,10 @@ func _pose() -> void:
 	_trunk.hold(_body, _depth, _lean, 0.012 * life * sin(_clock * 0.05) + _swell)
 	_trunk.pose(_body, _depth, _clock, life, {fury = _power, gleam = life, heat = 0.5 * crown().heat, lit = float(_lit.has("body"))})
 	for head in heads:
-		head.pose(_root(head), (_trunk.chest.basis * (LANES[head.lane].way as Vector3)).normalized(), _trunk.chest * (LANES[head.lane].root * CORE - Vector3(0, 1.0, 2.0)), _trunk.chest.basis * Vector3(0, 1.0, -0.8), _power, health > 0.0, _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug"))
+		head.arch(_root(head), (_trunk.chest.basis * (LANES[head.lane].way as Vector3)).normalized(), _trunk.chest * (LANES[head.lane].root * CORE - Vector3(0, 1.0, 2.0)), _trunk.chest.basis * Vector3(0, 1.0, -0.8))
+	Tangle.part(heads, _limbs() + main.arena.columns.map(func(c: Dictionary) -> Array: return [c.pos, c.pos + Vector3.UP * c.tall, c.size]), _side_of)
+	for head in heads:
+		head.pose(SHORE, _power, health > 0.0, _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug"))
 	for i in LANES.size():
 		var out := Vector3.ZERO
 		for head in heads:

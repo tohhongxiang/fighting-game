@@ -1,0 +1,49 @@
+extends "res://cinema.gd"
+
+var _scream := 0
+var _named := 0
+
+
+func scream() -> Dictionary:
+	_scream += 1
+	var hero: Vector3 = main.player.position
+	var face: Vector3 = main.titan.ankle()
+	var u := smoothstep(0.0, 1.0, clampf(_scream / 95.0, 0.0, 1.0))
+	return {from = hero + Vector3(lerpf(3.4, 2.2, u), lerpf(1.2, 2.0, u), lerpf(6.6, 4.6, u)), to = Vector3(face.x * 0.6, lerpf(6.5, 10.5, u), face.z), fov = lerpf(60.0, 54.0, u)}
+
+
+func aim() -> Dictionary:
+	var hero: Vector3 = main.last_mark()
+	var head: Vector3 = main.titan.weak_spot()
+	var back := Build.flat(hero - head).normalized()
+	var u := smoothstep(0.0, 1.0, clampf(clock / 260.0, 0.0, 1.0))
+	return {from = hero + back * lerpf(8.0, 5.8, u) - back.cross(Vector3.UP) * lerpf(5.0, 3.6, u) + Vector3.UP * lerpf(4.2, 3.0, u), to = hero.lerp(head, 0.5) + Vector3.UP * 3.2, fov = lerpf(60.0, 54.0, u)}
+
+
+func flight() -> Dictionary:
+	var hero: Vector3 = main.player.position
+	var head: Vector3 = main.titan.weak_spot()
+	return {from = head + _back() * 10.0 + _back().cross(Vector3.UP) * 11.0 + Vector3.UP * 3.4, to = hero.lerp(head, 0.45) + Vector3.UP * 2.6, fov = 56.0}
+
+
+func defeat(_at: Vector3) -> Dictionary:
+	var u := smoothstep(40.0, 210.0, main.titan.fallen)
+	var spot := Build.flat(main.titan.center())
+	return {from = spot + Vector3(lerpf(13.0, 11.0, u), lerpf(4.0, 7.0, u), lerpf(15.0, 34.0, u)), to = spot + Vector3(0.6, lerpf(9.0, 2.2, u), lerpf(3.0, 7.0, u)), fov = lerpf(54.0, 48.0, u)}
+
+
+func call_() -> Dictionary:
+	_named += 1
+	var hero: Vector3 = main.player.position
+	var face: Vector3 = main.titan.ankle()
+	var back := Build.flat(hero - face).normalized()
+	var u := smoothstep(0.0, 1.0, clampf(_named / 220.0, 0.0, 1.0))
+	return {from = hero + back * lerpf(5.4, 3.6, u) - back.cross(Vector3.UP) * lerpf(2.6, 1.8, u) + Vector3.UP * lerpf(2.0, 1.7, u), to = hero.lerp(face, 0.8) + Vector3.UP * lerpf(1.8, 2.6, u), fov = lerpf(50.0, 42.0, u)}
+
+
+func lance() -> Dictionary:
+	var hero: Vector3 = main.player.position
+	var heart: Vector3 = main.titan.heart()
+	var way: Vector3 = main.titan.frame.way()
+	var middle := hero.lerp(heart, 0.5)
+	return {from = Vector3(middle.x, 0, middle.z) + way.cross(Vector3.UP) * -17.0 + way * 9.0 + Vector3.UP * 3.4, to = middle.lerp(heart, 0.2) + Vector3.UP * 1.2, fov = 58.0}
