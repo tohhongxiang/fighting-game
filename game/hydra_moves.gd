@@ -611,7 +611,7 @@ func _prism(t: int, king: Head) -> bool:
 
 
 func _edge(from: Vector3, way: Vector3) -> Vector3:
-	var area: Rect2 = main.stage.ground[0]
+	var area: Rect2 = main.area
 	var across := ((area.end.x if way.x > 0.0 else area.position.x) - from.x) / way.x
 	var along := (area.end.y - from.z) / maxf(way.z, 0.05)
 	return from + way * minf(across, along)
@@ -910,7 +910,7 @@ func _tide(t: int) -> bool:
 	var waves := 2 if _fury else 1
 	var gap := 50
 	if t == 0:
-		var area: Rect2 = main.stage.ground[0]
+		var area: Rect2 = main.area
 		main.hazards.warn_rake(Vector3(0, 0, SHORE), Vector3(0, 0, area.end.y), area.size.x * 0.5, tell, "warning", maxi(40, gap * (waves - 1) + 14))
 		main.sfx.play("groan")
 	if t < tell:
@@ -938,7 +938,7 @@ func _tide(t: int) -> bool:
 		_grapple(1.2)
 	if t >= tell and (t - tell) % gap == 0 and (t - tell) / gap < waves:
 		main.plunge(Vector3(_body.x, 0, SHORE - 2.5), 6.0, 1.3)
-		main.hazards.tide(SHORE - 1.3, main.stage.ground[0].end.y, main.stage.ground[0].size.x * 0.5 + 1.0)
+		main.hazards.tide(SHORE - 1.3, main.area.end.y, main.area.size.x * 0.5 + 1.0)
 	if t == tell + 46:
 		main.arena.restock(3)
 		for i in 4:
@@ -958,7 +958,7 @@ func _beam(t: int, king: Head) -> bool:
 	var i := maxi(t - tell, 0) / turn
 	var beat := t - tell - i * turn
 	var way := -_aims[0].x * (1.0 if i % 2 == 0 else -1.0)
-	var area: Rect2 = main.stage.ground[0]
+	var area: Rect2 = main.area
 	if t == 0 or t > tell and i < BEAM_SWEEPS - 1 and beat == pace:
 		var next := way if t == 0 else -way
 		main.hazards.warn_lane(Vector3(0, 0, area.get_center().y), area.size.y * 0.5, next, tell if t == 0 else gap, EDGE + 3.0, BEAM[0 if t == 0 else i + 1])
@@ -1083,7 +1083,7 @@ func _sweep(t: int, head: Head) -> bool:
 
 
 func _row(z: float) -> float:
-	return clampf(z, SHORE + SWEEP_HALF, main.stage.ground[0].end.y - 2.0)
+	return clampf(z, SHORE + SWEEP_HALF, main.area.end.y - 2.0)
 
 
 func _drag(head: Head, t: int, tell: int, across: int, stay: int, side: float, row: Vector3, last: bool, title := "Neck sweep") -> bool:
