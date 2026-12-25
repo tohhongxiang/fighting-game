@@ -417,6 +417,7 @@ func _give(ledge: Dictionary) -> void:
 		return
 	if main.player.health > (2 if main.player.ills.has("acid") else 1):
 		main.hit_point(hero + (hero - safe).normalized() * 0.3, 1.0, "Broken balcony")
+	main.player.safe = maxi(main.player.safe, THROWN)
 	main.hazards._track("bit", Node3D.new(), func(t: int, _node: Node3D) -> bool:
 		if main.player.health > 0:
 			main.player.land(hero, safe, minf(float(t) / THROWN, 1.0))
