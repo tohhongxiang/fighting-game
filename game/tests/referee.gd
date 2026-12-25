@@ -308,7 +308,7 @@ func _covers(item: Dictionary, at: Vector3) -> bool:
 		var state: Dictionary = item.node.get_meta("state")
 		return (state.kind in ["acid", "gas"] or state.live > 0) and Build.flat(at - item.node.position).length() < state.wide + DASH
 	if item.kind == "tide":
-		return absf(at.z - item.node.position.z) < 5.0
+		return absf(main.hazards.tide_gap(item.node, at)) < 5.0
 	if item.kind == "sweep":
 		return Bot.near_ray(main, at) < 2.0 * DASH
 	if item.kind == "trench":
@@ -316,7 +316,7 @@ func _covers(item: Dictionary, at: Vector3) -> bool:
 	if item.kind == "bit" or not item.node.has_meta("half"):
 		return false
 	var half: Vector2 = item.node.get_meta("half") + Vector2.ONE * DASH
-	var local := Build.flat(item.node.transform.affine_inverse() * at)
+	var local := Build.flat(main.hazards.lane_at(item.node, at))
 	return absf(local.x) < half.x and absf(local.z) < half.y if item.node.get_meta("lane") else local.length() < half.x
 
 

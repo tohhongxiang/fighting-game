@@ -5,7 +5,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 varying vec2 at;
 
-const vec2 ROAD = vec2(-1.2, 9.2);
+const vec2 ROAD = vec2(5.0, 15.4);
 const vec2 SLAB = vec2(1.9, 1.25);
 
 float swell(vec2 p) {
@@ -14,8 +14,8 @@ float swell(vec2 p) {
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
-	float far = smoothstep(27.0, 33.0, abs(at.x)) + smoothstep(18.5, 26.0, at.y);
-	VERTEX.y += clamp((swell(at) - 0.6) * 0.12, -0.045, 0.012) * (1.0 - far) + far * 0.02;
+	float far = min(smoothstep(1.0, 1.15, length((at - HUB) / vec2(37.0, 47.0))), 1.0);
+	VERTEX.y += clamp((swell(at) - 0.6) * 0.12, -0.045, 0.012) * (1.0 - far) + far * 0.02 - 2.2 * smoothstep(TIPS, TIPS - 8.0, at.y + 5.0 * (flat_noise(at * 0.22) - 0.5));
 }
 
 vec2 split(vec2 p) {
@@ -40,7 +40,8 @@ vec2 split(vec2 p) {
 }
 
 float road(vec2 p) {
-	return step(ROAD.x, p.y) * step(p.y, ROAD.y);
+	float away = coast(p);
+	return step(ROAD.x, away) * step(away, ROAD.y);
 }
 
 vec4 slab(vec2 p) {
@@ -72,6 +73,9 @@ float level(vec2 p, float cover) {
 }
 
 void fragment() {
+	if (coast(at) < -0.45 && at.y > HUB.y || abs(at.x) < RADIUS - 0.45 && at.y <= HUB.y) {
+		discard;
+	}
 	float px = max(length(dFdx(at)), length(dFdy(at)));
 	float close = 1.0 - smoothstep(0.045, 0.12, px);
 	float cover = grown(at);
@@ -103,7 +107,7 @@ void fragment() {
 	float vein = (1.0 - smoothstep(0.02, 0.05 + px, crack.x)) * smoothstep(0.42, 0.56, flat_noise(p * 0.55 + 23.0));
 	if (road(p) > 0.5) {
 		color = mix(vec3(0.17, 0.18, 0.2), vec3(0.26, 0.27, 0.28), broad) * mix(0.72, 1.22, grain) * mix(0.75, 1.25, fine);
-		float dash = step(abs(p.y - 4.0), 0.17) * step(fract(p.x / 5.0), 0.5);
+		float dash = step(abs(coast(p) - 10.2), 0.17) * step(fract(atan(p.x, p.y - HUB.y) * 6.4), 0.5);
 		color = mix(color, vec3(0.62, 0.62, 0.58), dash * smoothstep(0.3, 0.52, flat_noise(p * 2.3) * 0.6 + grain * 0.4) * 0.8);
 		color = mix(vec3(0.2, 0.165, 0.13) * mix(0.6, 1.2, grain), color, smoothstep(0.35, 0.6, stone));
 	} else {

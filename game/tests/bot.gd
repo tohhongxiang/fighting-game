@@ -81,7 +81,7 @@ func _bait(main: Node3D) -> Variant:
 	var stump: Vector3 = main.titan.stumps()[0].pos
 	if main.hazards.count("breath") > 0 or main.hazards.count("stray") > 0:
 		return main.player.position
-	return main.clamp_to_street(stump + Build.flat(stump - Vector3(from.x, 0, -5.0)).normalized() * 4.0)
+	return main.clamp_to_street(stump + Build.flat(stump - from.lerp(main.titan.center(), 0.5)).normalized() * 4.0)
 
 
 static func near_ray(main: Node3D, me: Vector3) -> float:
@@ -107,9 +107,9 @@ func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 			var state: Dictionary = item.node.get_meta("state")
 			if (state.kind in ["acid", "gas"] or state.live > 0) and gap.length() < state.wide + 0.6 and rng.randf() < skill:
 				return gap.normalized() if gap.length() > 0.1 else Vector3.BACK
-		elif item.kind == "tide" and absf(gap.z - main.hazards.tide_bulge(me.x) - 1.5) < 2.0:
+		elif item.kind == "tide" and absf(main.hazards.tide_gap(item.node, me) - 1.5) < 2.0:
 			input.roll = rng.randf() < skill
-			return Vector3.FORWARD
+			return -main.hazards.Coast.out(me)
 		elif item.kind == "sweep" and near_ray(main, me) < 3.0:
 			input.roll = rng.randf() < skill
 			return Vector3.LEFT if main.titan.crown().look.x > 0.0 else Vector3.RIGHT
@@ -124,7 +124,12 @@ func _escape(main: Node3D, me: Vector3, input: Dictionary) -> Vector3:
 			if rng.randf() > skill:
 				continue
 			var half: Vector2 = item.node.get_meta("half")
-			if item.node.get_meta("lane"):
+			if item.node.has_meta("bend"):
+				var off: float = main.hazards.lane_at(item.node, me).z
+				if not item.node.get_meta("outward") and absf(off) < half.y + 0.8:
+					input.roll = main.titan.heads.any(func(h: Node3D) -> bool: return h.pos.y < 3.4 and h.pos.distance_to(me) < 5.0)
+					return main.hazards.Coast.out(me) * (1.0 if off > 0.0 and main.hazards.Coast.at(me) < 16.0 or main.hazards.Coast.at(me) < 2.0 else -1.0)
+			elif item.node.get_meta("lane"):
 				if absf(gap.z) < half.y + 0.8:
 					input.roll = main.titan.get("hands" if "hands" in main.titan else "heads").any(func(h) -> bool: return h.pos.y < 3.4 and h.pos.distance_to(me) < 5.0)
 					return Vector3(0, 0, 1.0 if gap.z > 0.0 and me.z < 12.0 or me.z < -20.0 else -1.0)

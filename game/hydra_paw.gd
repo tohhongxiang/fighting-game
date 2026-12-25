@@ -9,15 +9,17 @@ const FINGERS := [Vector2(-1.05, 9.3), Vector2(-0.35, 10.0), Vector2(0.4, 10.1),
 const UNEVEN := [0.04, 0.0, -0.03, 0.02]
 const GRIP := 0.6
 const LEDGE := 2.1
-const REST_Z := -7.1
+const REST := -1.6
 const PALM := 1.05
-const BANK_Z := -3.0
+const ASHORE := 2.5
 const REACH_FRAMES := 18
 const THUMB := Vector3(9.3, 0.85, 6.7)
 const ARM := 11.7
 const CLAW := 1.2
 const HEALTH := 400.0
-const STRIDE := 1.7
+const STRIDE := 0.085
+const SPREAD := 0.52
+const Coast = preload("res://coast.gd")
 const STEP_FRAMES := 22
 
 var side := 1.0
@@ -37,6 +39,8 @@ var tilt := 0.0
 var tilt_to := 0.0
 var heat := 0.0
 var stand := 0.0
+var facing := 0.0
+var turn := 0.0
 var stand_from := 0.0
 var stand_to := 0.0
 var step := STEP_FRAMES
@@ -79,7 +83,11 @@ func out() -> bool:
 
 
 func home() -> Vector3:
-	return Vector3(stand + WRIST.x * side, lerpf(LEDGE, PALM, ashore), lerpf(REST_Z, BANK_Z, ashore))
+	return Coast.point(stand + SPREAD * side, lerpf(REST, ASHORE, ashore)) + Vector3.UP * lerpf(LEDGE, PALM, ashore)
+
+
+func ahead() -> Vector3:
+	return Basis(Vector3.UP, facing) * Vector3.BACK
 
 
 func release() -> void:
@@ -95,10 +103,12 @@ func shoulder(chest: Transform3D) -> Vector3:
 func bones(chest: Transform3D) -> Dictionary:
 	var top := shoulder(chest)
 	top += (pos - top).normalized() * 0.5
-	limb.pose(top, pos, Vector3(side, 0.85, -0.55), Vector3.RIGHT, PI)
-	var arm := Build.flat(pos - top).normalized()
+	var her := Basis(Vector3.UP, turn)
+	limb.pose(top, pos, her * Vector3(side, 0.85, -0.55), her * Vector3.RIGHT, PI)
+	facing = turn + clampf(wrapf(Coast.angle(pos) - turn, -PI, PI), -0.7, 0.7)
+	var arm := Build.flat(pos - top).normalized() * Basis(Vector3.UP, facing)
 	var yaw := clampf(atan2(arm.x, arm.z) * lerpf(0.6, 0.12, smoothstep(0.2, GRIP, curl)), -0.7, 0.7)
-	var hand := Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt), pos) * Transform3D(Basis.IDENTITY, -_own(WRIST))
+	var hand := Transform3D(Basis(Vector3.UP, facing + yaw) * Basis(Vector3.RIGHT, tilt), pos) * Transform3D(Basis.IDENTITY, -_own(WRIST))
 	var bones := {
 		upper = limb.upper.transform * _rest.upper.affine_inverse(), fore = limb.lower.transform * _rest.fore.affine_inverse(),
 		hand = hand, thumb = hand * _hinge(THUMB, maxf(curl - GRIP, 0.0) * 0.9 + minf(curl, 0.0) - 0.1),

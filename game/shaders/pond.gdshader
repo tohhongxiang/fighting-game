@@ -3,7 +3,7 @@ render_mode diffuse_burley, cull_disabled, fog_disabled;
 
 #include "water.gdshaderinc"
 
-const float SHORE = -5.9;
+#include "coast.gdshaderinc"
 
 uniform sampler2D ripples : repeat_disable, filter_linear, hint_default_black;
 uniform vec4 pool = vec4(-48.0, -53.9, 96.0, 48.0);
@@ -17,7 +17,7 @@ vec4 stirred(vec2 p) {
 }
 
 float ease(vec2 p) {
-	return mix(0.35, 1.0, smoothstep(SHORE, SHORE - 5.0, p.y));
+	return mix(0.35, 1.0, smoothstep(0.0, -5.0, coast(p)));
 }
 
 void vertex() {
@@ -43,7 +43,11 @@ void fragment() {
 	here.y += wake.r;
 	vec2 away = rest - beast.xz;
 	float moved = beast.y * exp(-0.16 * max(length(away) - 7.0, 0.0));
-	float shore = SHORE - rest.y;
+	float shore = -0.4 - coast(rest);
+	if (shore < -0.35 && rest.y > TIPS + 2.0) {
+		discard;
+	}
+	shore = shore > -0.35 ? shore : 4.0;
 	vec2 flow = vec2(0.5, 0.25) + normalize(away + 0.001) * moved * 1.6 - climb * 0.4 + vec2(0.35 * sin(rest.y * 0.3), 0.8 * sin(clock * 0.9 + rest.x * 0.2)) * exp(-shore * 0.35);
 
 	float far = smoothstep(14.0, 40.0, length(VERTEX));

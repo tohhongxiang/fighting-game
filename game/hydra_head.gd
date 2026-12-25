@@ -35,6 +35,7 @@ var age := 0
 var span := STUMP_FRAMES
 var numb := 0
 var bed := Vector3.ZERO
+var seat := Vector3.ZERO
 
 var pos := Vector3.ZERO
 var was := Vector3.ZERO
@@ -195,10 +196,10 @@ func girth(knot: int) -> float:
 	return size * lerpf(Neck.SLIM, 1.0, smoothstep(0.0, 9.0, Neck.KNOTS[knot]))
 
 
-func pose(shore: float, fury: float, alive: bool, lit: bool) -> void:
+func pose(fury: float, alive: bool, lit: bool) -> void:
 	var side := Vector3.UP.cross(look).normalized()
 	var up := look.cross(side)
-	neck.close(shore, size)
+	neck.close(size)
 	_spine.bend(neck)
 	var grown := smoothstep(0.0, GROW_FRAMES, age) if life == Life.GROWING else 1.0
 	skull.visible = has_skull()

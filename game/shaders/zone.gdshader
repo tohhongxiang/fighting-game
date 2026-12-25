@@ -10,6 +10,8 @@ const float HALO = 0.45;
 uniform vec2 half_size = vec2(4.0);
 uniform bool lane = false;
 uniform float way = 1.0;
+uniform float bend = 0.0;
+uniform bool outward = false;
 uniform float fill : hint_range(0.0, 1.0) = 0.0;
 uniform float drawn : hint_range(0.0, 1.0) = 1.0;
 uniform float urgent : hint_range(0.0, 1.0) = 0.0;
@@ -49,6 +51,11 @@ void fragment() {
 	vec4 spot = floor_at(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, MODEL_MATRIX, CAMERA_POSITION_WORLD);
 	vec2 local = spot.xz;
 	vec2 ground = local + MODEL_MATRIX[3].xz;
+	vec2 here = (MODEL_MATRIX * vec4(local.x, 0.0, local.y, 1.0)).xz;
+	if (bend > 0.0) {
+		local = vec2(atan(local.x, local.y) * bend, length(local) - bend);
+		local = outward ? local.yx : local;
+	}
 	vec2 size = half_size * mix(0.92, 1.0, drawn);
 	float out_ = lane ? max(abs(local.x) - size.x, abs(local.y) - size.y) : length(local) - size.x;
 	float deep = lane ? size.y : size.x;
@@ -99,7 +106,7 @@ void fragment() {
 			glow = mix(heat * (0.012 + 0.014 * step(run, fill) + rim), pale * 1.2 * body, arrow);
 			strong = line;
 		}
-		glow *= mix(0.3, 1.0, smoothstep(0.7, 1.4, distance((MODEL_MATRIX * vec4(local.x, 0.0, local.y, 1.0)).xz, hero_at.xz)));
+		glow *= mix(0.3, 1.0, smoothstep(0.7, 1.4, distance(here, hero_at.xz)));
 		glow *= mix(1.0, 0.3, later);
 		body *= mix(1.0, 0.3, later);
 		strong = mix(strong, line, later);

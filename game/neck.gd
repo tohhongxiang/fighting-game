@@ -1,21 +1,26 @@
 extends RefCounted
 
+const Coast = preload("res://coast.gd")
 const LINK := 2.0
 const COUNT := 20
 const STEPS := 24
 const EASE := 4
 const EASE_MOST := 40
 const BEND := 0.62
-const ROOT_SHARE := 0.6
-const ROOT_TURN := 0.9
+const ROOT_SHARE := 0.25
+const ROOT_TURN := 0.45
 const SKULL_SHARE := 0.8
 const SKULL_TURN := 1.25
 const SLIM := 0.68
 const KNOTS := [3, 6, 9, 12, 15, 18, 21]
-const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.1]
+const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.0]
 const EASE_AWAY := 0.22
-const FOOT := 1.5
-const SIDE := 27.0
+const FOOT := 5.0
+const QUAY := 1.2
+const TUCK := 3.0
+const STEM := 3
+const STEM_LONG := 3.0
+const STEM_LEAST := 2.2
 const COIL := 7.0
 
 var joints := PackedVector3Array()
@@ -29,17 +34,20 @@ var _ends: Array = []
 
 
 func lay(root: Vector3, rise: Vector3, nape: Vector3, way: Vector3, up: Vector3, bow: Vector3, flat: float, core: Vector3, seat: Vector3, coil := 0.0, flex := Vector3.ZERO) -> void:
-	var gap := nape - root
+	var out := toward(rise, (nape - root).normalized(), ROOT_SHARE, ROOT_TURN)
+	base = out
+	var stem := root + out * clampf(0.35 * root.distance_to(nape), STEM_LEAST, STEM_LONG)
+	var gap := nape - stem
 	var far := gap.length()
 	var straight := gap / maxf(far, 0.01)
-	var out := toward(rise, straight, ROOT_SHARE, ROOT_TURN)
-	base = out
 	var back := toward(way, straight, SKULL_SHARE, SKULL_TURN)
-	var from := root + out * (far * 0.36 + COIL * 0.6 * coil) + bow * (1.0 - flat) + flex * 0.5
+	var from := stem + out * (far * 0.36 + COIL * 0.6 * coil) + bow * (1.0 - flat) + flex * 0.5
 	var to := nape - back * (far * 0.36 + COIL * coil) - bow * (1.0 - flat) + flex
 	curve = PackedVector3Array()
-	for i in STEPS + 1:
-		curve.append(nape.bezier_interpolate(to, from, root, float(i) / STEPS))
+	for i in STEPS - STEM:
+		curve.append(nape.bezier_interpolate(to, from, stem, float(i) / (STEPS - STEM)))
+	for i in STEM + 1:
+		curve.append(stem.lerp(root, float(i) / STEM))
 	_ease(EASE)
 	_ends = [root, way, up, core, seat]
 
@@ -54,11 +62,18 @@ func _ease(least: int) -> void:
 		if pass_ >= least and _sharpest(curve) < BEND / LINK:
 			break
 		var rough := curve.duplicate()
-		for i in range(1, STEPS):
+		for i in range(1, STEPS - 2):
 			curve[i] = (rough[i - 1] + rough[i] * 2.0 + rough[i + 1]) * 0.25
 
 
-func close(shore: float, thick: float) -> void:
+func _lift(free: PackedVector3Array, thick: float) -> void:
+	for i in range(1, STEPS):
+		var ashore := Coast.at(curve[i])
+		var floor_ := thick + QUAY * (1.0 - smoothstep(0.0, 4.0, absf(ashore)))
+		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(-FOOT, 0.0, ashore) * smoothstep(STEPS - STEM, STEPS - 3 * STEM, i) * smoothstep(-3.0, 0.0, curve[-1].y)))
+
+
+func close(thick: float) -> void:
 	var free := curve.duplicate()
 	var gap: int = KNOTS[0]
 	for i in range(1, STEPS):
@@ -66,11 +81,9 @@ func close(shore: float, thick: float) -> void:
 		var from := aside[k] if k >= 0 else Vector3.ZERO
 		var to := aside[k + 1] if k + 1 < aside.size() else Vector3.ZERO
 		curve[i] += from.lerp(to, smoothstep(0.0, 1.0, float(i % gap) / gap))
-		curve[i].x = clampf(curve[i].x, minf(free[i].x, -SIDE), maxf(free[i].x, SIDE))
+	_lift(free, thick)
 	_ease(1)
-	for i in range(1, STEPS):
-		if curve[i].z > shore - FOOT:
-			curve[i].y = maxf(curve[i].y, minf(free[i].y, thick))
+	_lift(free, thick)
 	var root: Vector3 = _ends[0]
 	var way: Vector3 = _ends[1]
 	var core: Vector3 = _ends[3]
@@ -79,7 +92,9 @@ func close(shore: float, thick: float) -> void:
 		length += curve[i].distance_to(curve[i + 1])
 	curve.append(root.lerp(core, 0.5))
 	curve.append(core)
-	follow(curve, _ends[2], way)
+	var link := maxf(LINK, (length + TUCK) / COUNT)
+	length *= LINK / link
+	follow(curve, _ends[2], way, link)
 	var last := clampi(roundi(length / LINK), 1, COUNT - 1)
 	var y := (joints[last] - joints[last + 1]).normalized()
 	var turn := backs[last].signed_angle_to((_ends[4] as Vector3).slide(y).normalized(), y)
@@ -104,13 +119,13 @@ static func _sharpest(curve: PackedVector3Array) -> float:
 	return worst
 
 
-func follow(path: PackedVector3Array, up: Vector3, way: Vector3) -> void:
+func follow(path: PackedVector3Array, up: Vector3, way: Vector3, link := LINK) -> void:
 	var curve := path.duplicate()
 	for i in COUNT:
-		curve.append(curve[-1] + Vector3.DOWN * LINK)
+		curve.append(curve[-1] + Vector3.DOWN * link)
 	joints = PackedVector3Array([curve[0]])
 	var last := curve[0]
-	var left := LINK
+	var left := link
 	for i in range(1, curve.size()):
 		var next := curve[i]
 		var gap := last.distance_to(next)
@@ -118,7 +133,7 @@ func follow(path: PackedVector3Array, up: Vector3, way: Vector3) -> void:
 			last = last.move_toward(next, left)
 			joints.append(last)
 			gap = last.distance_to(next)
-			left = LINK
+			left = link
 		left -= gap
 		last = next
 	backs = PackedVector3Array()

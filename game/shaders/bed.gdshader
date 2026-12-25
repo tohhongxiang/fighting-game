@@ -3,11 +3,11 @@ render_mode diffuse_burley;
 
 #include "noise.gdshaderinc"
 
-const float SHORE = -5.9;
+#include "coast.gdshaderinc"
 varying vec3 world;
 
 float floor_at(vec2 p) {
-	float out_ = SHORE - p.y;
+	float out_ = -coast(p);
 	float drop = 1.5 + 5.6 * smoothstep(6.0, 46.0, out_ + 5.0 * noise3(vec3(p.x * 0.09, 1.0, p.y * 0.09)));
 	return -drop + 0.9 * noise3(vec3(p * 0.22, 3.0)) + 0.3 * noise3(vec3(p * 0.8, 6.0));
 }

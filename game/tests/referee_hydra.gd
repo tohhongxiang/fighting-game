@@ -1,6 +1,7 @@
 extends "res://tests/referee.gd"
 
 const Neck = preload("res://neck.gd")
+const Coast = preload("res://coast.gd")
 const EVERY := 2
 const JAW := 1.9
 const THICK := 0.98
@@ -66,7 +67,7 @@ func _arm(paw: RefCounted) -> Array[Dictionary]:
 	var name: String = paw.title()
 	var joint: Vector3 = paw.limb.lower.transform.origin
 	var row: Array[Dictionary] = []
-	for link: Array in [["upper", paw.limb.upper.transform.origin, joint, 1.15, paw.limb.sizes[0]], ["fore", joint, paw.pos, 0.8, paw.limb.sizes[1]], ["hand", paw.pos, paw.pos + Vector3(0, 0, 2.4), 0.55, 2.4]]:
+	for link: Array in [["upper", paw.limb.upper.transform.origin, joint, 1.15, paw.limb.sizes[0]], ["fore", joint, paw.pos, 0.8, paw.limb.sizes[1]], ["hand", paw.pos, paw.pos + paw.ahead() * 2.4, 0.55, 2.4]]:
 		var y: Vector3 = (link[2] - link[1]).normalized()
 		var turn := Basis(Quaternion(Vector3.UP, y))
 		row.append(_part("%s %s" % [name, link[0]], "arm", name, link[3], link[4], (link[1] + link[2]) * 0.5, null, turn))
@@ -74,7 +75,7 @@ func _arm(paw: RefCounted) -> Array[Dictionary]:
 
 
 func _part(title: String, limb: String, owner: String, radius: float, long: float, at: Vector3, head: Node3D, turn: Basis) -> Dictionary:
-	return {title = title, limb = limb, parent = owner, lane = head.lane if head else -1, solid = _tube(radius, long), pose = Transform3D(turn, at), grips = false, sole = false, shore = at.z < main.titan.SHORE - 0.5}
+	return {title = title, limb = limb, parent = owner, lane = head.lane if head else -1, solid = _tube(radius, long), pose = Transform3D(turn, at), grips = false, sole = false, shore = Coast.at(at) < -0.5}
 
 
 func _girth(i: int, size: float) -> float:
@@ -117,7 +118,7 @@ func _joined(a: Dictionary, b: Dictionary) -> bool:
 
 
 func _hidden_in_body(at: Vector3) -> bool:
-	return ((at - main.titan.center() - Vector3(0, 3.0, 0.5)) / Vector3(8.5, 7.5, 7.0)).length() < 1.0
+	return (((at - main.titan.center()) * main.titan._frame.basis - Vector3(0, 3.0, 0.5)) / Vector3(8.5, 7.5, 7.0)).length() < 1.0
 
 
 func _lowest(part: Dictionary) -> Vector3:
@@ -142,7 +143,7 @@ func _check_strikes() -> void:
 		var lands: bool = paw.resting and not _bit.get(paw.title(), false)
 		_bit[paw.title()] = paw.resting
 		if lands and action() in ["claw", "rend"]:
-			_measure_strike("arm", paw.pos + Vector3(0, 0, 1.4), 1.3, paw.title())
+			_measure_strike("arm", paw.pos + paw.ahead() * 1.4, 1.3, paw.title())
 
 
 func _check_angles() -> void:

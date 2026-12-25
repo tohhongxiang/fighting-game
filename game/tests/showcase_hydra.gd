@@ -50,7 +50,7 @@ func _calm(last: bool) -> void:
 	her._last = "roar"
 	her._pause = 1 << 30
 	her._solo_gap = 1 << 30
-	main.player.position = Vector3(3, 0, 6)
+	main.player.position = Vector3(3, 0, 12)
 	if last:
 		her.health = 600.0
 		for title: String in ["_fury", "_enraged", "_dire"]:
@@ -60,7 +60,7 @@ func _calm(last: bool) -> void:
 		for paw: RefCounted in her._trunk.paws:
 			paw.ashore = 1.0
 			paw.ashore_to = 1.0
-		main.arena.drop_columns(Vector3(-24, 0, 3), Vector3(24, 0, 3), 6.0)
+		main.arena.drop_columns(Vector3(-28, 0, 7), Vector3(28, 0, 7), 9.0)
 	for i in 150:
 		main.step(Bot.idle())
 

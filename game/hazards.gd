@@ -39,6 +39,10 @@ const TIDE_HALF := 1.0
 const TIDE_CREST := 2.4
 const TIDE_BULGE := 2.3
 const TIDE_TALL := 6.6
+const TIDE_REACH := 1.65
+const ARC_VAST := 10.0
+const TIDE_ROUND := 32.0
+const Coast = preload("res://coast.gd")
 const DRY := 26
 const SMOTHER := 20
 const EVER := 1 << 20
@@ -75,6 +79,45 @@ func warn_lane(center: Vector3, half: float, way: float, tell: int, long := 18.2
 		_heat(lane, t, tell)
 		return t >= tell + 26)
 	return node
+
+
+func warn_arc(middle: float, away: float, reach: float, half: float, way: float, tell: int, element := "", outward := false, stay := 26) -> Node3D:
+	var node := _zone(Coast.HUB, Vector2(half, half), true, element)
+	node.set_meta("reach", reach)
+	node.set_meta("outward", outward)
+	var paint: ShaderMaterial = node.get_meta("paint")
+	paint.set_shader_parameter("way", way)
+	paint.set_shader_parameter("outward", outward)
+	paint.set_shader_parameter("vast", half > ARC_VAST)
+	lay_arc(node, middle, away)
+	_track("warning", node, func(t: int, lane: Node3D) -> bool:
+		_heat(lane, t, tell)
+		return t >= tell + stay)
+	return node
+
+
+func lay_arc(node: Node3D, middle: float, away: float) -> void:
+	var bend := Coast.RADIUS + away
+	var half: Vector2 = node.get_meta("half")
+	var deep := half.x if node.get_meta("outward") else half.y
+	var long: float = node.get_meta("reach") * bend
+	half = Vector2(deep, long) if node.get_meta("outward") else Vector2(long, deep)
+	node.rotation.y = middle
+	node.get_child(0).mesh.size = _volume(Vector2.ONE * (bend + deep))
+	node.set_meta("half", half)
+	node.set_meta("bend", bend)
+	node.get_meta("paint").set_shader_parameter("half_size", half)
+	node.get_meta("paint").set_shader_parameter("bend", bend)
+
+
+static func lane_at(node: Node3D, spot: Vector3) -> Vector3:
+	var local := node.transform.affine_inverse() * spot
+	if not node.has_meta("bend"):
+		return local
+	var bend: float = node.get_meta("bend")
+	var along := atan2(local.x, local.z) * bend
+	var off := Vector2(local.x, local.z).length() - bend
+	return Vector3(off, 0, along) if node.get_meta("outward") else Vector3(along, 0, off)
 
 
 func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius := 0.0, hold := Callable(), follow := Callable(), pace := LOB) -> void:
@@ -424,29 +467,28 @@ func ray(mouth: Callable, reach: Callable, time: int, element: String) -> void:
 		return false)
 
 
-func tide(from: float, to: float, side: float) -> void:
+func tide(from: float, to: float) -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/tide.gdshader")
 	paint.render_priority = 4
 	var sheet := PlaneMesh.new()
-	sheet.size = Vector2(side * 2.0, to - from + 6.0)
-	sheet.subdivide_width = 60
+	sheet.size = Vector2(TIDE_REACH * TIDE_ROUND * 2.0, to - from + 6.0)
+	sheet.subdivide_width = 150
 	sheet.subdivide_depth = 120
 	var middle := Vector3(0, 0, (from + to) * 0.5)
 	var node := Node3D.new()
 	var water := Build.add(node, sheet, paint, middle)
 	water.layers = Build.WATER
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	water.custom_aabb = AABB(Vector3(-side, -1, -16), Vector3(side * 2.0, 12, 32))
-	Reflection.of(main).lay(water, paint, sheet.size)
+	water.custom_aabb = AABB(Vector3(-60, -1, -90), Vector3(120, 12, 140))
+	Reflection.of(main).lay(water, paint, Vector2(90, 70))
 	paint.set_shader_parameter("sun", main.street._sun.basis.z)
 	main.sfx.play("splash")
 	var end := int((to - from + TIDE_CREST + TIDE_BULGE) / TIDE_SPEED)
 	_track("tide", node, func(t: int, wall: Node3D) -> bool:
 		var run := minf(float(t) / end, 1.0)
 		var crest := from - TIDE_CREST + t * TIDE_SPEED
-		wall.position.z = crest
-		water.position.z = middle.z - crest
+		wall.set_meta("front", crest)
 		paint.set_shader_parameter("clock", t / 60.0)
 		paint.set_shader_parameter("front", crest + TIDE_CREST)
 		paint.set_shader_parameter("broken", smoothstep(0.35, 0.8, run))
@@ -457,22 +499,29 @@ func tide(from: float, to: float, side: float) -> void:
 		if t % 3 == 0:
 			var high := TIDE_TALL * smoothstep(0.0, 0.16, run) * lerpf(1.0, 0.45, smoothstep(0.45, 1.0, run))
 			for i in 5:
-				var x := randf_range(-side, side)
-				var lip := Vector3(x, high * 0.85, crest + tide_bulge(x) + 2.2)
-				spray("froth", lip, 1.7, Color.WHITE, Vector3(0, 0.5, 1.0))
+				var turn := randf_range(-1.5, 1.5)
+				var out := Vector3(sin(turn), 0, cos(turn))
+				var lip := Coast.point(turn, crest + tide_bulge(turn * TIDE_ROUND) + 2.2) + Vector3.UP * high * 0.85
+				if main.clamp_to_street(lip).distance_to(Build.flat(lip)) > 2.0:
+					continue
+				spray("froth", lip, 1.7, Color.WHITE, out + Vector3.UP * 0.5)
 				if i < 2:
-					spray("mist", lip + Vector3(0, 0.6, -1.5), 1.5, Color.WHITE, Vector3(0, 0.8, -1.0))
+					spray("mist", lip + Vector3.UP * 0.6 - out * 1.5, 1.5, Color.WHITE, Vector3.UP * 0.8 - out)
 		if t % 4 == 0:
 			main.jolt(0.18)
-		if t > 5 and absf(main.player.position.z - crest - tide_bulge(main.player.position.x)) < TIDE_HALF:
-			main.hit_point(main.player.position + Vector3.FORWARD, 2.0, "Tidal wave")
+		if t > 5 and absf(tide_gap(wall, main.player.position)) < TIDE_HALF:
+			main.hit_point(main.player.position - Coast.out(main.player.position), 2.0, "Tidal wave")
 		for item in _items:
-			if item.kind in ["fire", "pool"] and is_instance_valid(item.node) and absf(item.node.position.z - crest) < 0.5:
+			if item.kind in ["fire", "pool"] and is_instance_valid(item.node) and absf(Coast.at(item.node.position) - crest) < 0.5:
 				if item.kind == "fire":
 					item.node.set_meta("dead", true)
 				elif item.node.get_meta("state").kind == "acid":
 					item.node.get_meta("state").left = 20
 		return false)
+
+
+static func tide_gap(wave: Node3D, spot: Vector3) -> float:
+	return Coast.at(spot) - wave.get_meta("front", -INF) - tide_bulge(Coast.angle(spot) * TIDE_ROUND)
 
 
 static func tide_bulge(x: float) -> float:
