@@ -7,15 +7,14 @@ const STEPS := 6
 const FALL := 0.022
 const FASTEST := 8.0
 const FOLD := 1.0
-const WALL := Vector2(28.5, 46.0)
+const WALL := Vector2(28.5, -10.8)
 const UNROLL := 1.8
-const GRAVE := 0.6
 
 var line := PackedVector3Array()
 var speed := PackedVector3Array()
 var fastest := 0.0
 
-var _taken := PackedVector2Array()
+var _taken := PackedVector3Array()
 var _light := PackedFloat32Array()
 var _thick := PackedFloat32Array()
 
@@ -24,10 +23,6 @@ func _init() -> void:
 	for i in LINKS + 1:
 		_thick.append(thick(i))
 		_light.append(1.0 / (_thick[i] * _thick[i]))
-
-
-static func wall(z: float) -> float:
-	return lerpf(WALL.x, WALL.y, smoothstep(-13.0, -8.0, z))
 
 
 static func thick(i: int) -> float:
@@ -55,8 +50,9 @@ func rest() -> void:
 	_taken.clear()
 
 
-func cast(led: PackedVector3Array, ways: PackedVector3Array, side: Vector3, beat: float, plan: Dictionary) -> PackedVector3Array:
-	var last := 0.0
+func cast(led: PackedVector3Array, ways: PackedVector3Array, beat: float, plan: Dictionary) -> PackedVector3Array:
+	var frame := Basis(Quaternion(Vector3.BACK, (led[-1] - led[-2]).normalized()))
+	var goal := frame
 	for k in ways.size():
 		var u := (k + 1.0) / ways.size()
 		var due: float = plan.time * lerpf(plan.handle, 1.0, pow(u, 1.0 / UNROLL))
@@ -64,29 +60,29 @@ func cast(led: PackedVector3Array, ways: PackedVector3Array, side: Vector3, beat
 		if part <= 0.0:
 			break
 		var i := led.size()
-		var way := ways[k]
-		var up := side.slide(way).normalized()
-		var over := way.cross(up)
 		if _taken.size() == k:
-			var from := (line[i] - line[i - 1]).normalized()
-			var least: float = -plan.back if k == 0 else last - PI
-			if side == Vector3.UP:
-				least = -GRAVE - (fposmod(atan2(way.y, way.dot(Vector3(ways[0].x, 0, ways[0].z).normalized())) + GRAVE, TAU) - GRAVE)
-			_taken.append(Vector2(least + fposmod(atan2(from.dot(up), from.dot(way)) - least, TAU), asin(clampf(from.dot(over), -1.0, 1.0))))
-		var left := 1.0 - ease(minf(part, 1.0), plan.curve)
-		var angle := _taken[k].x * left
-		if k > 0:
-			angle = clampf(angle, last - FOLD, last + FOLD)
-		last = angle
-		way = (way * cos(angle) + up * sin(angle)) * cos(_taken[k].y * left) + over * sin(_taken[k].y * left)
-		var spot := led[i - 1] + way * LINK
-		var most := wall(spot.z)
-		if absf(spot.x) > most:
-			spot.x = clampf(spot.x, -most, most)
-			spot.z = led[i - 1].z + (1.0 if way.z > 0.0 else -1.0) * sqrt(maxf(LINK * LINK - pow(spot.x - led[i - 1].x, 2.0) - pow(spot.y - led[i - 1].y, 2.0), 0.0))
-		spot.y = maxf(spot.y, _thick[i])
-		led.append(spot)
+			_taken.append(_folded((line[i] - line[i - 1]).normalized() * frame))
+		var way := frame * _taken[k].slerp(_folded(ways[k] * goal), ease(minf(part, 1.0), plan.curve))
+		goal = Basis(Quaternion(goal.z, ways[k])) * goal
+		var spot := led[i - 1] + clear(led[i - 1] + way * LINK, _thick[i]).direction_to(led[i - 1]) * -LINK
+		led.append(clear(spot, _thick[i]))
+		frame = Basis(Quaternion(frame.z, (led[i] - led[i - 1]).normalized())) * frame
 	return led
+
+
+static func _folded(way: Vector3) -> Vector3:
+	return Vector3.BACK.slerp(way, minf(FOLD / maxf(Vector3.BACK.angle_to(way), 0.01), 1.0)) if way.z > -0.999 else Vector3.BACK
+
+
+static func clear(spot: Vector3, low: float) -> Vector3:
+	var wide := absf(spot.x) - WALL.x
+	var deep := WALL.y - spot.z
+	if wide > 0.0 and deep > 0.0:
+		if wide < deep:
+			spot.x = WALL.x * signf(spot.x)
+		else:
+			spot.z = WALL.y
+	return Vector3(spot.x, maxf(spot.y, low), spot.z)
 
 
 func steer(i: int, spot: Vector3, left: float, share: float, most := FASTEST) -> void:
@@ -120,7 +116,7 @@ func step(led: PackedVector3Array, drag: float, grip: float) -> void:
 			var spot := line[i]
 			if spot.y < _thick[i]:
 				spot = Vector3(lerpf(spot.x, old[i].x, grip * part), _thick[i], lerpf(spot.z, old[i].z, grip * part))
-			spot.x = clampf(spot.x, -wall(spot.z), wall(spot.z))
+			spot = clear(spot, _thick[i])
 			line[i] = spot
 			speed[i] = ((spot - old[i]) * STEPS).limit_length(FASTEST)
 	for i in first:
@@ -132,7 +128,7 @@ func step(led: PackedVector3Array, drag: float, grip: float) -> void:
 
 func _unfold(first: int) -> void:
 	var least := 2.0 * LINK * cos(FOLD * 0.5)
-	for i in range(first + 1, LINKS + 1):
+	for i in range(maxi(first, 2), LINKS + 1):
 		var gap := line[i] - line[i - 2]
 		var far := gap.length()
 		if far < least:

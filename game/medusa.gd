@@ -14,6 +14,7 @@ const NEAR_HERO := 22.0
 const PACE := Vector3(0.5, 0.62, 0.74)
 const LOCK_LINE := 10
 const SLAM_NEAR := 4.0
+const WIDEST := 2.9
 const SLAM_TURN := 0.1
 const STARE_HALF := 1.5
 const STARE_ROOT := 6.0
@@ -29,8 +30,8 @@ const SWEEP_WIDEST := 2.3
 const SWEEP_LIFT := 0.14
 const SWEEP_CURL := 1.7
 const SWEEP_HALF := 2.4
-const SWEEP_CAST := {time = 24.0, handle = 0.42, wide = Vector2(11.0, 4.0), curve = 1.8, back = 0.9}
-const SLAM_CAST := {time = 19.0, handle = 0.4, wide = Vector2(9.0, 4.0), curve = 1.8, back = 0.9}
+const SWEEP_CAST := {time = 24.0, handle = 0.42, wide = Vector2(11.0, 4.0), curve = 1.8}
+const SLAM_CAST := {time = 19.0, handle = 0.45, wide = Vector2(9.0, 5.0), curve = 1.8}
 const SLAM_REAR := Vector2(0.9, 3.7)
 const SLAM_ARCH := 0.5
 const SLAM_HOP := 0.4
@@ -643,8 +644,12 @@ func _lane_yaw(at: Vector3, near := _lies) -> float:
 	return yaw
 
 
+func _held(yaw: float) -> float:
+	return clampf(yaw, _lies - WIDEST, _lies + WIDEST)
+
+
 func _coil(time: float) -> Dictionary:
-	return {time = time, handle = 0.15, wide = Vector2(0.6, 0.45) * time, curve = -1.5, back = PI}
+	return {time = time, handle = 0.15, wide = Vector2(0.6, 0.45) * time, curve = -1.5}
 
 
 func _hurl(beat: int, tell: int) -> void:
@@ -658,13 +663,13 @@ func _sweep_frame(beat: int, tell: int) -> void:
 	if s < 0:
 		var hold := smoothstep(0.0, tell, beat)
 		var ways := _shape(_arc.x - 0.35 * _swing * smoothstep(-16.0, -1.0, s), -_swing * SWEEP_CURL * hold, Vector2(SWEEP_LIFT, 0) * hold, beat)
-		led = _ghost.cast(led, ways, Rig.way(_arc.x + PI / 2.0, 0.0), beat + 1, _coil(tell * 0.8))
+		led = _ghost.cast(led, ways, beat + 1, _coil(tell * 0.8))
 	else:
 		if s == 0:
 			_ghost.rest()
 		var time: float = SWEEP_CAST.time
 		var ways := _shape(_arc.y - _swing * RECOIL * (1.0 - exp(-maxf(s - time, 0.0) / 9.0)), 0.0, Vector2(SWEEP_LIFT, 0) * maxf(1.0 - s / time, 0.0), beat)
-		led = _ghost.cast(led, ways if s <= time else ways.slice(0, HELD), Rig.way(_arc.y - _swing * PI / 2.0, 0.0), s, SWEEP_CAST)
+		led = _ghost.cast(led, ways if s <= time else ways.slice(0, HELD), s, SWEEP_CAST)
 	_ghost.step(led, AIR if s < SWEEP_CAST.time + 8.0 else 0.08, RUB)
 	_film.append(_ghost.line.duplicate())
 
@@ -809,7 +814,7 @@ func _slam(t: int) -> bool:
 		_marks.clear()
 		if t == 0:
 			_grab_tail(_arm_for(_ahead(8.0)))
-		_swing = _lane_yaw(_ahead(8.0), _lies if t == 0 else _swing)
+		_swing = _held(_lane_yaw(_ahead(8.0), _lies if t == 0 else _swing))
 		_blow = Vector2i(t + tell - int(SLAM_CAST.time), t + tell)
 	var strike := tell - int(SLAM_CAST.time)
 	_drag = AIR
@@ -818,7 +823,7 @@ func _slam(t: int) -> bool:
 		if beat > 0:
 			var off := Build.flat(_ahead(8.0) - _aims[0])
 			if off.length() > SLAM_NEAR:
-				_swing += clampf(wrapf(atan2(off.x, off.z) - _swing, -PI, PI) * 0.2, -SLAM_TURN, SLAM_TURN)
+				_swing = _held(_swing + clampf(wrapf(atan2(off.x, off.z) - _swing, -PI, PI) * 0.2, -SLAM_TURN, SLAM_TURN))
 		var path := _reach(_swing)
 		_aims = [Build.flat(path[_pivot + BEND]), Build.flat(path[LINKS]) + Vector3(sin(_swing), 0, cos(_swing)) * 1.5]
 		if beat == 0:
@@ -843,7 +848,7 @@ func _load(yaw: float, beat: int, time: int) -> void:
 	if beat == 0:
 		_whip.rest()
 	var hold := smoothstep(0.0, time, beat)
-	_cast = {ways = _shape(yaw, 0.0, SLAM_REAR + Vector2(0.25, 0.35) * smoothstep(time - 12.0, time, beat), beat), side = Vector3.UP, beat = beat + 1, plan = _coil(time * 0.8)}
+	_cast = {ways = _shape(yaw, 0.0, SLAM_REAR + Vector2(0.25, 0.35) * smoothstep(time - 12.0, time, beat), beat), beat = beat + 1, plan = _coil(time * 0.8)}
 	_hurl(beat, time)
 	if beat < time - HIPS:
 		_lift_to = 1.2 * hold
@@ -862,7 +867,7 @@ func _crash_down(yaw: float, s: int) -> void:
 		main.sfx.play("swing_heavy")
 	var fall := 1.0 - pow(minf(float(s) / time, 1.0), 3.0)
 	var ways := _shape(yaw, 0.0, Vector2(1.0, -0.4) * SLAM_ARCH * fall, s)
-	_cast = {ways = ways if _striking else ways.slice(0, HELD), side = Vector3.UP, beat = s, plan = SLAM_CAST}
+	_cast = {ways = ways if _striking else ways.slice(0, HELD), beat = s, plan = SLAM_CAST}
 	if s == time + 1:
 		for i in range(_pivot + HELD, LINKS + 1):
 			_whip.speed[i] = Build.flat(_whip.speed[i]) * 0.3 + Vector3.UP * SLAM_HOP * (i - _pivot) / (LINKS - _pivot)
@@ -1319,13 +1324,13 @@ func _crack(t: int) -> bool:
 	var show := CRACK_TELL if i == 0 else CRACK_GAP - 1 - CRACK_REST
 	if left == show:
 		_blow = Vector2i(t + left - span, t + left)
-		_swing = _lane_yaw(_ahead(8.0)) + CRACKS[i] * _arc.x
+		_swing = _held(_lane_yaw(_ahead(8.0)) + CRACKS[i] * _arc.x)
 		_marks.append(main.hazards.warn_rake(Vector3.ZERO, Vector3.BACK, CRACK_HALF, left))
 		_aims.resize(2)
 	if left > TAIL_LOCK or left == show:
 		var off := Build.flat(_ahead(8.0) - (_aims[0] if left < show or i > 0 else _tail_at(_pivot)))
 		var want := _swing + wrapf(atan2(off.x, off.z) + CRACKS[i] * _arc.x - _swing, -PI, PI)
-		_swing += clampf(want - _swing, -SLAM_TURN, SLAM_TURN)
+		_swing = _held(_swing + clampf(want - _swing, -SLAM_TURN, SLAM_TURN))
 		var path := _reach(_swing)
 		_aims[0] = Build.flat(path[_pivot + BEND])
 		_aims[1] = Build.flat(path[LINKS]) + Vector3(sin(_swing), 0, cos(_swing)) * 1.5

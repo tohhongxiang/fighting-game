@@ -703,7 +703,7 @@ func _flex() -> void:
 		_whip.play(led + _film[_frame].slice(_pivot + 1))
 	else:
 		if _cast:
-			led = _whip.cast(led, _cast.ways, _cast.side, _cast.beat, _cast.plan)
+			led = _whip.cast(led, _cast.ways, _cast.beat, _cast.plan)
 		_whip.step(led, _drag, _rub)
 	_rig.read(_whip.line, _pivot)
 	_rig.lay(_whip.line)
@@ -849,7 +849,7 @@ func _pose() -> void:
 		for i in range(1, _slither.joints.size()):
 			var aside := (_slither.joints[i] - _slither.joints[i - 1]).cross(Vector3.UP).normalized()
 			var spot := _slither.joints[i] + aside * _stir * pow(float(i) / LINKS, 2.0) * sin(_beat * 0.07 - i * 0.8)
-			line[i] = Vector3(spot.x, line[i].y, spot.z)
+			line[i] = Whip.clear(Vector3(spot.x, line[i].y, spot.z), 0.0)
 		_rig.lay(line)
 	else:
 		_flex()
