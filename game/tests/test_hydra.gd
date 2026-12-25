@@ -20,7 +20,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(1)
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _burning_acid_burns_a_stump, _elements_react, _each_element_hurts_in_its_own_way, _a_broken_claw_stays_broken, _claws_land_on_their_circle, _no_joint_leaves_the_body, _necks_stay_out_of_each_other, _the_necks_leave_the_front_of_the_chest, _the_low_neck_leaves_the_middle, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _one_head_does_one_attack, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _a_slam_ends_on_the_ground, _a_brush_gives_no_pause, _a_stunned_head_sinks_in_a_pause, _sweep_stops_at_cover, _a_slam_on_a_chimney_stuns_the_head, _cover_stops_the_beam, _a_pole_stuns_all_heads, _a_burning_blade_seals_a_stump, _a_struck_tank_flies_to_the_stump, _idle_heads_leave_the_chimneys, _a_burning_blade_lights_a_tree, _tanks_come_back, _tanks_glow_when_a_stump_lives, _a_bitten_tank_stuns_the_head, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_dodged, _the_last_stand_can_be_dodged, _a_walk_does_not_escape_the_chain, _the_beam_strikes_twice, _a_struck_boulder_flies_back, _a_kneel_stops_the_beam, _the_wave_has_no_safe_spot, _no_place_on_the_bank_is_safe, _bodies_stir_the_pond, _claws_dig_holes_that_close, _she_does_not_fell_herself, _claws_hold_the_ledge, _her_heads_quarrel_before_the_fight, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _the_dead_hero_stays_in_sight, _she_makes_a_last_stand, _old_pools_dry_in_the_last_stand, _she_tires_in_the_last_stand, _the_last_stand_is_faster, _a_shot_pushes_the_head_back, _a_thrown_thing_keeps_its_speed, _she_swims_with_weight, _talos_leads_to_the_hydra]
+	var tests: Array[Callable] = [_a_cut_head_grows_back_as_two, _fire_seals_a_stump, _heads_never_exceed_nine, _the_crown_cannot_be_cut, _her_own_breath_burns_a_stump, _a_tank_burns_a_stump, _a_burning_tree_burns_a_stump, _burning_acid_burns_a_stump, _elements_react, _each_element_hurts_in_its_own_way, _a_broken_claw_stays_broken, _claws_land_on_their_circle, _no_joint_leaves_the_body, _necks_stay_out_of_each_other, _the_necks_leave_the_front_of_the_chest, _the_low_neck_leaves_the_middle, _bites_land_on_their_circle, _a_chain_bites_each_circle_once, _one_head_does_one_attack, _a_cut_early_in_a_long_chain_ends_it, _hits_stay_inside_their_warning, _slam_hits_inside_its_lane, _a_slam_ends_on_the_ground, _a_brush_gives_no_pause, _a_stunned_head_sinks_in_a_pause, _sweep_stops_at_cover, _a_slam_on_a_chimney_stuns_the_head, _cover_stops_the_beam, _a_pole_stuns_all_heads, _a_burning_blade_seals_a_stump, _a_struck_tank_flies_to_the_stump, _idle_heads_leave_the_chimneys, _a_burning_blade_lights_a_tree, _tanks_come_back, _tanks_glow_when_a_stump_lives, _a_bitten_tank_stuns_the_head, _a_still_player_loses, _heads_stay_on_the_screen, _sweep_can_be_rolled, _slam_misses_beside_its_lane, _every_attack_can_be_dodged, _the_last_stand_can_be_dodged, _a_walk_does_not_escape_the_chain, _the_beam_strikes_twice, _a_struck_boulder_flies_back, _a_kneel_stops_the_beam, _the_wave_has_no_safe_spot, _no_place_on_the_bank_is_safe, _bodies_stir_the_pond, _claws_dig_holes_that_close, _she_does_not_fell_herself, _claws_hold_the_ledge, _her_heads_quarrel_before_the_fight, _the_bank_is_the_same_everywhere, _kneel_offers_the_crown, _a_cut_during_each_attack_is_safe, _every_attack_ends_at_the_edges, _last_cut_ends_the_fight, _nothing_moves_after_death, _the_dead_hero_stays_in_sight, _she_makes_a_last_stand, _old_pools_dry_in_the_last_stand, _she_tires_in_the_last_stand, _the_last_stand_is_faster, _a_shot_pushes_the_head_back, _a_thrown_thing_keeps_its_speed, _she_swims_with_weight, _talos_leads_to_the_hydra]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -1043,6 +1043,16 @@ func _claws_hold_the_ledge() -> void:
 			_check(Coast.at(at) > Coast.WATER + 0.6 and at.y < 1.4 and at.y > 0.0, "finger %d%s hangs over the ledge, %s" % [i, side, at])
 
 
+func _the_bank_is_the_same_everywhere() -> void:
+	var paint: String = load("res://shaders/coast.gdshaderinc").code
+	for line: String in ["HUB = vec2(%.1f, %.1f)" % [Coast.HUB.x, Coast.HUB.z], "RADIUS = %.1f" % Coast.RADIUS, "OVAL = vec2(%.1f, %.1f)" % [main.street.RIM.x, main.street.RIM.y]]:
+		_check(line in paint, "the shaders know %s" % line)
+	for spot: Vector2 in main.BANK:
+		var at := Vector3(spot.x, 0, spot.y)
+		var rim: float = (Vector2(spot.x, spot.y - Coast.HUB.z) / main.street.RIM).length()
+		_check(absf(Coast.at(at)) < 0.2 or absf(rim - 1.0) < 0.02, "%s lies on an edge of the bank, %.2f m and %.3f" % [spot, Coast.at(at), rim])
+
+
 func _her_heads_quarrel_before_the_fight() -> void:
 	for skip: int in [0, 30, 150, 210, 300]:
 		main.travel(1)
@@ -1062,6 +1072,7 @@ func _her_heads_quarrel_before_the_fight() -> void:
 			if frames == 120 and skip == 0:
 				_check(main.player.position.distance_to(at) < 0.1 and hydra._attack.get_method() == "_hunger", "the hero waits while the heads quarrel")
 			frames += 1
+		_check(skip == 0 or hydra._solo_gap > 60, "a skip at %d leaves her rest, %d frames" % [skip, hydra._solo_gap])
 		_check(frames < (430 if skip == 0 else skip + 60) and main.player.health == 5, "the scene ends after %d frames, skip %d" % [frames, skip])
 		_play(70, {}, true)
 		_check(not hydra._greeting and hydra._depth < 0.5 and not hydra._doing(["_hunger"]) and hydra.heads.all(func(h: Node3D) -> bool: return h.busy or h.pos.y > 3.0), "she stands ready after a skip at %d, depth %.1f, heads %s" % [skip, hydra._depth, hydra.heads.map(func(h: Node3D) -> String: return "%d m high, %d m off" % [h.pos.y, h.pos.distance_to(hydra._home(h))])])

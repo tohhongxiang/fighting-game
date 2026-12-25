@@ -1,5 +1,6 @@
 extends "res://effects.gd"
 
+const Boulder = preload("res://boulder.gd")
 const BOULDER_RADIUS := 3.1
 const CAR_RADIUS := 5.2
 const MAX_BOULDERS := 3
@@ -10,6 +11,9 @@ const LOB := {flight = FLIGHT, arch = 12.0, power = 0.6, glint = 16, size = 1.0,
 const RETURN_DUE := 5
 const SKID := 14
 const SKID_FAR := 2.6
+const COOLING := 50
+const SPLIT := 0.3
+const OPENING := 3
 const SMEAR := 0.8
 const FULL := Vector3(4.0, 3.6, 4.0)
 const CROSSWISE := Transform3D(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, -0.8, 0))
@@ -45,6 +49,15 @@ const EVER := 1 << 20
 const POOLS := ["acid", "water", "ice", "gas"]
 const Reflection = preload("res://reflection.gd")
 const ARROW_FRAMES := 78
+
+
+func _ready() -> void:
+	super()
+	# Without this hidden stone, the shader compiles in the first throw and stops the game for seconds.
+	var early := Boulder.new(scars.land, false)
+	add_child(early)
+	early.position = Vector3.DOWN * 3.0
+	early.scale = Vector3.ONE * 0.01
 
 
 func clear_all() -> void:
@@ -113,13 +126,10 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 		radius = CAR_RADIUS if car else BOULDER_RADIUS
 	if not hold.is_valid():
 		hold = func() -> Vector3: return hand.pos + Vector3(0, 2.6, 0.4)
-	var paint := Build.stone(Color("a89f94"))
-	paint.next_pass = Build.paint(Color.WHITE, false, Build.INK, 0.03).next_pass
-	var stone := Build.add(self, _rocks[0], paint)
-	stone.scale = FULL
+	var stone: MeshInstance3D = MeshInstance3D.new() if car else Boulder.new(scars.land)
+	add_child(stone)
+	stone.scale = Vector3.ONE if car else FULL
 	if car:
-		stone.scale = Vector3.ONE
-		stone.mesh = null
 		car.reparent(stone, false)
 		car.position = Vector3.ZERO
 	state.carry = func() -> void: _carry(stone, hold.call(), car, pace.size)
@@ -137,6 +147,8 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 	var from := [Vector3.ZERO]
 	_track("boulder", stone, func(t: int, _stone: Node3D) -> bool:
 		if state.rest:
+			if stone is Boulder and t <= tell + COOLING:
+				stone.strain(lerpf(1.0, SPLIT, smoothstep(0.0, COOLING, t - tell)))
 			if pace.hard and t <= tell + SKID:
 				var gone := float(t - tell) / SKID
 				var way := Build.flat(state.to - from[0]).normalized()
@@ -148,7 +160,8 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 		if t == tell - pace.glint:
 			main.glint(stone.position)
 			if pace.hard:
-				paint.next_pass = Build.cue(Build.ACT, 0.05)
+				if car == null:
+					stone.answer(0.05)
 				ground.set_shader_parameter("answer", 1.0)
 		if t < tell - pace.flight:
 			if hand.out() or main.titan.kneel > 0 or main.titan.reeling():
@@ -203,7 +216,7 @@ func boulder(pos: Vector3, tell: int, hand: Object, car: Node3D = null, radius :
 			main.crash(state.to, radius, "Hurled boulder", pace.power)
 		state.rest = true
 		state.flying = false
-		paint.next_pass = Build.cue(Build.ACT, 0.03)
+		stone.answer(0.03)
 		var resting := boulders()
 		if resting.size() > MAX_BOULDERS:
 			shatter(resting[0])
@@ -258,12 +271,27 @@ func crush(center: Vector3, radius: float) -> bool:
 
 func shatter(stone: Node3D) -> void:
 	_release(stone)
+	if stone is Boulder:
+		stone.strain(1.0)
+	_track("bit", stone, func(t: int, _node: Node3D) -> bool:
+		if t < OPENING:
+			return false
+		_burst(stone)
+		return true)
+
+
+func _burst(stone: Node3D, push := Vector3.ZERO) -> void:
 	rocks(stone.position, 14, 0.24, 1.2)
 	spray("debris", stone.position, 0.8)
 	spray("plume", stone.position, 0.7)
 	spray("dust_ring", stone.position, 1.0)
 	main.sfx.play("rock")
-	stone.queue_free()
+	if not stone is Boulder:
+		return
+	for part: Node3D in stone.pieces():
+		add_child(part)
+		var out := (part.position - stone.position).normalized()
+		toss(part, push + out * randf_range(0.1, 0.2) + Vector3.UP * randf_range(0.14, 0.3), Vector3(out.z, randf_range(-1, 1), -out.x) * randf_range(0.08, 0.2), 130, 0.6)
 
 
 func _release(stone: Node3D) -> void:
@@ -282,6 +310,8 @@ func return_boulder(stone: Node3D, power: float) -> void:
 		if t < 13:
 			return false
 		main.ankle_struck(stone.position, power)
+		if stone is Boulder:
+			_burst(stone)
 		if stone.get_meta("state").car:
 			_release(stone)
 			main.wreck(Build.flat(stone.position), stone, CAR_RADIUS, "", true)
@@ -794,7 +824,9 @@ func delay(wait: int, deed: Callable) -> void:
 
 func shard(from: Vector3, to: Vector3, tell: int, wide: float, title: String) -> void:
 	warn_circle(to, wide, tell, "splat")
-	var stone := Build.add(self, _rocks[1], Build.stone(Color("a9a69e")), from)
+	var stone := Boulder.new(scars.land, false)
+	add_child(stone)
+	stone.position = from
 	stone.scale = Vector3.ONE * wide * 0.62
 	_track("glob", stone, func(t: int, _node: Node3D) -> bool:
 		var u := float(t) / tell
@@ -808,7 +840,9 @@ func shard(from: Vector3, to: Vector3, tell: int, wide: float, title: String) ->
 
 func falling_stone(spot: Vector3, tell: int, wide: float, title: String) -> void:
 	warn_circle(spot, wide, tell, "splat")
-	var stone := Build.add(self, _rocks[0], Build.stone(Color("a9a69e")), spot + Vector3.UP * 50.0)
+	var stone := Boulder.new(scars.land, false)
+	add_child(stone)
+	stone.position = spot + Vector3.UP * 50.0
 	stone.scale = Vector3.ONE * wide * 0.8
 	stone.visible = false
 	_track("glob", stone, func(t: int, _node: Node3D) -> bool:

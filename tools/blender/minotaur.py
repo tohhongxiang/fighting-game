@@ -22,7 +22,6 @@ BONES = {
     'horn': (on_head((1.5, 1.2, 0.0)), on_head((5.0, 3.0, 1.2)), 0.6), 'ear': (on_head((1.5, 0.7, -0.4)), on_head((3.2, 0.5, -0.9)), 0.4),
     'upper': (SHOULDER, ELBOW, 1.6), 'cap': (SHOULDER, (5.2, 13.0, 0.9), 0.001), 'fore': (ELBOW, WRIST, 1.4), 'hand': (WRIST, tuple(GRIP), 0.9),
     'thigh': (HIP, KNEE, 1.6), 'shin': (KNEE, HOCK, 1.0), 'shank': (HOCK, HOOF, 0.7), 'hoof': (HOOF, (3.7, 0.2, 0.7), 0.7),
-    'front': ((0, 7.0, 0.6), (0, 3.6, 1.2), 0.6), 'rear': ((0, 6.6, -3.6), (0, 3.6, -4.4), 0.6),
     'taila': ((0, 7.2, -3.6), (0, 5.8, -5.4), 0.4), 'tailb': ((0, 5.8, -5.4), (0, 3.6, -6.0), 0.35), 'tailc': ((0, 3.6, -6.0), (0, 1.8, -5.8), 0.3),
 }
 FINGERS = [-0.98, -0.33, 0.33, 0.98]
@@ -31,9 +30,9 @@ THUMB = [OUT * 0.3 - DOWN * 0.5 + HAFT * 0.95, OUT * -0.6 - DOWN * 0.35 + HAFT *
 DIGITS = {f'digit{f}{i}': (tuple(GRIP + HAFT * o + CHAIN[i]), tuple(GRIP + HAFT * o + CHAIN[i + 1]), 0.001) for f, o in enumerate(FINGERS) for i in range(3)}
 DIGITS.update({f'digit4{i}': (tuple(GRIP + THUMB[i]), tuple(GRIP + THUMB[i + 1]), 0.001) for i in range(2)})
 BONES.update(DIGITS)
-PARENTS = {'spine': 'hips', 'chest': 'spine', 'neck': 'chest', 'head': 'neck', 'jaw': 'head', 'horn': 'head', 'ear': 'head', 'upper': 'chest', 'cap': 'chest', 'fore': 'upper', 'hand': 'fore', 'thigh': 'hips', 'shin': 'thigh', 'shank': 'shin', 'hoof': 'shank', 'front': 'hips', 'rear': 'hips', 'taila': 'hips', 'tailb': 'taila', 'tailc': 'tailb'}
+PARENTS = {'spine': 'hips', 'chest': 'spine', 'neck': 'chest', 'head': 'neck', 'jaw': 'head', 'horn': 'head', 'ear': 'head', 'upper': 'chest', 'cap': 'chest', 'fore': 'upper', 'hand': 'fore', 'thigh': 'hips', 'shin': 'thigh', 'shank': 'shin', 'hoof': 'shank', 'taila': 'hips', 'tailb': 'taila', 'tailc': 'tailb'}
 PARENTS.update({title: 'hand' for title in DIGITS})
-MIDDLE = ('hips', 'spine', 'chest', 'neck', 'head', 'jaw', 'front', 'rear', 'taila', 'tailb', 'tailc')
+MIDDLE = ('hips', 'spine', 'chest', 'neck', 'head', 'jaw', 'taila', 'tailb', 'tailc')
 FUR, BRONZE = ARMOUR, BELLY
 rnd = random.Random(4)
 
@@ -381,28 +380,6 @@ def tail(kit):
         kit.on('tailc', plate(path[-1] + Vector((0, 0.9 - 0.12 * k, 0)) + o * 0.15, o, (o.x * 0.3, -1, o.z * 0.3), 1.9, 0.6, 0.25, 0.2, rnd.uniform(0.4, 0.7)))
 
 
-def cloth():
-    b = Kit()
-    for bone, z, away, top, drop, wide in (('front', 0.85, 1, 6.9, 4.4, 1.35), ('rear', -3.95, -1, 6.6, 3.9, 1.7)):
-        n, m = 7, 6
-        for layer in (1, -1):
-            pts, tone = [], []
-            for i in range(m + 1):
-                u = i / m
-                for k in range(n + 1):
-                    v = k / n * 2 - 1
-                    tear = (0.55 * abs(math.sin(k * 2.3 + z)) + 0.5 * (k % 2)) * u ** 3
-                    y = top - (drop - tear) * u
-                    fold = 0.16 * math.sin(k * 2.0 + u * 2.5) * (0.3 + u)
-                    pts.append(Vector((v * wide * (1 + 0.12 * u), y, z + away * (0.5 * u + fold) + layer * 0.03 * away)))
-                    tone.append(0.42 - 0.3 * u + 0.07 * (k % 2))
-            faces = [(i * (n + 1) + k, i * (n + 1) + k + 1, (i + 1) * (n + 1) + k + 1, (i + 1) * (n + 1) + k) for i in range(m) for k in range(n)]
-            if layer * away > 0:
-                faces = [f[::-1] for f in faces]
-            b.on(bone, (pts, faces, [[(tone[i],) * 3 for i in f] for f in faces]))
-    return b
-
-
 def teeth():
     b = Kit()
     for i in range(5):
@@ -595,7 +572,7 @@ hide_, bone_, loose, loose_hide = body(STEP)
 names, ends, _ = rig(hide_, BONES, MIDDLE)
 rigged = skeleton(ends, names, PARENTS, MIDDLE)
 keep = [rigged]
-for bits, name in ((hide_, 'BodyHide'), (bone_, 'BodyHorn'), (cloth(), 'ClothBone'), (teeth(), 'TeethBone'), (eyes(), 'BodyEyes'), (mouth(), 'BodyFlesh')):
+for bits, name in ((hide_, 'BodyHide'), (bone_, 'BodyHorn'), (teeth(), 'TeethBone'), (eyes(), 'BodyEyes'), (mouth(), 'BodyFlesh')):
     keep.append(dressed(bits, name, rigged, BONES, MIDDLE, bits.held))
 
 

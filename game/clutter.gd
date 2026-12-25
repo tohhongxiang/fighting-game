@@ -15,13 +15,14 @@ const ROOF := ["Unit", "Vent", "Vent", "Mast", "Dish", "Duct", "Vent", "Hut", "U
 const SMALL := ["Kerb", "Vent", "Cone", "Bag", "Dish"]
 const SHOPS := ["kafe", "books", "repair"]
 const PAINTED := ["poster", "poster", "soot"]
-const MURALS := [["bull", Vector3(-28.2, 3.9, -9.0), 5.4], ["run", Vector3(28.4, 3.6, -9.0), 5.8], ["eye", Vector3(-31.0, 9.2, -9.0), 3.6]]
+const MURALS := [["bull", Vector3(-32.4, 3.9, -13.5), 5.4], ["run", Vector3(32.6, 3.6, -13.5), 5.8], ["eye", Vector3(-34.6, 9.2, -13.5), 3.6]]
 const CLOTHS := [Color("3f7078"), Color("b9a06a"), Color("cfc6b2"), Color("5e6f86")]
-const WRECKS := [["car_sedan", Vector3(-7.0, 0, -31.0), 0.9], ["car_taxi", Vector3(5.5, 0, -34.0), -0.5], ["car_hatchback", Vector3(-12.5, 0, -40.0), 2.6], ["car_stationwagon", Vector3(11.0, 0, -43.0), 0.3], ["car_sedan", Vector3(0.5, 0, -48.0), 1.7], ["car_police", Vector3(-6.0, 0, -55.0), -0.8], ["car_taxi", Vector3(9.0, 0, -58.0), 2.9], ["car_hatchback", Vector3(-1.5, 0, -67.0), 0.2]]
-const HEAPS := [[Vector3(-15.0, 0, -29.5), 4.5], [Vector3(14.5, 0, -30.5), 5.5], [Vector3(-3.0, 0, -39.0), 3.5], [Vector3(16.0, 0, -51.0), 6.0], [Vector3(-15.5, 0, -59.0), 6.5], [Vector3(3.0, 0, -76.0), 8.0], [Vector3(-10.0, 0, -88.0), 9.0], [Vector3(12.0, 0, -90.0), 9.0]]
-const BOARDS := [-30.0, 27.0]
-const TREES := [[Vector3(-20.9, 0, -34.0), 9.0], [Vector3(20.9, 0, -33.0), 8.5], [Vector3(-20.7, 0, -44.0), 10.0], [Vector3(20.8, 0, -47.0), 9.5], [Vector3(-20.8, 0, -62.0), 10.0], [Vector3(20.8, 0, -66.0), 10.5]]
-const WIRES := [[-30.0, 14.5], [-38.0, 12.8], [-52.0, 15.5], [-64.0, 13.4], [-79.0, 15.0]]
+const WRECKS := [["car_sedan", Vector3(-5.0, 0, -47.0), 0.9], ["car_taxi", Vector3(4.5, 0, -50.0), -0.5], ["car_hatchback", Vector3(-9.5, 0, -55.0), 2.6], ["car_stationwagon", Vector3(8.5, 0, -57.0), 0.3], ["car_sedan", Vector3(0.5, 0, -62.0), 1.7], ["car_police", Vector3(-5.0, 0, -69.0), -0.8], ["car_taxi", Vector3(7.0, 0, -72.0), 2.9], ["car_sedan", Vector3(52.0, 0, 2.0), 1.2], ["car_hatchback", Vector3(-51.0, 0, -3.0), 1.9]]
+const HEAPS := [[Vector3(-11.0, 0, -46.0), 4.0], [Vector3(11.0, 0, -47.0), 4.5], [Vector3(-3.0, 0, -54.0), 3.5], [Vector3(12.0, 0, -65.0), 6.0], [Vector3(-12.0, 0, -73.0), 6.5], [Vector3(57.0, 0, -4.0), 5.0], [Vector3(-58.0, 0, 3.0), 5.0], [Vector3(3.0, 0, -82.0), 8.0], [Vector3(-10.0, 0, -88.0), 9.0], [Vector3(12.0, 0, -90.0), 9.0]]
+const BOARDS := [-23.0, 22.0]
+const BOARD_Z := -39.5
+const TREES := [[Vector3(-16.4, 0, -50.0), 9.0], [Vector3(16.4, 0, -54.0), 8.5], [Vector3(-16.4, 0, -62.0), 10.0], [Vector3(16.4, 0, -68.0), 9.5], [Vector3(-56.0, 0, -10.4), 9.0], [Vector3(57.0, 0, -10.4), 9.5]]
+const WIRES := [[-46.0, 14.5], [-54.0, 12.8], [-66.0, 15.5], [-78.0, 13.4]]
 
 var street: Node3D
 var lots: Array[Dictionary] = []
@@ -111,7 +112,7 @@ func _facade(lot: Dictionary) -> void:
 
 func _roof(lot: Dictionary) -> void:
 	var wide: float = HALF[lot.kind]
-	var busy: bool = street.roofs.any(func(at: Vector3) -> bool: return Build.flat(at - lot.node.position).length() < 6.0) or BOARDS.any(func(x: float) -> bool: return Vector2(lot.node.position.x - x, lot.node.position.z + 11.5).length() < 9.0)
+	var busy: bool = street.roofs.any(func(at: Vector3) -> bool: return Build.flat(at - lot.node.position).length() < 6.0) or BOARDS.any(func(x: float) -> bool: return Vector2(lot.node.position.x - x, lot.node.position.z - BOARD_Z).length() < 9.0)
 	for i in range(-1, 2):
 		if busy or _rng.randf() < 0.2:
 			continue
@@ -138,30 +139,32 @@ func _road() -> void:
 		for k in 2:
 			_put("Wire", Transform3D(Basis(Vector3.UP, 0.05 * k), Vector3(0, wire[1] + 0.35 * k, wire[0] - 0.5 * k)), Vector3(1.0, 1.0 + 0.3 * k, 1.0))
 	for side: float in [-1.0, 1.0]:
-		_put("Shelter", Transform3D(Basis(Vector3.UP, -side * PI / 2.0), Vector3(20.6 * side, 0, -30.5 - 4.0 * side)))
-		_glaze(Transform3D(Basis(Vector3.UP, -side * PI / 2.0), Vector3(20.6 * side, 0, -30.5 - 4.0 * side)))
+		var stop := Transform3D(Basis.IDENTITY, Vector3(43.5 * side, 0, -10.6))
+		_put("Shelter", stop)
+		_glaze(stop)
 
 
 func _edges() -> void:
 	for side: float in [-1.0, 1.0]:
-		for i in 57:
-			_put("Kerb", Transform3D(Basis.from_euler(Vector3(_rng.randf_range(-0.012, 0.012), 0.0, _rng.randf_range(-0.03, 0.03))), Vector3(street.CURB * side, _rng.randf_range(-0.05, -0.02), 19.0 - i * 2.0)))
+		for i in 27:
+			for row: Array in [[Vector3(14.0 * side, 0, -41.0 - i * 2.0), 0.0], [Vector3((44.0 + i * 2.0) * side, 0, -8.0), PI / 2.0], [Vector3((44.0 + i * 2.0) * side, 0, 8.0), PI / 2.0]]:
+				_put("Kerb", Transform3D(Basis.from_euler(Vector3(0.0, row[1], _rng.randf_range(-0.03, 0.03))), row[0] + Vector3.DOWN * _rng.randf_range(0.02, 0.05)))
 		for i in 26:
-			var z := 17.0 - i * 1.9
+			var z := -14.5 - i * 1.9
 			var x: float = (street.front(z) - _rng.randf_range(0.5, 0.95)) * side
-			if absf(z - street.CORNER_Z) < 2.0 or _rng.randf() < 0.35:
+			if _rng.randf() < 0.35:
 				continue
 			_put(["Bag", "Bag", "Crate", "Bag", "Crate"][i % 5], Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), Vector3(x, 0, z)), Vector3.ONE * _rng.randf_range(0.85, 1.35))
 		for i in 6:
-			_put("Cone", Transform3D(Basis(Vector3.UP, i), Vector3((3.0 + i * 2.7) * side, -0.02, -26.8 - 0.4 * sin(i * 3.0))), Vector3.ONE * 1.5)
-		for i in 110:
-			var z := 18.0 - _rng.randf() * 66.0
-			var x: float = (street.CURB - absf(_rng.randfn(0.0, 0.5)) - 0.25 if i % 3 else street.front(z) - absf(_rng.randfn(0.0, 0.5)) - 0.1) * side
-			_put("Rock%d" % (1 + i % 2), Transform3D(Basis(Vector3.UP, i), Vector3(x, 0.01, z)), Vector3.ONE * _rng.randf_range(0.08, 0.3))
+			_put("Cone", Transform3D(Basis(Vector3.UP, i), Vector3((2.0 + i * 2.1) * side, -0.02, -43.2 - 0.4 * sin(i * 3.0))), Vector3.ONE * 1.5)
+	for at: Transform3D in street.edge(2.0):
+		_put("Kerb", Transform3D(at.basis * Basis(Vector3.BACK, _rng.randf_range(-0.03, 0.03)), at.origin + Vector3.DOWN * _rng.randf_range(0.02, 0.05)))
+		for i in 2:
+			_put("Rock%d" % (1 + i), at.translated_local(Vector3(0.25 + absf(_rng.randfn(0.0, 0.5)), 0.01, _rng.randf_range(-1.0, 1.0))).orthonormalized(), Vector3.ONE * _rng.randf_range(0.08, 0.3))
 	for row: Array in MURALS:
 		add_child(stick(row[0], Transform3D(Basis.IDENTITY, row[1]), Vector2.ONE * row[2], Build.WALLS, 2.0))
 	for x: float in BOARDS:
-		var stand := Transform3D(Basis(Vector3.UP, -0.35 * signf(x)), Vector3(x, _height(x), -11.5))
+		var stand := Transform3D(Basis(Vector3.UP, -0.35 * signf(x)), Vector3(x, _height(x), BOARD_Z))
 		_put("Frame", stand)
 		_sign("board", stand.translated_local(Vector3(0, 2.65, 0.14)), Vector2(6.3, 3.2))
 
@@ -172,16 +175,17 @@ func _green() -> void:
 		tree.position = TREES[i][0]
 		add_child(tree)
 	for side: float in [-1.0, 1.0]:
-		Flora.scatter(self, "litter", Rect2(22.0 * side - 3.4, -60.0, 6.8, 78.0), 190, 4 + int(side), 0.7)
-		Flora.scatter(self, "litter", Rect2(minf(23.0 * side, 39.0 * side), -8.0, 16.0, 26.0), 90, 8 + int(side), 0.7)
-		Flora.scatter(self, "grass", Rect2(20.8 * side - 2.4, -92.0, 4.8, 64.0), 700, 12 + int(side), 0.7)
-	Flora.scatter(self, "grass", Rect2(-17.0, -94.0, 34.0, 62.0), 500, 17, 0.6)
+		Flora.scatter(self, "litter", Rect2(minf(15.0 * side, 27.0 * side), -30.0, 12.0, 16.0), 130, 4 + int(side), 0.7)
+		Flora.scatter(self, "litter", Rect2(minf(29.0 * side, 43.0 * side), -12.0, 14.0, 24.0), 110, 8 + int(side), 0.7)
+		Flora.scatter(self, "grass", Rect2(16.4 * side - 2.2, -92.0, 4.4, 50.0), 600, 12 + int(side), 0.7)
+		Flora.scatter(self, "grass", Rect2(minf(31.0 * side, 43.0 * side), 13.0, 12.0, 20.0), 700, 31 + int(side), 0.7)
+	Flora.scatter(self, "grass", Rect2(-13.0, -94.0, 26.0, 50.0), 450, 17, 0.6)
 
 
 func _height(x: float) -> float:
 	var best := 10.0
 	for lot in lots:
-		if signf(lot.node.position.x) == signf(x) and absf(lot.node.position.z + 12.0) < 6.0 and absf(lot.node.position.x - x) < 7.0:
+		if signf(lot.node.position.x) == signf(x) and absf(lot.node.position.z - BOARD_Z) < 6.0 and absf(lot.node.position.x - x) < 7.0:
 			best = maxf(best, lot.node.transform.origin.y + top(lot.kind, 0.0) * lot.size * lot.tall)
 	return best
 

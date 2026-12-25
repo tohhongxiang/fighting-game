@@ -240,6 +240,78 @@ def eyeball():
     return Bits().put(toned(pts, faces, tone), True)
 
 
+SOCKET = Vector((0.67, 1.97, 0)), (0.47, 0.31)
+
+
+def rim(seen, w, grow=1.0):
+    (x, y, _), (wide, tall) = SOCKET
+    px, py = x + math.cos(w) * wide * grow, y + math.sin(w) * tall * grow + 0.09 * math.cos(w) * grow
+    at, n = seen.hit((px, py, 0), (0, 0, 1))
+    return Vector(at), Vector(n)
+
+
+def pits(seen):
+    """The empty sockets: a deep bowl for each eye. The tone runs from 0 in the depth to 1 at the rim."""
+    pts, faces, tone, rows, count = [], [], [], 5, 22
+    for i in range(rows):
+        u = i / (rows - 1)
+        for j in range(count):
+            at, n = rim(seen, j / count * math.tau, max(u, 0.02))
+            edge, _ = rim(seen, j / count * math.tau)
+            z = 1.34 + (edge.z + 0.03 - 1.34) * u ** 2.5
+            pts.append(Vector((at.x, at.y, z)))
+            tone.append(u)
+        if i:
+            for j in range(count):
+                o = (i - 1) * count
+                faces.append((o + j, o + (j + 1) % count, o + count + (j + 1) % count, o + count + j)[::-1])
+    return Bits().put(toned(pts, faces, tone), True)
+
+
+def dim(bits):
+    """Raw flesh does not glow: the shader lights a high tone."""
+    bits.rgb = [[(min(c[0], 0.42), *c[1:]) for c in face_] for face_ in bits.rgb]
+
+
+def torn(seen):
+    """Ragged flesh around the sockets and the furrows of her own claws."""
+    b, rnd = Bits(), random.Random(5)
+    for i in range(17):
+        w = i / 17 * math.tau
+        at, n = rim(seen, w, 1.06)
+        out = Vector((math.cos(w), math.sin(w) * 0.8, 0.0))
+        long = rnd.uniform(0.07, 0.2) * (1.5 if out.y < 0 else 1.0)
+        dim(b.put(horn([at - out * 0.07, at + out * long * 0.4 + n * 0.06, at + out * long + Vector((0, -0.05, 0))], rnd.uniform(0.08, 0.13), 5, 5), True))
+    for x, high, low in ((0.42, 1.62, 1.05), (0.72, 1.6, 0.98), (1.0, 1.66, 1.12), (0.5, 2.36, 2.72), (0.86, 2.4, 2.85)):
+        path = []
+        for k in range(6):
+            at, n = seen.hit((x + 0.1 * k / 5, high + (low - high) * k / 5, 0), (0, 0, 1))
+            path.append(Vector(at) + Vector(n) * 0.015)
+        dim(b.put(tube(path, lambda u: 0.05 * (1 - u) ** 0.6 + 0.008, 4), True))
+    return b
+
+
+def tears(seen):
+    """Ichor that runs from the sockets. The tone is 1 in the middle of a stream and 0 at its edge."""
+    b = Bits()
+    for x, end, high, low, wide in ((0.36, 0.34, 1.78, 0.9, 0.06), (0.56, 0.5, 1.68, 0.84, 0.1), (0.8, 0.86, 1.68, 1.02, 0.075), (1.02, 1.08, 1.78, 1.2, 0.05)):
+        pts, faces, tone, steps = [], [], [], 12
+        for k in range(steps):
+            u = k / (steps - 1)
+            y = high + (low - high) * u
+            px = x + (end - x) * u + 0.035 * math.sin(u * 7 + x * 9)
+            w = wide * (0.75 + 0.35 * math.sin(u * 9 + x * 5) + 0.5 * float(smooth(0.8, 0.97, u))) * (1 - float(smooth(0.96, 1.0, u)) * 0.7)
+            for off, lift in ((-1, 0.0), (0, 0.055), (1, 0.0)):
+                at, n = seen.hit((px + off * w, y, 0), (0, 0, 1))
+                pts.append(Vector(at) + Vector(n) * (lift + 0.012))
+                tone.append(1.0 - abs(off))
+            if k:
+                o = (k - 1) * 3
+                faces += [(o + j, o + j + 1, o + j + 4, o + j + 3) for j in (0, 1)]
+        b.put(toned(pts, faces, tone), True)
+    return b
+
+
 def crown():
     b, h = Bits(), Bits()
     n = 11
@@ -300,6 +372,7 @@ ASP = dict(long=-0.25, wide=1.08, brow=1.15, beak=0.7, eyes=1, gaunt=0.0, scale=
 def build(step):
     heads.TRIS, heads.JAW_TRIS = 330, 170
     band, points = crown()
+    skull = Surface(low_copy(face(False, step).mesh('high'), 1500))
     top = [(heads.hide('Asp', ASP, False, 0.035), 'Hide'), (heads.eyes(ASP), 'Eyes'), (heads.teeth_up(ASP), 'Bone')]
     crest = Bits()
     for x, y, z, l in ((0.5, 0.62, -0.2, 1.0), (0.72, 0.4, -0.5, 0.8)):
@@ -310,6 +383,7 @@ def build(step):
         'Jaw': [(head_hide(True, step), 'Hide'), (tusks(True), 'Bone'), (mouth_(True), 'Flesh')],
         'Crown': [(band, 'Hide'), (points, 'Horn'), (gem(), 'Flesh')],
         'Blade': [(blade(), 'Horn')],
+        'Torn': [(torn(skull), 'Flesh')], 'Pits': [(pits(skull), 'Eyes')], 'Tears': [(tears(skull), 'Eyes')],
         'Tail': [(trunk.neck('Serpent', lambda y: 0.34 + 2.0 * float(smooth(0, 33, y))), 'Hide')],
         'Asp': [(asp_neck(), 'Hide')], 'AspSkull': top,
         'AspJaw': [(heads.hide('Asp', ASP, True, 0.035), 'Hide'), (heads.teeth_low(ASP), 'Bone')],

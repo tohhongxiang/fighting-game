@@ -5,14 +5,17 @@ const LINKS := Rig.LINKS
 const LINK := Rig.LINK
 const STEPS := 6
 const FALL := 0.022
-const FASTEST := 5.6
+const FASTEST := 8.0
 const FOLD := 1.0
-const WALL := 27.0
+const WALL := Vector2(28.5, -10.8)
+const OPEN := Vector2(46.0, -1.0)
+const UNROLL := 1.8
 
 var line := PackedVector3Array()
 var speed := PackedVector3Array()
 var fastest := 0.0
 
+var _taken := PackedVector3Array()
 var _light := PackedFloat32Array()
 var _thick := PackedFloat32Array()
 
@@ -33,10 +36,64 @@ func begin(joints: PackedVector3Array) -> void:
 	speed.resize(LINKS + 1)
 	speed.fill(Vector3.ZERO)
 	fastest = 0.0
+	rest()
+
+
+func twin() -> RefCounted:
+	var other: RefCounted = get_script().new()
+	other.line = line.duplicate()
+	other.speed = speed.duplicate()
+	other._taken = _taken.duplicate()
+	return other
+
+
+func rest() -> void:
+	_taken.clear()
+
+
+func cast(led: PackedVector3Array, ways: PackedVector3Array, beat: float, plan: Dictionary) -> PackedVector3Array:
+	var frame := Basis(Quaternion(Vector3.BACK, (led[-1] - led[-2]).normalized()))
+	var goal := frame
+	for k in ways.size():
+		var u := (k + 1.0) / ways.size()
+		var due: float = plan.time * lerpf(plan.handle, 1.0, pow(u, 1.0 / UNROLL))
+		var part := 1.0 - (due - beat) / minf(lerpf(plan.wide.x, plan.wide.y, u), due)
+		if part <= 0.0:
+			break
+		var i := led.size()
+		if _taken.size() == k:
+			_taken.append(_folded((line[i] - line[i - 1]).normalized() * frame))
+		var done := ease(minf(part, 1.0), plan.curve)
+		var way := frame * _taken[k].slerp(_folded(ways[k] * goal).slerp(_folded(ways[k] * frame), pow(done, 6.0)), done)
+		goal = Basis(Quaternion(goal.z, ways[k])) * goal
+		var spot := led[i - 1] + clear(led[i - 1] + way * LINK, _thick[i]).direction_to(led[i - 1]) * -LINK
+		led.append(clear(spot, _thick[i]))
+		frame = Basis(Quaternion(frame.z, (led[i] - led[i - 1]).normalized())) * frame
+	return led
+
+
+static func _folded(way: Vector3) -> Vector3:
+	return Vector3.BACK.slerp(way, minf(FOLD / maxf(Vector3.BACK.angle_to(way), 0.01), 1.0)) if way.z > -0.999 else Vector3.BACK
+
+
+static func room(spot: Vector3) -> float:
+	return clampf(remap(spot.z, WALL.y, OPEN.y, WALL.x, OPEN.x), WALL.x, OPEN.x) - absf(spot.x)
+
+
+static func clear(spot: Vector3, low: float) -> Vector3:
+	return Vector3(spot.x + minf(room(spot), 0.0) * signf(spot.x), maxf(spot.y, low), spot.z)
 
 
 func steer(i: int, spot: Vector3, left: float, share: float, most := FASTEST) -> void:
 	speed[i] = speed[i].lerp(((spot - line[i]) / left).limit_length(most), share)
+
+
+func play(path: PackedVector3Array) -> void:
+	fastest = 0.0
+	for i in LINKS + 1:
+		speed[i] = path[i] - line[i]
+		fastest = maxf(fastest, speed[i].length())
+	line = path
 
 
 func step(led: PackedVector3Array, drag: float, grip: float) -> void:
@@ -58,7 +115,7 @@ func step(led: PackedVector3Array, drag: float, grip: float) -> void:
 			var spot := line[i]
 			if spot.y < _thick[i]:
 				spot = Vector3(lerpf(spot.x, old[i].x, grip * part), _thick[i], lerpf(spot.z, old[i].z, grip * part))
-			spot.x = clampf(spot.x, -WALL, WALL)
+			spot = clear(spot, _thick[i])
 			line[i] = spot
 			speed[i] = ((spot - old[i]) * STEPS).limit_length(FASTEST)
 	for i in first:

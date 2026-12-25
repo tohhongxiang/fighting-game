@@ -24,8 +24,8 @@ func _initialize() -> void:
 			_tail(8, _rig().chest * Vector3(-1.5, 9.0, 0.0))
 			_tail(9, _rig().chest * Vector3(1.5, 9.0, 0.0)),
 		"in a building | tail": func() -> void:
-			_tail(3, Vector3(34, 2, 4))
-			_tail(4, Vector3(34, 2, 7)),
+			_tail(3, Vector3(36, 2, -18))
+			_tail(4, Vector3(36, 2, -21)),
 		"in the road | tail": func() -> void: _tail(3, _rig().tail.joints[3] * Vector3(1, 0, 1) - Vector3(0, 0.8, 0)),
 		"in an object | tail": func() -> void:
 			_tail(3, main.arena.panels[0].pos + Vector3(-1.5, 1.6, 0))

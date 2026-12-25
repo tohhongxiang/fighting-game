@@ -145,7 +145,7 @@ func _roar(t: int) -> bool:
 
 func _hunger(t: int) -> bool:
 	if main._camera.shot.is_valid() and main._camera._leaving and t < BACK:
-		_t = BACK
+		_t = BACK - 1
 		_depth_to = 0.0
 	_push.x += 0.36 * smoothstep(TURN, STRIKE - 14.0, t) * (1.0 - smoothstep(BACK, BACK + 20.0, t)) - 0.1 * float(t > STRIKE - 14 and t < STRIKE)
 	if t >= TURN and t < BACK:
@@ -507,7 +507,7 @@ func _lay_slam(hero: Vector3) -> void:
 		var far := Coast.point(Coast.angle(hero) + (i - _slam_first) * SLAM_GAP / maxf(hero.distance_to(Coast.HUB), 25.0), Coast.at(hero))
 		var end := _edge(root, (far - root).normalized())
 		end = end.move_toward(root, maxf(2.5, root.distance_to(end) - minf(root.distance_to(far) + 4.0, REACH)))
-		_aims.append_array([end, _shore(root, end)])
+		_aims.append_array([end, Coast.cross(root, end)])
 
 
 func _shift_line(mark: Node3D, from: Vector3, to: Vector3, half: float) -> void:
@@ -522,10 +522,6 @@ func _warn_line(from: Vector3, to: Vector3, half: float, tell: int, stay := 0, e
 func _line(from: Vector3, to: Vector3, half: float, tell: int, stay: int, element: String, kind: String) -> Node3D:
 	var over := (to - from).normalized() * half
 	return main.hazards.warn_rake(from - over, to + over, half, tell, kind, stay, element)
-
-
-func _shore(root: Vector3, end: Vector3) -> Vector3:
-	return Coast.cross(root, end)
 
 
 func _land_neck(from: Vector3, to: Vector3, head: Head) -> void:
@@ -570,7 +566,7 @@ func _breath(t: int, head: Head) -> bool:
 		var mouth := _frame * Vector3(_aside(head), 0, SHORE - 6.0)
 		var hero := _ahead(10.0)
 		var end: Vector3 = main.clamp_to_street(hero + (hero - mouth).normalized() * 7.0)
-		head.aims = [_shore(mouth, end), end]
+		head.aims = [Coast.cross(mouth, end), end]
 		if k > 0:
 			_shift_line(head.marks[-1], head.aims[0], head.aims[1], BREATH_HALF)
 	if k == 0:
@@ -736,8 +732,9 @@ func _prism(t: int, king: Head) -> bool:
 		for i in hues.size():
 			var turned := way.rotated(Vector3.UP, (i - 2) * PRISM_FAN)
 			var end := _edge(mouth, turned)
-			_aims.append_array([_shore(mouth, end), end])
-			_warn_line(_aims[-2], end, PRISM_HALF, tell, time, hues[i])
+			_aims.append_array([Coast.cross(mouth, end), end])
+			if end != mouth:
+				_warn_line(_aims[-2], end, PRISM_HALF, tell, time, hues[i])
 		main.sfx.play("stoke")
 	king.element = hues[(t / 9) % hues.size()]
 	king.goal = _frame * Vector3(0, 12.4 + 1.4 * minf(float(t) / tell, 1.0), -7.0) + _tremble(0.2 * float(t < tell))
@@ -753,6 +750,8 @@ func _prism(t: int, king: Head) -> bool:
 			head.heat = maxf(head.heat, 0.6 * minf(float(t) / tell, 1.0))
 	if t == tell:
 		for i in hues.size():
+			if _aims[i * 2] == _aims[i * 2 + 1]:
+				continue
 			main.hazards.stream(_aims[i * 2], _aims[i * 2 + 1], PRISM_HALF, time, _muzzle.bind(king), hues[i], "Prism breath")
 		main.roar(king.pos)
 	return t >= tell + time + _rest_for(40, 40)

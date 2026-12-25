@@ -29,6 +29,9 @@ const SKID_ROOM := 6.0
 const SKID_SLOW := 0.89
 const CHARGE_LOCK := 13
 const CHARGE_LEAST := 16.0
+const GATE_FAR := 26.0
+const GATE_PAST := 18.0
+const GATE_REEL := 58
 const BLIND_TELL := 10
 const RUN_LEAST := 6.0
 const HORNS_AHEAD := 9.0
@@ -154,7 +157,6 @@ func _swing_arc(from: Vector3, to: Vector3, pivot: Vector3, u: float, over := Ve
 func _roar(t: int) -> bool:
 	_turn_to(main.player.position)
 	_speed *= 0.8
-	var peak := 78 if _greeting else 58
 	_pace = 0.13
 	if t < 26:
 		var u := smoothstep(0.0, 26.0, t)
@@ -162,10 +164,10 @@ func _roar(t: int) -> bool:
 		_lean_to = Vector3(0.5 * u, 0, 0)
 		_look_to = Vector3(0.1, 0, 0)
 		_blade_to = frame.base() * Vector3(11.0, 2.0, 8.0)
-	elif t < peak:
+	elif t < 58:
 		_sink_to = -0.5
-		_lean_to = Vector3(-0.05 if _greeting else -0.32, 0.06 * sin(t * 0.7), 0)
-		_look_to = Vector3(0.16 if _greeting else -0.24, 0.14 * sin(t * 0.55), 0.05 * sin(t * 0.9))
+		_lean_to = Vector3(-0.32, 0.06 * sin(t * 0.7), 0)
+		_look_to = Vector3(-0.24, 0.14 * sin(t * 0.55), 0.05 * sin(t * 0.9))
 		_jaw_to = 0.62
 		_heat = 1.0
 		_blade_to = frame.base() * Vector3(15.0, 13.0, 2.0)
@@ -175,23 +177,11 @@ func _roar(t: int) -> bool:
 		frame.hands[0].open_to = 0.8
 	if t == 30:
 		_enraged = _fury
-		if _greeting:
-			main.scream(ankle())
-		else:
-			main.roar(ankle())
+		main.roar(ankle())
 		if _fury:
 			main.surge(ankle())
 			main.arena.reshape()
-	if _greeting and t > 30 and t < 72 and t % 6 == 0:
-		main.hazards.wave(ankle(), 26.0, BLOOD)
-		main.jolt(0.5)
-	if _greeting:
-		_clear_sight(t < peak + 22)
-	if _greeting and t >= peak + 22:
-		_greeting = false
-		main.curtain()
-		return true
-	return not _greeting and t >= peak + 14
+	return t >= 72
 
 
 func _clear_sight(watched: bool) -> void:
@@ -376,6 +366,7 @@ func _split(at: Vector3) -> void:
 	main.sfx.play("scrape")
 	main.arena.smash(at, 2.5)
 	main.arena.burst(at, 1.6)
+	main.arena.breach(at, CLEAVE_RADIUS * 0.6)
 	var way := Build.flat(at - frame.at).normalized()
 	main.hazards.impact(at, 1.2, way + Vector3.UP)
 	main.hazards.scar("split", at + way * 1.5, way, 6.0, Build.GASH)
@@ -602,14 +593,27 @@ func _charge(t: int) -> bool:
 		if pillar.node.position.y > -1.0 and gap.dot(_way) < pillar.size + PILLAR_GRIP and gap.dot(_way) > -3.0 and gap.slide(_way).length() < CHARGE_HALF + 0.5:
 			_catch(pillar)
 			return false
-	if left < 1.0 + SKID_ROOM * _speed.length() or k > 80:
+	if main.arena.breach(horns, 1.0):
+		_start_reel(GATE_REEL)
+		return false
+	if left < 1.0 + SKID_ROOM * _speed.length() and not _reaches_gate(GATE_FAR) or k > 80:
 		_dazed = true
 		_begun = _t - tell
 		_fling_rubble()
 		_splinter(frame.at + _way * 10.0)
 		if _fury:
-			main.hazards.ring(frame.at + _way * 8.0)
+			_warned_ring(frame.at + _way * 8.0)
 	return false
+
+
+func _warned_ring(at: Vector3) -> void:
+	main.hazards.warn_circle(at, 3.6, 18)
+	main.hazards.ring(at, 18)
+
+
+func _reaches_gate(most: float) -> bool:
+	var far: float = main.arena.gate_ahead(frame.at, _way)
+	return far < most and _free_run(_way) + HORNS_AHEAD > far - 1.0
 
 
 func _lay_charge(moving: bool) -> void:
@@ -619,16 +623,9 @@ func _lay_charge(moving: bool) -> void:
 	if moving:
 		_way = frame.way()
 	var far := maxf(gap.length() + (9.0 if _way.z < 0.3 else 5.0), CHARGE_LEAST)
-	var end := frame.at + _way * far
-	_aim = _inside(end)
-	var room := far
-	if _aim.distance_to(end) > 0.1:
-		for axis: int in [0, 2]:
-			var low: float = ROOM.position.x if axis == 0 else ROOM.position.y
-			var high: float = ROOM.end.x if axis == 0 else ROOM.end.y
-			if absf(_way[axis]) > 0.01:
-				room = minf(room, ((high if _way[axis] > 0.0 else low) - frame.at[axis]) / _way[axis])
-		_aim = frame.at + _way * maxf(room, 1.0)
+	if _reaches_gate(gap.length() + GATE_PAST):
+		far = INF
+	_aim = frame.at + _way * maxf(minf(far, _free_run(_way)), 1.0)
 	if moving and not _marks.is_empty() and is_instance_valid(_marks[0]):
 		main.hazards.lay_rake(_marks[0], frame.at, _aim + _way * HORNS_AHEAD, CHARGE_HALF)
 
@@ -870,14 +867,14 @@ func _throw(t: int) -> bool:
 	if beat == 0:
 		_way = _sling_way()
 		_aim = frame.at + _way * THROW_FAR
-		_marks = [main.hazards.warn_rake(frame.at + _way * 6.0, _aim, THROW_HALF, tell, "warning", round_)]
+		_marks = [main.hazards.warn_rake(frame.at + _way * 6.0, _aim + _way * THROW_HALF, THROW_HALF, tell, "warning", round_)]
 		main.sfx.play("groan")
 	_speed *= 0.75
 	if beat < tell - LOCK:
 		_turn_to(_ahead(8.0), 0.1)
 		_way = _sling_way()
 		_aim = frame.at + _way * clampf(Build.flat(main.player.position - frame.at).length() + 8.0, 18.0, THROW_FAR)
-		main.hazards.lay_rake(_marks[0], frame.at + _way * 6.0, _aim + _way * 2.0, THROW_HALF)
+		main.hazards.lay_rake(_marks[0], frame.at + _way * 6.0, _aim + _way * THROW_HALF, THROW_HALF)
 	if beat < tell - THROW_WHIP:
 		_draw_back(beat, tell - THROW_WHIP)
 		_warm(beat, tell, _blade)
@@ -992,6 +989,7 @@ func _fly_axe(k: int, round_: int) -> bool:
 		if (edge - frame.at).slide(_way).length() < THROW_HALF * 0.5:
 			main.hit_point(edge, THROW_HALF + 0.2, "Thrown axe")
 		main.arena.smash(_blade, 2.0)
+		main.arena.breach(_blade, 1.0)
 		main.hazards.grind("axe", edge, 0.8, Build.DANGER)
 		if k % 4 == 0 and k <= THROW_OUT:
 			main.hazards.fire(main.clamp_to_street(_blade), 1.6, 130)

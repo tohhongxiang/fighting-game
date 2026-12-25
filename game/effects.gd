@@ -237,17 +237,18 @@ func rocks(pos: Vector3, amount: int, speed: float, size := 0.6, color := Color.
 	scars.chips(pos, amount, speed, size, color, way)
 
 
-func toss(node: Node3D, way: Vector3, spin: Vector3, frames := 70) -> void:
+func toss(node: Node3D, way: Vector3, spin: Vector3, frames := 70, low := 0.15) -> void:
 	if node.get_parent() != self:
 		node.reparent(self)
 	var full := node.scale
-	var state := {way = way}
+	var state := {way = way, spin = spin}
 	_track("bit", node, func(t: int, prop: Node3D) -> bool:
 		state.way.y -= FALL
 		prop.position += state.way
-		prop.rotation += spin
-		if prop.position.y < 0.15 and state.way.y < 0.0:
-			prop.position.y = 0.15
+		prop.rotation += state.spin
+		if prop.position.y < low and state.way.y < 0.0:
+			prop.position.y = low
+			state.spin *= 0.6
 			state.way *= Vector3(0.5, -0.35, 0.5)
 		prop.scale = full * clampf((frames - t) / 18.0, 0.05, 1.0)
 		return t >= frames)

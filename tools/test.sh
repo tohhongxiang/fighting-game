@@ -4,7 +4,8 @@ suite() {
 	log=$1
 	shift
 	suites="$suites $log"
-	timeout 900 "$GODOT" --headless --path . -s "$@" > "$WORK/logs/$log" 2>&1 &
+	while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-12}" ]; do wait -n; done
+	timeout 1800 "$GODOT" --headless --path . -s "$@" > "$WORK/logs/$log" 2>&1 &
 }
 suite bots tests/test_fight.gd -- bots
 suite referee tests/test_referee.gd

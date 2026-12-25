@@ -4,36 +4,12 @@ stencil_mode write, compare_always, 7;
 
 #include "noise.gdshaderinc"
 #include "soft.gdshaderinc"
+#include "drape.gdshaderinc"
 
-const int MOST = 96;
-
-uniform vec3 points[MOST];
-uniform int cols = 9;
-uniform int rows = 8;
-uniform bool loop = false;
 uniform vec3 tint = vec3(1.0);
 
-vec3 knot(int c, int r) {
-	c = loop ? (c + cols) % cols : clamp(c, 0, cols - 1);
-	return points[clamp(r, 0, rows - 1) * cols + c];
-}
-
-vec3 bend(vec3 a, vec3 b, vec3 c, vec3 d, float t) {
-	return 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t);
-}
-
-vec3 across(int c, int r, float t) {
-	return bend(knot(c - 1, r), knot(c, r), knot(c + 1, r), knot(c + 2, r), t);
-}
-
 void vertex() {
-	float down = min(UV.y, float(rows - 1));
-	int c = int(floor(UV.x));
-	int r = min(int(floor(down)), rows - 2);
-	float x = UV.x - float(c);
-	vec3 low = across(c, r + 1, x);
-	VERTEX = bend(across(c, r - 1, x), across(c, r, x), low, across(c, r + 2, x), down - float(r));
-	VERTEX += (across(c, rows - 1, x) - across(c, rows - 2, x)) * (UV.y - down);
+	VERTEX = drape(UV);
 }
 
 void fragment() {

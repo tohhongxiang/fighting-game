@@ -56,11 +56,16 @@ func _act(act: String) -> void:
 	main.titan._last = "rake"
 	for i in 100:
 		main.step(Bot.idle())
-	main.player.position = Vector3(0, 0, 4)
+	main.player.position = Vector3(0, 0, -7 if act == "run" else 4)
+	if act == "run":
+		main.arena.columns.clear()
+		main.arena.cars.clear()
 	_last = {}
 	for i in 220:
 		var input := Bot.idle()
 		input.aim = Vector3(0, 1, 40)
+		if act not in ["hurt", "death"]:
+			main.player.safe = 2
 		match act:
 			"run":
 				input.move = Vector2.from_angle(i * 0.01)

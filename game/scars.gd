@@ -24,9 +24,9 @@ const NEAR := 8.0
 const SMALL := 0.8
 const SWEEP := 30
 const LAND := {
-	Talos = {tint = Color("857d74"), dust = Color("b3a591"), chip = Color("aaa193"), shore = -INF},
-	Hydra = {tint = Color("716f66"), dust = Color("8f8a70"), shore = -6.0},
-	Minotaur = {tint = Color("c0b39e"), dust = Color("cfc4b2"), chip = Color("f4dfc2"), shore = -INF, polished = true, share = 0.5},
+	Talos = {tint = Color("857d74"), dust = Color("b3a591"), chip = Color("b9ae9e"), shore = -INF, boulder = {tint = Color("c2b7a7"), paving = Color("a09b93"), earth = Color("7d6751")}},
+	Hydra = {tint = Color("716f66"), dust = Color("8f8a70"), shore = -6.0, boulder = {tint = Color("928f84"), paving = Color("6f7174"), earth = Color("4f4a38")}},
+	Minotaur = {tint = Color("c0b39e"), dust = Color("cfc4b2"), chip = Color("f4dfc2"), shore = -INF, polished = true, share = 0.5, boulder = {tint = Color("e6d8c0"), paving = Color("ece0cc"), earth = Color("9a8a74"), marble = 1.0}},
 	Medusa = {tint = Color("b4b1a6"), dust = Color("aeaba2"), shore = -INF},
 }
 

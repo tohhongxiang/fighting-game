@@ -12,18 +12,16 @@ const Eye = preload("res://camera.gd")
 const IMPACT = preload("res://shaders/impact.gdshader")
 const GRADE = preload("res://shaders/grade.gdshader")
 
-const STREET := Rect2(-22, -24, 44, 42)
-const PLAZA := Rect2(-38, -7, 76, 25)
 const STAGES := [
-	{title = "Talos", note = "Bronze guardian of Crete", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, ground = CROSSING, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
+	{title = "Talos", note = "Bronze guardian of Crete", voice = "horn", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, overhead = 14.0, ground = CROSSING, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
 	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 1.0, gaze = 0.06, overhead = 40.0, ground = BANK, boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
 	{title = "Minotaur", note = "Asterion, loose in the museum", won = "Asterion has fallen", save = "minotaur_open", back = 1.0, overhead = 24.0, ground = HALL, boss = preload("res://minotaur.gd"), place = preload("res://museum.gd"), props = preload("res://gallery.gd"), cinema = preload("res://labyrinth.gd")},
-	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.94, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
+	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 1.0, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
 ]
-const CROSSING: PackedVector2Array = [Vector2(-22, -24), Vector2(22, -24), Vector2(22, -7), Vector2(38, -7), Vector2(38, 18), Vector2(-38, 18), Vector2(-38, -7), Vector2(-22, -7)]
-const HALL: PackedVector2Array = [Vector2(-27, -21), Vector2(27, -21), Vector2(27, 18), Vector2(-27, 18)]
+const CROSSING: PackedVector2Array = [Vector2(-14, -40), Vector2(14, -40), Vector2(14, -26.5), Vector2(17.5, -24.4), Vector2(20.6, -21.8), Vector2(23.4, -18.8), Vector2(25.7, -15.5), Vector2(27.6, -11.8), Vector2(28.9, -8), Vector2(43, -8), Vector2(43, 8), Vector2(28.9, 8), Vector2(27.6, 11.8), Vector2(25.7, 15.5), Vector2(23.4, 18.8), Vector2(20.6, 21.8), Vector2(17.5, 24.4), Vector2(14, 26.5), Vector2(14, 30), Vector2(-14, 30), Vector2(-14, 26.5), Vector2(-17.5, 24.4), Vector2(-20.6, 21.8), Vector2(-23.4, 18.8), Vector2(-25.7, 15.5), Vector2(-27.6, 11.8), Vector2(-28.9, 8), Vector2(-43, 8), Vector2(-43, -8), Vector2(-28.9, -8), Vector2(-27.6, -11.8), Vector2(-25.7, -15.5), Vector2(-23.4, -18.8), Vector2(-20.6, -21.8), Vector2(-17.5, -24.4), Vector2(-14, -26.5)]
+const HALL: PackedVector2Array = [Vector2(-16, -23), Vector2(16, -23), Vector2(30, -9), Vector2(30, 9), Vector2(16, 23), Vector2(-16, 23), Vector2(-30, 9), Vector2(-30, -9)]
 const BANK: PackedVector2Array = [Vector2(-21.2, -15.1), Vector2(-20, -11.8), Vector2(-18.2, -8.7), Vector2(-16, -5.9), Vector2(-13.3, -3.5), Vector2(-10.3, -1.6), Vector2(-7, -0.2), Vector2(-3.6, 0.7), Vector2(0, 1), Vector2(3.6, 0.7), Vector2(7, -0.2), Vector2(10.3, -1.6), Vector2(13.3, -3.5), Vector2(16, -5.9), Vector2(18.2, -8.7), Vector2(20, -11.8), Vector2(21.2, -15.1), Vector2(36.7, -14.9), Vector2(35.4, -7.5), Vector2(33.3, -0.5), Vector2(30.3, 6), Vector2(26.5, 11.7), Vector2(22.1, 16.7), Vector2(17.1, 20.7), Vector2(11.6, 23.6), Vector2(5.9, 25.4), Vector2(0, 26), Vector2(-5.9, 25.4), Vector2(-11.6, 23.6), Vector2(-17.1, 20.7), Vector2(-22.1, 16.7), Vector2(-26.5, 11.7), Vector2(-30.3, 6), Vector2(-33.3, -0.5), Vector2(-35.4, -7.5), Vector2(-36.7, -14.9)]
-const TERRACE: PackedVector2Array = [Vector2(-27, -10), Vector2(27, -10), Vector2(27, 18), Vector2(-27, 18)]
+const TERRACE: PackedVector2Array = preload("res://towers.gd").MOON
 const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 15.0
 const BULLET_PUSH := 6.0
@@ -285,6 +283,8 @@ func _step_fight(input: Dictionary) -> void:
 	var watching: bool = _camera.shot.is_valid() and titan.health > 0.0
 	if not watching:
 		player.press(input)
+	elif input.roll:
+		curtain()
 	if titan.fallen == 0 and not watching:
 		frame += 1
 	if freeze > 0:
@@ -295,8 +295,6 @@ func _step_fight(input: Dictionary) -> void:
 	if titan.health <= 0.0:
 		_step_finale(input)
 	elif watching:
-		if input.roll:
-			curtain()
 		player.idle()
 		player.facing = Build.flat(titan.center() - player.position).normalized()
 	else:
@@ -882,7 +880,7 @@ func erupt(at: Vector3) -> void:
 
 
 func roar(at: Vector3) -> void:
-	sfx.play("roar")
+	sfx.play(stage.get("voice", "roar"))
 	jolt(0.8)
 	player.gust(titan.center(), 0.6)
 	_camera.zoom = -5.0
@@ -972,7 +970,7 @@ func despair(at: Vector3) -> void:
 	jolt(1.0)
 	_camera.zoom = -6.0
 	ink(at, 9)
-	sfx.play("roar")
+	sfx.play(stage.get("voice", "roar"))
 	sfx.play("toll")
 	sfx.music(true, 1.3)
 

@@ -13,6 +13,7 @@ uniform sampler2D depths : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D mirror : repeat_disable, filter_linear;
 uniform float seen = 0.0;
 uniform float shine = 0.0;
+uniform float silver = 0.0;
 varying vec3 own;
 varying vec3 face;
 
@@ -67,7 +68,7 @@ void fragment() {
 		}
 
 		float glance = 0.05 + 0.95 * pow(1.0 - cosine, 5.0);
-		float turned = clamp(0.12 + glance, 0.0, 1.0) * (1.0 - 0.5 * dust);
+		float turned = mix(clamp(0.12 + glance, 0.0, 1.0) * (1.0 - 0.5 * dust), 0.9, silver);
 		vec2 bend = (n.xy - plain.xy) * vec2(1.0, -1.0) * 0.2;
 		vec2 bent = clamp(SCREEN_UV - bend, vec2(0.001), vec2(0.999));
 		if (textureLod(depths, bent, 0.0).r > FRAGCOORD.z + 0.00001) {

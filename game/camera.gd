@@ -80,7 +80,7 @@ func tick() -> void:
 	_vista = move_toward(_vista, 1.0 if main.titan.clinging() else 0.0, 0.022)
 	var high := smoothstep(0.0, 1.0, _vista)
 	var him: Vector3 = main.titan.center() - hero
-	var blocked := smoothstep(-8.0, 1.0, him.z) * smoothstep(main.stage.get("overhead", 0.0), main.stage.get("overhead", 0.0) - 10.0, absf(him.x)) if main.stage.has("overhead") and main.titan.fallen == 0 else 0.0
+	var blocked := smoothstep(-8.0, 1.0, him.z) * smoothstep(main.stage.overhead, main.stage.overhead - 10.0, absf(him.x)) if main.stage.has("overhead") and main.titan.fallen == 0 else 0.0
 	_over = move_toward(_over, blocked, 0.012 if blocked > _over else 0.006)
 	var place := Transform3D(Basis.from_euler(Vector3(lerpf(lerpf(TILT, -0.19, high), OVER_TILT, _over), 0, 0).lerp(Vector3(main.stage.get("gaze", 0.2), -0.34, 0), blend)), (_view + SPOT.lerp(OVER, _over) * main.stage.back).lerp(Vector3(-8.5 + 0.7 * sin(_clock * 0.006), 2.4, 10.5), blend))
 	var wide := lerpf(FOV + 16.0 * high + zoom * 0.6 - 5.0 * main.player.charge(), 52.0, blend)
@@ -93,7 +93,7 @@ func tick() -> void:
 		place = place.interpolate_with(Transform3D(Basis.looking_at(scene.to - scene.from), scene.from), part)
 		wide = lerpf(wide, scene.fov + zoom * 0.4, part)
 		calm = 1.0 - 0.72 * part
-		sharp = sharp.lerp(_in_scene(place, scene.to), part)
+		sharp = sharp.lerp(_in_scene(place, scene.to) * Vector3(1, 1, float(not scene.has("deep"))), part)
 		if _leaving and cine <= 0.0:
 			shot = Callable()
 			_leaving = false

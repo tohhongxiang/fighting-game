@@ -55,22 +55,42 @@ func _play(folder: String) -> void:
 
 
 func _rock(folder: String) -> void:
+	if OS.get_environment("STAGE"):
+		main.travel(main.stage_of(OS.get_environment("STAGE")))
 	main.restart(11)
 	main._camera.title = 0.0
 	main.player.position = Vector3(3, 0, 6)
 	await _hold(150)
-	main.titan._attack = main.titan._hurl.bind([main.titan.hands[1]])
+	main.arena.drop_columns(Vector3(0, 0, -20), Vector3(0, 0, 20), 60.0)
+	main.titan._attack = main.titan._hurl if main.stage.title == "Minotaur" else main.titan._hurl.bind([main.titan.hands[1]])
 	main.titan._t = 0
 	var shot := 0
-	for i in range(1, 150):
+	var wait := 0
+	var frames := {held = [4, 24, 36], flying = [2, 4], landed = [2, 8, 60], burst = [1, 2, 6, 16]}
+	var part := "held"
+	for i in 260:
 		await _hold(1)
-		if i in [36, 50, 64, 140]:
-			if not main.hazards.stones().is_empty():
-				var stone: Node3D = main.hazards.stones()[0]
-				main._camera.cut(func() -> Dictionary: return {from = stone.position + Vector3(3, 2.5, 9), to = stone.position, fov = 40.0})
-				await _hold(1)
+		var stones: Array = main.hazards.stones()
+		if stones.is_empty() and part != "burst":
+			continue
+		var next: String = part
+		if part != "burst":
+			var state: Dictionary = stones[0].get_meta("state")
+			next = "landed" if state.rest else "flying" if state.get("flying", false) else "held"
+			if part == "landed" and wait > 62:
+				main.hazards.shatter(stones[0])
+				next = "burst"
+		wait = wait + 1 if next == part else 1
+		part = next
+		if wait in frames[part]:
+			if not stones.is_empty():
+				var at: Vector3 = stones[0].position
+				main._camera.cut(func() -> Dictionary: return {from = Vector3(at.x + 3.0, maxf(at.y + 2.5, 1.0), at.z + 9.0), to = at, fov = 44.0})
+				main._camera.tick()
 			await _snap("%s/rock_%d.png" % [folder, shot])
-			main._camera.reset()
+			if part in ["held", "flying"]:
+				main._camera.reset()
+				main._camera.tick()
 			shot += 1
 
 

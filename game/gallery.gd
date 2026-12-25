@@ -1,11 +1,22 @@
 extends "res://arena.gd"
 
-const PILLARS := [Vector3(-15.0, 0, -6.0), Vector3(15.0, 0, -6.0), Vector3(-12.0, 0, 4.0), Vector3(8.5, 0, 3.5), Vector3(-21.0, 0, 7.0), Vector3(21.0, 0, 7.5)]
-const FRESH := [Vector3(0.0, 0, -4.0), Vector3(-13.5, 0, 7.5), Vector3(13.5, 0, 7.5), Vector3(-20.0, 0, -11.0), Vector3(20.0, 0, -11.0)]
-const WALLS := [["WallA", Vector3(-15.0, 0, 1.2), 0.0], ["WallB", Vector3(15.5, 0, 0.6), 0.0], ["WallC", Vector3(0.0, 0, 1.0), 0.0], ["WallB", Vector3(-14.2, 0, 13.0), 1.571], ["WallA", Vector3(14.6, 0, 13.0), 1.571], ["WallC", Vector3(-23.0, 0, 0.0), 1.571], ["WallB", Vector3(23.0, 0, 1.0), 1.571]]
-const LABYRINTH := [[Vector3(-7.0, 0, -1.0), 1.571], [Vector3(7.0, 0, -1.0), 1.571], [Vector3(-7.5, 0, 9.0), 0.0], [Vector3(7.5, 0, 9.0), 0.0], [Vector3(-18.5, 0, 2.5), 0.0], [Vector3(18.5, 0, 2.5), 0.0], [Vector3(-22.5, 0, 13.0), 1.571], [Vector3(22.5, 0, 13.0), 1.571]]
-const JARS := [[Vector3(-11.5, 0, -1.8), 0.3], [Vector3(11.0, 0, -2.0), 1.0], [Vector3(-18.5, 0, 14.0), 0.0], [Vector3(19.0, 0, 14.0), 2.0], [Vector3(-8.0, 0, 14.5), 0.7]]
-const BONES := [Vector3(-28.0, 19.8, -25.0), Vector3(28.0, 19.8, -25.0)]
+const PILLARS := [Vector3(-22.0, 0, -13.0), Vector3(22.0, 0, -13.0), Vector3(-12.5, 0, 9.6), Vector3(12.5, 0, 9.6), Vector3(-22.5, 0, 13.0), Vector3(22.5, 0, 13.0)]
+const FRESH := [Vector3(-12.5, 0, -10.0), Vector3(12.5, 0, -10.0), Vector3(-12.5, 0, 9.6), Vector3(12.5, 0, 9.6), Vector3(-22.0, 0, -13.0)]
+const WALLS := [["WallA", Vector3(-15.5, 0, -16.5), 0.0], ["WallB", Vector3(15.5, 0, -16.5), 0.0], ["WallC", Vector3(-8.0, 0, 18.0), 0.0], ["WallB", Vector3(8.5, 0, 18.0), 0.0], ["WallA", Vector3(-24.0, 0, 0.0), 1.571], ["WallC", Vector3(24.0, 0, 0.0), 1.571], ["WallB", Vector3(0.0, 0, 1.0), 0.0]]
+const LABYRINTH := [[Vector3(-17.6, 0, 8.6), 1.125], [Vector3(17.6, 0, 8.6), 2.017], [Vector3(-8.6, 0, 17.6), 0.446], [Vector3(8.6, 0, 17.6), 2.696], [Vector3(-17.6, 0, -8.6), 2.017], [Vector3(17.6, 0, -8.6), 1.125], [Vector3(-8.0, 0, 4.0), 1.571], [Vector3(8.0, 0, 4.0), 1.571]]
+const JARS := [[Vector3(-17.0, 0, 18.4), 0.3], [Vector3(17.0, 0, 18.4), 1.0], [Vector3(-25.8, 0, -6.5), 0.0], [Vector3(25.8, 0, -6.5), 2.0], [Vector3(-10.8, 0, -18.8), 0.7]]
+const BONES := [Vector3(-28.0, 19.8, -27.0), Vector3(28.0, 19.8, -27.0)]
+const WINGS := {
+	east = {at = Vector3(30, 0, 0), out = Vector3.RIGHT, half = 7.0, deep = 12.0, gate = "Gate", tall = 6.0, lane = Rect2(0, -2.5, 27, 5)},
+	west = {at = Vector3(-30, 0, 0), out = Vector3.LEFT, half = 7.0, deep = 12.0, gate = "Gate", tall = 6.0, lane = Rect2(-27, -2.5, 27, 5)},
+	north = {at = Vector3(0, 0, -23), out = Vector3.FORWARD, half = 8.0, deep = 12.0, gate = "Gate", tall = 6.0, lane = Rect2(-3, -21, 6, 21)},
+	south = {at = Vector3(0, 0, 23), out = Vector3.BACK, half = 8.0, deep = 8.0, gate = "Low", tall = 2.3, lane = Rect2(-3, 0, 6, 17)},
+}
+const STONE := Vector3(8.1, 4.0, 1.5)
+const LID := Vector2(8.0, 6.0)
+const STUB := 1.3
+const SUNK := 26
+const WING_LIGHT := 9.0
 const BONE_SCALE := 0.75
 const BONE_TURN := 0.75
 const BONE_REACH := 45.0
@@ -38,6 +49,7 @@ const CRUMBS := 210
 const CRUMB_MOST := 0.42
 
 var walls: Array[Dictionary] = []
+var wings := {}
 
 var _clock := 0
 var _shaped := {}
@@ -76,10 +88,131 @@ func _ready() -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = pile
 		node.material_override = main.street.paint
-		node.custom_aabb = AABB(Vector3(-40, -1, -40), Vector3(80, 4, 80))
+		node.custom_aabb = AABB(Vector3(-50, -1, -50), Vector3(100, 4, 100))
 		add_child(node)
 		_crumbs.append(pile)
+	for title: String in WINGS:
+		_close(title)
 	_carve()
+
+
+func _close(title: String) -> void:
+	var plan: Dictionary = WINGS[title]
+	var node := Node3D.new()
+	node.transform = Transform3D(Basis.looking_at(plan.out), plan.at)
+	add_child(node)
+	var wing := {node = node, open = false, gates = [], lids = [], walls = [], lamp = OmniLight3D.new()}
+	for side: float in [-1.0, 1.0]:
+		wing.gates.append(_panel(node, plan.gate, Transform3D(Basis.from_scale(Vector3(plan.half / 8.0, 1, 1)), Vector3(side * plan.half * 0.5, 0, 0))))
+		wing.walls.append(_panel(node, "Maze", _block(Vector3(plan.deep + 1.2, plan.tall, 1.4), PI / 2.0, Vector3(side * (plan.half + 0.7), 0, -plan.deep * 0.5))))
+		for z: float in [0.25, 0.75]:
+			wing.lids.append(_panel(node, "Lid", Transform3D(Basis.from_scale(Vector3((plan.half + 1.0) / LID.x, 1, (plan.deep + 1.0) * 0.5 / LID.y)), Vector3(side * (plan.half + 1.0) * 0.5, plan.tall + 0.2, -plan.deep * z))))
+	wing.walls.append(_panel(node, "Maze", _block(Vector3(plan.half * 2.0 + 2.8, plan.tall, 1.4), 0.0, Vector3(0, 0, -plan.deep - 0.7))))
+	wing.lamp.light_color = main.street.WARM
+	wing.lamp.omni_range = 17.0
+	wing.lamp.light_energy = 0.0
+	wing.lamp.position = Vector3(0, 4.2, -plan.deep * 0.6)
+	node.add_child(wing.lamp)
+	wings[title] = wing
+
+
+func _block(size: Vector3, turn: float, at: Vector3) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size / STONE), at)
+
+
+func _panel(holder: Node3D, title: String, place: Transform3D) -> Dictionary:
+	var node := _part(title)
+	node.transform = place
+	holder.add_child(node)
+	return {node = node}
+
+
+func breach(at: Vector3, radius: float) -> bool:
+	for title: String in WINGS:
+		var plan: Dictionary = WINGS[title]
+		var gate: Transform3D = Transform3D(Basis.looking_at(plan.out), plan.at)
+		var local := gate.affine_inverse() * Build.flat(at)
+		if not wings[title].open and absf(local.x) < plan.half and local.z < radius:
+			_open_wing(title)
+			return true
+	return false
+
+
+func gate_ahead(from: Vector3, way: Vector3) -> float:
+	for title: String in WINGS:
+		var plan: Dictionary = WINGS[title]
+		var facing := way.dot(plan.out)
+		if wings[title].open or facing < 0.5:
+			continue
+		var far: float = (plan.at - from).dot(plan.out) / facing
+		if far > 0.0 and (from + way * far).distance_to(plan.at) < plan.half - 0.5:
+			return far
+	return INF
+
+
+func open_all(wait: int) -> void:
+	var shut := WINGS.keys().filter(func(title: String) -> bool: return not wings[title].open)
+	for i in shut.size():
+		main.hazards.delay(1 + i * wait, _open_wing.bind(shut[i]))
+
+
+func lanes() -> Array:
+	return WINGS.keys().filter(func(title: String) -> bool: return wings[title].open or title == "south").map(func(title: String) -> Rect2: return WINGS[title].lane)
+
+
+func _open_wing(title: String) -> void:
+	var wing: Dictionary = wings[title]
+	var plan: Dictionary = WINGS[title]
+	if wing.open:
+		return
+	wing.open = true
+	main.open_ground(_outline())
+	var inside: Vector3 = plan.at + plan.out * plan.deep * 0.5
+	for gate: Dictionary in wing.gates:
+		_burst(plan.gate, gate.node.global_transform, plan.at - plan.out * 5.0, 1.3)
+		gate.node.queue_free()
+	for lid: Dictionary in wing.lids:
+		_burst("Lid", lid.node.global_transform, inside, 0.35)
+		lid.node.queue_free()
+	for wall: Dictionary in wing.walls:
+		if wall.node.global_position.z > plan.at.z + 1.0:
+			_sink(wall.node, plan.tall)
+	var across: Vector3 = plan.out.cross(Vector3.UP) * plan.half
+	_scar(plan.at - across, plan.at + across, WALL_FOOT, 30)
+	for i in 5:
+		main.hazards.spray("plume", plan.at + across * (i - 2) * 0.45, 1.0)
+		main.hazards.spray("drag_dust", inside + across * (i - 2) * 0.4, 2.2, Color.WHITE, -plan.out + Vector3.UP * 0.5)
+	main.hazards.rocks(plan.at + Vector3.UP * 3.0, 14, 0.4, 1.5, Color("c9c5bd"))
+	main.hazards.flash(plan.at + plan.out * 3.0 + Vector3.UP * 3.0, 16.0, main.street.WARM, main.Hazards.FLARE, 16)
+	wing.lamp.light_energy = WING_LIGHT
+	main.freeze = maxi(main.freeze, 6)
+	main.jolt(0.7, plan.out)
+	main.sfx.play("wreck")
+	main.sfx.play("crumble")
+
+
+func _sink(node: Node3D, tall: float) -> void:
+	var state := {t = 0}
+	_shaped[node] = func() -> bool:
+		state.t += 1
+		node.position.y = -maxf(tall - STUB, 0.0) * pow(minf(state.t / float(SUNK), 1.0), 2.0)
+		return state.t >= SUNK
+
+
+func _outline() -> PackedVector2Array:
+	var shape := PackedVector2Array()
+	for i in main.HALL.size():
+		var from: Vector2 = main.HALL[i]
+		var to: Vector2 = main.HALL[(i + 1) % main.HALL.size()]
+		shape.append(from)
+		for title: String in WINGS:
+			var plan: Dictionary = WINGS[title]
+			var at := Vector2(plan.at.x, plan.at.z)
+			var out := Vector2(plan.out.x, plan.out.z)
+			if wings[title].open and at.distance_to((from + to) * 0.5) < 1.0:
+				var way := (to - from).normalized()
+				shape.append_array([at - way * plan.half, at - way * plan.half + out * plan.deep, at + way * plan.half + out * plan.deep, at + way * plan.half])
+	return shape
 
 
 func _carve() -> void:
@@ -326,7 +459,7 @@ func _clear_view() -> void:
 	var hero: Vector3 = main.player.position
 	var feet := (hero + Vector3.UP * BODY[0]).move_toward(eye, 1.0)
 	var head := (hero + Vector3.UP * BODY[1]).move_toward(eye, 1.0)
-	for thing: Dictionary in columns + cars + walls + (main.street.props if _staged else []):
+	for thing: Dictionary in columns + cars + walls + _panels() + (main.street.props if _staged else []):
 		if not thing.has("skins"):
 			_measure(thing)
 		var box: AABB = thing.node.global_transform * thing.box
@@ -338,6 +471,13 @@ func _clear_view() -> void:
 		for skin: GeometryInstance3D in thing.skins:
 			skin.transparency = thing.veil
 			skin.visible = thing.veil < 1.0
+
+
+func _panels() -> Array:
+	var list := []
+	for wing: Dictionary in wings.values():
+		list.append_array(wing.walls if wing.open else wing.walls + wing.gates + wing.lids)
+	return list
 
 
 func _measure(thing: Dictionary) -> void:

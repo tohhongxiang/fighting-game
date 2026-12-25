@@ -812,6 +812,43 @@ def sconce():
     return b
 
 
+def gate(tall, seed):
+    """A museum shutter, barred from outside. His horns left marks on it from the other side."""
+    r = random.Random(seed)
+    b = Bits()
+    b.put(block((0, 0.2, 0), (8.0, 0.4, 1.6), DARK, 0.72))
+    b.put(block((0, tall / 2, 0), (7.2, tall - 0.3, 0.36), RAW, 0.25))
+    n = max(int(tall / 0.5), 3)
+    step = (tall - 0.9) / n
+    for i in range(n):
+        lean = r.uniform(-0.02, 0.02) + (0.05 if i in (n // 2, n // 2 + 1) else 0)
+        b.put(block((0, 0.42 + step * (i + 0.5), 0.0), (7.2, step * 0.86, 0.62), METAL, r.uniform(0.3, 0.42), Matrix.Rotation(lean, 3, 'Z'), 0.02))
+    for x in (-3.72, 3.72):
+        b.put(block((x, tall / 2, 0), (0.62, tall, 1.35), STONE, 0.84, chip=0.02))
+        for k in range(n + 1):
+            b.put(turned([(0, 0.13), (0.08, 0.1), (0.1, 0.01)], 6, METAL, 0.85, at=(x, 0.4 + step * k, 0.68)))
+    b.put(block((0, tall - 0.22, 0), (8.05, 0.5, 1.6), STONE, 0.92, chip=0.03))
+    for face in (1, -1):
+        for turn in (0.62, -0.62) if tall > 4 else (0.2,):
+            b.put(block((0, tall * 0.5, 0.44 * face), (min(tall * 1.55, 7.4), 0.5, 0.2), DARK, 0.42, Matrix.Rotation(turn * face, 3, 'Z'), 0.03))
+        for k in range(3 if tall > 4 else 2):
+            x, y = r.uniform(-2.8, 1.4), tall * r.uniform(0.32, 0.62)
+            for side in (0, 1.35):
+                line = [(x + side, y + tall * 0.2, 0.37 * face), (x + side + 0.45, y, 0.4 * face), (x + side + 0.35, y - tall * 0.24, 0.36 * face)]
+                b.put(pipe(line, lambda u: 0.02 + 0.13 * math.sin(min(u * 1.2, 1.0) * math.pi), 4, METAL, 1.25, 6))
+    return b
+
+
+def lid():
+    b = Bits()
+    b.put(block((0, 0, 0), (8.0, 0.36, 6.0), DARK, 0.62, chip=0.03))
+    for x in (-2.7, 0, 2.7):
+        b.put(block((x, 0.2, 0), (0.5, 0.4, 6.1), STONE, 0.72, chip=0.03))
+    for z in (-2.8, 2.8):
+        b.put(block((0, 0.22, z), (8.1, 0.46, 0.55), STONE, 0.78, chip=0.03))
+    return b
+
+
 def rope():
     b = Bits()
     for x in (-1.95, 1.95):
@@ -922,7 +959,7 @@ def shatter(ob, count, seed):
 
 args = sys.argv[sys.argv.index('--') + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
-pieces = {'Pillar': pillar(), 'Column': colonnade(), 'WallA': partition(1), 'WallB': partition(2), 'WallC': partition(3), 'Maze': maze(),
+pieces = {'Pillar': pillar(), 'Column': colonnade(), 'WallA': partition(1), 'WallB': partition(2), 'WallC': partition(3), 'Maze': maze(), 'Gate': gate(6.0, 5), 'Low': gate(2.3, 8), 'Lid': lid(),
           'Spearman': statue('spear'), 'Dancer': statue('robe'), 'Sage': bust(1), 'Captain': bust(0), 'Bull': bull(),
           'Amphora': amphora(), 'Krater': vase('krater'), 'Lekythos': vase('slim'), 'Armour': armour(), 'Stele': stele(), 'Tomb': sarcophagus(), 'Ruin': ruin(),
           'Beast': beast(), 'Rope': rope(), 'Bench': bench(), 'Crate': crate((1.9, 1.5, 1.6)), 'Cornice': cornice(), 'Corner': corner(), 'Coffer': coffer(), 'Globe': globe(), 'Sconce': sconce()}
@@ -947,7 +984,7 @@ for title, bits in pieces.items():
     big = title in ('Window', 'PassageA', 'PassageB', 'Coffer')
     ob = bits.mesh(title, 2.6 if big else 1.4, title not in ('Beast', 'Cornice', 'Coffer', 'Skylight', 'Roofglass', 'Globe', 'Sconce') and not title.startswith(('Rock', 'Bone')), 5 if title.startswith('Rock') else 36)
     keep.append(ob)
-for title, count in (('Pillar', 6), ('WallA', 6), ('WallB', 6), ('WallC', 6), ('Maze', 7), ('Amphora', 7)):
+for title, count in (('Pillar', 6), ('WallA', 6), ('WallB', 6), ('WallC', 6), ('Maze', 7), ('Amphora', 7), ('Gate', 9), ('Low', 5), ('Lid', 6)):
     keep += shatter(bpy.data.objects[title], count, len(title) + count)
 bpy.ops.object.select_all(action='DESELECT')
 for ob in keep:

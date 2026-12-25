@@ -2,6 +2,8 @@ extends RefCounted
 
 const Build = preload("res://build.gd")
 
+const WAKE: Array[Array] = [[0, Vector3(-3.0, 13.0, 21.0), 0.0, 52.0], [60, Vector3(-3.4, 9.0, 8.0), 0.3, 50.0], [100, Vector3(-3.6, 5.0, -5.0), 1.0, 42.0], [156, Vector3(-4.6, 1.6, 9.0), 0.42, 62.0], [204, Vector3(-4.2, 1.4, 8.4), 0.45, 64.0], [250, Vector3(-3.0, 1.5, 7.4), 0.5, 64.0], [350, Vector3(-2.7, 1.6, 7.0), 0.5, 62.0]]
+
 var main: Node3D
 var clock := 0
 
@@ -12,6 +14,19 @@ func _init(owner: Node3D) -> void:
 
 func _back() -> Vector3:
 	return Build.flat(main.player.position - main.titan.weak_spot()).normalized()
+
+
+func wake() -> Dictionary:
+	var titan: Node3D = main.titan
+	var t: float = titan._t
+	var hero: Vector3 = main.player.position
+	var place := WAKE[0]
+	for i in range(1, WAKE.size()):
+		var u := smoothstep(WAKE[i - 1][0], WAKE[i][0], t)
+		if u > 0.0:
+			place = [0.0, (WAKE[i - 1][1] as Vector3).lerp(WAKE[i][1], u), lerpf(WAKE[i - 1][2], WAKE[i][2], u), lerpf(WAKE[i - 1][3], WAKE[i][3], u)]
+	var face: Vector3 = titan._torso.transform * (titan.NECK + Vector3(0, 1.4, 1.0))
+	return {from = hero + place[1], to = Vector3(face.x * 0.6, lerpf(2.0, face.y, place[2]), face.z), fov = place[3]}
 
 
 func aim() -> Dictionary:

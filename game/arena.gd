@@ -2,10 +2,11 @@ extends Node3D
 
 const Build = preload("res://build.gd")
 const Clutter = preload("res://clutter.gd")
+const Plinth = preload("res://plinth.gd")
 const EDGE_INK = preload("res://shaders/edge.gdshader")
-const CARS := [["car_sedan", Vector3(-9.5, 0, 12.0), 0.35], ["car_taxi", Vector3(20.5, 0, 8.0), -0.25], ["car_hatchback", Vector3(-13.0, 0, -9.0), -0.3], ["car_police", Vector3(12.0, 0, -17.5), 2.9], ["car_stationwagon", Vector3(-33.0, 0, 4.0), 1.2], ["car_sedan", Vector3(32.0, 0, 13.0), -1.4], ["tanker", Vector3(-20.5, 0, 6.5), 0.5], ["tanker", Vector3(16.5, 0, -11.5), -0.5]]
-const COLUMNS := [Vector3(-13.0, 0, 3.0), Vector3(13.0, 0, 3.0), Vector3(-28.0, 0, 5.0), Vector3(28.0, 0, 3.5), Vector3(-21.0, 0, -5.0), Vector3(21.0, 0, -4.5)]
-const WET := [[Vector3(-6.0, 0, 8.5), 3.6], [Vector3(8.5, 0, 1.5), 4.2], [Vector3(-3.0, 0, -13.0), 4.6], [Vector3(21.0, 0, 13.0), 3.4], [Vector3(-25.0, 0, 11.5), 3.8]]
+const CARS := [["car_sedan", Vector3(-9.5, 0, 14.0), 0.35], ["car_taxi", Vector3(20.0, 0, 15.5), -0.6], ["car_hatchback", Vector3(-10.5, 0, -10.5), -0.3], ["car_police", Vector3(9.0, 0, -31.0), 2.9], ["car_stationwagon", Vector3(-36.0, 0, 4.0), 1.2], ["car_sedan", Vector3(35.5, 0, 4.5), -1.4], ["tanker", Vector3(-20.5, 0, 14.0), 0.5], ["tanker", Vector3(12.5, 0, -10.5), -0.5]]
+const COLUMNS := [Vector3(-13.5, 0, 4.0), Vector3(13.5, 0, 4.0), Vector3(-22.5, 0, -4.5), Vector3(22.5, 0, -5.0), Vector3(-38.5, 0, -5.2), Vector3(38.5, 0, -5.2)]
+const WET := [[Vector3(-24.5, 0, 2.0), 3.4], [Vector3(23.5, 0, 0.5), 3.6], [Vector3(-4.0, 0, -31.0), 4.2], [Vector3(9.5, 0, 24.5), 3.4], [Vector3(-34.0, 0, -4.0), 3.2]]
 const CAR_SIZE := 1.9
 const CAR_REACH := 1.7
 const SLIDE_SPEED := 0.72
@@ -21,7 +22,7 @@ const COLUMN_TALL := 11.6
 const COLUMN_SCALE := Vector3(1.65, 1.15, 1.65)
 const TOPPLE_FRAMES := 30
 const TOWER_SIZE := 3.4
-const TOWER_REACH := 34.0
+const TOWER_REACH := 42.0
 const SPLASH_RADIUS := 7.5
 const SPLASH_FRAMES := 40
 const AIM_CONE := 0.45
@@ -38,6 +39,8 @@ var main: Node3D
 var cars: Array[Dictionary] = []
 var columns: Array[Dictionary] = []
 var towers: Array[Dictionary] = []
+
+var plinth: Plinth
 
 var _spots := []
 var _from := Vector3(0, 0, -48)
@@ -61,6 +64,10 @@ func _ready() -> void:
 		add_child(node)
 		towers.append({pos = roof + Vector3.UP * 4.5, node = node, size = TOWER_SIZE})
 	_fill()
+	plinth = Plinth.new()
+	plinth.main = main
+	add_child(plinth)
+	_stumps.append({pos = Plinth.AT, size = Plinth.SIZE})
 	for spot: Array in WET:
 		main.hazards.puddle(spot[0], spot[1])
 

@@ -104,6 +104,46 @@ def rod(b, a, c, thick, kind, sides=8):
     b.lay(pts, [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)] + [tuple(range(sides))[::-1], tuple(range(sides, 2 * sides))], kind)
 
 
+def warrior(head):
+    """A hoplite with his shield up. The head is its own part, because Medusa crushes it."""
+    f = Field((-0.9, -0.05, -0.9), (0.9, 2.3, 1.1), 0.02)
+    top = (0.02, 1.76, 0.06)
+    if head:
+        f.add(f.ball(top, (0.12, 0.155, 0.14), False), 0.02)
+        f.add(f.cone((top[0], top[1] - 0.1, top[2] + 0.07), (top[0], top[1] - 0.03, top[2] + 0.14), 0.05, 0.035, (1, 1, 1), False), 0.03)
+        f.add(f.ball((top[0], top[1] + 0.05, top[2] - 0.03), (0.15, 0.16, 0.17), False), 0.015)
+        f.add(f.ball((top[0], top[1] + 0.17, top[2] - 0.09), (0.035, 0.17, 0.26), False), 0.03)
+        for s in (1, -1):
+            f.add(f.cone((top[0] + 0.1 * s, top[1], top[2] + 0.08), (top[0] + 0.085 * s, top[1] - 0.17, top[2] + 0.1), 0.045, 0.03, (0.6, 1, 1), False), 0.02)
+            f.cut(f.ball((top[0] + 0.05 * s, top[1] + 0.005, top[2] + 0.16), (0.03, 0.02, 0.05), False), 0.01)
+    else:
+        hip, neck = (0, 0.98, 0), (0.01, 1.54, 0.02)
+        chest = (0.01, 1.36, 0.03)
+        f.add(f.cone(hip, chest, 0.17, 0.22, (1.15, 1, 0.8), False))
+        f.add(f.cone(chest, neck, 0.23, 0.13, (1.3, 1, 0.8), False), 0.1)
+        f.add(f.cone(neck, (0.015, 1.66, 0.04), 0.085, 0.075, (1, 1, 1), False), 0.04)
+        f.add(f.cone(hip, (0, 0.62, 0), 0.2, 0.29, (1.1, 1, 0.95), False), 0.08)
+        for foot, knee, side in (((-0.2, 0.05, 0.42), (-0.17, 0.55, 0.36), -1), ((0.24, 0.05, -0.36), (0.18, 0.52, -0.08), 1)):
+            f.add(f.cone((0.1 * side, 0.98, 0), knee, 0.125, 0.085, (1, 1, 1), False), 0.06)
+            f.add(f.cone(knee, foot, 0.085, 0.055, (1, 1, 1), False), 0.04)
+            f.add(f.cone(foot, (foot[0], 0.05, foot[2] + 0.17), 0.06, 0.05, (1.1, 1, 1), False), 0.03)
+        for elbow, hand, side in (((-0.42, 1.3, 0.28), (-0.2, 1.5, 0.52), -1), ((0.46, 1.32, -0.22), (0.52, 1.62, -0.02), 1)):
+            shoulder = (0.25 * side, 1.46, 0.02)
+            f.add(f.ball(shoulder, 0.115, False), 0.05)
+            f.add(f.cone(shoulder, elbow, 0.095, 0.07, (1, 1, 1), False), 0.04)
+            f.add(f.cone(elbow, hand, 0.068, 0.05, (1, 1, 1), False), 0.03)
+            f.add(f.ball(hand, 0.065, False), 0.02)
+        f.add(f.cone((-0.24, 1.3, 0.56), (-0.24, 1.3, 0.62), 0.46, 0.4, (1, 1, 1), False), 0.02)
+        f.add(f.cone((0.5, 1.5, -0.05), (0.62, 2.2, 0.32), 0.035, 0.012, (1, 1, 1), False), 0.01)
+    b = Kit()
+    ob = low_copy(f.mesh('w'), 1100 if head else 3400, False)
+    b.lay([v.co.copy() for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons], ROCK)
+    bpy.data.objects.remove(ob)
+    if not head:
+        drum(b, [(0.62, 0), (0.62, 0.42), (0.54, 0.48)], (0, -0.44, 0), ROCK, 8)
+    return b
+
+
 def person(pose):
     f = Field((-1.1, -0.05, -1.1), (1.1, 2.3, 1.1), 0.022)
     hip, neck, head, legs, arms = {
@@ -351,11 +391,11 @@ def mast():
 out = sys.argv[sys.argv.index('--') + 1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 keep = []
-for title, bits in {'Person0': person(0), 'Person1': person(1), 'Person2': person(2), 'Fountain': fountain(), 'Tram': tram(), 'Panel': panel(), 'Gondola': gondola(), 'Cable': cable(), 'Shard': shard(2), 'Shard1': shard(5), 'Shard2': shard(9), 'Bench': bench(), 'Lamp': lamp(), 'Shade': shade(), 'Trough': trough(), 'Rubble': rubble(), 'Post': post(), 'Rib': rib(), 'Machine': machine(), 'Mast': mast()}.items():
+for title, bits in {'Person0': person(0), 'Person1': person(1), 'Person2': person(2), 'Warrior': warrior(False), 'WarriorHead': warrior(True), 'Fountain': fountain(), 'Tram': tram(), 'Panel': panel(), 'Gondola': gondola(), 'Cable': cable(), 'Shard': shard(2), 'Shard1': shard(5), 'Shard2': shard(9), 'Bench': bench(), 'Lamp': lamp(), 'Shade': shade(), 'Trough': trough(), 'Rubble': rubble(), 'Post': post(), 'Rib': rib(), 'Machine': machine(), 'Mast': mast()}.items():
     hub = bpy.data.objects.new(title, None)
     bpy.context.collection.objects.link(hub)
     ob = bits.mesh(title + 'Skin')
-    if title.startswith('Person'):
+    if title.startswith(('Person', 'Warrior')):
         ob.data.shade_smooth()
     ob.parent = hub
     keep += [hub, ob]

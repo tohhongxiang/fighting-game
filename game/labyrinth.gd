@@ -1,17 +1,26 @@
 extends "res://cinema.gd"
 
-const HALL := 24.0
+const HALL := 29.0
+const SIDE := Vector3(-11.0, 2.2, 17.0)
 
-var _scream := 0
 var _named := 0
+var _opened := Transform3D.IDENTITY
 
 
-func scream() -> Dictionary:
-	_scream += 1
+func awaken() -> Dictionary:
+	var him: Node3D = main.titan
 	var hero: Vector3 = main.player.position
-	var face: Vector3 = main.titan.ankle()
-	var u := smoothstep(0.0, 1.0, clampf(_scream / 95.0, 0.0, 1.0))
-	return {from = hero + Vector3(lerpf(3.4, 2.2, u), lerpf(1.2, 2.0, u), lerpf(6.6, 4.6, u)), to = Vector3(face.x * 0.6, lerpf(6.5, 10.5, u), face.z), fov = lerpf(60.0, 54.0, u)}
+	var t: float = him._t
+	var base: Transform3D = him.frame.base()
+	if _opened == Transform3D.IDENTITY:
+		_opened = main._camera.transform if main._camera.title > 0.5 else Transform3D(Basis.IDENTITY, base * SIDE)
+	var u := smoothstep(0.0, him.WAKE.strain, t)
+	var turn := smoothstep(him.WAKE.fall - 4.0, him.WAKE.level, t)
+	var near := smoothstep(him.WAKE.hush, him.WAKE.roar + 10.0, t)
+	var back := smoothstep(him.WAKE.free - 6.0, him.WAKE.free + 10.0, t)
+	var from := _opened.origin.lerp(base * SIDE.lerp(SIDE + Vector3(-2.0, 1.4, 5.0), back), u).lerp(hero + Vector3(lerpf(-3.4, -2.4, near), lerpf(1.5, 1.2, near), lerpf(5.4, 4.0, near)), turn)
+	var to := (_opened * Vector3(0, 0, -SIDE.length())).lerp(base * Vector3(0.6, 4.4, 5.5).lerp(Vector3(3.6, 5.8, 3.0), back), u).lerp(him.ankle(), turn)
+	return {from = from, to = to, fov = lerpf(52.0, 46.0, near)}
 
 
 func despair() -> Dictionary:
@@ -22,7 +31,7 @@ func despair() -> Dictionary:
 	var back := smoothstep(100.0, 124.0, t)
 	var from := Vector3(13.5, 3.0, 15.5).lerp(Vector3(6.5, 2.2, 20.0), up).lerp(Vector3(-2.0, 3.0, 25.0), back)
 	var eye := base * (from + Vector3(-0.012 * t, 0, -0.012 * t))
-	return {from = Vector3(clampf(eye.x, -HALL, HALL), eye.y, clampf(eye.z, -18.0, 21.0)), to = base * Vector3(0.4, 4.2, 5.0).lerp(Vector3(1.6, 9.6, 3.0), up), fov = lerpf(46.0, 56.0, back)}
+	return {from = Vector3(clampf(eye.x, -HALL, HALL), eye.y, clampf(eye.z, -22.0, 27.0)), to = base * Vector3(0.4, 4.2, 5.0).lerp(Vector3(1.6, 9.6, 3.0), up), fov = lerpf(46.0, 56.0, back)}
 
 
 func aim() -> Dictionary:
