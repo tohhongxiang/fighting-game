@@ -857,14 +857,14 @@ func _throw(t: int) -> bool:
 	if beat == 0:
 		_way = _sling_way()
 		_aim = frame.at + _way * THROW_FAR
-		_marks = [main.hazards.warn_rake(frame.at + _way * 6.0, _aim, THROW_HALF, tell, "warning", round_)]
+		_marks = [main.hazards.warn_rake(frame.at + _way * 6.0, _aim + _way * THROW_HALF, THROW_HALF, tell, "warning", round_)]
 		main.sfx.play("groan")
 	_speed *= 0.75
 	if beat < tell - LOCK:
 		_turn_to(_ahead(8.0), 0.1)
 		_way = _sling_way()
 		_aim = frame.at + _way * clampf(Build.flat(main.player.position - frame.at).length() + 8.0, 18.0, THROW_FAR)
-		main.hazards.lay_rake(_marks[0], frame.at + _way * 6.0, _aim + _way * 2.0, THROW_HALF)
+		main.hazards.lay_rake(_marks[0], frame.at + _way * 6.0, _aim + _way * THROW_HALF, THROW_HALF)
 	if beat < tell - THROW_WHIP:
 		_draw_back(beat, tell - THROW_WHIP)
 		_warm(beat, tell, _blade)

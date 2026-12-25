@@ -56,6 +56,7 @@ const FLOOR := 1.05
 const BLADE_LOW := 1.2
 const BLADE_ROOM := 2.0
 const BLADE_PAST := 1.5
+const BLADE_PULL := 0.6
 const HAND_ROOM := 1.3
 const HEAD_ROOM := 3.4
 const BODY_ROOM := 4.2
@@ -730,7 +731,7 @@ func _move_blade() -> void:
 		_blade_speed = (_blade - _blade_was).limit_length(1.2)
 	if not _blade_driven:
 		_blade = _off_pillars(_blade, BLADE_ROOM)
-	_blade = main.clamp_to_street(_blade, -BLADE_PAST) + Vector3.UP * _blade.y
+		_blade = _blade.move_toward(main.clamp_to_street(_blade, -BLADE_PAST) + Vector3.UP * _blade.y, BLADE_PULL)
 	_blade.y = maxf(_blade.y, _blade_low)
 	_blade_was = _blade
 	var face := _normal_to.normalized() * (1.0 if _normal.dot(_normal_to) >= 0.0 else -1.0)
