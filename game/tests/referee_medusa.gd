@@ -108,7 +108,7 @@ func _check_strikes() -> void:
 			_measure_strike("arm", hand.palm() - Vector3(POUNCE_SIDE * hand.side * float(action() == "pounce"), 0, 0), 1.3, hand.title())
 	var landed: bool = _bit.get("tail", false) and not main.titan._striking
 	_bit.tail = main.titan._striking
-	if landed and action() in ["slam", "crack"] and main.stage.ground[0].grow(-1.0).has_point(Vector2(_tip.x, _tip.z)):
+	if landed and action() in ["slam", "crack"] and main.area.grow(-1.0).has_point(Vector2(_tip.x, _tip.z)):
 		_measure_strike("tail", _tip, TIP_ON_ROAD, "tail tip")
 
 

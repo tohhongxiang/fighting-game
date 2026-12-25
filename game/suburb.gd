@@ -306,7 +306,7 @@ func furnish() -> void:
 			node.position = at
 			_furniture.add_child(node)
 			props.append({pos = at, node = node})
-	_fence([main.stage.ground[0].end.y + 1.5], 8)
+	_fence([main.area.end.y + 1.5], 8)
 
 
 func front(_z: float) -> float:
