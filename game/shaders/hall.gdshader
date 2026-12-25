@@ -4,14 +4,12 @@ render_mode specular_schlick_ggx;
 #include "noise.gdshaderinc"
 #include "key.gdshaderinc"
 
-const vec2 HEART = vec2(0.0, -1.5);
-const float WIDE = 11.6;
-const float LANE = 1.22;
-const float FIRST = 2.5;
+const float WIDE = 16.4;
+const float LANE = 1.5;
+const float OUTER = 14.9;
+const float CORE = 4.4;
 const vec3 PLAIN = vec3(0.17, 0.175, 0.19);
 
-uniform vec2 low;
-uniform vec2 high;
 uniform vec4 cuts[32];
 uniform float raised[32];
 uniform int cut_count = 0;
@@ -38,26 +36,30 @@ float axe(vec2 p) {
 }
 
 float maze(vec2 p, float r) {
-	float w = atan(p.y, p.x);
+	float s = atan(p.x, p.y) * r / LANE;
+	float y = (OUTER - r) / LANE;
+	if (abs(s) > 2.0) {
+		return abs(y - clamp(round(y), 0.0, 7.0)) * LANE;
+	}
 	float d = 9.0;
-	for (float i = 0.0; i < 7.0; i++) {
-		float ring = FIRST + LANE * i;
-		float gate = (hash3(vec3(i, 3.0, 1.0)) - 0.5) * TAU;
-		float off = abs(mod(w - gate + PI, TAU) - PI) * ring;
-		float arc = abs(r - ring) - 0.17;
-		if (i < 6.0) {
-			arc = max(arc, 0.85 - off);
-		}
-		d = min(d, arc);
-		if (i < 6.0) {
-			for (float j = 0.0; j < 2.0; j++) {
-				float stop = gate + (j < 0.5 ? 1.0 : -1.0) * (1.15 / ring) + j * 2.2 * hash3(vec3(i, j, 6.0));
-				vec2 way = vec2(cos(stop), sin(stop));
-				d = min(d, line(p, way * ring, way * (ring + LANE), 0.17));
-			}
+	for (float k = 0.0; k < 2.0; k++) {
+		vec2 q = vec2(abs(s) - 2.0, y - (s < 0.0 ? 2.0 : 1.0) - 4.0 * k);
+		float ring = length(q);
+		if (ring < 2.4 && y > -0.1 && y < 7.1) {
+			d = min(d, abs(ring - min(round(ring), 2.0)));
 		}
 	}
-	return d;
+	return d * LANE;
+}
+
+float edge_of(vec2 p) {
+	vec2 a = abs(p);
+	return min(min(30.0 - a.x, 23.0 - a.y), (39.0 - a.x - a.y) * 0.7071);
+}
+
+float wing_of(vec2 p) {
+	vec2 a = abs(p);
+	return max(min(min(42.0 - a.x, 7.0 - a.y), a.x - 30.0), min(min(p.y < 0.0 ? 35.0 - a.y : 31.0 - a.y, 8.0 - a.x), a.y - 23.0));
 }
 
 float scuffs(vec2 p) {
@@ -88,10 +90,10 @@ vec3 slab(vec3 p, vec3 pale, vec3 rich, vec3 ink, float own, out float vein) {
 void fragment() {
 	vec2 p = at.xz;
 	float soft = max(length(fwidth(p)) * 0.5, 0.006);
-	vec2 gap = min(p - low, high - p);
-	float edge = min(gap.x, gap.y);
-	calm = smoothstep(-2.0, 1.0, edge) * smoothstep(14.0, 28.0, -VERTEX.z);
-	vec2 q = p - HEART;
+	float edge = edge_of(p);
+	float wing = wing_of(p);
+	calm = smoothstep(-2.0, 1.0, max(edge, wing)) * smoothstep(14.0, 28.0, -VERTEX.z);
+	vec2 q = p;
 	float r = length(q);
 	float vein;
 	float seam = 9.0;
@@ -102,24 +104,24 @@ void fragment() {
 	const vec3 CREAM = vec3(0.47, 0.44, 0.38), SAND = vec3(0.39, 0.345, 0.275), GREY = vec3(0.21, 0.215, 0.225);
 	const vec3 NIGHT = vec3(0.045, 0.058, 0.058), MOSS = vec3(0.062, 0.105, 0.088), BLUSH = vec3(0.32, 0.2, 0.155);
 	if (r < WIDE) {
-		float ring = floor((r - FIRST) / LANE);
+		float ring = floor((r - CORE) / LANE);
 		float turn = atan(q.y, q.x) / TAU + 0.5;
-		float count = max(6.0 + ring * 4.0, 5.0);
+		float count = 10.0 + ring * 4.0;
 		own = hash3(vec3(ring, floor(turn * count), 5.0));
 		seam = min(abs(fract(turn * count) - 0.5) * -1.0 + 0.5, 1.0) / count * TAU * r;
 		color = slab(at, CREAM, SAND, vec3(0.24, 0.2, 0.16), own, vein);
-		float wall = maze(q, r);
-		if (r < FIRST - 0.17) {
+		float wall = maze(q, r) - 0.2;
+		if (r < CORE - 0.2) {
 			seam = 9.0;
 			own = 0.4;
 			color = slab(at, NIGHT, MOSS, vec3(0.3, 0.32, 0.28), 0.4, vein);
-			float labrys = axe(q / 1.05);
-			brass = max(inside(labrys, soft), inside(abs(r - 2.05) - 0.05, soft));
-		} else if (r > FIRST + LANE * 6.0 + 0.17) {
+			float labrys = axe(q / 1.7);
+			brass = max(inside(labrys, soft), inside(abs(r - CORE + 0.75) - 0.07, soft));
+		} else if (r > OUTER + 0.2) {
 			own = 0.7;
 			seam = 9.0;
 			color = slab(at, BLUSH, BLUSH * 0.8, vec3(0.42, 0.36, 0.3), 0.7, vein);
-			float wave = abs(fract(turn * 72.0) - 0.5) * 2.0;
+			float wave = abs(fract(turn * 96.0) - 0.5) * 2.0;
 			float tooth = (r - WIDE + 1.3) - wave * 0.8;
 			color = mix(color, NIGHT, inside(tooth, soft));
 			brass = max(inside(abs(r - WIDE + 0.12) - 0.05, soft), inside(abs(r - WIDE + 1.42) - 0.03, soft));
@@ -130,8 +132,8 @@ void fragment() {
 			seam = mix(seam, 9.0, dark);
 			brass = inside(abs(wall - 0.03) - 0.028, soft);
 		}
-	} else if (edge > 2.3) {
-		vec2 tile = (p - vec2(0.0, -1.5)) / 4.6 + 0.5;
+	} else if (edge > 2.3 || wing > 0.0) {
+		vec2 tile = p / 4.6 + 0.5;
 		vec2 cell = floor(tile);
 		vec2 f = (fract(tile) - 0.5) * 4.6;
 		vec2 g = abs(f);
@@ -157,8 +159,10 @@ void fragment() {
 			brass = inside(abs(diamond) - 0.03, soft) * 0.9;
 		}
 	} else if (edge > 0.0) {
-		float along = gap.x < gap.y ? p.y : p.x;
-		own = hash3(vec3(floor(along / 3.0), gap.x < gap.y ? 1.0 : 2.0, 7.0));
+		vec2 a = abs(p);
+		float slant = (39.0 - a.x - a.y) * 0.7071;
+		float along = slant < min(30.0 - a.x, 23.0 - a.y) ? (p.x * p.y > 0.0 ? p.x - p.y : p.x + p.y) * 0.7071 : 30.0 - a.x < 23.0 - a.y ? p.y : p.x;
+		own = hash3(vec3(floor(along / 3.0), sign(p.x) + 3.0 * sign(p.y), 7.0));
 		color = slab(at, NIGHT, MOSS, vec3(0.28, 0.31, 0.27), own, vein);
 		seam = min(abs(fract(along / 3.0) - 0.5) * -3.0 + 1.5, 9.0);
 		float meander = key(vec2(along / 1.32, (edge - 0.55) / 1.15), 0.065);
@@ -179,8 +183,8 @@ void fragment() {
 	float dust = layers(vec3(p * 0.3, 1.0).xzy);
 	float wild = noise3(vec3(p * 2.4, 6.0).xzy);
 	float grit = noise3(vec3(p * 9.0, 2.0).xzy);
-	float corners = smoothstep(-2.0, -8.0, edge) * 0.55;
-	float walked = smoothstep(0.42, 0.7, dust) * smoothstep(5.0, -1.0, abs(r - 13.5) - 2.0) + smoothstep(0.55, 0.8, noise3(vec3(p * 0.16, 9.0).xzy)) * 0.6;
+	float corners = smoothstep(-2.0, -8.0, max(edge, wing - 1.0)) * 0.55;
+	float walked = smoothstep(0.42, 0.7, dust) * smoothstep(5.0, -1.0, abs(r - 18.0) - 2.0) + smoothstep(0.55, 0.8, noise3(vec3(p * 0.16, 9.0).xzy)) * 0.6;
 	float worn = clamp(walked, 0.0, 1.0) * (0.55 + 0.45 * grit);
 	float dirty = clamp(corners + smoothstep(0.55, 0.85, dust) * 0.5, 0.0, 1.0) * (0.6 + 0.4 * wild);
 	float gone = smoothstep(0.7, 0.76, wild) * (1.0 - smoothstep(0.02, 0.2, seam));
@@ -193,7 +197,7 @@ void fragment() {
 	color = mix(color, vec3(0.42, 0.4, 0.37), score * 0.28);
 	color *= 1.0 - 0.6 * max(max(joint, crack * 0.8), gone * 0.6);
 	color = mix(color, vec3(0.23, 0.2, 0.165), dirty * 0.5);
-	color = mix(color, PLAIN, 0.62 * calm);
+	color = mix(color, PLAIN, 0.5 * calm);
 	float slit = 9.0;
 	float broke = 0.0;
 	for (int i = 0; i < cut_count; i++) {

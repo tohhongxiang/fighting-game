@@ -29,6 +29,9 @@ const SKID_ROOM := 6.0
 const SKID_SLOW := 0.89
 const CHARGE_LOCK := 13
 const CHARGE_LEAST := 16.0
+const GATE_FAR := 26.0
+const GATE_PAST := 18.0
+const GATE_REEL := 58
 const BLIND_TELL := 10
 const RUN_LEAST := 6.0
 const HORNS_AHEAD := 9.0
@@ -363,6 +366,7 @@ func _split(at: Vector3) -> void:
 	main.sfx.play("scrape")
 	main.arena.smash(at, 2.5)
 	main.arena.burst(at, 1.6)
+	main.arena.breach(at, CLEAVE_RADIUS * 0.6)
 	var way := Build.flat(at - frame.at).normalized()
 	main.hazards.impact(at, 1.2, way + Vector3.UP)
 	main.hazards.scar("split", at + way * 1.5, way, 6.0, Build.GASH)
@@ -589,7 +593,10 @@ func _charge(t: int) -> bool:
 		if pillar.node.position.y > -1.0 and gap.dot(_way) < pillar.size + PILLAR_GRIP and gap.dot(_way) > -3.0 and gap.slide(_way).length() < CHARGE_HALF + 0.5:
 			_catch(pillar)
 			return false
-	if left < 1.0 + SKID_ROOM * _speed.length() or k > 80:
+	if main.arena.breach(horns, 1.0):
+		_start_reel(GATE_REEL)
+		return false
+	if left < 1.0 + SKID_ROOM * _speed.length() and main.arena.gate_ahead(frame.at, _way) > GATE_FAR or k > 80:
 		_dazed = true
 		_begun = _t - tell
 		_fling_rubble()
@@ -606,16 +613,9 @@ func _lay_charge(moving: bool) -> void:
 	if moving:
 		_way = frame.way()
 	var far := maxf(gap.length() + (9.0 if _way.z < 0.3 else 5.0), CHARGE_LEAST)
-	var end := frame.at + _way * far
-	_aim = _inside(end)
-	var room := far
-	if _aim.distance_to(end) > 0.1:
-		for axis: int in [0, 2]:
-			var low: float = ROOM.position.x if axis == 0 else ROOM.position.y
-			var high: float = ROOM.end.x if axis == 0 else ROOM.end.y
-			if absf(_way[axis]) > 0.01:
-				room = minf(room, ((high if _way[axis] > 0.0 else low) - frame.at[axis]) / _way[axis])
-		_aim = frame.at + _way * maxf(room, 1.0)
+	if main.arena.gate_ahead(frame.at, _way) < gap.length() + GATE_PAST:
+		far = INF
+	_aim = frame.at + _way * maxf(minf(far, _free_run(_way)), 1.0)
 	if moving and not _marks.is_empty() and is_instance_valid(_marks[0]):
 		main.hazards.lay_rake(_marks[0], frame.at, _aim + _way * HORNS_AHEAD, CHARGE_HALF)
 

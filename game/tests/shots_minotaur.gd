@@ -161,6 +161,46 @@ func _hall() -> void:
 		await _snap()
 
 
+func _wings() -> void:
+	await _hold(60)
+	var over := func() -> Dictionary: return {from = Vector3(0, 74, 30), to = Vector3(0, 0, -3), fov = 50.0}
+	main._camera.shot = over
+	main._camera.cine = 1.0
+	main.titan.visible = false
+	await _hold(8)
+	await _snap()
+	main.arena.open_all(1)
+	await _hold(80)
+	await _snap()
+	main.titan.visible = true
+	main._camera.shot = Callable()
+	main._camera.cine = 0.0
+	for spot: Vector3 in [Vector3(-24, 0, -14), Vector3(24, 0, -14), Vector3(24, 0, 14), Vector3(-24, 0, 14), Vector3(38, 0, 3), Vector3(-38, 0, -3), Vector3(3, 0, -32), Vector3(-4, 0, 29)]:
+		main.player.position = spot
+		await _hold(110)
+		await _snap()
+
+
+func _break() -> void:
+	_aside()
+	var goal: Vector3 = {east = Vector3(23, 0, 0), west = Vector3(-23, 0, 0), north = Vector3(0, 0, -17), south = Vector3(0, 0, 19)}[OS.get_environment("WING")]
+	main.titan.frame.at = -goal * 0.4
+	main.titan.frame.yaw = atan2(goal.x, goal.z)
+	for foot in main.titan.frame.feet:
+		foot.pos = main.titan.frame.stance(foot)
+	main.arena.walls.map(func(w: Dictionary) -> void: w.node.position.y = -9.0)
+	main.player.position = goal
+	await _hold(30)
+	main.titan._attack = main.titan._charge
+	main.titan._t = 0
+	for i in 170:
+		await _hold(1)
+		if i == 44:
+			main.player.position += Vector3(goal.z, 0, goal.x).normalized() * 7.0
+		if i > 40 and i % 6 == 0:
+			await _snap()
+
+
 func _dressing() -> void:
 	await _hold(100)
 	main.get_children().filter(func(n: Node) -> bool: return n is CanvasLayer or n is Control).map(func(n: Node) -> void: n.visible = false)

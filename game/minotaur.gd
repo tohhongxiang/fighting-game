@@ -21,7 +21,6 @@ const RUSH_TURN := 0.028
 const RUSH_LOCK := 9
 const PAST := 6.0
 const RUSH_NEAR := 11.0
-const RUN_ROOM := Rect2(-16.0, -11.0, 32.0, 14.5)
 const LOPE := 20.0
 const GROUNDED := 0.42
 const HOOF_FALL := {left_hand = 0.0, right_hand = 0.12, left_hoof = 0.5, right_hoof = 0.62}
@@ -320,6 +319,7 @@ func _bellow(k: int) -> void:
 	if k == DESPAIR.roar - DESPAIR.snap:
 		main.despair(ankle())
 		main.arena.crumble(frame.at)
+		main.arena.open_all(9)
 		main.sfx.play("cry")
 	if roars > 0.5 and k % 3 == 0:
 		var fall := frame.at + Vector3(rng.randf_range(-20, 20), PLASTER, rng.randf_range(-6, 18))
@@ -405,7 +405,10 @@ func _rush(t: int) -> bool:
 				_catch(pillar)
 				return false
 			main.arena.ram(pillar, _way)
-	if k > 16 and (gap.dot(_way) < -PAST or _room_ahead() < 1.0 + SKID_ROOM * _speed.length()) or k > 90:
+	if main.arena.breach(horns, 1.0) and sticks:
+		_start_reel(GATE_REEL)
+		return false
+	if k > 16 and main.arena.gate_ahead(frame.at, _way) > GATE_FAR and (gap.dot(_way) < -PAST or _free_run(_way) < 1.0 + SKID_ROOM * _speed.length()) or k > 90:
 		_dazed = true
 		_begun = _t - tell
 		main.hazards.drop([_marks[0]])
@@ -419,22 +422,9 @@ func _quarry() -> Vector3:
 	return main.player.position if _astray == Vector3.INF else _astray
 
 
-func _room_ahead() -> float:
-	var far := 60.0
-	for axis: int in [0, 2]:
-		if absf(_way[axis]) > 0.05:
-			var left := (_edge(RUN_ROOM, axis) - frame.at[axis]) / _way[axis]
-			far = minf(far, left if left > 3.0 else (_edge(ROOM, axis) - frame.at[axis]) / _way[axis])
-	return maxf(far, 0.0)
-
-
-func _edge(room: Rect2, axis: int) -> float:
-	return (room.end if _way[axis] > 0.0 else room.position)[axis / 2]
-
-
 func _lay_rush() -> void:
 	if is_instance_valid(_marks[0]):
-		main.hazards.lay_rake(_marks[0], frame.at, frame.at + frame.way() * minf(RUSH_AHEAD, _room_ahead() + HORNS_AHEAD + 1.0), CHARGE_HALF)
+		main.hazards.lay_rake(_marks[0], frame.at, frame.at + frame.way() * minf(RUSH_AHEAD, _free_run(_way) + HORNS_AHEAD + 1.0), CHARGE_HALF)
 
 
 func _gather_to_rush(t: int, tell: int) -> void:
@@ -691,6 +681,7 @@ func _come_down() -> void:
 	main.hazards.impact(_aim, 1.6, frame.way() + Vector3.UP)
 	main.arena.smash(_aim, 5.0)
 	main.arena.burst(_aim, 3.0)
+	main.arena.breach(_aim, LEAP_RADIUS)
 	_way = Build.flat(_aim - frame.at).normalized()
 	var to: Vector3 = main.clamp_to_street(_aim + _way * LEAP_CRACK, 0.5)
 	main.hazards.scar("split", _aim + _way * 4.0, _way, 8.0, Build.GASH)

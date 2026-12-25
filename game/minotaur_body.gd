@@ -23,7 +23,8 @@ const BLOOD := Color("ffc04a")
 const BAR := [[Color("8f95ff"), Color("3a3cb0")], [Color("ffe2a0"), Color("ffae1a")]]
 const GLINT_FRAMES := 16
 const START := Vector3(0, 0, -11.0)
-const ROOM := Rect2(-19.0, -18.0, 38.0, 21.5)
+const ROOM := Rect2(-22.0, -20.0, 44.0, 28.0)
+const CORNER := 31.0
 const PARTS := {axe = 620.0, horns = 620.0, hooves = 580.0}
 const LIVE := ["warning", "stray", "rend", "sweep", "splat", "glob"]
 const KEEP := 12.5
@@ -54,7 +55,7 @@ const REEL_FRAMES := 100
 const FLOOR := 1.05
 const BLADE_LOW := 1.2
 const BLADE_ROOM := 2.0
-const BLADE_SIDE := 27.5
+const BLADE_PAST := 1.5
 const HAND_ROOM := 1.3
 const HEAD_ROOM := 3.4
 const BODY_ROOM := 4.2
@@ -545,7 +546,39 @@ func _off_things(want: Vector3) -> Vector3:
 
 
 func _inside(at: Vector3) -> Vector3:
-	return Vector3(clampf(at.x, ROOM.position.x, ROOM.end.x), 0, clampf(at.z, ROOM.position.y, ROOM.end.y))
+	var best := _within(at, ROOM)
+	var over := maxf(absf(best.x) + absf(best.z) - CORNER, 0.0) * 0.5
+	best -= Vector3(signf(best.x), 0, signf(best.z)) * over
+	for lane: Rect2 in main.arena.lanes():
+		var spot := _within(at, lane)
+		if spot.distance_to(at) < best.distance_to(at):
+			best = spot
+	return best
+
+
+static func _within(at: Vector3, room: Rect2) -> Vector3:
+	return Vector3(clampf(at.x, room.position.x, room.end.x), 0, clampf(at.z, room.position.y, room.end.y))
+
+
+func _free_run(way: Vector3) -> float:
+	var near := 0.0
+	for i in 60:
+		if not _clear_at(near + 1.0, way):
+			break
+		near += 1.0
+	var far := near + 1.0
+	for i in 4:
+		var half := (near + far) * 0.5
+		if _clear_at(half, way):
+			near = half
+		else:
+			far = half
+	return near
+
+
+func _clear_at(far: float, way: Vector3) -> bool:
+	var at := Build.flat(frame.at) + way * far
+	return _inside(at).distance_to(at) < 0.05
 
 
 func _plant(foot: Foot, spot: Vector3, frames: int, high := 1.6, hold := 40, toe := 0.0) -> void:
@@ -697,8 +730,7 @@ func _move_blade() -> void:
 		_blade_speed = (_blade - _blade_was).limit_length(1.2)
 	if not _blade_driven:
 		_blade = _off_pillars(_blade, BLADE_ROOM)
-	_blade.x = clampf(_blade.x, -BLADE_SIDE, BLADE_SIDE)
-	_blade.z = maxf(_blade.z, -25.0)
+	_blade = main.clamp_to_street(_blade, -BLADE_PAST) + Vector3.UP * _blade.y
 	_blade.y = maxf(_blade.y, _blade_low)
 	_blade_was = _blade
 	var face := _normal_to.normalized() * (1.0 if _normal.dot(_normal_to) >= 0.0 else -1.0)

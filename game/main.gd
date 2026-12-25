@@ -21,7 +21,7 @@ const STAGES := [
 	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 0.94, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
 ]
 const CROSSING: PackedVector2Array = [Vector2(-22, -24), Vector2(22, -24), Vector2(22, -7), Vector2(38, -7), Vector2(38, 18), Vector2(-38, 18), Vector2(-38, -7), Vector2(-22, -7)]
-const HALL: PackedVector2Array = [Vector2(-27, -21), Vector2(27, -21), Vector2(27, 18), Vector2(-27, 18)]
+const HALL: PackedVector2Array = [Vector2(-16, -23), Vector2(16, -23), Vector2(30, -9), Vector2(30, 9), Vector2(16, 23), Vector2(-16, 23), Vector2(-30, 9), Vector2(-30, -9)]
 const BANK: PackedVector2Array = [Vector2(-28, -5.5), Vector2(28, -5.5), Vector2(28, 18), Vector2(-28, 18)]
 const TERRACE: PackedVector2Array = [Vector2(-27, -10), Vector2(27, -10), Vector2(27, 18), Vector2(-27, 18)]
 const BEST_PATH := "user://best.cfg"

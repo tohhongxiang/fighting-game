@@ -20,7 +20,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("minotaur"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_tears_his_axe_out_of_the_floor, _a_skipped_scene_leaves_no_trace, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle, _the_slab_never_leaves_his_palm, _the_last_quarter_starts_his_last_stand, _the_last_stand_works_without_an_axe, _his_last_stand_is_faster, _a_chain_leaves_him_breathless, _a_pillar_stops_the_last_run, _he_breaks_pillars_in_the_first_runs, _the_fall_stops_his_last_attacks, _he_hurries_only_before_a_strike, _nothing_hides_the_hero, _the_loincloth_keeps_its_shape, _the_loincloth_trails_and_comes_to_rest, _the_loincloth_survives_a_cut]
+	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_tears_his_axe_out_of_the_floor, _a_skipped_scene_leaves_no_trace, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle, _the_slab_never_leaves_his_palm, _the_last_quarter_starts_his_last_stand, _the_last_stand_works_without_an_axe, _his_last_stand_is_faster, _a_chain_leaves_him_breathless, _a_pillar_stops_the_last_run, _he_breaks_pillars_in_the_first_runs, _the_fall_stops_his_last_attacks, _he_hurries_only_before_a_strike, _nothing_hides_the_hero, _the_loincloth_keeps_its_shape, _the_loincloth_trails_and_comes_to_rest, _the_loincloth_survives_a_cut, _his_charge_opens_each_wing, _a_shut_wing_stops_the_hero, _his_last_stand_opens_every_wing, _a_wing_is_no_safe_place, _a_restart_shuts_the_wings]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -180,7 +180,7 @@ func _he_fights_at_the_back_wall() -> void:
 	held = false
 	var attacks := 0
 	for i in 1200:
-		main.player.position = Vector3(0, 0, -20.0)
+		main.player.position = Vector3(0, 0, -22.0)
 		attacks += int(him._attack.is_valid() and him._t == 1)
 		_play(1)
 	_check(attacks >= 5, "he attacks a hero at the back wall, %d times" % attacks)
@@ -262,7 +262,7 @@ func _hits_stay_inside_their_warning() -> void:
 			var cause := ""
 			var turn := 0
 			for x in range(-24, 25, 8):
-				for z in range(-15, 17, 6):
+				for z in range(-18, 21, 6):
 					_fresh()
 					_bare()
 					main.player.position = [Vector3(2, 0, 2), Vector3(-14, 0, -4), Vector3(12, 0, 6)][turn % 3]
@@ -522,7 +522,7 @@ func _a_skipped_scene_leaves_no_trace() -> void:
 
 func _every_attack_ends_at_the_edges() -> void:
 	for fury: bool in [false, true]:
-		for spot: Vector3 in [Vector3(-27, 0, -21), Vector3(27, 0, -21), Vector3(-27, 0, 18), Vector3(27, 0, 18)]:
+		for spot: Vector3 in [Vector3(-22, 0, -16), Vector3(22, 0, -16), Vector3(-22, 0, 16), Vector3(22, 0, 16)]:
 			for title: String in ATTACKS + (LAST if fury else []):
 				_fresh()
 				main.player.position = spot
@@ -531,7 +531,7 @@ func _every_attack_ends_at_the_edges() -> void:
 				var lost := false
 				for i in 620:
 					_play(1)
-					lost = lost or not him.ROOM.grow(1.0).has_point(Vector2(him.frame.at.x, him.frame.at.z))
+					lost = lost or him._inside(him.frame.at).distance_to(Build.flat(him.frame.at)) > 1.0
 					if _over():
 						break
 				_check(_over(), "%s ends at %s" % [title, spot])
@@ -992,3 +992,94 @@ func _the_loincloth_survives_a_cut() -> void:
 		_play(1)
 		_worn(faults, "cut %d" % i)
 	_check(faults.stretch[0] < 1.8 and faults.get("above", [0.0])[0] < 0.5, "a cut carries the loincloth with him, %s" % faults)
+
+
+func _face(at: Vector3, goal: Vector3) -> void:
+	him.frame.at = at
+	him.frame.yaw = atan2(goal.x - at.x, goal.z - at.z)
+	for foot in him.frame.feet:
+		foot.pos = him.frame.stance(foot)
+
+
+func _wing_floor(title: String) -> Vector3:
+	var plan: Dictionary = main.arena.WINGS[title]
+	return plan.at + plan.out * plan.deep * 0.6
+
+
+func _on_floor(at: Vector3) -> bool:
+	return main.clamp_to_street(at).distance_to(at) < 0.01
+
+
+func _his_charge_opens_each_wing() -> void:
+	for title: String in main.arena.WINGS:
+		for attack: String in ["charge", "rush"]:
+			_fresh()
+			_bare()
+			var plan: Dictionary = main.arena.WINGS[title]
+			main.player.position = plan.at - plan.out * 4.0
+			_face(-plan.out * 7.0, plan.at)
+			_play(4)
+			_force(attack)
+			var opened := -1
+			for i in 170:
+				_play(1)
+				if main.arena.wings[title].open:
+					opened = i
+					break
+			_check(opened > 40, "his %s breaks the %s wing" % [attack, title])
+			_check(_on_floor(_wing_floor(title)), "the %s wing becomes floor" % title)
+			if attack == "charge":
+				_check(him._doing(["_reel"]) and him.exposed(), "the wall makes him stagger")
+				_check(him.GATE_REEL < him.STUCK_OPEN / 2, "a pillar stays the better counter")
+			else:
+				_check(him._doing(["_rush"]), "a rushing bull runs on")
+
+
+func _a_shut_wing_stops_the_hero() -> void:
+	_bare()
+	for title: String in main.arena.WINGS:
+		_check(not _on_floor(_wing_floor(title)), "the %s wing is shut" % title)
+	main.player.position = Vector3(27, 0, 0)
+	_play(60, {move = Vector2.RIGHT})
+	_check(main.player.position.x <= 30.0, "the shutter stops the hero at %.1f" % main.player.position.x)
+	main.arena.breach(Vector3(30, 0, 0), 1.0)
+	_play(90, {move = Vector2.RIGHT})
+	_check(main.player.position.x > 38.0, "she runs through the breach to %.1f" % main.player.position.x)
+	_play(120, {move = Vector2.LEFT})
+	_check(main.player.position.x < 28.0, "and out again")
+
+
+func _his_last_stand_opens_every_wing() -> void:
+	him._last = "stomp"
+	him._enraged = true
+	him.health = Minotaur.MAX_HEALTH * 0.24
+	_stand_and_watch(400, func() -> bool: return him._dire and not him._doing(["_despair"]))
+	_play(60)
+	_check(main.arena.wings.values().all(func(wing: Dictionary) -> bool: return wing.open), "his last stand opens every wing")
+	_check(main.outline.size() <= 40, "the outline has %d points" % main.outline.size())
+
+
+func _a_wing_is_no_safe_place() -> void:
+	for title: String in main.arena.WINGS:
+		_fresh()
+		main.arena.open_all(1)
+		_play(20)
+		held = false
+		him._pause = 0
+		var first := -1
+		for i in 1500:
+			main.player.position = _wing_floor(title)
+			_play(1, {}, true)
+			if main.player.health < 5:
+				first = i
+				break
+			main.player.health = 5
+		_check(first >= 0, "he reaches her in the %s wing, after %d frames, hit by %s" % [title, first, main.cause])
+		print("  %s wing: hit after %.1f s, %s" % [title, first / 60.0, main.cause])
+
+
+func _a_restart_shuts_the_wings() -> void:
+	main.arena.open_all(1)
+	_play(60)
+	_fresh()
+	_check(not main.arena.wings.values().any(func(wing: Dictionary) -> bool: return wing.open) and main.outline == main.HALL, "a restart shuts the wings")

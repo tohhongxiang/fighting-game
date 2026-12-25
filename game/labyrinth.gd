@@ -1,6 +1,6 @@
 extends "res://cinema.gd"
 
-const HALL := 24.0
+const HALL := 29.0
 const SIDE := Vector3(-11.0, 2.2, 17.0)
 
 var _named := 0
@@ -31,7 +31,7 @@ func despair() -> Dictionary:
 	var back := smoothstep(100.0, 124.0, t)
 	var from := Vector3(13.5, 3.0, 15.5).lerp(Vector3(6.5, 2.2, 20.0), up).lerp(Vector3(-2.0, 3.0, 25.0), back)
 	var eye := base * (from + Vector3(-0.012 * t, 0, -0.012 * t))
-	return {from = Vector3(clampf(eye.x, -HALL, HALL), eye.y, clampf(eye.z, -18.0, 21.0)), to = base * Vector3(0.4, 4.2, 5.0).lerp(Vector3(1.6, 9.6, 3.0), up), fov = lerpf(46.0, 56.0, back)}
+	return {from = Vector3(clampf(eye.x, -HALL, HALL), eye.y, clampf(eye.z, -22.0, 27.0)), to = base * Vector3(0.4, 4.2, 5.0).lerp(Vector3(1.6, 9.6, 3.0), up), fov = lerpf(46.0, 56.0, back)}
 
 
 func aim() -> Dictionary:
