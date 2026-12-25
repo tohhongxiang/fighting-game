@@ -7,7 +7,7 @@ const STEPS := 6
 const FALL := 0.022
 const FASTEST := 8.0
 const FOLD := 1.0
-const WALL := 30.0
+const WALL := Vector2(28.5, 46.0)
 const UNROLL := 1.8
 const GRAVE := 0.6
 
@@ -24,6 +24,10 @@ func _init() -> void:
 	for i in LINKS + 1:
 		_thick.append(thick(i))
 		_light.append(1.0 / (_thick[i] * _thick[i]))
+
+
+static func wall(z: float) -> float:
+	return lerpf(WALL.x, WALL.y, smoothstep(-13.0, -8.0, z))
 
 
 static func thick(i: int) -> float:
@@ -76,8 +80,9 @@ func cast(led: PackedVector3Array, ways: PackedVector3Array, side: Vector3, beat
 		last = angle
 		way = (way * cos(angle) + up * sin(angle)) * cos(_taken[k].y * left) + over * sin(_taken[k].y * left)
 		var spot := led[i - 1] + way * LINK
-		if absf(spot.x) > WALL:
-			spot.x = clampf(spot.x, -WALL, WALL)
+		var most := wall(spot.z)
+		if absf(spot.x) > most:
+			spot.x = clampf(spot.x, -most, most)
 			spot.z = led[i - 1].z + (1.0 if way.z > 0.0 else -1.0) * sqrt(maxf(LINK * LINK - pow(spot.x - led[i - 1].x, 2.0) - pow(spot.y - led[i - 1].y, 2.0), 0.0))
 		spot.y = maxf(spot.y, _thick[i])
 		led.append(spot)
@@ -115,7 +120,7 @@ func step(led: PackedVector3Array, drag: float, grip: float) -> void:
 			var spot := line[i]
 			if spot.y < _thick[i]:
 				spot = Vector3(lerpf(spot.x, old[i].x, grip * part), _thick[i], lerpf(spot.z, old[i].z, grip * part))
-			spot.x = clampf(spot.x, -WALL, WALL)
+			spot.x = clampf(spot.x, -wall(spot.z), wall(spot.z))
 			line[i] = spot
 			speed[i] = ((spot - old[i]) * STEPS).limit_length(FASTEST)
 	for i in first:

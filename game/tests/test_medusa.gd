@@ -19,7 +19,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("medusa"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_window_falls_with_weight, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _useful_things_light_up, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _a_break_during_each_attack_is_safe, _kneel_offers_the_brow, _her_face_stays_on_the_screen, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death, _her_last_quarter_makes_her_desperate, _desperate_hits_stay_inside_their_warning, _every_desperate_attack_can_be_dodged, _her_eyes_are_gone_after_the_scene, _the_glass_answers_the_moving_gaze, _she_tires_in_her_last_quarter, _the_whip_runs_from_her_hips_to_the_tip, _the_sweep_hits_only_where_it_shows, _the_slam_lands_in_its_lane, _her_haste_spares_the_strike, _her_body_carries_its_momentum, _the_whip_stays_whole, _a_prowl_keeps_the_next_warning_in_step, _her_last_stand_stays_clear]
+	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_window_falls_with_weight, _a_balcony_breaks_on_the_second_blow, _she_reaches_every_edge, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _useful_things_light_up, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _a_break_during_each_attack_is_safe, _kneel_offers_the_brow, _her_face_stays_on_the_screen, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death, _her_last_quarter_makes_her_desperate, _desperate_hits_stay_inside_their_warning, _every_desperate_attack_can_be_dodged, _her_eyes_are_gone_after_the_scene, _the_glass_answers_the_moving_gaze, _she_tires_in_her_last_quarter, _the_whip_runs_from_her_hips_to_the_tip, _the_sweep_hits_only_where_it_shows, _the_slam_lands_in_its_lane, _her_haste_spares_the_strike, _her_body_carries_its_momentum, _the_whip_stays_whole, _a_prowl_keeps_the_next_warning_in_step, _her_last_stand_stays_clear]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -171,7 +171,7 @@ func _a_window_falls_with_weight() -> void:
 			main.arena.restock(1, false)
 			main.player.position = home + Vector3(0, 0, 2)
 		var panel: Dictionary = main.arena.panels[-1]
-		_check(absf(panel.wall.origin.x) > main.street.SIDE - 1.0 and panel.wall.origin.y < main.arena.WINDOWS.max() + 0.1, "the mirror starts in the wall of a tower, %s" % panel.wall.origin)
+		_check(absf(panel.wall.origin.x) > main.street.SIDE - 1.0 and panel.wall.origin.y < main.street.WINDOWS.max() + 0.1, "the mirror starts in the wall of a tower, %s" % panel.wall.origin)
 		if turn == 1:
 			_play(main.arena.CREAK)
 			_check(main.hazards.count("splat") == 0 and main.player.health == 5, "the window creaks before it falls")
@@ -198,6 +198,59 @@ func _a_window_falls_with_weight() -> void:
 			last = pace
 		_play(80)
 		_check(absf(panel.node.rotation.x) < 0.01 and panel.node.position.distance_to(home) < 0.1, "then it stands still")
+
+
+func _a_balcony_breaks_on_the_second_blow() -> void:
+	for stays: bool in [true, false]:
+		_fresh()
+		_clear_floor()
+		var out := Vector3(38, 0, 5)
+		_check(main.outline.size() <= 40 and main.clamp_to_street(out) == out, "the hero can stand on a balcony, %d points" % main.outline.size())
+		main.player.position = out
+		_play(5)
+		main.arena.pound(Vector3(18, 0, 5), Vector3(40, 0, 5))
+		_play(120)
+		_check(main.clamp_to_street(out) == out and main.arena.balconies.size() == 2, "the first blow only cracks the glass")
+		main.arena.pound(Vector3(18, 0, 5), Vector3(40, 0, 5))
+		_check(main.hazards.count("splat") == 1, "the second blow warns")
+		main.player.health = 5
+		for i in main.arena.GIVES + main.arena.THROWN + 20:
+			_play(1, {} if stays else {move = Vector2.LEFT}, true)
+		_check(main.clamp_to_street(out).distance_to(out) > 6.0 and main.arena.balconies.size() == 1, "then the balcony is gone")
+		_check(main.player.health == (4 if stays else 5), "the fall hurts only a hero who stays, %d hearts" % main.player.health)
+		_check(main.clamp_to_street(main.player.position).distance_to(main.player.position) < 0.1 and main.player.position.x < 31.0 and main.player.state != main.player.State.DEAD, "she is back on the terrace")
+	main.restart(11)
+	_check(main.clamp_to_street(Vector3(38, 0, 5)) == Vector3(38, 0, 5), "a new round has both balconies")
+	medusa = main.titan
+	main.player.position = Vector3(38, 0, 5)
+	_play(20)
+	var cracked := 0
+	for i in 5:
+		medusa._attack = medusa._prowl.bind("slam")
+		medusa._t = 0
+		medusa._plan_route("slam")
+		_play(230)
+		cracked = maxi(cracked, 2 - main.arena.balconies.size())
+		for ledge: Dictionary in main.arena.balconies:
+			cracked = maxi(cracked, ledge.hurt)
+		main.player.position = Vector3(38, 0, 5)
+	_check(cracked > 0, "her slam finds the balcony")
+
+
+func _she_reaches_every_edge() -> void:
+	for spot: Vector3 in [Vector3(-31, 0, -11), Vector3(31, 0, -11), Vector3(-40, 0, 5), Vector3(40, 0, 5), Vector3(0, 0, 26.5), Vector3(-22, 0, 16), Vector3(22, 0, 16)]:
+		_fresh()
+		main.player.position = spot
+		held = false
+		medusa._pause = 20
+		var first := -1
+		for i in 1500:
+			main.player.position = spot
+			_play(1, {}, true)
+			if main.player.health < 5:
+				first = i
+				break
+		_check(first >= 0, "a hero who hides at %s is hit, after %d frames" % [spot, first])
 
 
 func _a_heavy_strike_turns_a_panel() -> void:
@@ -353,12 +406,12 @@ func _check_warnings(titles: Array, moods: Array) -> void:
 		for fury: bool in moods:
 			var outside := {}
 			var turn := 0
-			for x in range(-28, 29, 14):
+			for x in range(-36, 37, 18):
 				for z in range(-11, 23, 6):
 					_fresh()
 					_clear_floor()
 					_anger(title, fury)
-					main.player.position = [Vector3(2, 0, 4), Vector3(-29, 0, 0), Vector3(29, 0, 22)][turn % 3]
+					main.player.position = [Vector3(2, 0, 4), Vector3(-38, 0, 5), Vector3(20, 0, 17)][turn % 3]
 					turn += 1
 					_play(20)
 					_force(title)
@@ -566,7 +619,7 @@ func _a_break_during_each_attack_is_safe() -> void:
 
 func _every_attack_ends_at_the_edges() -> void:
 	for fury: bool in [false, true]:
-		for spot: Vector3 in [Vector3(-30, 0, -13), Vector3(30, 0, -13), Vector3(-30, 0, 23), Vector3(30, 0, 23)]:
+		for spot: Vector3 in [Vector3(-32, 0, -12), Vector3(32, 0, -12), Vector3(-41, 0, 5), Vector3(41, 0, 5), Vector3(0, 0, 27)]:
 			for title: String in _attacks():
 				_fresh()
 				medusa._fury = fury
@@ -769,7 +822,7 @@ func _limbs() -> Array:
 
 
 func _nothing_moves_after_death() -> void:
-	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-30, 0, -8), Vector3(30, 0, 22)]:
+	for spot: Vector3 in [Vector3(0, 0, 8), Vector3(-40, 0, 5), Vector3(20, 0, 18)]:
 		var ends: Array[Array] = []
 		for skip: bool in [false, true]:
 			_fresh()
@@ -914,7 +967,7 @@ func _her_eyes_are_gone_after_the_scene() -> void:
 					nearest[hand.side] = minf(nearest.get(hand.side, INF), tip.distance_to(eye))
 					var own: Vector3 = medusa._rig.head.affine_inverse() * tip / medusa._rig.HEAD
 					_check(((own - Vector3(0, 2.2, 0.2)) / Vector3(1.4, 1.6, 1.4)).length() > 0.75, "no finger goes through her skull, frame %d, %s" % [medusa._t, own])
-				_check(hand.pos.y > hand.shoulder(medusa._rig.chest).y - 1.5 and absf((hand.limb.lower.transform.origin - medusa._rig.chest.origin).x) > 4.5, "her elbow is out and her wrist is high in frame %d" % medusa._t)
+				_check(hand.pos.y > hand.shoulder(medusa._rig.chest).y - 1.5 and (medusa._rig.chest.affine_inverse() * hand.limb.lower.transform.origin).x * hand.side > 3.6, "her elbow is out and her wrist is high in frame %d" % medusa._t)
 	_check(nearest.values().max() < 1.1, "both hands reach the eyes, %s" % nearest)
 	_check(not ball.visible and pits.visible, "her eyes are gone")
 	medusa._stop()
@@ -999,7 +1052,6 @@ func _the_sweep_hits_only_where_it_shows() -> void:
 			var marks: Array = medusa._marks + [medusa._ribbon]
 			main.player.position = Vector3(x, 0, z)
 			for i in Medusa.SWEEP_CAST.time + Medusa.AFTER:
-				var at: Vector3 = main.player.position
 				main.freeze = 0
 				_play(1, {}, true)
 				if not marks.all(func(mark: Variant) -> bool: return is_instance_valid(mark)):
@@ -1008,7 +1060,8 @@ func _the_sweep_hits_only_where_it_shows() -> void:
 					_check(marks[1].holds(medusa._tail_at(link)) and marks[0].holds(medusa._tail_at(link)), "the ribbon lies below link %d in frame %d" % [link, i])
 				if main.player.health < 5:
 					hits += 1
-					_check(marks[0].holds(at) and marks[1].holds(at), "the sweep hits at %s only where it shows" % at)
+					var at: Vector3 = main.player.position
+					_check(marks[0].holds(at) and marks[1].holds(at), "the sweep hits at %s only where it shows, %s" % [at, [main.cause, marks[0].holds(at), marks[1].holds(at), i]])
 					break
 			main.player.health = 5
 	_check(hits > 8, "the sweep hits, %d of 35 places" % hits)

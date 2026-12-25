@@ -46,7 +46,7 @@ const RING_FROM := 4
 const RING_LIFT := 0.25
 const SLAM_HALF := 2.5
 const RING_RADIUS := 4.6
-const RING_WALL := 28.0
+const RING_WALL := 42.0
 const RING_TIGHT := 2.9
 const CLAW_RADIUS := 4.3
 const CLAW_LINE := 11.5
@@ -626,7 +626,7 @@ func _swept(from: int, to: int) -> Array[PackedVector2Array]:
 	var all: Array[PackedVector2Array] = []
 	for beat in range(from, to + 1):
 		for path in _between(beat):
-			all = Swathe.join(all, Swathe.trail(path, SWEEP_HALF + 0.1))
+			all = Swathe.join(all, Swathe.trail(path, SWEEP_HALF + 0.3))
 	return all
 
 
@@ -842,6 +842,7 @@ func _land(lane: Array[Vector3], half: float, title: String, power: float) -> vo
 	for i in 6:
 		main.hazards.spray("step_dust", lane[0].lerp(lane[1], (i + 0.5) / 6.0), 2.0)
 	main.arena.smash(lane[0], lane[1], 1.2)
+	main.arena.pound(lane[0], lane[1])
 	main.sfx.play("land")
 
 

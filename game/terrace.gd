@@ -3,9 +3,12 @@ extends "res://arena.gd"
 const Gaze = preload("res://gaze.gd")
 const Towers = preload("res://towers.gd")
 const Glasswork = preload("res://glasswork.gd")
-const PANELS := [[Vector3(-14.5, 0, 4.0), 0.35], [Vector3(14.5, 0, 4.0), -0.35], [Vector3(-5.0, 0, 16.0), 0.15], [Vector3(-23.5, 0, 14.0), 0.7], [Vector3(23.5, 0, 14.0), -0.7]]
-const STATUES := [[Vector3(-9.0, 0, 9.5), "car_taxi", 0.7], [Vector3(9.0, 0, 13.0), "car_sedan", -0.5], [Vector3(-22.5, 0, -3.5), "car_hatchback", 1.2], [Vector3(23.0, 0, -2.0), "car_stationwagon", 2.0]]
-const GONDOLAS := [Vector3(-27.5, 14.5, -2.0), Vector3(27.5, 14.5, -2.0)]
+const PANELS := [[Vector3(-13.5, 0, 4.0), 0.35], [Vector3(13.5, 0, 4.0), -0.35], [Vector3(-4.0, 0, 17.0), 0.15], [Vector3(-26.0, 0, 5.0), -1.1], [Vector3(26.0, 0, 5.0), 1.1]]
+const STATUES := [[Vector3(-9.5, 0, 11.0), "car_taxi", 0.7], [Vector3(9.5, 0, 13.0), "car_sedan", -0.5], [Vector3(-21.5, 0, -4.0), "car_hatchback", 1.2], [Vector3(22.0, 0, -3.0), "car_stationwagon", 2.0]]
+const GONDOLAS := [Vector3(-33.5, 16.5, -10.8), Vector3(33.5, 16.5, -10.8)]
+const GIVES := 90
+const THROWN := 26
+const HOLDS := 6.5
 const HALF := 3.0
 const POST := 0.75
 const TALL := 5.0
@@ -25,10 +28,10 @@ const LEANT := 0.55
 const MIDDLE := 2.6
 const CORNER := 3.8
 const TILE_RADIUS := 3.0
-const WINDOWS := [9.0, 13.4, 3.4]
 const GAZES := ["_stare", "_fan", "_glare"]
 
 var panels: Array[Dictionary] = []
+var balconies: Array[Dictionary] = []
 
 var _clock := 0
 var _glasswork := Glasswork.new()
@@ -37,6 +40,13 @@ var _glasswork := Glasswork.new()
 func _ready() -> void:
 	_glasswork.main = main
 	add_child(_glasswork)
+	for i in Towers.BALCONIES.size():
+		var node: Node3D = main.street.balcony(i)
+		var stub: Node3D = main.street.stub(i)
+		add_child(node)
+		add_child(stub)
+		balconies.append({node = node, stub = stub, at = Towers.BALCONIES[i], hurt = 0, left = 0})
+	main.open_ground(_ground())
 	for i in PANELS.size():
 		_raise(i)
 	for spot: Array in STATUES:
@@ -52,7 +62,6 @@ func _ready() -> void:
 			_stencil(node, "07" if at.x < 0.0 else "12", Vector3(-0.55, 0.91, 1.15 * side), 0.005)
 			_stencil(node, "MAX 240 KG", Vector3(0.42, 0.91, 1.15 * side), 0.0016)
 		node.position = at
-		node.rotation.y = PI / 2.0
 		add_child(node)
 		towers.append({pos = at + Vector3.UP * 1.2, node = node, size = 2.9, ink = ink})
 
@@ -310,6 +319,9 @@ func restock(count: int, loud := true) -> void:
 
 func tick() -> void:
 	_clock += 1
+	for ledge in balconies.duplicate():
+		if ledge.left > 0:
+			_give(ledge)
 	if _clock % TRICKLE == 0 and main.titan.health > 0.0:
 		restock(1, false)
 	for panel in panels:
@@ -327,19 +339,81 @@ func tick() -> void:
 
 
 func _window(home: Vector3) -> Transform3D:
-	var near := signf(home.x)
 	var eye: Transform3D = main._camera.transform.affine_inverse()
 	var wide := tan(deg_to_rad(main._camera.fov * 0.5))
-	var best := Vector3(near * (main.street.SIDE - 0.2), WINDOWS[0], home.z - 8.0)
-	for side: float in [near, -near]:
-		for step in 14:
-			for high: float in WINDOWS:
-				var at := Vector3(side * (main.street.SIDE - 0.2), high, home.z - step * 2.4)
-				var seen := eye * (at + Vector3.UP * MIDDLE)
-				var free := get_children().all(func(node: Node) -> bool: return not node.has_meta("gap") or node.position.distance_to(at) > 6.0)
-				if free and main.street.walled(at + Vector3.UP * 5.0) and seen.z < 0.0 and absf(seen.y) < -seen.z * wide * 0.8 and absf(seen.x) < -seen.z * wide * 1.6:
-					return Transform3D(Basis(Vector3.UP, -side * PI / 2.0), at)
-	return Transform3D(Basis(Vector3.UP, -near * PI / 2.0), best)
+	var free: Array[Transform3D] = main.street.windows().filter(func(at: Transform3D) -> bool: return get_children().all(func(node: Node) -> bool: return not node.has_meta("gap") or node.position.distance_to(at.origin) > 5.0))
+	var shown := free.filter(func(at: Transform3D) -> bool:
+		var seen := eye * (at * Vector3(0, MIDDLE, 0))
+		return seen.z < 0.0 and absf(seen.y) < -seen.z * wide * 0.85 and absf(seen.x) < -seen.z * wide * 1.65)
+	return (shown if shown else free).reduce(func(a: Transform3D, b: Transform3D) -> Transform3D: return a if a.origin.distance_to(home) < b.origin.distance_to(home) else b)
+
+
+func _ground() -> PackedVector2Array:
+	var shape: PackedVector2Array = Towers.MOON
+	for ledge in balconies:
+		var ring := PackedVector2Array()
+		for i in 14:
+			ring.append(Vector2(ledge.at.x, ledge.at.z) + Vector2.from_angle(TAU * i / 14.0) * Towers.BALCONY)
+		shape = Geometry2D.merge_polygons(shape, ring)[0]
+	return shape
+
+
+func pound(from: Vector3, to: Vector3) -> void:
+	for ledge in balconies:
+		if ledge.left > 0 or Geometry3D.get_closest_point_to_segment(ledge.at, from, to).distance_to(ledge.at) > HOLDS:
+			continue
+		ledge.hurt += 1
+		ledge.node.get_meta("glass").set_shader_parameter("wear", float(ledge.hurt))
+		main.sfx.play("frost")
+		main.sfx.play("shatter")
+		main.hazards.spray("sparks", ledge.at + Vector3.UP * 0.4, 2.4, Color("dff4ff"))
+		main.hazards.spray("chips", ledge.at + Vector3.UP * 0.4, 2.0, Color("cfe6f2"))
+		if ledge.hurt > 1:
+			ledge.left = GIVES
+			main.hazards.warn_circle(ledge.at, Towers.BALCONY + 0.4, GIVES, "splat")
+			main.sfx.play("groan")
+
+
+func _give(ledge: Dictionary) -> void:
+	ledge.left -= 1
+	ledge.node.position = ledge.at + Vector3(0.05 * sin(ledge.left * 2.1), -0.35 * pow(1.0 - float(ledge.left) / GIVES, 2.0), 0.0)
+	if ledge.left % 22 == 0:
+		main.sfx.play("groan")
+		main.hazards.spray("chips", ledge.at + Vector3(randf_range(-6, 6), 0.3, randf_range(-6, 6)), 1.4, Color("cfe6f2"))
+		main.jolt(0.12)
+	if ledge.left > 0:
+		return
+	balconies.erase(ledge)
+	main.open_ground(_ground())
+	ledge.stub.visible = true
+	main.sfx.play("wreck")
+	main.sfx.play("shatter")
+	main.jolt(0.5)
+	for i in 30:
+		var shard: Node3D = main.street.bit(["Shard", "Shard1", "Shard2"][i % 3])
+		main.hazards.add_child(shard)
+		shard.position = ledge.at + Vector3.BACK.rotated(Vector3.UP, i * 2.4) * sqrt(i / 30.0) * Towers.BALCONY
+		shard.scale = Vector3.ONE * randf_range(0.5, 1.4)
+		main.hazards.toss(shard, Vector3(randf_range(-0.1, 0.1), randf_range(0.0, 0.25), randf_range(-0.1, 0.1)), Vector3(0.2, 0.1, 0.24) * randf_range(-1, 1), 60)
+	main.hazards.track_prop("bit", ledge.node, func(t: int, node: Node3D) -> bool:
+		node.position.y = -0.35 - 0.011 * t * t
+		node.rotation = Vector3(0.004 * t, 0, -0.007 * t * signf(node.position.x))
+		return t > 90)
+	for panel in panels.duplicate():
+		if panel.drop == 0 and main.clamp_to_street(panel.pos).distance_to(panel.pos) > 0.5:
+			shatter(panel)
+	for stone: Node3D in main.hazards.boulders():
+		if main.clamp_to_street(stone.position).distance_to(Build.flat(stone.position)) > 0.5:
+			main.hazards.shatter(stone)
+	var hero: Vector3 = main.player.position
+	var safe: Vector3 = main.clamp_to_street(hero, 2.5)
+	if main.clamp_to_street(hero).distance_to(hero) < 0.1:
+		return
+	main.hit_point(hero + (hero - safe).normalized() * 0.3, 1.0, "Broken balcony")
+	main.hazards._track("bit", Node3D.new(), func(t: int, _node: Node3D) -> bool:
+		if main.player.health > 0:
+			main.player.land(hero, safe, minf(float(t) / THROWN, 1.0))
+		return t >= THROWN or main.player.health <= 0)
 
 
 func _gap(at: Transform3D) -> void:
