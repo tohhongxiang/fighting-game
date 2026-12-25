@@ -671,8 +671,10 @@ static func _wide(i: int) -> float:
 func _reach(yaw: float, pivot := _pivot, lies := _lies) -> PackedVector3Array:
 	var path := _rig.tail.joints.slice(LINKS - pivot)
 	path.reverse()
+	var last: float = _rig.yaws[pivot - 1]
 	for i in range(pivot, LINKS):
-		var way := Vector3.BACK.rotated(Vector3.UP, lerpf(lies, yaw, smoothstep(-1.0, BEND, i - pivot)))
+		last += clampf(wrapf(lerpf(lies, yaw, smoothstep(-1.0, BEND, i - pivot)) - last, -PI, PI), -Whip.FOLD, Whip.FOLD)
+		var way := Vector3.BACK.rotated(Vector3.UP, last)
 		path.append(Vector3(path[i].x, Whip.thick(i + 1), path[i].z) + way * LINK)
 	return path
 
