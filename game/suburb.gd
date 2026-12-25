@@ -5,7 +5,8 @@ const Flora = preload("res://flora.gd")
 const Thicket = preload("res://thicket.gd")
 const Reflection = preload("res://reflection.gd")
 const Ripples = preload("res://ripples.gd")
-const POOL := Rect2(-48.0, -53.9, 96.0, 48.0)
+const Coast = preload("res://coast.gd")
+const POOL := Rect2(-48.0, -46.5, 96.0, 48.0)
 const POOL_CELLS := Vector2i(640, 320)
 const POND := Vector2(190, 130)
 const BED := -9.0
@@ -19,11 +20,13 @@ const FOAM := 150
 const HAZE_BOX := Vector3(44, 0.6, 22)
 const FALL := Vector2(3.4, 5.4)
 const GLOOM := 0.42
-const HOLE := Vector3(0, 7.4, -1.0)
+const HOLE := Vector3(0, 7.4, -4.0)
 const HOLE_SIZE := 2.9
-const WATER_Z := -5.9
-const SIDE := 30.0
-const KERB := 16
+const SOUTH := 1.6
+const SIDE := 39.0
+const KERB := 18
+const RIM := Vector2(37.0, 47.0)
+const HEDGE := 26
 const TIDE := 1.5
 const TAGS := {
 	Tank = [["hazard", Vector3(0, 1.45, 0.9), 0.0, 0.72], ["hazard", Vector3(0, 1.45, -0.9), PI, 0.72], ["number", Vector3(1.0, 1.5, 0.85), 0.0, 0.62], ["number", Vector3(-1.0, 1.5, -0.85), PI, 0.62], ["rust", Vector3(-0.85, 1.55, 0.85), 0.0, 0.34], ["rust", Vector3(0.7, 1.6, -0.85), PI, 0.3]],
@@ -48,19 +51,19 @@ var _pour := Particles.make("pour")
 
 
 func _build() -> void:
-	_sheet(preload("res://shaders/mud.gdshader"), Vector2(150, 60), Vector3(0, 0, 24.0 + WATER_Z + 6.0), Vector2i(150, 60))
-	_pond = _sheet(preload("res://shaders/pond.gdshader"), POND, Vector3(0, 0.02, WATER_Z - POND.y * 0.5), Vector2i(260, 150))
+	_sheet(preload("res://shaders/mud.gdshader"), Vector2(150, 110), Vector3(0, 0, 9.0), Vector2i(150, 110))
+	_pond = _sheet(preload("res://shaders/pond.gdshader"), POND, Vector3(0, 0.02, SOUTH - POND.y * 0.5), Vector2i(260, 150))
 	_pond.set_shader_parameter("pool", Vector4(POOL.position.x, POOL.position.y, POOL.size.x, POOL.size.y))
 	_float(_pond, POND)
-	_sheet(preload("res://shaders/bed.gdshader"), POND, Vector3(0, 0, WATER_Z - POND.y * 0.5), Vector2i(150, 90))
+	_sheet(preload("res://shaders/bed.gdshader"), POND, Vector3(0, 0, SOUTH - POND.y * 0.5), Vector2i(150, 90))
 	var haze := Particles.make("haze")
 	haze.process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	haze.process_material.emission_box_extents = HAZE_BOX
-	haze.position = Vector3(0, 1.0, WATER_Z - HAZE_BOX.z - 6.0)
+	haze.position = Vector3(0, 1.0, Coast.HUB.z - HAZE_BOX.z)
 	haze.preprocess = haze.lifetime
 	haze.visibility_aabb = AABB(-HAZE_BOX * 1.6 - Vector3.ONE * 9.0, HAZE_BOX * 3.2 + Vector3.ONE * 18.0)
 	add_child(haze)
-	Build.add(self, Build.box(Vector3(190, -BED, 0.4)), Build.stone(Color("6d756f")), Vector3(0, BED * 0.5, WATER_Z + 0.2))
+	_bank_wall()
 	for spray: GPUParticles3D in [_wash, _pour, _drip]:
 		spray.emitting = false
 		add_child(spray)
@@ -72,12 +75,13 @@ func _build() -> void:
 	_letter()
 	_wall.set_shader_parameter("tide", TIDE)
 	for i in KERB:
-		var stone := _bring("Quay%d" % (i % 3), Vector3(-29.4 + i * 3.92, 0.19 + 0.04 * sin(i * 2.3), WATER_Z - 0.12 + 0.05 * sin(i * 5.0)))
-		stone.rotation = Vector3(0.04 * sin(i * 3.1), 0.03 * sin(i * 7.0), 0.025 * cos(i * 4.0))
+		var turn := (i - (KERB - 1) * 0.5) * 3.75 / Coast.RADIUS
+		var stone := _bring("Quay%d" % (i % 3), Coast.point(turn, Coast.WATER - 0.12 + 0.05 * sin(i * 5.0)) + Vector3.UP * (0.19 + 0.04 * sin(i * 2.3)))
+		stone.rotation = Vector3(0.04 * sin(i * 3.1), turn + 0.03 * sin(i * 7.0), 0.025 * cos(i * 4.0))
 	var town := RandomNumberGenerator.new()
 	town.seed = 12
 	for side: float in [-1.0, 1.0]:
-		for row: Array in [[SIDE, 7.4, 36.0, -10.0], [SIDE + 13.0, 11.0, 40.0, -24.0]]:
+		for row: Array in [[SIDE, 7.4, 13.0, -32.0], [SIDE + 13.0, 11.0, 26.0, -44.0]]:
 			var z: float = row[2]
 			while z > row[3]:
 				z -= _house(HOUSES[town.randi() % HOUSES.size()], side, row[0], z, row[1] * town.randf_range(0.94, 1.1), 1.0).x
@@ -90,6 +94,31 @@ func _build() -> void:
 		Thicket.drape(self, house, int(spot[1].z))
 	Thicket.grow(self)
 	Thicket.wreck(self)
+
+
+func hole(side: float) -> Vector3:
+	return Vector3(SIDE * side, HOLE.y, HOLE.z)
+
+
+func wall(side: float) -> Vector3:
+	return Vector3(side, -0.02, 0)
+
+
+static func rim(turn: float, away := 0.0) -> Vector3:
+	return Coast.HUB + Vector3(sin(turn) * (RIM.x + away), 0, cos(turn) * (RIM.y + away))
+
+
+func _bank_wall() -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 48:
+		var a := Coast.point(PI * (i / 48.0 - 0.5), Coast.WATER + 0.15)
+		var b := Coast.point(PI * ((i + 1) / 48.0 - 0.5), Coast.WATER + 0.15)
+		var deep := Vector3.DOWN * -BED
+		for spot: Vector3 in [a, b, b + deep, a, b + deep, a + deep]:
+			tool.set_normal(-Coast.out(spot))
+			tool.add_vertex(spot)
+	Build.add(self, tool.commit(), Build.stone(Color("6d756f")))
 
 
 func _letter() -> void:
@@ -209,18 +238,19 @@ func _swallow(at: Vector3) -> void:
 
 
 func wade(key: Variant, at: Vector3, radius: float) -> void:
-	if radius > 0.0 and at.z < WATER_Z + radius:
+	if radius > 0.0 and Coast.at(at) < Coast.WATER + radius:
 		_ripples.wade(key, at, radius)
 
 
 func ripple(at: Vector3, strength: float) -> void:
 	_ripples.drop(at, -0.9 * strength, 0.7 + 0.5 * strength)
-	if strength > SURF and at.z < WATER_Z:
-		_surf.append(Vector2(at.x, _clock + (WATER_Z - at.z) / RING_PACE))
+	if strength > SURF and Coast.at(at) < Coast.WATER:
+		_surf.append(Vector2(Coast.angle(at), _clock + (Coast.WATER - Coast.at(at)) / RING_PACE))
 
 
 func brim(at: Vector3, wide: float) -> float:
-	return clampf((WATER_Z - at.z) / 1.3, 1.2, wide) if at.z < WATER_Z else wide
+	var out := Coast.WATER - Coast.at(at)
+	return clampf(out / 1.3, 1.2, wide) if out > 0.0 else wide
 
 
 func _break_surf() -> void:
@@ -229,8 +259,8 @@ func _break_surf() -> void:
 			continue
 		_surf.erase(swell)
 		for i in 5:
-			var at := Vector3(swell.x + (i - 2) * 2.4, 1.1, WATER_Z - 0.6)
-			main.hazards.spray("froth", at, 1.3, Color.WHITE, Vector3(0, 1.4, 0.7))
+			var at := Coast.point(swell.x + (i - 2) * 0.11, -1.0) + Vector3.UP * 1.1
+			main.hazards.spray("froth", at, 1.3, Color.WHITE, Coast.out(at) * 0.7 + Vector3.UP * 1.4)
 			if i % 4 == 0:
 				main.hazards.spray("mist", at, 0.6)
 
@@ -243,7 +273,7 @@ func _drip_from(rising: float, sunk: float) -> void:
 		return
 	var joints: PackedVector3Array = heads[_clock % heads.size()].neck.joints
 	var at := joints[(_clock * 5) % joints.size()]
-	_drip.emitting = at.y > 1.0 and at.z < WATER_Z
+	_drip.emitting = at.y > 1.0 and Coast.at(at) < Coast.WATER
 	_drip.position = at
 
 
@@ -251,7 +281,7 @@ func _cross(key: String, joints: PackedVector3Array, wide: float) -> void:
 	for i in range(1, joints.size()):
 		var a := joints[i - 1]
 		var b := joints[i]
-		if a.y * b.y < 0.0 and minf(a.z, b.z) < WATER_Z:
+		if a.y * b.y < 0.0 and minf(Coast.at(a), Coast.at(b)) < Coast.WATER:
 			wade("%s %d" % [key, i / 3], a.lerp(b, a.y / (a.y - b.y)), wide)
 
 
@@ -298,15 +328,27 @@ func furnish() -> void:
 	props.clear()
 	for side: float in [-1.0, 1.0]:
 		for i in GROWTH.size():
-			var at := Vector3((28.9 - 0.3 * (i % 2)) * side, 0.03, 16.0 - i * 3.6)
+			var turn := side * (1.42 - 0.13 * i)
+			var at := rim(turn, 1.6 + 0.3 * (i % 2)) + Vector3.UP * 0.03
 			if GROWTH[i][0] != "bush":
-				_furnish_at(GROWTH[i][0], at, GROWTH[i][1], -side * PI / 2.0)
+				_furnish_at(GROWTH[i][0], at, GROWTH[i][1], turn + PI)
 				continue
 			var node := Flora.bush(i * 3 + int(side), GROWTH[i][1] * 0.24)
 			node.position = at
 			_furniture.add_child(node)
 			props.append({pos = at, node = node})
-	_fence([main.area.end.y + 1.5], 8)
+	var bits := Build.parts(CITY + "street_bits.glb")
+	Build.cast(bits.Barrier, Color.BLACK, 1.0)
+	for i in HEDGE:
+		var turn := lerpf(-1.05, 1.05, i / (HEDGE - 1.0))
+		var low: Node3D = bits.Barrier.duplicate()
+		low.position = rim(turn, 1.4)
+		low.rotation.y = atan2(sin(turn) * RIM.y, cos(turn) * RIM.x) + 0.05 * sin(i * 4.0)
+		low.scale.y = 0.62
+		_furniture.add_child(low)
+		props.append({pos = low.position, node = low, barrier = true})
+	for title: String in bits:
+		bits[title].free()
 
 
 func front(_z: float) -> float:

@@ -22,7 +22,7 @@ const STAGES := [
 ]
 const CROSSING: PackedVector2Array = [Vector2(-22, -24), Vector2(22, -24), Vector2(22, -7), Vector2(38, -7), Vector2(38, 18), Vector2(-38, 18), Vector2(-38, -7), Vector2(-22, -7)]
 const HALL: PackedVector2Array = [Vector2(-27, -21), Vector2(27, -21), Vector2(27, 18), Vector2(-27, 18)]
-const BANK: PackedVector2Array = [Vector2(-28, -5.5), Vector2(28, -5.5), Vector2(28, 18), Vector2(-28, 18)]
+const BANK: PackedVector2Array = [Vector2(-21.9, -19.4), Vector2(-21.3, -15.4), Vector2(-19.8, -11.5), Vector2(-17.7, -8), Vector2(-15, -4.9), Vector2(-11.7, -2.4), Vector2(-8.1, -0.5), Vector2(-4.1, 0.6), Vector2(0, 1), Vector2(4.1, 0.6), Vector2(8.1, -0.5), Vector2(11.7, -2.4), Vector2(15, -4.9), Vector2(17.7, -8), Vector2(19.8, -11.5), Vector2(21.3, -15.4), Vector2(21.9, -19.4), Vector2(36.9, -17.7), Vector2(36, -9.9), Vector2(34, -2.5), Vector2(31.1, 4.4), Vector2(27.4, 10.6), Vector2(22.9, 15.9), Vector2(17.7, 20.2), Vector2(12.1, 23.4), Vector2(6.1, 25.3), Vector2(0, 26), Vector2(-6.1, 25.3), Vector2(-12.1, 23.4), Vector2(-17.7, 20.2), Vector2(-22.9, 15.9), Vector2(-27.4, 10.6), Vector2(-31.1, 4.4), Vector2(-34, -2.5), Vector2(-36, -9.9), Vector2(-36.9, -17.7)]
 const TERRACE: PackedVector2Array = [Vector2(-27, -10), Vector2(27, -10), Vector2(27, 18), Vector2(-27, 18)]
 const BEST_PATH := "user://best.cfg"
 const BULLET_DAMAGE := 15.0

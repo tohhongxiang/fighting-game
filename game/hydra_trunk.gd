@@ -35,9 +35,9 @@ func build(parts: Dictionary) -> void:
 	_tail = _hide.string(self, parts.Tail, TAIL_SIZE)
 
 
-func hold(at: Vector3, sunk: float, lean: Vector3, breath: float) -> void:
+func hold(at: Vector3, sunk: float, lean: Vector3, breath: float, turn: float) -> void:
 	var half := Basis.from_euler(lean * 0.5)
-	var body := Transform3D(Basis(Vector3.UP, lean.y * 0.3), at + Vector3.DOWN * sunk)
+	var body := Transform3D(Basis(Vector3.UP, turn + lean.y * 0.3), at + Vector3.DOWN * sunk)
 	var spine := body * about(WAIST, half)
 	chest = spine * about(RIBS, half.scaled_local(Vector3.ONE * (1.0 + breath)))
 	_begin_pose()
@@ -50,12 +50,12 @@ func collar(title: String, at: Vector3, way: Vector3, out: Vector3) -> void:
 	_move(title, about(chest * at, Basis(Quaternion((chest.basis * way).normalized(), out.normalized()))) * chest)
 
 
-func pose(at: Vector3, sunk: float, clock: int, life: float, looks: Dictionary, lean := Vector3.ZERO) -> void:
+func pose(at: Vector3, sunk: float, clock: int, life: float, looks: Dictionary, lean := Vector3.ZERO, turn := 0.0) -> void:
 	for title: String in looks:
 		_hide.tell(title, looks[title])
 	for paw in paws:
 		var bones := paw.bones(chest)
-		paw.lamp.position = paw.pos + Vector3(0, 0.5, 3.0)
+		paw.lamp.position = paw.pos + Vector3.UP * 0.5 + paw.ahead() * 3.0
 		paw.lamp.light_energy = 7.0 * paw.heat
 		for title: String in bones:
 			_move(title + ("_l" if paw.side < 0.0 else "_r"), bones[title])
@@ -63,18 +63,19 @@ func pose(at: Vector3, sunk: float, clock: int, life: float, looks: Dictionary, 
 	_end_pose()
 	_swung += (Vector3(lean.y * -SWING.x, lean.x * SWING.y, 0) * life - _swing) * 0.02 - _swung * 0.15
 	_swing += _swung
-	_pose_tail(at, sunk, clock, life)
+	_pose_tail(at, sunk, clock, life, turn)
 
 
-func _pose_tail(at: Vector3, sunk: float, clock: int, life: float) -> void:
-	var side := 1.0 if at.x < 0.0 else -1.0
+func _pose_tail(at: Vector3, sunk: float, clock: int, life: float, turn: float) -> void:
+	var side := lerpf(-1.0, 1.0, smoothstep(0.35, -0.35, turn))
+	var facing := Basis(Vector3.UP, turn)
 	var line := PackedVector3Array()
 	for i in TAIL_POINTS:
 		var u := i / (TAIL_POINTS - 1.0)
 		var wave := sin(u * 9.0 - clock * 0.035) * life
 		var loop := Vector3(side * (15.5 - 12.0 * u + 1.5 * wave * (1.0 - u)), 5.2 * absf(sin(u * 6.6 + 0.9)) * (1.15 - 0.35 * u) - 1.4 + 0.5 * wave, -5.0 - 8.0 * sin(u * PI) - 1.2 * wave)
 		loop += _swing * pow(1.0 - u, 1.5)
-		line.append(at + loop.lerp(HIPS, smoothstep(0.72, 1.0, u)) + Vector3.DOWN * sunk)
+		line.append(at + facing * loop.lerp(HIPS, smoothstep(0.72, 1.0, u)) + Vector3.DOWN * sunk)
 	_tail_line.follow(line, Vector3.UP, (line[0] - line[1]).normalized())
 	_tail.bend(_tail_line)
 	if clock % (12 if _swung.length() > 0.12 else 45) == 0 and life > 0.0 and sunk < 1.0:

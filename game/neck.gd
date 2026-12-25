@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Coast = preload("res://coast.gd")
 const LINK := 2.0
 const COUNT := 20
 const STEPS := 24
@@ -16,7 +17,6 @@ const GIVE := [0.25, 1.0, 1.0, 1.0, 1.0, 0.7, 0.0]
 const EASE_AWAY := 0.22
 const FOOT := 5.0
 const QUAY := 1.2
-const SIDE := 27.0
 const TUCK := 3.0
 const STEM := 3
 const STEM_LONG := 3.0
@@ -66,7 +66,7 @@ func _ease(least: int) -> void:
 			curve[i] = (rough[i - 1] + rough[i] * 2.0 + rough[i + 1]) * 0.25
 
 
-func close(shore: float, thick: float) -> void:
+func close(thick: float) -> void:
 	var free := curve.duplicate()
 	var gap: int = KNOTS[0]
 	for i in range(1, STEPS):
@@ -74,11 +74,11 @@ func close(shore: float, thick: float) -> void:
 		var from := aside[k] if k >= 0 else Vector3.ZERO
 		var to := aside[k + 1] if k + 1 < aside.size() else Vector3.ZERO
 		curve[i] += from.lerp(to, smoothstep(0.0, 1.0, float(i % gap) / gap))
-		curve[i].x = clampf(curve[i].x, minf(free[i].x, -SIDE), maxf(free[i].x, SIDE))
 	_ease(1)
 	for i in range(1, STEPS):
-		var floor_ := thick + QUAY * (1.0 - smoothstep(0.0, 4.0, absf(curve[i].z - shore)))
-		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(shore - FOOT, shore, curve[i].z) * smoothstep(STEPS - STEM, STEPS - 3 * STEM, i)))
+		var ashore := Coast.at(curve[i])
+		var floor_ := thick + QUAY * (1.0 - smoothstep(0.0, 4.0, absf(ashore)))
+		curve[i].y = maxf(curve[i].y, lerpf(curve[i].y, lerpf(minf(free[i].y, floor_), floor_, smoothstep(1.0, 6.0, i)), smoothstep(-FOOT, 0.0, ashore) * smoothstep(STEPS - STEM, STEPS - 3 * STEM, i)))
 	var root: Vector3 = _ends[0]
 	var way: Vector3 = _ends[1]
 	var core: Vector3 = _ends[3]

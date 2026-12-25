@@ -34,7 +34,7 @@ const ROLL_GAP := 14
 const HUNT_GAP := 18
 const ROLL_TURN := 62
 const ROLL_REST := Vector2i(90, 24)
-const ROLL_WIDE := 25.0
+const ROLL_WIDE := 0.9
 const THRASH_APART := 8.4
 const STORM_HALF := 3.7
 const OWN_POWER := 0.6
@@ -195,7 +195,7 @@ func _choose() -> void:
 	if _next in alone and _solos() > 0:
 		var paw := _ready_paw(main.player.position)
 		if _dire and paw and not _last in ["claw", "rend"] and main.frame - _rested < SPENT:
-			_last = "claw" if main.player.position.z < CLAW_LINE else "rend"
+			_last = "claw" if Coast.at(main.player.position) < CLAW_LINE else "rend"
 			_attack = (_claw if _last == "claw" else _rend).bind(paw)
 		return
 	var options := _options()
@@ -217,7 +217,7 @@ func _pick() -> String:
 	if options.size() > 1:
 		options.erase(_last)
 	var hero: Vector3 = main.player.position
-	var lure: String = ("beam" if _fury else "prism") if _last == "roar" else ["claw", "swipe"][rng.randi() % 2] if hero.z < CLAW_LINE and rng.randf() < 0.3 else ""
+	var lure: String = ("beam" if _fury else "prism") if _last == "roar" else ["claw", "swipe"][rng.randi() % 2] if Coast.at(hero) < CLAW_LINE and rng.randf() < 0.3 else ""
 	for rare: String in LAST_RARE if _dire else []:
 		if options.has(rare) and rare in _bag and not (rare in ["prism", "beam"] and crown().busy):
 			lure = rare
@@ -241,11 +241,11 @@ func _options() -> Dictionary:
 	var paw := _ready_paw(hero)
 	if paw:
 		options.rend = _rend.bind(paw)
-		if hero.z < CLAW_LINE:
+		if Coast.at(hero) < CLAW_LINE:
 			options.claw = _claw.bind(paw)
 			options.swipe = _swipe.bind(paw)
 	for hand in _trunk.paws:
-		var tanks: Array[Dictionary] = main.arena.near(main.arena.cars, Vector3(_body.x + Paw.SHOULDER.x * hand.side, 0, HOME.z + TOSS_LUNGE), TOSS_REACH).filter(func(c: Dictionary) -> bool: return c.fuse < 0 and c.drop == 0 and hero.distance_to(c.pos) > 4.0)
+		var tanks: Array[Dictionary] = main.arena.near(main.arena.cars, _frame * Vector3(Paw.SHOULDER.x * hand.side, 0, HOME.z + TOSS_LUNGE), TOSS_REACH).filter(func(c: Dictionary) -> bool: return c.fuse < 0 and c.drop == 0 and hero.distance_to(c.pos) > 4.0)
 		if hand.able() and not tanks.is_empty():
 			options.toss = _toss.bind(hand, tanks[0])
 	if not _dire and not edge.is_empty():
@@ -293,14 +293,14 @@ func _despair(t: int) -> bool:
 	elif t < CRY:
 		_push.x -= 0.28 * smoothstep(GRIP, CRY, t)
 	if t in [SAG, SAG + 16, SAG + 30]:
-		main.street.ripple(_body + Vector3(0, 0, 3), 0.9)
-		main.hazards.spray("water", _body + Vector3(rng.randf_range(-8, 8), 0.3, 3.0), 1.6)
+		main.street.ripple(_body + _frame.basis * Vector3(0, 0, 3), 0.9)
+		main.hazards.spray("water", _body + _frame.basis * Vector3(rng.randf_range(-8, 8), 0.3, 3.0), 1.6)
 	if t == GRIP:
 		_ashore_to = 1.0
 		_trunk.paws[0].ashore_to = 1.0
 	elif t == GRIP + 15:
 		_trunk.paws[1].ashore_to = 1.0
-		main.plunge(_body + Vector3(0, 0, 4.0), 8.0, 1.3)
+		main.plunge(_body + _frame.basis * Vector3(0, 0, 4.0), 8.0, 1.3)
 	if t == CRY:
 		_howl()
 	if t >= CRY and t < DESPAIR - 24:
@@ -326,26 +326,26 @@ func _howl() -> void:
 	_jar(Vector3(0.1, 0, 0))
 	_grapple(1.4)
 	for side: float in [-1.0, 1.0]:
-		main.plunge(_body + Vector3(side * 10.0, 0, 0.0), 9.0, 1.2)
+		main.plunge(_body + _frame.basis * Vector3(side * 10.0, 0, 0.0), 9.0, 1.2)
 
 
 func _mourn(head: Head, t: int) -> void:
 	head.numb = 0
 	var late := 3 * absi(head.lane - 2)
 	if t < GRIP + late:
-		head.goal = Vector3(_bank(head), head.low(0.34) + 0.12 * sin(t * 0.3 + head.id), _strand() + (6.5 if head.kind == "crown" else 4.6 - head.twin))
+		head.goal = _shored(_bank(head), head.low(0.34) + 0.12 * sin(t * 0.3 + head.id), _strand() + (6.5 if head.kind == "crown" else 4.6 - head.twin))
 		head.gain = 1.5
-		head.look_to = Vector3(0.06 * sin(t * 0.2 + head.id), -0.34, 1.0).normalized()
+		head.look_to = _frame.basis * Vector3(0.06 * sin(t * 0.2 + head.id), -0.34, 1.0).normalized()
 		head.jaw_to = 0.35
 	elif t < CRY:
 		var u := smoothstep(GRIP + late, CRY, t)
-		head.goal = _home(head) + Vector3(0, -2.0 * (1.0 - u), -4.5 * u)
+		head.goal = _home(head) + _frame.basis * Vector3(0, -2.0 * (1.0 - u), -4.5 * u)
 		head.gain = 1.5
 		head.coil_to = 0.8 * u
 		head.look_to = _bare(head, main.player.position, lerpf(-0.3, 0.1, u))
 		head.jaw_to = 0.1
 	elif t < DESPAIR - 24:
-		head.goal = _home(head) + Vector3(1.6 * sin(t * 0.45 + head.id), 0.6 if head.kind == "crown" else 1.6, 5.0)
+		head.goal = _home(head) + _frame.basis * Vector3(1.6 * sin(t * 0.45 + head.id), 0.6 if head.kind == "crown" else 1.6, 5.0)
 		head.gain = 2.6
 		head.look_to = (_bare(head, main.player.position, 0.3) + Vector3(0.3 * sin(t * 0.6 + head.id), 0, 0)).normalized()
 		head.jaw_to = 1.2
@@ -359,7 +359,7 @@ func _mourn(head: Head, t: int) -> void:
 
 
 func _cock(head: Head, load: float) -> void:
-	head.goal = _home(head) + Vector3(0, 0.8, -4.5) * load
+	head.goal = _home(head) + _frame.basis * Vector3(0, 0.8, -4.5) * load
 	head.gain = 1.8
 	head.coil_to = 0.8 * load
 	head.look_to = _bare(head, main.player.position)
@@ -374,7 +374,7 @@ func _cascade(t: int) -> bool:
 		for head in _ready_heads(Vector3.ZERO):
 			_enlist(head)
 			head.start = -1
-		_team.sort_custom(func(a: Head, b: Head) -> bool: return _root(a).x * _aims[0].x < _root(b).x * _aims[0].x)
+		_team.sort_custom(func(a: Head, b: Head) -> bool: return (_root(a) * _frame).x * _aims[0].x < (_root(b) * _frame).x * _aims[0].x)
 		main.sfx.play("groan")
 	var row := _team.size()
 	var turn := (row - 1) * ROLL_GAP + ROLL_TURN
@@ -391,7 +391,7 @@ func _cascade(t: int) -> bool:
 			continue
 		var spot := _ahead(6.0)
 		if row > 3 and from != again:
-			spot.x = _aims[0].x * lerpf(-ROLL_WIDE, ROLL_WIDE, (i + 0.5) / row)
+			spot = main.clamp_to_street(Coast.point(_turn + _aims[0].x * lerpf(-ROLL_WIDE, ROLL_WIDE, (i + 0.5) / row), Coast.at(spot)), 1.5)
 		if t == from:
 			head.aims = [spot]
 			head.marks = [main.hazards.warn_circle(spot, BITE_RADIUS, ROLL_TELL)]
@@ -410,19 +410,19 @@ func _thrash(t: int) -> bool:
 	var turn := tell + late + across + 8
 	if t == 0:
 		var ready := _ready_heads(Vector3.ZERO)
-		ready.sort_custom(func(a: Head, b: Head) -> bool: return _root(a).x < _root(b).x)
+		ready.sort_custom(func(a: Head, b: Head) -> bool: return (_root(a) * _frame).x < (_root(b) * _frame).x)
 		_enlist(ready[0])
 		_enlist(ready[-1])
-		_aims = [Vector3(1.0 if main.player.position.x < 0.0 else -1.0, 0, 0), Vector3.ZERO, Vector3.ZERO]
+		_aims = [Vector3(1.0 if (main.player.position * _frame).x < 0.0 else -1.0, 0, 0), Vector3.ZERO, Vector3.ZERO]
 		main.sfx.play("groan")
 	var part := mini(t / turn, 1)
 	var beat := t - part * turn
 	tell -= 8 * part
 	var way := _aims[0].x * (1.0 - 2.0 * part)
 	if beat < tell - LOCK_LINE * 2:
-		var near := _row(main.player.position.z)
-		_aims[1] = Vector3(0, 0, near)
-		_aims[2] = Vector3(0, 0, near + THRASH_APART * (1.0 if near < 6.0 else -1.0))
+		var near := _row(main.player.position)
+		_aims[1] = Vector3(_span(), 0, near)
+		_aims[2] = Vector3(_aims[1].x, 0, near + THRASH_APART * (1.0 if near < 11.5 else -1.0))
 	var team := _team.duplicate()
 	for i in team.size():
 		if not is_instance_valid(team[i]) or not team[i].able() or not team[i].busy:
@@ -433,9 +433,9 @@ func _thrash(t: int) -> bool:
 		var row := _aims[1 if side == way else 2]
 		var wait := tell + (0 if side == way else late)
 		if beat == 0:
-			head.marks = [main.hazards.warn_lane(row, SWEEP_HALF, -side, wait, EDGE + 3.0)]
+			head.marks = [main.hazards.warn_arc(row.x, row.z, BANDS + 0.1, SWEEP_HALF, -side, wait)]
 		elif beat < tell - LOCK_LINE * 2:
-			head.marks[0].position.z = row.z
+			main.hazards.lay_arc(head.marks[0], row.x, row.z)
 		if _drag(head, beat, wait, across, 56 if part else 40, side, row, part == 1, "Thrash"):
 			head.release()
 	if beat >= tell and beat < tell + late + across:
@@ -444,15 +444,15 @@ func _thrash(t: int) -> bool:
 
 
 func _crawl(far: float) -> void:
-	var to := clampf(_body.x + far, -WANDER, WANDER)
+	var to := clampf(_turn + far / SWIM_FAR, -TURN_MOST, TURN_MOST)
 	for paw in _trunk.paws:
 		if paw.able():
-			paw.stand += to - _body.x
-			main.hazards.grind(paw.title(), Build.flat(paw.home()) + Vector3(0, 0, 2.4), 2.4)
-	_body.x = to
+			paw.stand += to - _turn
+			main.hazards.grind(paw.title(), Build.flat(paw.home()) + paw.ahead() * 2.4, 2.4)
+	_steer(to)
 	_push += Vector3(0.12, 0, -0.5 * far)
 	if _clock % 6 == 0:
-		main.street.ripple(_body + Vector3(signf(far) * 9.0, 0, 1.0), 1.2 * absf(far) + 0.3)
+		main.street.ripple(_body + _frame.basis * Vector3(signf(far) * 9.0, 0, 1.0), 1.2 * absf(far) + 0.3)
 		main.jolt(0.2)
 
 
@@ -511,7 +511,7 @@ func _ignite(head: Head, at: Vector3) -> void:
 	if head.element == "lightning":
 		main.strike_bolt(_muzzle(head), at, STORM_HALF)
 		return
-	main.hazards.stream(at + Vector3(0, 0, -1.0), at, 1.8, 8, _muzzle.bind(head), "fire", "", BREATH)
+	main.hazards.stream(at - Coast.out(at), at, 1.8, 8, _muzzle.bind(head), "fire", "", BREATH)
 	main.crash(at, STORM_HALF, "Element storm", 0.6, false, "fire")
 	main.touch("fire", at, STORM_HALF)
 
@@ -527,9 +527,9 @@ func _gasp(t: int) -> bool:
 		if t > GASP - 22:
 			_haul(head, head.pos, 1.0)
 			continue
-		head.goal = Vector3(_bank(head), head.low(0.34) + 0.15 * sin(t * 0.13 + head.id), _strand() + (8.5 if king else 5.2 - head.twin))
+		head.goal = _shored(_bank(head), head.low(0.34) + 0.15 * sin(t * 0.13 + head.id), _strand() + (8.5 if king else 5.2 - head.twin))
 		head.gain = 1.3
-		head.look_to = Vector3(0.05 * sin(t * 0.07 + head.id), -0.3 + 0.05 * sin(t * 0.13 + head.id), 1.0).normalized()
+		head.look_to = _frame.basis * Vector3(0.05 * sin(t * 0.07 + head.id), -0.3 + 0.05 * sin(t * 0.13 + head.id), 1.0).normalized()
 		head.jaw_to = 0.55 + 0.25 * sin(t * 0.13 + head.id)
 		head.resting = head.pos.y < head.low() + 1.0
 		if (t + head.id * 9) % 48 == 20:

@@ -8,7 +8,7 @@ const SKULL_THICK := 0.95
 const SIDE := 0.35
 
 
-static func part(heads: Array[Head], blocks: Array, side_of: Callable) -> void:
+static func part(heads: Array[Head], blocks: Array, side_of: Callable, across: Vector3) -> void:
 	var skulls := {}
 	for head in heads:
 		if head.has_skull():
@@ -24,7 +24,7 @@ static func part(heads: Array[Head], blocks: Array, side_of: Callable) -> void:
 	for turn in TURNS:
 		for i in heads.size():
 			for k in range(i + 1, heads.size()):
-				_part_two(heads[i], heads[k], moved[i], moved[k], side_of.call(heads[i], heads[k]))
+				_part_two(heads[i], heads[k], moved[i], moved[k], across * SIDE * side_of.call(heads[i], heads[k]))
 			for block: Array in blocks:
 				_push_off(heads[i], moved[i], block)
 			for other: Head in skulls:
@@ -37,7 +37,7 @@ static func part(heads: Array[Head], blocks: Array, side_of: Callable) -> void:
 		heads[i].neck.move_aside(push)
 
 
-static func _part_two(a: Head, b: Head, one: PackedVector3Array, two: PackedVector3Array, side: float) -> void:
+static func _part_two(a: Head, b: Head, one: PackedVector3Array, two: PackedVector3Array, aside: Vector3) -> void:
 	var a_moves := 1.0 - a.flat
 	var b_moves := 1.0 - b.flat
 	if a_moves + b_moves < 0.05:
@@ -49,7 +49,7 @@ static func _part_two(a: Head, b: Head, one: PackedVector3Array, two: PackedVect
 			if gap.length_squared() >= room * room:
 				continue
 			var far := gap.length()
-			var push := (gap / maxf(far, 0.01) + Vector3(SIDE * side, 0, 0)).normalized() * (room - far) / (a_moves + b_moves)
+			var push := (gap / maxf(far, 0.01) + aside).normalized() * (room - far) / (a_moves + b_moves)
 			one[i] += push * a_moves * Neck.GIVE[i]
 			two[k] -= push * b_moves * Neck.GIVE[k]
 

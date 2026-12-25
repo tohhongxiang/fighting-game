@@ -3,6 +3,7 @@ render_mode diffuse_burley, cull_disabled, fog_disabled, depth_draw_always;
 stencil_mode write, compare_always, 0;
 
 #include "water.gdshaderinc"
+#include "coast.gdshaderinc"
 #include "hero.gdshaderinc"
 
 uniform float front = 0.0;
@@ -13,6 +14,12 @@ uniform vec3 sun = vec3(0.0, 0.7, -0.7);
 varying vec2 rest;
 varying vec3 slant;
 varying vec2 here;
+varying vec2 spot;
+const float ROUND = 32.0;
+
+float brink(float turn) {
+	return 1.0 / length(vec2(sin(turn) / 37.0, cos(turn) / 47.0)) - RADIUS;
+}
 
 const float CREST = 2.4;
 const int KNOTS = 11;
@@ -40,7 +47,7 @@ vec2 curled(float behind) {
 
 vec4 surge(vec2 p) {
 	float behind = edge_at(p.x) - p.y;
-	float ends = smoothstep(23.0, 19.0, abs(p.x));
+	float ends = smoothstep(1.64, 1.5, abs(p.x) / ROUND) * smoothstep(3.0, -2.0, front - brink(p.x / ROUND));
 	float peak = tall * ends * (0.72 + 0.12 * (1.0 + sin(p.x * 0.42 + 0.6)) + 0.4 * noise3(vec3(p.x * 0.3, clock * 0.5, 2.0)));
 	vec2 roll = curled(max(behind, 0.0));
 	roll += vec2(1.6, -0.12) * (noise3(vec3(p.x * 1.1, clock * 1.6, 6.0)) + 0.6 * noise3(vec3(p.x * 3.1, clock * 2.6, 2.0)) - 0.8) * exp(-(behind - 4.2) * (behind - 4.2) * 1.6);
@@ -57,12 +64,18 @@ vec4 surge(vec2 p) {
 
 void vertex() {
 	rest = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	float turn = rest.x / ROUND;
+	vec3 side = vec3(cos(turn), 0.0, -sin(turn));
+	vec3 out_ = vec3(sin(turn), 0.0, cos(turn));
 	vec4 at = surge(rest);
 	vec3 right = vec3(0.15, 0.0, 0.0) + surge(rest + vec2(0.15, 0.0)).xyz - at.xyz;
 	vec3 back = vec3(0.0, 0.0, 0.15) + surge(rest + vec2(0.0, 0.15)).xyz - at.xyz;
 	slant = normalize(cross(back, right));
+	slant = side * slant.x + vec3(0.0, slant.y, 0.0) + out_ * slant.z;
 	here = at.yw;
-	VERTEX += vec3(at.x, at.y - 0.06, at.z);
+	vec3 place = vec3(HUB.x, at.y - 0.06, HUB.y) + out_ * (RADIUS + rest.y + at.z) + side * at.x;
+	spot = place.xz;
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(place, 1.0)).xyz;
 }
 
 void fragment() {
@@ -101,7 +114,7 @@ void fragment() {
 	float cap = smoothstep(3.6, 4.1, here.y) * smoothstep(7.4, 4.4, here.y) * smoothstep(0.8, 2.6, tall) * whole;
 	foam = max(foam * (1.0 - 0.8 * cap), smoothstep(0.62, 0.8, rush + 0.36 * cap) * step(0.01, cap));
 
-	float gone = smoothstep(drain * 1.25 - 0.18, drain * 1.25, noise3(vec3(rest * 0.6, 4.0)) * 0.7 + noise3(vec3(rest * 2.1, 9.0)) * 0.3 + 0.001);
+	float gone = smoothstep(drain * 1.25 - 0.18, drain * 1.25, noise3(vec3(spot * 0.6, 4.0)) * 0.7 + noise3(vec3(rest * 2.1, 9.0)) * 0.3 + 0.001);
 	float wet = smoothstep(0.0, 0.5, here.y) * mix(1.0, gone, step(0.001, drain));
 	float shine = fresnel(NORMAL, VIEW);
 	vec3 view = normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz);
@@ -111,7 +124,7 @@ void fragment() {
 	body += vec3(0.03, 0.25, 0.21) * smoothstep(0.5, 1.0, high) * behind * whole * (0.6 + 0.6 * caustic(along * 0.8));
 	body *= 1.0 - 0.35 * face * smoothstep(0.3, 0.7, noise3(vec3(rest.x * 2.6, here.y * 0.5 - clock * 2.0, 11.0)));
 	ALBEDO = vec3(0.72, 0.8, 0.8) * foam * mix(1.0, 0.55 + 0.75 * rush, cap);
-	EMISSION = mix(body, mirrored(rest, up.xz * 1.5), shine * (1.0 - 0.8 * max(face, high))) * (1.0 - foam);
+	EMISSION = mix(body, mirrored(spot, up.xz * 1.5), shine * (1.0 - 0.8 * max(face, high))) * (1.0 - foam);
 	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);
 	ROUGHNESS = mix(0.08, 0.9, foam);
 	SPECULAR = mix(0.35, 0.1, foam);
