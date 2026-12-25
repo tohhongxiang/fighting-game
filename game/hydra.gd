@@ -3,7 +3,7 @@ extends "res://hydra_moves.gd"
 const STUMP_FRAMES := Head.STUMP_FRAMES
 const REVENGE_GAP := 16
 const LAST_BAG := ["cascade", "thrash", "tempest", "chain", "chain", "slam", "sweep", "prism", "claw", "swipe", "rend", "toss", "beam", "tide", "beam"]
-const LAST_RARE := ["thrash", "prism", "beam", "tempest", "cascade"]
+const LAST_RARE := ["thrash", "beam", "prism", "tempest", "cascade"]
 const BAG := ["chain", "slam", "sweep", "prism", "claw", "swipe", "rend", "toss", "quarry", "beam", "tide", "dive"]
 const ALONE := ["prism", "beam", "tide", "dive"]
 const HUSH := ["_dive", "_roar", "_hunger", "_beam", "_tide", "_prism", "_despair", "_cascade", "_gasp"]
