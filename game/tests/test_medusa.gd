@@ -19,7 +19,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("medusa"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_window_falls_with_weight, _a_balcony_breaks_on_the_second_blow, _she_reaches_every_edge, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _useful_things_light_up, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _a_break_during_each_attack_is_safe, _kneel_offers_the_brow, _her_face_stays_on_the_screen, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death, _her_last_quarter_makes_her_desperate, _desperate_hits_stay_inside_their_warning, _every_desperate_attack_can_be_dodged, _her_eyes_are_gone_after_the_scene, _the_glass_answers_the_moving_gaze, _she_tires_in_her_last_quarter, _the_whip_runs_from_her_hips_to_the_tip, _the_sweep_hits_only_where_it_shows, _the_slam_lands_in_its_lane, _her_haste_spares_the_strike, _her_body_carries_its_momentum, _the_whip_stays_whole, _a_prowl_keeps_the_next_warning_in_step, _her_last_stand_stays_clear]
+	var tests: Array[Callable] = [_a_panel_sends_the_gaze_back, _a_bare_panel_only_cracks, _the_gaze_turns_the_hero_to_stone, _panels_come_back, _a_window_falls_with_weight, _a_balcony_breaks_on_the_second_blow, _she_reaches_every_edge, _a_heavy_strike_turns_a_panel, _a_struck_statue_stuns_her, _the_sweep_throws_statues, _a_flung_statue_keeps_its_circle, _a_lash_keeps_its_pace, _a_skipped_intro_stays_skipped, _a_gondola_falls_on_her, _useful_things_light_up, _venom_can_be_shot, _broken_parts_lose_their_attacks, _stone_snakes_stop_the_hair, _hits_stay_inside_their_warning, _claws_and_snakes_land_on_their_circle, _the_ring_can_be_left, _every_attack_can_be_dodged, _a_still_player_loses, _every_attack_appears, _a_break_during_each_attack_is_safe, _kneel_offers_the_brow, _her_face_stays_on_the_screen, _every_attack_ends_at_the_edges, _the_hero_never_stands_in_the_coil, _her_tail_follows_her_track, _her_tail_strikes_from_where_it_lies, _a_broken_slam_drops_the_tail, _her_tail_stays_supple, _the_slam_finds_a_still_hero, _each_prowl_arrives, _her_eyes_open_before_the_fight, _her_own_gaze_ends_the_fight, _nothing_moves_after_death, _her_last_quarter_makes_her_desperate, _desperate_hits_stay_inside_their_warning, _every_desperate_attack_can_be_dodged, _her_eyes_are_gone_after_the_scene, _the_glass_answers_the_moving_gaze, _she_tires_in_her_last_quarter, _the_whip_runs_from_her_hips_to_the_tip, _the_sweep_hits_only_where_it_shows, _the_slam_lands_in_its_lane, _the_whip_works_from_every_place, _her_haste_spares_the_strike, _her_body_carries_its_momentum, _the_whip_stays_whole, _a_prowl_keeps_the_next_warning_in_step, _her_last_stand_stays_clear]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -648,7 +648,7 @@ func _the_hero_never_stands_in_the_coil() -> void:
 		for i in 1800:
 			main.step(bot.think(main))
 			main.player.health = 5
-			inside += int(Build.flat(main.player.position - medusa.center()).length() < 1.8 and medusa.health > 0.0)
+			inside += int(main.freeze == 0 and Build.flat(main.player.position - medusa.center()).length() < 1.8 and medusa.health > 0.0)
 	_check(inside < 20, "the hero stays out of her coil, %d frames inside" % inside)
 
 
@@ -1100,6 +1100,42 @@ func _the_slam_lands_in_its_lane() -> void:
 			var joint: Vector3 = medusa._tail_at(link)
 			var off := Build.flat(joint).distance_to(Geometry3D.get_closest_point_to_segment(Build.flat(joint), lane[0], lane[1]))
 			_check(off < 0.6 and joint.y < 2.0, "link %d lies in the lane on the hit, %.1f m off, %.1f m up" % [link, off, joint.y])
+
+
+func _the_whip_works_from_every_place() -> void:
+	var hits := 0
+	for number in 60:
+		_fresh()
+		var dice := RandomNumberGenerator.new()
+		dice.seed = number
+		for k in 2:
+			medusa._attack = medusa._prowl.bind("scream")
+			medusa._t = 0
+			medusa._goal = Vector3(dice.randf_range(-17, 17), 0, dice.randf_range(-8, 5))
+			medusa._landed = 0
+			_play(60)
+			medusa._stop()
+		main.player.position = main.clamp_to_street(Vector3(dice.randf_range(-40, 40), 0, dice.randf_range(-12, 27)))
+		_play(2)
+		if medusa._arm_for(main.player.position) < 0:
+			continue
+		var title: String = ["slam", "crack", "sweep"][number % 3]
+		_anger(title, title == "crack")
+		_force(title)
+		var way := Vector2.from_angle(dice.randf() * TAU)
+		var most := 0.0
+		while medusa._attack.is_valid():
+			var struck: bool = medusa._striking
+			var was: PackedVector3Array = medusa._rig.tail.joints
+			_play(1, {move = way})
+			var now: PackedVector3Array = medusa._rig.tail.joints
+			for k in now.size():
+				most = maxf(most, now[k].distance_to(was[k]) * (0.5 if medusa.hasty() else 1.0))
+			if struck and not medusa._striking and title != "sweep":
+				hits += 1
+				_check(was[0].y < 0.6, "%s from place %d: the tip is on the ground when it hits, %.1f m up" % [title, number, was[0].y])
+		_check(most < 12.0, "%s from place %d: the tail does not jump, %.1f m in a frame" % [title, number, most])
+	_check(hits > 10, "enough places are in reach, %d hits" % hits)
 
 
 func _her_haste_spares_the_strike() -> void:

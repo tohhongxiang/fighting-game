@@ -8,6 +8,7 @@ const FALL := 0.022
 const FASTEST := 8.0
 const FOLD := 1.0
 const WALL := Vector2(28.5, -10.8)
+const OPEN := Vector2(46.0, -1.0)
 const UNROLL := 1.8
 
 var line := PackedVector3Array()
@@ -62,7 +63,8 @@ func cast(led: PackedVector3Array, ways: PackedVector3Array, beat: float, plan: 
 		var i := led.size()
 		if _taken.size() == k:
 			_taken.append(_folded((line[i] - line[i - 1]).normalized() * frame))
-		var way := frame * _taken[k].slerp(_folded(ways[k] * goal), ease(minf(part, 1.0), plan.curve))
+		var done := ease(minf(part, 1.0), plan.curve)
+		var way := frame * _taken[k].slerp(_folded(ways[k] * goal).slerp(_folded(ways[k] * frame), pow(done, 6.0)), done)
 		goal = Basis(Quaternion(goal.z, ways[k])) * goal
 		var spot := led[i - 1] + clear(led[i - 1] + way * LINK, _thick[i]).direction_to(led[i - 1]) * -LINK
 		led.append(clear(spot, _thick[i]))
@@ -75,14 +77,8 @@ static func _folded(way: Vector3) -> Vector3:
 
 
 static func clear(spot: Vector3, low: float) -> Vector3:
-	var wide := absf(spot.x) - WALL.x
-	var deep := WALL.y - spot.z
-	if wide > 0.0 and deep > 0.0:
-		if wide < deep:
-			spot.x = WALL.x * signf(spot.x)
-		else:
-			spot.z = WALL.y
-	return Vector3(spot.x, maxf(spot.y, low), spot.z)
+	var wide := clampf(remap(spot.z, WALL.y, OPEN.y, WALL.x, OPEN.x), WALL.x, OPEN.x)
+	return Vector3(clampf(spot.x, -wide, wide), maxf(spot.y, low), spot.z)
 
 
 func steer(i: int, spot: Vector3, left: float, share: float, most := FASTEST) -> void:

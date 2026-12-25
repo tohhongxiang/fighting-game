@@ -14,7 +14,8 @@ const NEAR_HERO := 22.0
 const PACE := Vector3(0.5, 0.62, 0.74)
 const LOCK_LINE := 10
 const SLAM_NEAR := 4.0
-const WIDEST := 2.9
+const WIDEST := 1.9
+const BEHIND := 1.8
 const SLAM_TURN := 0.1
 const STARE_HALF := 1.5
 const STARE_ROOT := 6.0
@@ -26,12 +27,11 @@ const FAN_GAP := 0.5
 const FAN_TIME := 18
 const SWEEP_PAST := 0.14
 const SWEEP_COCK := 1.9
-const SWEEP_WIDEST := 2.3
 const SWEEP_LIFT := 0.14
 const SWEEP_CURL := 1.7
 const SWEEP_HALF := 2.4
 const SWEEP_CAST := {time = 24.0, handle = 0.42, wide = Vector2(11.0, 4.0), curve = 1.8}
-const SLAM_CAST := {time = 19.0, handle = 0.45, wide = Vector2(9.0, 5.0), curve = 1.8}
+const SLAM_CAST := {time = 19.0, handle = 0.6, wide = Vector2(9.0, 3.0), curve = 2.2}
 const SLAM_REAR := Vector2(0.9, 3.7)
 const SLAM_ARCH := 0.5
 const SLAM_HOP := 0.4
@@ -41,7 +41,7 @@ const RECOIL := 0.4
 const AFTER := 2
 const AHEAD := 7
 const SCRAPE := 1.2
-const ARM_LEAST := 7
+const ARM_LEAST := 9
 const RING_LAP := 20.0
 const RING_FROM := 4
 const RING_LIFT := 0.25
@@ -618,7 +618,9 @@ func _tail_at(link: int) -> Vector3:
 func _arm_for(at: Vector3) -> int:
 	for pivot in range(ARM_FROM, ARM_LEAST - 1, -1):
 		var long := (LINKS - pivot - BEND) * LINK
-		if absf(Build.flat(_tail_at(pivot) - at).length() - BEND * LINK * 0.7 - long * 0.5) < long * 0.5 - SLAM_HALF:
+		var gap := Build.flat(at - _tail_at(pivot))
+		var behind := absf(wrapf(atan2(gap.x, gap.z) - _rig.yaws[pivot], -PI, PI)) > BEHIND
+		if not behind and absf(gap.length() - BEND * LINK * 0.7 - long * 0.5) < long * 0.5 - SLAM_HALF:
 			return pivot
 	return -1
 
@@ -728,7 +730,7 @@ func _sweep(t: int) -> bool:
 		var from := _arc.y if turn > 0 else _arm_yaw(_tail_at(LINKS))
 		_swing = 1.0 if hero > from else -1.0
 		_blow = Vector2i(t + tell, t + tell + across)
-		_arc = Vector2(clampf(hero - _swing * SWEEP_COCK, _lies - SWEEP_WIDEST, _lies + SWEEP_WIDEST), hero + _swing * SWEEP_PAST)
+		_arc = Vector2(clampf(hero - _swing * SWEEP_COCK, _lies - WIDEST, _lies + WIDEST), hero + _swing * SWEEP_PAST)
 		_film.clear()
 		_marks.clear()
 		_ghost = _whip.twin()
