@@ -509,36 +509,37 @@ func _burning_acid_burns_a_stump() -> void:
 
 
 func _states() -> Array:
-	return main.hazards.pools("", Vector3.ZERO, 0.0).map(func(n: Node3D) -> String: return n.get_meta("state").kind)
+	return main.hazards.pools("", Vector3(0, 0, 10), 0.0).map(func(n: Node3D) -> String: return n.get_meta("state").kind)
 
 
 func _elements_react() -> void:
+	var here := Vector3(0, 0, 10)
 	main.player.position = _spot(18, 12)
 	main.arena.cars.clear()
 	for case: Array in [["acid", "fire", [], 1], ["ice", "fire", ["water"], 0], ["water", "cold", ["ice"], 0]]:
 		main.hazards.clear(["pool", "fire"])
-		main.hazards.patch(case[0], Vector3.ZERO, 3.0, 900)
-		main.touch(case[1], Vector3(1, 0, 0), 1.0)
+		main.hazards.patch(case[0], here, 3.0, 900)
+		main.touch(case[1], here + Vector3.RIGHT, 1.0)
 		_play(3)
 		_check(_states() == case[2] and main.hazards.count("fire") == case[3], "%s meets %s: %s" % [case[1], case[0], _states()])
 	main.hazards.clear(["pool", "fire"])
-	main.hazards.patch("water", Vector3.ZERO, 3.0, 900)
-	main.hazards.patch("water", Vector3(5, 0, 0), 3.0, 900)
+	main.hazards.patch("water", here, 3.0, 900)
+	main.hazards.patch("water", here + Vector3(5, 0, 0), 3.0, 900)
 	_play(20)
-	main.player.position = _spot(6, 0)
-	main.touch("lightning", Vector3(-1, 0, 0), 1.0)
+	main.player.position = here + Vector3(6, 0, 0)
+	main.touch("lightning", here + Vector3.LEFT, 1.0)
 	_play(main.hazards.LIVE_TELL - 6, {}, true)
 	_check(main.player.health == 5, "charged water warns first")
 	_play(20, {}, true)
 	_check(main.player.health == 4 and main.player.ills.has("lightning"), "the charge runs from one puddle to the next")
 	_play(200)
-	main.player.position = _spot(1, 0)
+	main.player.position = here + Vector3.RIGHT
 	_play(5, {}, true)
 	_check(main.player.health == 5, "then the water is safe again")
 	main.hazards.clear(["pool"])
-	main.hazards.patch("gas", Vector3.ZERO, 5.0, 900)
+	main.hazards.patch("gas", here, 5.0, 900)
 	_play(5)
-	main.burn(Vector3(4, 0, 0), 0.5)
+	main.burn(here + Vector3(4, 0, 0), 0.5)
 	_play(10, {}, true)
 	_check(main.player.health == 5, "gas warns before it bursts")
 	_play(30, {}, true)
@@ -1028,7 +1029,7 @@ func _she_screams_before_the_fight() -> void:
 	_play(1, {roll = true}, true)
 	hydra = main.titan
 	_play(120, {move = Vector2.RIGHT}, true)
-	_check(main.player.position.distance_to(Vector3(0, 0, 8)) < 0.1 and main._camera.shot.is_valid() and hydra._attack.get_method() == "_roar", "the hero waits while she screams")
+	_check(main.player.position.distance_to(_spot(0, 8)) < 0.1 and main._camera.shot.is_valid() and hydra._attack.get_method() == "_roar", "the hero waits while she screams")
 	for i in 200:
 		if not main._camera.shot.is_valid():
 			break

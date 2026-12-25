@@ -985,7 +985,8 @@ func _beam(t: int, king: Head) -> bool:
 	var angle := way * BEAM_ANGLE * (part * 2.0 - 1.0) if i < BEAM_SWEEPS else -way * BEAM_ANGLE
 	var aim := Vector3(sin(angle + _aims[1].x), -0.05, cos(angle + _aims[1].x))
 	king.gain = 2.4
-	king.goal = _frame * Vector3(-2.5 * sin(angle), 3.6, SHORE - 3.5)
+	king.goal = _frame * Vector3(-2.5 * sin(angle), 3.6, SHORE - 4.5)
+	_forth_to -= SLIDE + 1.0
 	king.look_to = aim
 	king.jaw_to = 1.05 if t > tell - 14 else 0.3 + 0.5 * float(t) / tell
 	king.heat = maxf(king.heat, clampf(float(t) / tell, 0.0, 1.0))
