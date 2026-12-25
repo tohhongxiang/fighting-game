@@ -4,7 +4,7 @@ solo|intro_talos|Talos: a statue that wakes|TOP=1 TAGY=120
 solo|intro_hydra|Hydra: the heads quarrel over you|TOP=1 TAGY=120
 solo|intro_minotaur|Minotaur: he tears his axe out of the floor|TOP=1 TAGY=120
 solo|intro_medusa|Medusa: her face in the mirror|TOP=1 TAGY=120
-card|Four arenas|A new shape and 35 to 50% more floor|2.2
+card|Four arenas|A new shape and a third to a half more floor|2.2
 wipe|arena_talos|Talos: the roundabout that he guards|AT=1.0 FOR=2.6
 wipe|arena_hydra|Hydra: a crescent around her pool|AT=1.0 FOR=2.6
 wipe|arena_minotaur|Minotaur: the labyrinth with four closed wings|AT=1.0 FOR=2.6
