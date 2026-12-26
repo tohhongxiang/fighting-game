@@ -35,7 +35,7 @@ The user played the game after the aesthetics pass and gave ten points, then ask
 - All 34 test suites pass on the final code. `tools/test.sh` runs at most 12 suites at a time now (`JOBS=8` for fewer).
 - Two Opus reviewers, two rounds: code 9, regressions 9, bugs 8, and 9 with their last small fixes, which are in.
 - Bots, before and after: Hydra 158 s and 14.8 hits a minute, now 169 s and 13.6 (her health went from 3000 to 2400). Minotaur 183 s and 12.2, now 194 s and 12.6. Medusa 103 s and 10.1, now 113 s and 9.3.
-- GPU medians, measured before the last changes: Talos 7.4, Minotaur 6.2, Medusa 6.1 ms. The Hydra was not measured in this round.
+- GPU medians: Hydra 7.9 ms (slowest 1%: 10.0). Measured before the last changes: Talos 7.4, Minotaur 6.2, Medusa 6.1 ms.
 - The audit lists of all four bosses are saved again (230 games each).
 
 **Open faults**
@@ -44,6 +44,7 @@ The user played the game after the aesthetics pass and gave ten points, then ask
 - Medusa: the tail rows of the audit are higher than before, because the whip is fast on purpose. In 1 of 317 strikes the raised tip touches a tower and jumps 13 m in the wind-up. She uses the tail in 28% of her attacks (19% before). `LASHES` in `medusa.gd` sets this.
 - Minotaur: his horns dip into the floor when he breaks a wall. In the wind-up of a throw beside the shut north wing the axe goes through the shutter.
 - Hero: her leg folds far for some frames when a hit lands in the run. This is an old fault.
+- Medusa: in 1 of 230 audit games her gaze hit without a warning. The cause is not known.
 - Nobody listened to the new sounds (horn, hum, hiss, quarrel). The sizes of the hall and of the crossing also stand as numbers in `hall.gdshader` and `ground.gdshader`.
 
 **The computer may have bad memory.** On 26 December one object in the git repository (`music.wav`) had wrong bits, and 3 of about 50 recorded clips too. In the pass before, one source file had one wrong bit. The object is repaired. Run `git fsck --full` and the tests before you trust a strange error, and check each video with `ffmpeg -v error -i <file> -f null -`.
