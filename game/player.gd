@@ -72,6 +72,7 @@ var ills := {}
 
 var _t := 0
 var _swing := 0
+var _reaches := false
 var _power := 0.0
 var _held := 0
 var _shot_wait := 0
@@ -440,7 +441,8 @@ func _start_swing(index: int, aim: Vector3) -> void:
 	_aiming = 0
 	_enter(State.SWING)
 	var target: Dictionary = main.lock(position, aim)
-	if not target.is_empty() and Build.flat(target.pos - position).length() > 0.2:
+	_reaches = not target.is_empty()
+	if _reaches and Build.flat(target.pos - position).length() > 0.2:
 		facing = Build.flat(target.pos - position).normalized()
 	elif aim.length() > 0.3:
 		facing = aim.normalized()
@@ -457,7 +459,7 @@ func _tick_swing(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 	_speed *= CARRY
 	position += _speed
 	if _t <= s.hit:
-		var target: Dictionary = main.lock(position, facing)
+		var target: Dictionary = main.lock(position, facing) if _reaches else {}
 		var gap: float = Build.flat(target.pos - position).length() - target.radius - 1.1 if not target.is_empty() else 0.0
 		if not target.is_empty() and gap > 0.1:
 			facing = Build.flat(target.pos - position).normalized()

@@ -553,7 +553,7 @@ Each stage has a gate. Do not start the next stage until the gate passes.
 | Stage | Build | Gate |
 |---|---|---|
 | **0. Feel** | Grey boxes. One street, Talos with two fists, one foot and the ankle plug. Sword, pistol, roll, one car that explodes. | You retry 5 times with no upgrades because you want to. You can name what killed you each time. He feels huge. |
-| **1. Hook** | The Talos climb, the Hydra, part powers, inheritance, the furnace link, 6 powers, scythe and rifle | Two runs lead you to break different parts for a reason. You use a boss's own link against it once. |
+| **1. Hook** | The Hydra, part powers, inheritance, the furnace link, 6 powers, scythe and rifle | Two runs lead you to break different parts for a reason. You use a boss's own link against it once. |
 | **2. Slice** | Final art for the city, sound, waves, director, 3 titans, 4 weapons | A stranger plays for 20 minutes without your help |
 | **3. Full run** | 5 cycles, 6 places, 6 titans, 8 weapons, 36 powers, unlocks | Players start a second run without a prompt |
 | **4. Endless** | Endless laps, daily seed, modifiers, more places | Release |
@@ -575,7 +575,7 @@ Each stage has a gate. Do not start the next stage until the gate passes.
 
 ## 15. Decisions for you
 
-1. **Starting weapon:** Sword and pistol first, with scythe and rifle as the first unlock? Or scythe and rifle from the start? The plan uses the first option, as in your original idea.
+1. **Starting weapon (decided on 26 December 2026):** Sword and pistol first. The scythe and rifle is the first unlock.
 2. **Platform:** Steam first, or browser first? The plan assumes Steam first with Godot.
 3. **Tone of the titans:** Mythical creatures, as in the concept art, or half machine like Nier: Automata?
 

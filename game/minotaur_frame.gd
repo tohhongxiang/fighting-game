@@ -21,6 +21,8 @@ const BROW := Vector3(0, 1.9, 0.4)
 const NOSTRIL := Vector3(0.74, -0.3, 4.9)
 const HORN := Vector3(1.5, 1.2, 0.0)
 const TIP := Vector3(4.7, 1.8, 0.0)
+const HORN_TIP := Vector3(5.6, 5.0, 3.1)
+const SNOUT := [Vector3(0, -1.0, 4.2), Vector3(0, -0.2, 5.4)]
 const EAR := Vector3(1.5, 0.7, -0.4)
 const SHOULDER := Vector3(5.0, 12.0, 0.9)
 const ELBOW := Vector3(7.9, 8.5, -0.2)
@@ -258,7 +260,19 @@ func trunk() -> void:
 	chest = spine * about(RIBS, Basis.from_euler(lean * 0.55))
 	var neck := chest * about(NECK, Basis.from_euler(look * 0.45))
 	head = neck * about(NAPE, Basis.from_euler(look * 0.55))
+	for side: float in [-1.0, 1.0]:
+		var tip := on_head(_own(HORN_TIP, side))
+		if tip.y < 0.0:
+			var nape := head * NAPE
+			var arm := Vector2(absf((tip - nape).dot(base().basis.x)), tip.y - nape.y)
+			head = about(nape, Basis(way(), side * (asin(-nape.y / arm.length()) - arm.angle()))) * head
 	_trunk = {hips = hips, spine = spine, chest = chest, neck = neck, head = head}
+	var rise := Vector3.UP * maxf(-SNOUT.map(func(spot: Vector3) -> float: return on_head(spot).y).min(), 0.0)
+	for title: String in _trunk:
+		_trunk[title].origin += rise
+	hips.origin += rise
+	chest.origin += rise
+	head.origin += rise
 
 
 func limbs(clock: int, alive: float) -> void:

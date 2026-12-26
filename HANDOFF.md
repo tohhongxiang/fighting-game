@@ -2,6 +2,46 @@
 
 Date: 26 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
+## The fair hits and the bull charge (26 December, the newest work)
+
+The user could not use the computer, and asked for three fixes from the list of open faults. The user did not see the result yet.
+
+- **Show the user first:** `.work/film/bull_charge_fixes.mp4` (11 MB, before above after). Git ignores this file.
+- **The commit is on GitHub.** Push with `git push origin main:master`, only when the user asks.
+
+| Fault | Cause | Fix | Where |
+|---|---|---|---|
+| Medusa: a gaze hit without a warning | The beam of `_glare` turned from its first frame, and left its lane | It stays in its lane for 16 frames (`GLARE_STILL`) | `medusa.gd` |
+| Talos: a leap hit without a warning (game 256 of the audit) | A swing without a target locked onto his landing foot in the middle of the swing. The lunge pulled the hero 5 m into his circle. | A swing looks for a target during the swing only if it had one at its start (`_reaches`). This is true for all bosses. | `player.gd` |
+| Talos: the fall after a knockdown in the air hurt the hero | The circle came too late, and a knockdown must not punish the player | The fall does no damage | `titan.gd` `_tick_drop()` |
+| Minotaur: snout and horns up to 2 m in the floor in the charge and the horn strike | `INERTIA` added up to 14° of lean in the whole run | The bull pose (see below) | `minotaur_moves.gd` `_plough()`, `minotaur_frame.gd` `trunk()` |
+| Hero: her leg folds too far in the run and at a hit | At a hit her hips fell 25 cm in one frame, but the raised foot stayed in place | A raised foot moves with the hips (`flinch()`). A knee folds to 125° at most (`LEG_FOLD`), and more only in a roll. | `hero_rig.gd` |
+
+**The bull pose.** The user asked for the charge of a bull in a Spanish bullfight as the reference. The pictures are `.work/film/ref_bull_photos.jpg` and `.work/film/ref_bull_charge_1914.jpg`. The bull stands with a level head and lowers it in the first strides. The muzzle goes just above the sand, the shoulders stay the highest point, and at the contact he throws the head up. One photo shows a horn that ploughs the sand. So one horn of the Minotaur ploughs the floor with sparks, and the sides change with each charge. `trunk()` rolls his head when a horn meets the floor.
+
+**Results**
+
+- All 34 test suites pass on the final code. Each new test failed on the old code or without its fix.
+- 60 bot fights for each version of the Minotaur: 187 s and 12.3 hits a minute before, 172 s and 12.2 now.
+- Two Opus reviewers: bugs 9, regressions 9, code 8.5. The two last points of the code review are in the code now, but the reviewers did not score them.
+- The bot test of the Minotaur has a limit of 420 s (300 s before), because 2 of 60 fights of the old code were longer than 296 s.
+
+**Not finished: the audit**
+
+- The audit of the four bosses ran on the copy `.work/fix` when this text was written. Its results go to `.work/logs/new_<boss>.txt`. If a file is empty or absent, run `BOSS=<boss> bash tools/audit.sh 230` again.
+- The lists `tools/audit_known*.json` are the old ones. Look at the pictures, then save the lists with `ACCEPT=1`. The Minotaur list must change, because the audit now checks his head in the charge, and the horn has its true length.
+- An audit of an earlier version of this work printed `NEW shakes | head` for the Minotaur (0.1 frames a minute) and three lines `REPLAY DIFFERS`. The cause is not known.
+- Delete `.work/fix`, `.work/before`, `.work/abl` and `.work/audit_base` after that. They are private copies.
+
+**Small faults that remain:** the nose ring goes into the floor when he staggers after a wall (0.9 m), is stuck in a pillar (0.7 m) or kneels after a charge (1.4 m). It was deeper before.
+
+**Decisions of the user (26 December)**
+
+- A Hydra head counts as broken only when fire seals the stump.
+- The hero does not climb the arm of Talos.
+- The scythe and rifle is an unlock. The hero starts with the gunblade (sword and pistol).
+- The link between the levels comes later ("we will come back to it").
+
 ## The arena round (25 to 26 December)
 
 The user played the game after the aesthetics pass and gave ten points, then asked for arenas with their own shape and for four different intros. Four agents built one stage each, the lead merged them, and two reviewers checked the result. **The user approved the designs, but did not judge the finished game yet.**
@@ -42,9 +82,7 @@ The user played the game after the aesthetics pass and gave ten points, then ask
 
 - Hydra: on the tips of the crescent the overhead camera shows the heads over each other, and a neck can cover the hero (she shows as a red shape). A head can jump up to 8.7 m in rare frames (1.1 a minute). A neck bends too far in 8 frames a minute (4 before).
 - Medusa: the tail rows of the audit are higher than before, because the whip is fast on purpose. In 1 of 317 strikes the raised tip touches a tower and jumps 13 m in the wind-up. She uses the tail in 28% of her attacks (19% before). `LASHES` in `medusa.gd` sets this.
-- Minotaur: his horns dip into the floor when he breaks a wall. In the wind-up of a throw beside the shut north wing the axe goes through the shutter.
-- Hero: her leg folds far for some frames when a hit lands in the run. This is an old fault.
-- Medusa: in 1 of 230 audit games her gaze hit without a warning. The cause is not known.
+- Minotaur: in the wind-up of a throw beside the shut north wing the axe goes through the shutter.
 - Nobody listened to the new sounds (horn, hum, hiss, quarrel). The sizes of the hall and of the crossing also stand as numbers in `hall.gdshader` and `ground.gdshader`.
 
 **The memory (RAM) of the computer has a fault.** On 26 December, git showed damaged objects two times. The pack file on the disk is correct (proved with an unbuffered copy, `robocopy /J`). Only the copy in the RAM had wrong bits. Three of about 50 recorded clips and one source file in the pass before also had wrong bits. The two modules are Geil CL36-48-48 D5-6000, and they run at 4800. Until the user replaced or tested them: do not run `git gc` or `git repack`, compare `git ls-files | git hash-object --stdin-paths` with the index after large work, and check each video with `ffmpeg -v error -i <file> -f null -`. A backup of `.git` is in `.work/git_backup_20261226`.
@@ -55,7 +93,7 @@ The user asked for a new look and feel of the whole game, and slept while it was
 
 - The video of the pass: `.work/film/aesthetics_showcase_v2.mp4` (6.5 minutes, 1080p): the four title screens, each stage and effect before and after, each attack side by side, the hero, the four last stands, bot fights, three intros and the stone death of Medusa. Git ignores this file. It is the only output of the pass in `.work`.
 - **The working record is deleted.** On 25 December the user asked for a cleanup. The lead deleted 33 GB from `.work`: the state file, the reports, the judgements, the fix lists, the pictures, the clips, the older videos and the private copies of the agents. This section is the record now. Only the video and the node packages in `.work/tool` stay.
-- **The work is committed on `main`, and it is not pushed.** The commit `784fe71` holds the thread before the pass. The commit after it holds the pass.
+- **The work is committed on `main` and pushed.** The commit `784fe71` holds the thread before the pass. The commit after it holds the pass.
 - **The game before the pass** is the commit `784fe71`. To run it beside the new game: `mkdir -p .work/before && git archive 784fe71 game | tar -x -C .work/before`, then import it one time with `"$GODOT" --headless --path .work/before/game --import`.
 - No agent of the pass runs any more, and its hourly check is deleted.
 
@@ -93,7 +131,7 @@ The user asked for a new look and feel of the whole game, and slept while it was
 
 **Open faults that the lead knows**
 
-- Talos: one leap hit the hero without a warning in 230 audit games (the row is in the saved list, the cause is not known). The check `elbow frames` of his bot fights is close to its limit (his arm bends wrongly for one frame after some impacts, an old fault), so a later change can make the suite `bots` fail. Arm in an object 135 frames a minute.
+- Talos: the check `elbow frames` of his bot fights is close to its limit (his arm bends wrongly for one frame after some impacts, an old fault), so a later change can make the suite `bots` fail. Arm in an object 135 frames a minute.
 - Hydra: a head shakes in rare frames (a new audit row, 0.1 frames a minute). Arm in neck (223 frames a minute) and head in neck (34.7) rose in the audit. With only the crown left she uses the tidal wave 5 times a minute. Her element storm hides the hero for a moment.
 - Minotaur: arm in head (74.6 frames a minute) and leg in torso (40.5) in the audit. When he runs straight to the side, the play camera shows mostly his horns and back.
 - Medusa: the tail in itself did not improve (about 1,460 frames a minute). A pounce hand can move 5.9 m in one frame when the hero stands beside her. After a pounce her brow is a little above sword reach for part of the rest. Her stone cars still have the full cyan line.
@@ -121,7 +159,7 @@ The user asked for a new look and feel of the whole game, and slept while it was
 - **26 December:** the arena round (the first section). **25 December:** the aesthetics pass (the second section). The user played it, and the ten points of the arena round are the answer.
 - **24 December, the thread before it:** three rounds of user feedback on the throws of Talos and the Minotaur and on the tail of Medusa. The user judged the videos of the first two rounds. The answer to the third round is in the tables below, and the pass built on it (the boulder on the palm, the whip tail).
 - All test suites pass. Git ignores the `.work` folder, so the videos are only on this computer.
-- All rounds are committed on `main`, and nothing after `2c319b9` is pushed.
+- All rounds are committed on `main` and pushed.
 - The local branch `main` goes to `master` on the remote `origin` (GitHub): `git push origin main:master`.
 
 **Feedback of the user on 24 December, after the first showcase, and the answer**
@@ -170,11 +208,10 @@ The video of these changes was deleted in the cleanup of 25 December. The showca
 
 ## First action in the new thread
 
-1. Ask the user what they think of `.work/film/arena_round.mp4` and of the game in play: the four intros with their sound, the shape of each arena, the whip of Medusa, the crowd of heads of the Hydra. Fix that first: one item, one picture before and after.
-2. Read "Open faults" in the first section and "Open faults that the lead knows" in the second one.
+1. Finish the audit (first section). Then ask the user what they think of `.work/film/bull_charge_fixes.mp4`, of `.work/film/arena_round.mp4` and of the game in play: the four intros with their sound, the shape of each arena, the whip of Medusa, the crowd of heads of the Hydra. Fix that first: one item, one picture before and after.
+2. Read "Open faults" in the section of the arena round and "Open faults that the lead knows" in the second one.
 3. Look at the audit pictures of each boss (`BOSS=<boss> bash tools/audit.sh`): the lists were saved without a look at each page.
-4. Ask the user if `main` can go to the remote (`git push origin main:master`). All commits after `2c319b9` are local only.
-5. Then link the levels, as the user asked before the pass: part powers and inheritance. Get the answers to [Decisions for the user](#decisions-for-the-user) before you start. See [the start of part powers](#start-of-part-powers-and-inheritance).
+4. Then link the levels, as the user asked before the pass: part powers and inheritance. The user answered the open decisions (first section), and said that this comes later. Ask before you start. See [the start of part powers](#start-of-part-powers-and-inheritance).
 
 **Answers of the user on 24 December**
 
@@ -711,13 +748,7 @@ Read PLAN sections 5 and 6 first. The rule: break a part, and the boss loses tha
 
 ### Decisions for the user
 
-The user was asked on 23 December and did not answer yet.
-
-| Question | Suggestion |
-|---|---|
-| When does a Hydra head count as broken? | Only when fire seals the stump, because a cut head grows back |
-| Does the hero still climb the arm of Talos? The plan has it, but the game does not. | Drop it, because the user closed Talos. Then remove it from PLAN section 13. |
-| Is the scythe and rifle a start weapon or an unlock? (PLAN section 15) | An unlock, so that a win gives something new |
+The user answered all three on 26 December. The answers are in the first section.
 
 Later, not urgent: are the titans only mythical creatures, or half machine? (PLAN section 15)
 

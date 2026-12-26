@@ -93,6 +93,7 @@ const CRACK_TELL := 56
 const CRACK_GAP := 44
 const CRACK_REST := 6
 const TAIL_LOCK := 26
+const GLARE_STILL := 16
 const GLARE_RATE := 0.013
 const GLARE_SLIDE := 0.22
 const GLARE_DEEP := 3.5
@@ -1419,7 +1420,7 @@ func _glare(t: int) -> bool:
 			_kick(_aims[0], 0.12)
 			main.sfx.play("beam")
 			main.ignite(eyes(), Build.hue("stone"))
-		var rate := 0.0 if main.player.ills.has("stone") else GLARE_RATE
+		var rate := 0.0 if t < tell + GLARE_STILL or main.player.ills.has("stone") else GLARE_RATE
 		var goal := Build.flat(main.player.position - from).normalized()
 		_arc.x = lerpf(_arc.x, clampf(_aims[0].signed_angle_to(goal, Vector3.UP), -rate, rate), STARE_DRAG)
 		_aims[0] = _aims[0].rotated(Vector3.UP, _arc.x).normalized()

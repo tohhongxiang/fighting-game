@@ -2218,7 +2218,7 @@ func _tick_drop() -> void:
 		_drop = 0.0
 		for foot in feet:
 			foot.lift = 0.0
-		main.crash(_body, DROP_RADIUS, "Leap", 0.9)
+		main.crash(_body, DROP_RADIUS, "", 0.9)
 
 
 func _carry_feet(reach := 0.0) -> void:
@@ -2492,8 +2492,6 @@ func _start_kneel(frames := KNEEL_FRAMES) -> void:
 	_pause = 30
 	_lean_speed += Vector3(0.1, 0.05, 0.05)
 	main.hazards.clear(["warning", "step"])
-	if _rise > 0.0:
-		main.hazards.warn_circle(_body, DROP_RADIUS, ceili(sqrt(_rise / 0.045)), "step")
 	main.felled(ankle())
 
 

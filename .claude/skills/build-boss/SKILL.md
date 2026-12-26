@@ -180,6 +180,13 @@ Thirteen agents rebuilt the look and the motion of all four bosses in one night 
 - **Look at a strike at an angle, too.** A charge at the wall worked on the centre line and stopped 1.2 m short at 45 degrees.
 - **A wait before a hit keeps its own warning.** A stagger clears the live warnings, and a ring that still waits then hits without one. Give such a warning another kind.
 
+## Lessons from the bull charge
+
+- **Print the real pose beside the wanted pose.** `INERTIA` added 14° of lean to each run, and the head went 2 m into the floor. The pose numbers looked correct.
+- **A beam that turns must first stand still in its lane.** Hold it at least 12 frames, or it hits outside the warning.
+- **When a limb meets the floor, turn the limb, not the body.** A lift of the whole trunk made his hips hop.
+- **Two or eight bot fights prove nothing about balance.** Compare 60 fights of each version.
+
 ## Attacks that must be dodged
 
 - A circle that follows the hero until about 22 frames before the hit cannot be left by foot. A lane that is fixed at the start can.

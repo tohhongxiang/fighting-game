@@ -42,7 +42,8 @@ const SIDES := ["_l", "_r"]
 const HEEL := deg_to_rad(66.0)
 const SOLE := Vector3(0, 0.09, -0.17)
 const LEG_REACH := 1.197
-const LEG_FOLD := 0.4
+const LEG_FOLD := 0.55
+const ROLL_FOLD := 0.4
 const CAPE := Vector2i(9, 8)
 const CAPE_LONG := 1.5
 const SKIRT := Vector2i(12, 4)
@@ -312,9 +313,17 @@ func drift(amount: float) -> void:
 
 
 func flinch() -> void:
+	var was := feet.map(_hip)
 	for i in 7:
 		_off[i] *= 0.85 if i == Clips.TURN else 0.25
 		_push[i] = Vector3.ZERO
+	_pose = _summed(_goal(_clip, _age, Vector3.INF))
+	for i in 2:
+		if not feet[i].down:
+			var moved: Vector3 = _hip(feet[i]) - was[i]
+			feet[i].from += moved
+			feet[i].ball += moved
+			feet[i].ball.y = maxf(feet[i].ball.y, 0.0)
 	drift(0.0)
 
 
@@ -787,7 +796,7 @@ func _leg(k: int) -> void:
 	var pole := gap.normalized().cross(hips.basis.x) + hips.basis.x * 0.12 * foot.side
 	if foot.down:
 		pole += foot.turn.z * maxf(foot.turn.z.dot(hips.basis.z), 0.0) * 0.6
-	ankle = hip + gap.normalized() * clampf(gap.length(), 0.2 if foot.down else LEG_FOLD, LEG_REACH)
+	ankle = hip + gap.normalized() * clampf(gap.length(), 0.2 if foot.down else ROLL_FOLD if _clip == "roll" else LEG_FOLD, LEG_REACH)
 	var knee := _bent_joint(hip, ankle, LEG, pole)
 	var bend := knee - hip.lerp(ankle, 0.5)
 	if bend.length() < 0.02:

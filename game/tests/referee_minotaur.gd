@@ -3,7 +3,7 @@ extends "res://tests/referee.gd"
 const Frame = preload("res://minotaur_frame.gd")
 const TUBES := {
 	hips = [Vector3(0, 7.0, -1.7), Vector3(0, 8.6, -0.8), 2.4], chest = [Vector3(0, 10.6, 0.4), Vector3(0, 12.6, 0.4), 2.9],
-	head = [Vector3(0, 0.1, 0.4), Vector3(0, -0.3, 4.0), 1.2], horn = [Vector3(2.6, 1.5, -0.2), Vector3(5.8, 2.8, 1.4), 0.5],
+	head = [Vector3(0, 0.1, 0.4), Vector3(0, -0.3, 4.0), 1.2], horn = [Vector3(2.6, 1.5, -0.2), Frame.HORN_TIP, 0.3],
 }
 const LIMB_SIZES := {upper = 1.35, fore = 1.35, hand = 0.95, thigh = 1.45, shin = 0.85, shank = 0.55}
 const BLADE := 3.4
@@ -114,6 +114,10 @@ func _check_space(body: Array[Dictionary]) -> void:
 	var free := body.filter(func(part: Dictionary) -> bool: return not part.grips)
 	var held := body.filter(func(part: Dictionary) -> bool: return part.grips)
 	super(body if held.is_empty() else free as Array[Dictionary])
+	for part: Dictionary in held:
+		if part.limb == "head":
+			var low := _lowest(part)
+			_note("in the road", "head", -low.y, low, part.title)
 
 
 func _check_motion(body: Array[Dictionary]) -> void:

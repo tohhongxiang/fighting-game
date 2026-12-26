@@ -34,6 +34,8 @@ const GATE_PAST := 18.0
 const GATE_GRIP := 2.5
 const GATE_REEL := 58
 const BLIND_TELL := 10
+const PLOUGH := Vector3(0.3, -0.46, -0.44)
+const TOUCHES := 0.3
 const RUN_LEAST := 6.0
 const HORNS_AHEAD := 9.0
 const FRONT := 6.5
@@ -634,11 +636,11 @@ func _lay_charge(moving: bool) -> void:
 func _ready_to_run(t: int, tell: int) -> void:
 	var u := smoothstep(0.0, 0.6, float(t) / tell)
 	_speed *= 0.7
-	_sink_to = 1.5 * u
+	_sink_to = 0.8 * u
 	_slide_to = Vector3(0, 0, -1.4 * u)
 	_tilt_to = Vector3(0.22 * u, 0, 0)
-	_lean_to = Vector3(0.62 * u, 0.12 * sin(t * 0.4) * u, 0)
-	_look_to = Vector3(0.02, 0.1 * sin(t * 0.3), 0.08 * sin(t * 0.5))
+	_lean_to = Vector3(0.42 * u, 0.12 * sin(t * 0.4) * u, 0)
+	_look_to = Vector3(-0.25, 0.1 * sin(t * 0.3), 0.08 * sin(t * 0.5))
 	_heat = maxf(_heat, u)
 	main.arena.beckon(frame.at, _aim + _way * HORNS_AHEAD, CHARGE_HALF)
 	_trail_arms()
@@ -671,12 +673,24 @@ func _run_pose(k: int) -> void:
 	_damp = LOOSE
 	var beat := sin(k * 0.62)
 	var gone := minf(k / SET_OFF, 1.0)
-	_sink_to = 1.4 - 0.6 * gone + 0.35 * beat
+	_sink_to = -0.2 * gone + 0.2 * beat
 	_tilt_to = Vector3(0.24 + 0.05 * beat, 0, 0.05 * cos(k * 0.31))
-	_lean_to = Vector3(0.68 - 0.08 * beat, 0.14 * sin(k * 0.31), 0)
-	_look_to = Vector3(0.02, 0, 0)
+	_lean_to = Vector3(0.55 - 0.05 * beat, 0.14 * sin(k * 0.31), 0)
+	_plough(smoothstep(0.0, 0.6, gone))
 	_heat = 1.0
 	_trail_arms()
+
+
+func _plough(u: float) -> void:
+	var side := 1 if _runs % 2 == 0 else -1
+	_look_to = Vector3(-0.25, 0, 0).lerp(PLOUGH * Vector3(1, side, side), u)
+	_tilt_to.x -= clampf(_drive.z * INERTIA, 0.0, SWAY)
+	var tip := frame.on_head(Frame.HORN_TIP * Vector3(side, 1, 1))
+	if tip.y > TOUCHES:
+		return
+	main.hazards.grind("horn", tip, 0.9)
+	if _clock % 9 == 0:
+		main.sfx.play("scrape")
 
 
 func _skid(k: int) -> bool:
@@ -801,10 +815,10 @@ func _gore(t: int) -> bool:
 	if t < tell - GORE_DRIVE:
 		var u := 1.0 - pow(1.0 - minf(t / (tell * 0.65), 1.0), 2.0)
 		_pace = 0.14
-		_sink_to = 1.9 * u
+		_sink_to = 1.3 * u
 		_slide_to = Vector3(0.5 * u, 0, -2.0 * u)
 		_tilt_to = Vector3(0.12 * u, 0.12 * u, 0)
-		_lean_to = Vector3(0.52 * u, 0.24 * u, 0.1 * u)
+		_lean_to = Vector3(0.44 * u, 0.24 * u, 0.1 * u)
 		_look_to = Vector3(0.14 * u, -0.3 * u, 0.25 * u)
 		_heat = maxf(_heat, u)
 		_warm(t, tell, frame.on_head(Frame.BROW))
@@ -817,11 +831,11 @@ func _gore(t: int) -> bool:
 		_push += frame.way() * 0.17 * run
 		_pace = 0.3
 		_damp = LOOSE
-		_sink_to = 2.2
+		_sink_to = -0.3
 		_slide_to = Vector3(0, 0, 1.6)
-		_tilt_to = Vector3(0.2, -0.05, 0)
-		_lean_to = Vector3(0.62, -0.05, -0.08)
-		_look_to = Vector3(0.1 - 0.3 * pow(run, 3.0), 0.1, -0.16)
+		_tilt_to = Vector3(0.24, 0, 0)
+		_lean_to = Vector3(0.6, 0, 0)
+		_plough(1.0)
 		frame.feet[1].heel = 0.7 * run
 		if t == tell:
 			main.crash(_aim, GORE_RADIUS, "Horns", 0.8, false)
@@ -834,7 +848,7 @@ func _gore(t: int) -> bool:
 		var up := smoothstep(0.0, 5.0, t - tell)
 		_pace = 0.3
 		_damp = 0.42
-		_sink_to = lerpf(2.2, -0.7, up)
+		_sink_to = lerpf(-0.3, -0.7, up)
 		_slide_to = Vector3(0, 0, 1.2)
 		_tilt_to = Vector3(-0.24 * up, 0, 0)
 		_lean_to = Vector3(lerpf(0.62, -0.34, up), 0.12, -0.12)

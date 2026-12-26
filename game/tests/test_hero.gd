@@ -3,12 +3,12 @@ extends SceneTree
 const Bot = preload("res://tests/bot.gd")
 const WildBot = preload("res://tests/wild_bot.gd")
 const LIMITS := {
-	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0,
+	slide = 0.04, grip = 0.03, arm_back = 40.0, elbow_shut = 148.0, knee_wrong = 0.0, knee_shut = 150.0, run_fold = 128.0, hurt_spin = 65.0,
 	arm_spin = 95.0, leg_spin = 75.0, body_spin = 62.0, cloth_low = 0.0, cape_in_body = 0.045, cape_rises = 0.0, left_grip = 0.06, hold = 58.0, cape_starts = 0.25, cape_rests = 0.08, skirt_torn = 4.0, foot_ahead = 0.25, roll_split = 0.0, foot_jumps = 0.45, crouched = 45.0, both_feet_up = 0.5, blade_grows = 1.6, cape_bunches = 0.0, gaze = 45.0, blade_low = 0.05, blade_in_body = 0.07, leg_stretch = 0.02,
 	body_hops = 0.35, slow_start = 0.0, long_stop = 0.8, soft_hit = 0.0,
 }
 const RARE := {foot_jumps = 8, elbow_shut = 12, arm_back = 3, arm_spin = 30, leg_spin = 30, body_spin = 24, blade_in_body = 10, cape_in_body = 5, left_grip = 3, hold = 45}
-const ACTS := ["idle", "run", "zigzag", "reverse", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "death"]
+const ACTS := ["idle", "run", "zigzag", "reverse", "strafe", "stop", "combo", "single", "heavy", "tap_heavy", "roll", "roll_combo", "shoot", "hurt", "run_hurt", "death"]
 
 var main: Node3D
 var worst := {}
@@ -64,7 +64,7 @@ func _act(act: String) -> void:
 	for i in 220:
 		var input := Bot.idle()
 		input.aim = Vector3(0, 1, 40)
-		if act not in ["hurt", "death"]:
+		if act not in ["hurt", "run_hurt", "death"]:
 			main.player.safe = 2
 		match act:
 			"run":
@@ -99,8 +99,9 @@ func _act(act: String) -> void:
 				input.shoot = i % 24 == 1
 				input.aim = Vector3(sin(i / 24 * 1.3) * 12.0, 1 + i / 24, 14)
 				main.player.ammo = 6
-			"hurt", "death":
-				if i % 70 == 5:
+			"hurt", "death", "run_hurt":
+				input.move = Vector2.from_angle(i / 53 * 1.7) if act == "run_hurt" else Vector2.ZERO
+				if i % 70 == 5 if act != "run_hurt" else i % 53 == 30:
 					main.player.safe = 0
 					main.player.health = 1 if act == "death" else 5
 					main.hit_point(main.player.position + Vector3(1, 0, -1), 3.0, "test")
@@ -160,6 +161,8 @@ func _measure(when: String) -> void:
 		var knee: Vector3 = rig.knees[k] - hip.lerp(ankle, 0.5)
 		_note("knee_wrong", -knee.dot((ankle - hip).normalized().cross(rig.hips.basis.x)), "%s side %d" % [when, k])
 		_note("knee_shut", rad_to_deg(thigh.angle_to(shin)), "%s side %d" % [when, k])
+		if act_ in ["run", "run_hurt"]:
+			_note("run_fold", rad_to_deg(thigh.angle_to(shin)), "%s side %d" % [when, k])
 		now["thigh%d" % k] = rig.hips.basis.inverse() * thigh.normalized()
 		now["shin%d" % k] = rig.hips.basis.inverse() * shin.normalized()
 		now["toe%d" % k] = rig.frame("toe" + rig.SIDES[k]).origin + hero.position
@@ -198,6 +201,8 @@ func _measure(when: String) -> void:
 		for part: String in ["upper0", "fore0", "upper1", "fore1", "thigh0", "shin0", "thigh1", "shin1"]:
 			if not (fresh and part[-1] == "1" and part[0] in "uf"):
 				_note("leg_spin" if part[0] in "ts" else "arm_spin", rad_to_deg(_last[part].angle_to(now[part])), "%s %s" % [when, part])
+				if act_ == "run_hurt" and part[0] in "ts":
+					_note("hurt_spin", rad_to_deg(_last[part].angle_to(now[part])), "%s %s" % [when, part])
 	if rig._hold > 0.99 and rig._clip in ["aim", "swing0", "swing1"]:
 		_note("left_grip", rig.palms[0].distance_to(rig.blade_at * rig.POMMEL.lerp(rig.FOREGRIP, rig._fore)), when)
 	var cape: PackedVector3Array = rig.sheets[0].cloth.points

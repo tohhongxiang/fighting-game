@@ -42,6 +42,7 @@ const LOOSE := 0.5
 const CHOKE := 3.2
 const HAFT_NEAR := 3.2
 const INERTIA := 7.0
+const SWAY := 0.24
 const STUMP := 4.7
 const SHAFT_HELD := 0.9
 const SHAFT_TIP := 3.9
@@ -674,7 +675,7 @@ func _settle() -> void:
 	var bear := clampf(frame.feet[0].lift - frame.feet[1].lift, -1.6, 1.6)
 	frame.sink = _spring(0, Vector3(frame.sink, 0, 0), Vector3(_sink_to + _bob * 2.4, 0, 0), _pace * 1.4).x
 	frame.slide = _spring(1, frame.slide, _slide_to + Vector3(0.55 * bear, 0, 0), _pace * 1.1)
-	frame.tilt = _spring(2, frame.tilt, _tilt_to + (Vector3(_drive.z, 0, -_drive.x) * INERTIA).limit_length(0.24) + Vector3(0, 0, -0.04 * bear), _pace * 1.1)
+	frame.tilt = _spring(2, frame.tilt, _tilt_to + (Vector3(_drive.z, 0, -_drive.x) * INERTIA).limit_length(SWAY) + Vector3(0, 0, -0.04 * bear), _pace * 1.1)
 	frame.lean = _spring(3, frame.lean, _lean_to + Vector3(_bob * 0.2, 0, 0), _pace)
 	frame.look = _spring(4, frame.look, _look_to, _pace * 1.3)
 	frame.jaw = lerpf(frame.jaw, _jaw_to, 0.25)
