@@ -1,12 +1,58 @@
 # Handoff
 
-Date: 25 December 2026. Read this file first, then [PLAN.md](PLAN.md).
+Date: 26 December 2026. Read this file first, then [PLAN.md](PLAN.md).
+
+## The arena round (25 to 26 December)
+
+The user played the game after the aesthetics pass and gave ten points, then asked for arenas with their own shape and for four different intros. Four agents built one stage each, the lead merged them, and two reviewers checked the result. **The user approved the designs, but did not judge the finished game yet.**
+
+- **Show the user first:** `.work/film/arena_round.mp4`, before and after. Git ignores this file.
+- The game before this round is the commit `6d1ba24`.
+
+| Point of the user | Answer | Where |
+|---|---|---|
+| 1. The warning of the tail sweep does not follow the tail | The floor shows the area that the tail will sweep. The strike is simulated ahead with the same whip. A bright ribbon lies under the tail in the strike. Hit and warning use the same joints. | `medusa.gd` `_rehearse()`, `swathe.gd` |
+| 2. New mirrors float down from nowhere | A mirror is a window of a side tower. It creaks, tips out, leaves a dark hole, falls with constant acceleration, lands on a corner and rocks to rest. | `terrace.gd`, `towers.gd` |
+| 3. The loincloth of the Minotaur looks like cardboard | Two panels of verlet cloth. He uses the cloth of the hero in a space divided by 3, slower and heavier. | `minotaur_frame.gd` `_sew()`, `_drape()`, `hero_cloth.gd` |
+| 4. All necks of the Hydra from the front of the chest | Six sockets on one broad chest wall. A test checks the first 2 m of each neck in all attacks. | `hydra_body.gd` `LANES`, `trunk.py` |
+| 5. Boulders with rough texture and cracks | A block cut from a signed distance field, with displacement, deep cracks and its own seed. It breaks along its cracks. All bosses use it, in marble in the museum. | `boulder.gd`, `shaders/boulder*` |
+| 6, 7. The tail must whip | The hips turn first and brake. Each link is released later than the link before it, and the tip is fastest and last. | `whip.gd`, `SWEEP_CAST` and `SLAM_CAST` in `medusa.gd` |
+| 8. Intros | Talos, duty: a statue on a plinth wakes, and it sounds like a ship's horn. Hydra, hunger: the heads quarrel, the crown bites one silent, all strike together. Minotaur, rage: he tears his axe out of the floor, points it at her and roars (idea of the user). Medusa, cruelty: her face appears first in a mirror, and she only hisses. | `titan.gd` `_wake()`, `hydra_moves.gd` `_hunger()`, `minotaur_wake.gd`, `medusa.gd` `_wake()` |
+| 9. Medusa claws her eyes out | Wrists in, fingers in the sockets, eight tears. The eyes stay gone. Her gaze is a wild, blind beam after that. | `medusa.gd` `_despair()`, `shaders/socket` |
+| 10. Larger arenas with their own shape | See the next table | |
+
+| Stage | Shape | Floor | What changes in the fight |
+|---|---|---|---|
+| Talos | A roundabout with four street mouths and his plinth | +36% | A bronze vein in the road glows and fades with his health |
+| Hydra | A crescent around her round pool | +35% | She turns to the hero. The tidal wave is a ring (idea of the user). Sweeps, swipe and beam follow arcs. |
+| Minotaur | An octagon with a labyrinth in the floor and four closed wings | +12%, then +44% | His charge, his cleave and his thrown axe break a wing open. A wall staggers him for 58 frames, a pillar for 190. In the last stand all wings open. |
+| Medusa | A half-moon over the drop with two glass balconies | +53% | The second slam or crack on a balcony breaks it after 1.5 seconds. It takes one heart, never the last one. |
+
+**The floor is an outline now.** `ground` in `STAGES` is one polygon. `main.area` is its bounding box, `main.clamp_to_street(at, inset)` works for each shape, and `main.open_ground(shape)` changes it during a fight. A restart resets it. The waterline of the Hydra has one definition: [coast.gd](game/coast.gd) and `shaders/coast.gdshaderinc`. A test compares both.
+
+**Results**
+
+- All 34 test suites pass on the final code. `tools/test.sh` runs at most 12 suites at a time now (`JOBS=8` for fewer).
+- Two Opus reviewers, two rounds: code 9, regressions 9, bugs 8, and 9 with their last small fixes, which are in.
+- Bots, before and after: Hydra 158 s and 14.8 hits a minute, now 169 s and 13.6 (her health went from 3000 to 2400). Minotaur 183 s and 12.2, now 194 s and 12.6. Medusa 103 s and 10.1, now 113 s and 9.3.
+- GPU medians, measured before the last changes: Talos 7.4, Minotaur 6.2, Medusa 6.1 ms. The Hydra was not measured in this round.
+- The audit lists of all four bosses are saved again (230 games each).
+
+**Open faults**
+
+- Hydra: on the tips of the crescent the overhead camera shows the heads over each other, and a neck can cover the hero (she shows as a red shape). A head can jump up to 8.7 m in rare frames (1.1 a minute). A neck bends too far in 8 frames a minute (4 before).
+- Medusa: the tail rows of the audit are higher than before, because the whip is fast on purpose. In 1 of 317 strikes the raised tip touches a tower and jumps 13 m in the wind-up. She uses the tail in 28% of her attacks (19% before). `LASHES` in `medusa.gd` sets this.
+- Minotaur: his horns dip into the floor when he breaks a wall. In the wind-up of a throw beside the shut north wing the axe goes through the shutter.
+- Hero: her leg folds far for some frames when a hit lands in the run. This is an old fault.
+- Nobody listened to the new sounds (horn, hum, hiss, quarrel). The sizes of the hall and of the crossing also stand as numbers in `hall.gdshader` and `ground.gdshader`.
+
+**The computer may have bad memory.** On 26 December one object in the git repository (`music.wav`) had wrong bits, and 3 of about 50 recorded clips too. In the pass before, one source file had one wrong bit. The object is repaired. Run `git fsck --full` and the tests before you trust a strange error, and check each video with `ffmpeg -v error -i <file> -f null -`.
 
 ## The aesthetics pass (24 to 25 December)
 
-The user asked for a new look and feel of the whole game, and slept while it was built. In one night, 13 agents rebuilt the game in the shared working folder, two judges and two code reviewers checked it, and 11 fixers repaired what they found. **The user knows the video, but gave no judgement of the result yet.**
+The user asked for a new look and feel of the whole game, and slept while it was built. In one night, 13 agents rebuilt the game in the shared working folder, two judges and two code reviewers checked it, and 11 fixers repaired what they found. **The user played the result and gave the ten points of the arena round.**
 
-- **Show the user first:** `.work/film/aesthetics_showcase_v2.mp4` (6.5 minutes, 1080p): the four title screens, each stage and effect before and after, each attack side by side, the hero, the four last stands, bot fights, three intros and the stone death of Medusa. Git ignores this file. It is the only output of the pass in `.work`.
+- The video of the pass: `.work/film/aesthetics_showcase_v2.mp4` (6.5 minutes, 1080p): the four title screens, each stage and effect before and after, each attack side by side, the hero, the four last stands, bot fights, three intros and the stone death of Medusa. Git ignores this file. It is the only output of the pass in `.work`.
 - **The working record is deleted.** On 25 December the user asked for a cleanup. The lead deleted 33 GB from `.work`: the state file, the reports, the judgements, the fix lists, the pictures, the clips, the older videos and the private copies of the agents. This section is the record now. Only the video and the node packages in `.work/tool` stay.
 - **The work is committed on `main`, and it is not pushed.** The commit `784fe71` holds the thread before the pass. The commit after it holds the pass.
 - **The game before the pass** is the commit `784fe71`. To run it beside the new game: `mkdir -p .work/before && git archive 784fe71 game | tar -x -C .work/before`, then import it one time with `"$GODOT" --headless --path .work/before/game --import`.
@@ -52,7 +98,7 @@ The user asked for a new look and feel of the whole game, and slept while it was
 - Medusa: the tail in itself did not improve (about 1,460 frames a minute). A pounce hand can move 5.9 m in one frame when the hero stands beside her. After a pounce her brow is a little above sword reach for part of the rest. Her stone cars still have the full cyan line.
 - Hero: the blade can go up to 15 cm into her body for single frames at the start of a roll.
 - Effects: in a last stand 65% (Hydra) and 82% (Minotaur) of the small filler sprays are skipped by the emitter limit. The main dust of a hit always shows.
-- One file in a private copy of an agent had one changed bit with no edit (`:=` became `:` and a control byte in a copy of `gallery.gd`). The shared file was intact. If this happens again, test the RAM of the machine.
+- One file in a private copy of an agent had one changed bit with no edit. See "The computer may have bad memory" in the first section.
 
 **Decisions of the lead that the user can change**
 
@@ -71,10 +117,10 @@ The user asked for a new look and feel of the whole game, and slept while it was
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
 - **Four bosses exist:** Talos (city), Hydra (flooded suburb), Minotaur (museum) and Medusa (glass towers). Each win opens the next boss. No other link between the fights exists yet.
 - Double-click [play.cmd](play.cmd). On the start screen, A and D select the titan.
-- **25 December:** the aesthetics pass (the section above) changed the look, the motion and the last quarter of each fight. The user gave no judgement yet.
+- **26 December:** the arena round (the first section). **25 December:** the aesthetics pass (the second section). The user played it, and the ten points of the arena round are the answer.
 - **24 December, the thread before it:** three rounds of user feedback on the throws of Talos and the Minotaur and on the tail of Medusa. The user judged the videos of the first two rounds. The answer to the third round is in the tables below, and the pass built on it (the boulder on the palm, the whip tail).
-- All 34 test suites pass. The video of the pass is `.work/film/aesthetics_showcase_v2.mp4`. Git ignores the `.work` folder.
-- Both threads are committed on `main` (25 December), and they are not pushed. The commit `784fe71` holds the thread of 24 December. The commit after it holds the pass.
+- All test suites pass. Git ignores the `.work` folder, so the videos are only on this computer.
+- All rounds are committed on `main`, and nothing after `2c319b9` is pushed.
 - The local branch `main` goes to `master` on the remote `origin` (GitHub): `git push origin main:master`.
 
 **Feedback of the user on 24 December, after the first showcase, and the answer**
@@ -123,10 +169,10 @@ The video of these changes was deleted in the cleanup of 25 December. The showca
 
 ## First action in the new thread
 
-1. Ask the user what they think of `.work/film/aesthetics_showcase_v2.mp4` and of the game in play (the look of each stage, the weight of the attacks, the last stand of each boss, whether they can see the hero at each moment). Fix that first. Work as the fixers of the pass did: one item, one picture before and after.
-2. Read "Open faults that the lead knows" in the section above.
+1. Ask the user what they think of `.work/film/arena_round.mp4` and of the game in play: the four intros with their sound, the shape of each arena, the whip of Medusa, the crowd of heads of the Hydra. Fix that first: one item, one picture before and after.
+2. Read "Open faults" in the first section and "Open faults that the lead knows" in the second one.
 3. Look at the audit pictures of each boss (`BOSS=<boss> bash tools/audit.sh`): the lists were saved without a look at each page.
-4. Ask the user if `main` can go to the remote (`git push origin main:master`). The two commits of 25 December are local only.
+4. Ask the user if `main` can go to the remote (`git push origin main:master`). All commits after `2c319b9` are local only.
 5. Then link the levels, as the user asked before the pass: part powers and inheritance. Get the answers to [Decisions for the user](#decisions-for-the-user) before you start. See [the start of part powers](#start-of-part-powers-and-inheritance).
 
 **Answers of the user on 24 December**
@@ -180,8 +226,8 @@ These questions are optional. Only a person who plays can answer them:
 
 | Moment | What happens |
 |---|---|
-| Start | Each head screams in its colour, then the gold head screams at the hero. Space skips it. |
-| Heads | Six: acid, lightning, crown (gold, in the middle), cold, fire, poison. She lies in a flooded pond, holds the stone ledge with her claws, and swims sideways after the hero. |
+| Start | One head smells the hero, the heads quarrel, the gold head bites one silent, and all strike together. Space skips it. |
+| Heads | Six: acid, lightning, crown (gold, in the middle), cold, fire, poison. She lies in a round pool, holds the stone ledge with her claws, and turns to the hero. |
 | A head loses its health | It flies off. The stump lies on the bank for 4 seconds, with a flame and an orange ring that closes. |
 | Fire touches the stump | The neck is sealed for the whole fight, and she loses much health. |
 | No fire in 4 seconds | Two smaller heads burst out, and each one bites. A small head grows back as one. The most is nine heads. More heads attack more often. |
@@ -199,17 +245,17 @@ These questions are optional. Only a person who plays can answer them:
 |---|---|---|
 | Bite (own timer), snap chain | any head | The circle follows the hero until 22 frames before the hit, so the hero must roll |
 | Neck slam | three heads | Three lanes with gaps between them |
-| Neck sweep | acid or fire | One lane over the whole street |
+| Neck sweep | acid or fire | One arc over the whole bank |
 | Flame breath | fire (or crown) | A wide lane, then burning ground |
 | Frost breath | cold | A circle, then a ring of ice that the hero must roll through |
 | Storm | lightning | Bolts that aim at the hero and at water |
 | Spit, fumes | acid, poison | Acid pools, or clouds of gas |
 | Prism breath | crown | Five lanes, one for each element |
-| Crown beam | crown | Crosses the whole street twice |
+| Crown beam | crown | Crosses the whole bank twice |
 | Claw slam, swipe, rend | claws | A circle, a lane at the shore, or three cracks through the road |
 | Boulder | acid or fire | The head takes a stone out of a hole in a house and spits it. The hero can strike it back. |
 | Tank throw | claws | She throws a fuel tank |
-| Tidal wave | body | The hero must roll through the crest |
+| Tidal wave | body | A ring that grows from the pool. The hero must roll through the crest, toward her. |
 | Dive | body | She sinks and comes up under the shore |
 
 **Elements on the hero**
@@ -226,7 +272,7 @@ These questions are optional. Only a person who plays can answer them:
 
 ## The Minotaur in short
 
-The place is a museum hall with low walls, pillars, amphorae and two hanging skeletons.
+The place is an eight-sided museum hall with four closed wings, low walls, pillars, amphorae and two hanging skeletons.
 
 | Moment | What happens |
 |---|---|
@@ -242,12 +288,12 @@ Attacks: cleave with a crack through the floor, whirl, axe throw and return, cha
 
 ## Medusa in short
 
-The place is a terrace between glass towers with five standing glass panels and old statues.
+The place is a half-moon terrace between glass towers with two glass balconies, five standing glass panels and old statues.
 
 | Moment | What happens |
 |---|---|
 | Gaze | The hero loses health and is stone for 45 frames. The gaze stops turning while she is stone. |
-| **Counter** | The hero stands behind a panel when the gaze hits it. The gaze returns, three snakes turn to stone, and Medusa is down for 3 seconds. The panel breaks. New panels come down. A heavy strike moves a panel. |
+| **Counter** | The hero stands behind a panel when the gaze hits it. The gaze returns, three snakes turn to stone, and Medusa is down for 3 seconds. The panel breaks. New panels are windows that fall out of the towers. A heavy strike moves a panel. |
 | Other stuns | A struck statue flies at her. A shot at a window gondola drops it on her. |
 | Opening | After a long attack she bows. The gem on her brow turns cyan. |
 | Broken crown | No stare and no fan |
@@ -262,6 +308,7 @@ Attacks: stare, fan, tail sweep, tail slam, constrict, claws, glass rain, lunge.
 
 | Moment | What happens |
 |---|---|
+| Start | A statue on its plinth wakes, steps down, bends over the hero and sounds a horn. Space skips it. |
 | First half | Slam, barrage, sweep, stomp, leap, furnace beam, thrown boulder or car, wall climb |
 | Ankle wound | A returned boulder, his own step or stomp on a boulder, or a heavy hit on the open plug. He holds his ankle, the Keres come, and he turns grey. All attacks are one third slower for 5.5 seconds. |
 | Half health | Ichor glows, the light turns orange, wind-ups are shorter, and more attacks have a second part |
@@ -341,7 +388,7 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 | Pictures of the city, the light, the skins and the effects | `BOSS=city bash tools/film.sh <scene>`, and the same with `sky`, `skins`, `fx` (`STAGE=<boss>` selects the stage for `fx`) or `flora`. The scene names are in `game/tests/shots_<name>.gd`. |
 | Video of one boss: each attack at full speed and slow, then the last stand | `NAME=talos_weight ONLY=talos SCRIPT=showcase_talos bash tools/showcase.sh`, and `showcase_hydra`, `showcase_minotaur`, `showcase_medusa` |
 | A fight that starts in the last stand | The film scene `despair` of each boss. `DIRE=1` with the scene `play` (Medusa). In code: set the health to 24% and step. |
-| The showcase of the pass again | 1. Put the old game in `.work/before` (see the top section). 2. `bash tools/reel/batch.sh before tools/reel/beats.txt`, then the same with `after` (`FORCE=1` records a clip again). 3. `FORCE=1 bash tools/reel/cut.sh <out.mp4>` builds the segments of `tools/reel/cut.txt`. The clips go to `.work/reel`. The cut has no hero segment now, because its two clips came from an older thread and are deleted. |
+| A before and after video again | 1. Put the old game in `.work/before` (`git archive 6d1ba24 game`, see the second section). 2. `bash tools/reel/batch.sh before tools/reel/beats.txt`, then the same with `after` (`FORCE=1` records a clip again). 3. `FORCE=1 bash tools/reel/cut.sh <out.mp4>` builds the segments of `tools/reel/cut.txt`. The clips go to `.work/reel`. The cut has no hero segment now, because its two clips came from an older thread and are deleted. |
 | One beat of the showcase as a sheet of pictures | `SHEET=1 bash tools/reel/reel.sh <before\|after> <beat>`. The beat names are in `tools/reel/beats.txt`. |
 | Build the leaf atlas, the mark textures, the place of Medusa | `bash tools/flora.sh`, `bash tools/fx.sh`, `bash tools/medusa.sh place` |
 
@@ -495,7 +542,11 @@ Two test limits are looser than before, because the old values needed fists and 
 | `flora.gd`, `growth.gd` | Generated trees, bushes, ivy and ground plants for each stage |
 | `carve.gd` | Import script of the boss models and the hero: edge data in each skin mesh, and the split skin of Talos |
 | `hydra_moves.gd`, `minotaur_moves.gd` | The attacks of the Hydra and the Minotaur. `hydra.gd` and `minotaur.gd` keep the choice of attacks and the last stand. |
-| `whip.gd` | The tail of Medusa as a chain of mass points |
+| `whip.gd`, `swathe.gd` | The tail of Medusa as a chain of mass points, and the warning that has the shape of its path |
+| `coast.gd` | The waterline of the Hydra: distance to the pool, points and angles on the bank |
+| `boulder.gd` | One stone from a distance field, its cracks and its pieces |
+| `minotaur_wake.gd` | The title pose and the intro of the Minotaur |
+| `plinth.gd`, `pigeons.gd` | The plinth and the pigeons of the statue of Talos |
 
 ## The hero
 
