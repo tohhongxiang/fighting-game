@@ -40,6 +40,7 @@ func _initialize() -> void:
 		"foot slides": func() -> void: f.call().feet[1].pos.x += 0.05,
 		"knee points away from the foot": func() -> void: f.call().feet[0].yaw += PI,
 		"head breaks from the neck": func() -> void: f.call().look = Vector3(0, 1.6, 0),
+		"palm faces outward | arm": func() -> void: f.call().hands[0].palm.basis = f.call().hands[0].palm.basis.rotated(Vector3.UP, PI),
 		"in his own body | axe in torso": func() -> void:
 			main.titan._break_axe()
 			main.titan._blade_driven = true

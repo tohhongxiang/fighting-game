@@ -20,7 +20,7 @@ func _initialize() -> void:
 	await process_frame
 	main.travel(main.stage_of("minotaur"))
 	var asked := OS.get_cmdline_user_args()
-	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _a_horn_ploughs_the_floor, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_tears_his_axe_out_of_the_floor, _a_skipped_scene_leaves_no_trace, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle, _the_slab_never_leaves_his_palm, _the_last_quarter_starts_his_last_stand, _the_last_stand_works_without_an_axe, _his_last_stand_is_faster, _a_chain_leaves_him_breathless, _a_pillar_stops_the_last_run, _he_breaks_pillars_in_the_first_runs, _the_fall_stops_his_last_attacks, _he_hurries_only_before_a_strike, _nothing_hides_the_hero, _the_loincloth_keeps_its_shape, _the_loincloth_trails_and_comes_to_rest, _the_loincloth_survives_a_cut, _his_charge_opens_each_wing, _he_never_runs_on_the_spot, _a_shut_wing_stops_the_hero, _his_last_stand_opens_every_wing, _a_wing_is_no_safe_place, _a_restart_shuts_the_wings]
+	var tests: Array[Callable] = [_a_pillar_holds_his_horns, _no_pillar_no_hold, _a_broken_hold_closes_the_ring, _he_throws_the_axe_twice, _low_stone_blocks_nothing, _he_fights_at_the_back_wall, _walls_break_in_the_charge, _a_horn_ploughs_the_floor, _his_palm_stays_inward, _walls_stop_shots_and_the_hero, _the_maze_changes_at_half_health, _hoofs_stay_planted, _strikes_land_on_their_circle, _hits_stay_inside_their_warning, _a_still_player_loses, _wind_ups_stay_on_the_screen, _every_attack_can_be_dodged, _broken_parts_remove_their_attacks, _a_broken_horn_is_gone, _a_break_during_each_attack_is_safe, _a_struck_slab_stuns_him, _an_amphora_stuns_him, _the_bones_bring_him_down, _a_pillar_catches_the_axe, _kneel_offers_the_ring, _he_tears_his_axe_out_of_the_floor, _a_skipped_scene_leaves_no_trace, _every_attack_ends_at_the_edges, _last_hit_ends_the_fight, _nothing_moves_after_death, _hydra_leads_to_the_minotaur, _the_arm_follows_the_boulder, _the_throw_keeps_his_shoulder, _each_ground_slam_has_a_circle, _the_slab_never_leaves_his_palm, _the_last_quarter_starts_his_last_stand, _the_last_stand_works_without_an_axe, _his_last_stand_is_faster, _a_chain_leaves_him_breathless, _a_pillar_stops_the_last_run, _he_breaks_pillars_in_the_first_runs, _the_fall_stops_his_last_attacks, _he_hurries_only_before_a_strike, _nothing_hides_the_hero, _the_loincloth_keeps_its_shape, _the_loincloth_trails_and_comes_to_rest, _the_loincloth_survives_a_cut, _his_charge_opens_each_wing, _he_never_runs_on_the_spot, _a_shut_wing_stops_the_hero, _his_last_stand_opens_every_wing, _a_wing_is_no_safe_place, _a_restart_shuts_the_wings]
 	if asked.size() == 2:
 		tests = tests.slice(int(asked[0]), tests.size(), int(asked[1]))
 	for test in [_fight_can_be_finished] if "bots" in asked else tests:
@@ -232,6 +232,23 @@ func _a_horn_ploughs_the_floor() -> void:
 				_check(tips.max() > 3.0, "%s: only one horn is on the floor, the other is at %.1f m" % [row, tips.max()])
 		_check(ploughs > 1 and least > -0.05, "%s: a horn ploughs in %d frames and nothing goes through the floor, lowest %.2f m" % [row, ploughs, least])
 		_check(rubs == 0, "%s: his snout stays off the floor, %d frames below 0.3 m" % [row, rubs])
+
+
+func _his_palm_stays_inward() -> void:
+	for row: Array in [["charge", true], ["gore", true], ["charge", false], ["gore", false]]:
+		_fresh()
+		_bare()
+		main.player.position = Vector3(0, 0, 14)
+		if not row[1]:
+			him.take("axe", 999.0, 0.0, false)
+		_play(80)
+		_force(row[0])
+		var out := 0
+		for i in 60:
+			_play(1)
+			var hand: RefCounted = him.frame.hands[1]
+			out += int(i > 20 and (hand.palm.basis.x.normalized() as Vector3).dot(him.frame.chest.basis.x.normalized()) < 0.2)
+		_check(out == 0, "%s, with axe %s: the palm of his right hand faces his body, wrong in %d frames" % (row + [out]))
 
 
 func _walls_stop_shots_and_the_hero() -> void:

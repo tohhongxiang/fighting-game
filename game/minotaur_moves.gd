@@ -661,6 +661,7 @@ func _ready_to_run(t: int, tell: int) -> void:
 
 
 func _trail_arms() -> void:
+	frame.hands[1].trails = true
 	_blade_to = frame.base() * Vector3(12.0, 4.4, -4.0)
 	_blade_gain = 2.0
 	_normal_to = Vector3(0, 1, 0.2)

@@ -9,10 +9,11 @@ const LIMB_SIZES := {upper = 1.35, fore = 1.35, hand = 0.95, thigh = 1.45, shin 
 const BLADE := 3.4
 
 var _landed := {}
+var _outward := {}
 
 
 func _init(game: Node3D) -> void:
-	limits = LIMITS.merged({"knee folds too far": 166.0, "head breaks from the neck": 75.0, "in his own body": 0.9})
+	limits = LIMITS.merged({"knee folds too far": 166.0, "head breaks from the neck": 75.0, "palm faces outward": 45.0, "in his own body": 0.9})
 	super(game)
 
 
@@ -162,6 +163,8 @@ func _check_angles() -> void:
 		_note("stretches", "arm", maxf(top.length(), low.length()), joint, side)
 		_note("elbow folds too far", "arm", rad_to_deg(top.angle_to(low)), joint, side)
 		_note("arm behind the back", "arm", rad_to_deg(asin(clampf(-top.normalized().dot(chest.z), -1.0, 1.0))), joint, side)
+		_outward[side] = _outward.get(side, 0.0) + 1.0 if (hand.palm.basis.x.normalized() as Vector3).dot(chest.x) < -0.4 else 0.0
+		_note("palm faces outward", "arm", _outward[side], hand.pos, side)
 	for foot: RefCounted in f.feet:
 		var side := "left" if foot.side < 0.0 else "right"
 		var top: Vector3 = foot.limb.upper.transform.basis.y

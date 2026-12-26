@@ -185,6 +185,7 @@ Thirteen agents rebuilt the look and the motion of all four bosses in one night 
 - **Print the real pose beside the wanted pose.** `INERTIA` added 14° of lean to each run, and the head went 2 m into the floor. The pose numbers looked correct.
 - **A beam that turns must first stand still in its lane.** Hold it at least 12 frames, or it hits outside the warning.
 - **When a limb meets the floor, turn the limb, not the body.** A lift of the whole trunk made his hips hop.
+- **The palm faces the body when an arm hangs.** When a weapon trails behind the boss, keep the hand and turn the shaft in the grip. Look at the back of the fist in a side view.
 - **Two or eight bot fights prove nothing about balance.** Compare 60 fights of each version.
 
 ## Attacks that must be dodged

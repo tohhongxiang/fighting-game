@@ -4,9 +4,9 @@ Date: 26 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
 ## The fair hits and the bull charge (26 December, the newest work)
 
-The user could not use the computer, and asked for three fixes from the list of open faults. The user did not see the result yet.
+The user could not use the computer, and asked for three fixes from the list of open faults. The user saw the first video, found the wrong wrist of the Minotaur, and said "the rest is ok". The user did not play it yet.
 
-- **Show the user first:** `.work/film/bull_charge_fixes.mp4` (11 MB, before above after). Git ignores this file.
+- **Show the user first:** `.work/film/bull_charge_fixes.mp4` (16 MB, before above after, with the correct wrist). Git ignores this file.
 - **The commit is on GitHub.** Push with `git push origin main:master`, only when the user asks.
 
 | Fault | Cause | Fix | Where |
@@ -16,6 +16,7 @@ The user could not use the computer, and asked for three fixes from the list of 
 | Talos: the fall after a knockdown in the air hurt the hero | The circle came too late, and a knockdown must not punish the player | The fall does no damage | `titan.gd` `_tick_drop()` |
 | Minotaur: snout and horns up to 2 m in the floor in the charge and the horn strike | `INERTIA` added up to 14° of lean in the whole run | The bull pose (see below) | `minotaur_moves.gd` `_plough()`, `minotaur_frame.gd` `trunk()` |
 | Hero: her leg folds too far in the run and at a hit | At a hit her hips fell 25 cm in one frame, but the raised foot stayed in place | A raised foot moves with the hips (`flinch()`). A knee folds to 125° at most (`LEG_FOLD`), and more only in a roll. | `hero_rig.gd` |
+| Minotaur: the wrist of the axe hand was turned by 180° (found by the user) | The thumb always pointed along the shaft to the blade, so the hand turned palm-out when the axe trailed behind him | The hand turns half a turn on the shaft while the axe trails (`trails`, `turned`, `REGRIP`). An empty hand does not turn. | `minotaur_frame.gd` `_pose_arms()` |
 
 **The bull pose.** The user asked for the charge of a bull in a Spanish bullfight as the reference. The pictures are `.work/film/ref_bull_photos.jpg` and `.work/film/ref_bull_charge_1914.jpg`. The bull stands with a level head and lowers it in the first strides. The muzzle goes just above the sand, the shoulders stay the highest point, and at the contact he throws the head up. One photo shows a horn that ploughs the sand. So one horn of the Minotaur ploughs the floor with sparks, and the sides change with each charge. `trunk()` rolls his head when a horn meets the floor.
 
@@ -23,15 +24,15 @@ The user could not use the computer, and asked for three fixes from the list of 
 
 - All 34 test suites pass on the final code. Each new test failed on the old code or without its fix.
 - 60 bot fights for each version of the Minotaur: 187 s and 12.3 hits a minute before, 172 s and 12.2 now.
-- Two Opus reviewers: bugs 9, regressions 9, code 8.5. The two last points of the code review are in the code now, but the reviewers did not score them.
+- Opus reviewers: bugs 9, regressions 9, code 9 for the last version.
+- **No hit without a warning** in 730 games of Talos and 690 games of Medusa.
+- The Minotaur, old and new game with the same measure (230 games each, frames a minute): head in the floor 56 to 0, palm outward 165 to 5.5, head jumps 1.3 to 0.9, head in a building 10.2 to 14.4.
 - The bot test of the Minotaur has a limit of 420 s (300 s before), because 2 of 60 fights of the old code were longer than 296 s.
 
-**Not finished: the audit**
+**The audit is finished.** The lists of all four bosses are saved (230 games each).
 
-- The audit of the four bosses ran on the copy `.work/fix` when this text was written. Its results go to `.work/logs/new_<boss>.txt`. If a file is empty or absent, run `BOSS=<boss> bash tools/audit.sh 230` again.
-- The lists `tools/audit_known*.json` are the old ones. Look at the pictures, then save the lists with `ACCEPT=1`. The Minotaur list must change, because the audit now checks his head in the charge, and the horn has its true length.
-- An audit of an earlier version of this work printed `NEW shakes | head` for the Minotaur (0.1 frames a minute) and three lines `REPLAY DIFFERS`. The cause is not known.
-- Delete `.work/fix`, `.work/before`, `.work/abl` and `.work/audit_base` after that. They are private copies.
+- New rows of the Minotaur come from a more exact measure: the audit now sees the whole horn, checks his head in the charge, and has the check `palm faces outward`.
+- `REPLAY DIFFERS`: two rows of the Minotaur (`leg in leg | stomp` and `hero in his body | axe | flurry`) give another value in the replay for the pictures. The first one also occurs in the old game (`6572be9`). Something is not seeded, or state stays from the game before. The cause is not known. The replay runs only when the audit takes pictures.
 
 **Small faults that remain:** the nose ring goes into the floor when he staggers after a wall (0.9 m), is stuck in a pillar (0.7 m) or kneels after a charge (1.4 m). It was deeper before.
 
@@ -208,7 +209,7 @@ The video of these changes was deleted in the cleanup of 25 December. The showca
 
 ## First action in the new thread
 
-1. Finish the audit (first section). Then ask the user what they think of `.work/film/bull_charge_fixes.mp4`, of `.work/film/arena_round.mp4` and of the game in play: the four intros with their sound, the shape of each arena, the whip of Medusa, the crowd of heads of the Hydra. Fix that first: one item, one picture before and after.
+1. Ask the user what they think of `.work/film/bull_charge_fixes.mp4`, of `.work/film/arena_round.mp4` and of the game in play: the four intros with their sound, the shape of each arena, the whip of Medusa, the crowd of heads of the Hydra. Fix that first: one item, one picture before and after.
 2. Read "Open faults" in the section of the arena round and "Open faults that the lead knows" in the second one.
 3. Look at the audit pictures of each boss (`BOSS=<boss> bash tools/audit.sh`): the lists were saved without a look at each page.
 4. Then link the levels, as the user asked before the pass: part powers and inheritance. The user answered the open decisions (first section), and said that this comes later. Ask before you start. See [the start of part powers](#start-of-part-powers-and-inheritance).

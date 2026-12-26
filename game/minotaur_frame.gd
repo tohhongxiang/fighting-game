@@ -65,6 +65,7 @@ const LEAST := 3.3
 const KNEE_OUT := 0.3
 const WRIST_TURN := 0.9
 const WRIST_SPIN := 0.12
+const REGRIP := 0.07
 const TWIST_MOST := 1.5
 const CAP_SHARE := 0.55
 
@@ -87,6 +88,8 @@ class Hand:
 	var open := 0.0
 	var open_to := 0.0
 	var haft := Vector3.ZERO
+	var trails := false
+	var turned := 0.0
 	var limb: Limb
 	var way := Vector3.DOWN
 	var palm := Transform3D.IDENTITY
@@ -405,9 +408,14 @@ func _pose_arms() -> void:
 			var kept := hand.grain.slide(fore).normalized()
 			hand.grain = haft if kept == Vector3.ZERO else kept.rotated(fore, clampf(kept.signed_angle_to(haft, fore) * 0.25, -WRIST_SPIN, WRIST_SPIN))
 			haft = hand.grain
-		else:
-			hand.grain = haft
 		var held := fore.slide(haft).normalized()
+		if hand.haft == Vector3.ZERO:
+			hand.turned = 0.0
+		else:
+			hand.turned = move_toward(hand.turned, float(hand.trails), REGRIP)
+			haft = haft.rotated(held, PI * hand.turned * side)
+			hand.grain = haft
+		hand.trails = false
 		if held.dot(fore) < cos(WRIST_TURN):
 			held = fore.slerp(held, clampf(WRIST_TURN / maxf(fore.angle_to(held), 0.01), 0.0, 1.0)).normalized()
 			haft = haft.slide(held).normalized()
