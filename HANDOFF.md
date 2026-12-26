@@ -47,7 +47,7 @@ The user played the game after the aesthetics pass and gave ten points, then ask
 - Medusa: in 1 of 230 audit games her gaze hit without a warning. The cause is not known.
 - Nobody listened to the new sounds (horn, hum, hiss, quarrel). The sizes of the hall and of the crossing also stand as numbers in `hall.gdshader` and `ground.gdshader`.
 
-**The computer may have bad memory.** On 26 December one object in the git repository (`music.wav`) had wrong bits, and 3 of about 50 recorded clips too. In the pass before, one source file had one wrong bit. The object is repaired. Run `git fsck --full` and the tests before you trust a strange error, and check each video with `ffmpeg -v error -i <file> -f null -`.
+**The memory (RAM) of the computer has a fault.** On 26 December, git showed damaged objects two times. The pack file on the disk is correct (proved with an unbuffered copy, `robocopy /J`). Only the copy in the RAM had wrong bits. Three of about 50 recorded clips and one source file in the pass before also had wrong bits. The two modules are Geil CL36-48-48 D5-6000, and they run at 4800. Until the user replaced or tested them: do not run `git gc` or `git repack`, compare `git ls-files | git hash-object --stdin-paths` with the index after large work, and check each video with `ffmpeg -v error -i <file> -f null -`. A backup of `.git` is in `.work/git_backup_20261226`.
 
 ## The aesthetics pass (24 to 25 December)
 
