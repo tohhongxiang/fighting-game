@@ -19,6 +19,7 @@ const FULL := Vector3(4.0, 3.6, 4.0)
 const CROSSWISE := Transform3D(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, -0.8, 0))
 const RING_SPEED := 18.0 / 60.0
 const RING_END := 34.0
+const RING_CALM := 12
 const SLABS := 56
 const BULLET_SPEED := 4.5
 const BULLET_FRAMES := 24
@@ -926,6 +927,8 @@ func ring(center: Vector3, wait := 0, element := "") -> void:
 			var size := (0.8 + 0.5 * sin(i * 7.3)) * (1.0 if element == "" else 1.5)
 			var tilt := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, (0.7 if element == "" else -0.5) + 0.3 * sin(i * 3.1))
 			slabs.multimesh.set_instance_transform(i, Transform3D(tilt.scaled(Vector3.ONE * size), Vector3(cos(a), 0, sin(a)) * (radius - 0.7 + 0.3 * sin(i * 5.7)) + Vector3(0, (0.25 if element == "" else 0.7) * size, 0)))
+		if t < wait + RING_CALM:
+			return false
 		main.hit_ring(center, radius, 0.65, "Shock ring" if element == "" else "Frost wave", element)
 		if element != "":
 			main.touch(element, center + Build.flat(main.player.position - center).normalized() * radius, 2.0)

@@ -437,6 +437,12 @@ func _sweep_can_be_rolled() -> void:
 
 
 func _ring_can_be_rolled() -> void:
+	main.player.position = Vector3(3.4, 0, 6)
+	main.hazards.ring(Vector3(0, 0, 6))
+	main.titan._pause = 1 << 30
+	_play(11)
+	_check(main.player.health == 5, "a ring shows itself before it hurts")
+	main.restart(11)
 	var starts := range(60, 105)
 	var clean := _count_clean(func() -> Callable: return main.titan._stomp, Vector3(6, 0, 10), starts, Vector2(-0.7, -0.7))
 	print("  start frames that beat the shock ring: %d of %d" % [clean, starts.size()])
