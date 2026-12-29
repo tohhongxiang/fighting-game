@@ -6,7 +6,7 @@ Date: 29 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
 The user plays on a MacBook Air M4 now, and the game ran at about 7 fps at 4K. The goal was 120 fps at 4K. The game reaches 54 to 84 fps (36 to 53 when the Mac is hot). The numbers, pictures and limits are in [the report](docs/mac-performance/README.md).
 
-- **The work is on the branch `mac-performance`.** It is not pushed.
+- **The work is on `master` and on GitHub.** On the Mac the local branch is `master`, so push with `git push origin master`, only when the user asks.
 - **macOS uses the Mobile renderer, Windows keeps Forward+.** Put each Mac-only change behind `Lean.on()` (`lean.gd`), or behind `CURRENT_RENDERER == RENDERER_MOBILE` in a shader.
 - **The Mobile renderer has no SSAO, SSIL, SDFGI, volumetric fog or subsurface scattering.** Do not switch them on there, because Godot prints a warning for each one. `sky.gd` returns from `_air()` before them.
 - **The game starts in full screen** (`_ready()` in `main.gd`). A script that sets `main.manual = true` before it adds the scene stays in a window. Do not use the project setting for this: `--windowed` does not switch it off, so the films would be in full screen too.
