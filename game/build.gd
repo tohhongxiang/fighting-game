@@ -95,6 +95,41 @@ static func box(size: Vector3) -> BoxMesh:
 	return m
 
 
+static func quilt(whole: Rect2, dense: Rect2, near: float, far: float) -> ArrayMesh:
+	var rows := [_cuts(whole, dense, 0, near, far), _cuts(whole, dense, 1, near, far)]
+	var wide: int = rows[0].size()
+	var points := PackedVector3Array()
+	var ups := PackedVector3Array()
+	var order := PackedInt32Array()
+	for z: float in rows[1]:
+		for x: float in rows[0]:
+			points.append(Vector3(x, 0, z))
+			ups.append(Vector3.UP)
+	for k: int in rows[1].size() - 1:
+		for i in wide - 1:
+			var at := k * wide + i
+			order.append_array([at, at + 1, at + wide, at + 1, at + wide + 1, at + wide])
+	var lists := []
+	lists.resize(Mesh.ARRAY_MAX)
+	lists[Mesh.ARRAY_VERTEX] = points
+	lists[Mesh.ARRAY_NORMAL] = ups
+	lists[Mesh.ARRAY_INDEX] = order
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, lists)
+	mesh.custom_aabb = AABB(Vector3(whole.position.x, -2, whole.position.y), Vector3(whole.size.x, 4, whole.size.y))
+	return mesh
+
+
+static func _cuts(whole: Rect2, dense: Rect2, side: int, near: float, far: float) -> PackedFloat32Array:
+	var cuts := PackedFloat32Array([whole.position[side]])
+	while cuts[-1] < whole.end[side] - 0.01:
+		var at: float = cuts[-1]
+		var inside: bool = at >= dense.position[side] - 0.01 and at < dense.end[side] - 0.01
+		var stop: float = dense.position[side] if at < dense.position[side] - 0.01 else dense.end[side] if inside else whole.end[side]
+		cuts.append(minf(at + (near if inside else far), stop))
+	return cuts
+
+
 static func ball(radius: float) -> SphereMesh:
 	var m := SphereMesh.new()
 	m.radius = radius

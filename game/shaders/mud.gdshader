@@ -2,6 +2,9 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "bank.gdshaderinc"
+#if defined(BAKE) || defined(BAKED)
+#include "bake.gdshaderinc"
+#endif
 
 varying vec2 at;
 
@@ -16,6 +19,9 @@ void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	float far = min(smoothstep(1.0, 1.15, length((at - HUB) / OVAL)), 1.0);
 	VERTEX.y += clamp((swell(at) - 0.6) * 0.12, -0.045, 0.012) * (1.0 - far) + far * 0.02 - 2.2 * smoothstep(TIPS, TIPS - 8.0, at.y + 5.0 * (flat_noise(at * 0.22) - 0.5));
+#ifdef BAKE
+	POSITION = vec4(folded(at) * 2.0 - 1.0, 0.5, 1.0);
+#endif
 }
 
 vec2 split(vec2 p) {
@@ -76,6 +82,17 @@ void fragment() {
 	if (coast(at) < -0.45 && at.y > HUB.y || abs(at.x) < RADIUS - 0.45 && at.y <= HUB.y) {
 		discard;
 	}
+#ifdef BAKED
+	vec2 uv = folded(at);
+	vec3 bent = texture(pages[1], uv).rgb;
+	vec2 bend = bent.xy * 2.0 - 1.0;
+	ALBEDO = texture(pages[0], uv).rgb;
+	ROUGHNESS = bent.z;
+	SPECULAR = mix(0.55, 0.3, smoothstep(0.1, 0.9, bent.z));
+	AO = texture(pages[2], uv).g;
+	AO_LIGHT_AFFECT = 0.25;
+	NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(bend.x, sqrt(max(1.0 - dot(bend, bend), 0.0)), bend.y));
+#else
 	float px = max(length(dFdx(at)), length(dFdy(at)));
 	float close = 1.0 - smoothstep(0.045, 0.12, px);
 	float cover = grown(at);
@@ -144,4 +161,12 @@ void fragment() {
 	ROUGHNESS = mix(mix(0.95, 0.5, damp * (1.0 - 0.6 * lush)), 0.08, smoothstep(0.2, 0.9, pool));
 	SPECULAR = mix(0.3, 0.55, damp);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(bend.x, 0.0, bend.y));
+#ifdef BAKE
+	EMISSION = paged(ALBEDO, normalize(vec3(bend.x, 1.0, bend.y)), ROUGHNESS, METALLIC, AO);
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	METALLIC = 0.0;
+	ROUGHNESS = 1.0;
+#endif
+#endif
 }

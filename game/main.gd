@@ -11,6 +11,8 @@ const Sfx = preload("res://sfx.gd")
 const Eye = preload("res://camera.gd")
 const IMPACT = preload("res://shaders/impact.gdshader")
 const GRADE = preload("res://shaders/grade.gdshader")
+const FILM = preload("res://shaders/film.gdshader")
+const Lean = preload("res://lean.gd")
 
 const STAGES := [
 	{title = "Talos", note = "Bronze guardian of Crete", voice = "horn", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, overhead = 14.0, ground = CROSSING, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
@@ -80,6 +82,7 @@ var cinema: Cinema
 
 var _camera: Eye
 var _grade: ColorRect
+var _film: ColorRect
 var _drain := 0.0
 var _wet := 0.0
 var _clock := 0
@@ -101,6 +104,8 @@ var _insets := {}
 func _ready() -> void:
 	_bind_keys()
 	get_window().min_size = Vector2i(1280, 720)
+	if not manual:
+		get_window().mode = Window.MODE_FULLSCREEN
 	_camera = Eye.new()
 	_camera.main = self
 	add_child(_camera)
@@ -109,6 +114,12 @@ func _ready() -> void:
 	_present(0)
 	_grade = _screen(GRADE)
 	_grade.visible = true
+	if Lean.on():
+		Lean.fit(get_window())
+		get_window().size_changed.connect(Lean.fit.bind(get_window()))
+		_film = _screen(FILM)
+		for key: String in ["cool", "warm", "rich"]:
+			_grade.material.set_shader_parameter(key, 1.0 if key == "rich" else Color.WHITE)
 	_ink = _screen(IMPACT)
 	var hud := Hud.new()
 	hud.main = self
@@ -183,6 +194,8 @@ func restart(rng_seed := 0) -> void:
 	for mesh: GeometryInstance3D in _round.find_children("*", "GeometryInstance3D", true, false):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	street.furnish()
+	if Lean.on():
+		Lean.trim(self)
 	frame = 0
 	freeze = 0
 	broken = 0
@@ -272,7 +285,11 @@ func step(input: Dictionary) -> void:
 				sfx.music(true)
 	_drain = move_toward(_drain, 1.0 if phase == Phase.LOST else 0.0, 0.03 if phase == Phase.LOST else 1.0)
 	_wet = maxf(_wet - 0.015, 0.0)
-	street.sky.grade(_grade.material)
+	if _film:
+		_grade.visible = _wet > 0.0 or _drain > 0.0
+		_film.visible = not _grade.visible
+	else:
+		street.sky.grade(_grade.material)
 	_grade.material.set_shader_parameter("wet", _wet)
 	_grade.material.set_shader_parameter("drain", _drain)
 	_camera.tick()

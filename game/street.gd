@@ -1,6 +1,8 @@
 extends Node3D
 
 const Build = preload("res://build.gd")
+const Bake = preload("res://bake.gd")
+const Lean = preload("res://lean.gd")
 const Clutter = preload("res://clutter.gd")
 const Shrub = preload("res://flora.gd")
 const Heaven = preload("res://sky.gd")
@@ -41,7 +43,7 @@ var _wall := ShaderMaterial.new()
 var _kits := {}
 var _sun: DirectionalLight3D
 var _env: Environment
-var _ground: ShaderMaterial
+var _ground: MeshInstance3D
 
 
 func _ready() -> void:
@@ -54,13 +56,13 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	var sheet := PlaneMesh.new()
-	sheet.size = Vector2(210, 190)
-	sheet.subdivide_width = 209
-	sheet.subdivide_depth = 189
-	_ground = ShaderMaterial.new()
-	_ground.shader = GROUND
-	Build.add(self, sheet, _ground, Vector3(0, 0, -45))
+	var paint := ShaderMaterial.new()
+	paint.shader = GROUND
+	var near := 2.0 if Lean.on() else 1.0
+	_ground = Build.add(self, Build.quilt(Rect2(-105, -140, 210, 190), Rect2(-46, -43, 92, 76), near, 5.0 if Lean.on() else 1.0), paint)
+	if Lean.on():
+		_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Bake.lay(_ground, Rect2(-105, -140, 210, 190), Rect2(-46, -43, 92, 76))
 	var town := RandomNumberGenerator.new()
 	town.seed = 7
 	for side: float in [-1.0, 1.0]:
@@ -131,8 +133,8 @@ func _mouth(a: Vector2, b: Vector2) -> bool:
 
 
 func vein(power: float, lit: float) -> void:
-	_ground.set_shader_parameter("power", power)
-	_ground.set_shader_parameter("lit", lit)
+	_ground.material_override.set_shader_parameter("power", power)
+	_ground.material_override.set_shader_parameter("lit", lit)
 
 
 func furnish() -> void:

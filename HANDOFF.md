@@ -1,8 +1,22 @@
 # Handoff
 
-Date: 26 December 2026. Read this file first, then [PLAN.md](PLAN.md).
+Date: 29 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
-## The fair hits and the bull charge (26 December, the newest work)
+## The Mac performance round (29 December, the newest work)
+
+The user plays on a MacBook Air M4 now, and the game ran at about 7 fps at 4K. The goal was 120 fps at 4K. The game reaches 54 to 84 fps (36 to 53 when the Mac is hot). The numbers, pictures and limits are in [the report](docs/mac-performance/README.md).
+
+- **The work is on the branch `mac-performance`.** It is not pushed.
+- **macOS uses the Mobile renderer, Windows keeps Forward+.** Put each Mac-only change behind `Lean.on()` (`lean.gd`), or behind `CURRENT_RENDERER == RENDERER_MOBILE` in a shader.
+- **The Mobile renderer has no SSAO, SSIL, SDFGI, volumetric fog or subsurface scattering.** Do not switch them on there, because Godot prints a warning for each one. `sky.gd` returns from `_air()` before them.
+- **The game starts in full screen** (`_ready()` in `main.gd`). A script that sets `main.manual = true` before it adds the scene stays in a window. Do not use the project setting for this: `--windowed` does not switch it off, so the films would be in full screen too.
+- **After a change of `hash3()` in `shaders/noise.gdshaderinc`:** run `tools/bake_lattice.gd` with a window, because the Mac reads this noise from `assets/noise`.
+- **The scripts in `tools` look for Godot in the Windows folder.** On the Mac use `/Applications/Godot.app/Contents/MacOS/Godot`.
+- **Not done:** the audit, a play test, and a test on a real Windows computer.
+
+**Decisions for the user:** Is the softer picture on the Mac okay? Is a "performance mode" with 907 lines useful (101 fps on Talos, 60 on the Hydra)?
+
+## The fair hits and the bull charge (26 December)
 
 The user could not use the computer, and asked for three fixes from the list of open faults. The user saw the first video, found the wrong wrist of the Minotaur, and said "the rest is ok". The user did not play it yet.
 
@@ -138,7 +152,7 @@ The user asked for a new look and feel of the whole game, and slept while it was
 - Medusa: the tail in itself did not improve (about 1,460 frames a minute). A pounce hand can move 5.9 m in one frame when the hero stands beside her. After a pounce her brow is a little above sword reach for part of the rest. Her stone cars still have the full cyan line.
 - Hero: the blade can go up to 15 cm into her body for single frames at the start of a roll.
 - Effects: in a last stand 65% (Hydra) and 82% (Minotaur) of the small filler sprays are skipped by the emitter limit. The main dust of a hit always shows.
-- One file in a private copy of an agent had one changed bit with no edit. See "The computer may have bad memory" in the first section.
+- One file in a private copy of an agent had one changed bit with no edit. See "The computer may have bad memory" in the section "The fair hits and the bull charge".
 
 **Decisions of the lead that the user can change**
 
@@ -157,7 +171,7 @@ The user asked for a new look and feel of the whole game, and slept while it was
 - The game is a boss rush in Godot 4.8 with GDScript. Greek titans invade modern cities.
 - **Four bosses exist:** Talos (city), Hydra (flooded suburb), Minotaur (museum) and Medusa (glass towers). Each win opens the next boss. No other link between the fights exists yet.
 - Double-click [play.cmd](play.cmd). On the start screen, A and D select the titan.
-- **26 December:** the arena round (the first section). **25 December:** the aesthetics pass (the second section). The user played it, and the ten points of the arena round are the answer.
+- **26 December:** the arena round (its own section). **25 December:** the aesthetics pass (its own section). The user played it, and the ten points of the arena round are the answer.
 - **24 December, the thread before it:** three rounds of user feedback on the throws of Talos and the Minotaur and on the tail of Medusa. The user judged the videos of the first two rounds. The answer to the third round is in the tables below, and the pass built on it (the boulder on the palm, the whip tail).
 - All test suites pass. Git ignores the `.work` folder, so the videos are only on this computer.
 - All rounds are committed on `main` and pushed.
@@ -210,9 +224,9 @@ The video of these changes was deleted in the cleanup of 25 December. The showca
 ## First action in the new thread
 
 1. Ask the user what they think of `.work/film/bull_charge_fixes.mp4`, of `.work/film/arena_round.mp4` and of the game in play: the four intros with their sound, the shape of each arena, the whip of Medusa, the crowd of heads of the Hydra. Fix that first: one item, one picture before and after.
-2. Read "Open faults" in the section of the arena round and "Open faults that the lead knows" in the second one.
+2. Read "Open faults" in the section of the arena round and "Open faults that the lead knows" in the section of the aesthetics pass.
 3. Look at the audit pictures of each boss (`BOSS=<boss> bash tools/audit.sh`): the lists were saved without a look at each page.
-4. Then link the levels, as the user asked before the pass: part powers and inheritance. The user answered the open decisions (first section), and said that this comes later. Ask before you start. See [the start of part powers](#start-of-part-powers-and-inheritance).
+4. Then link the levels, as the user asked before the pass: part powers and inheritance. The user answered the open decisions (the section "The fair hits and the bull charge"), and said that this comes later. Ask before you start. See [the start of part powers](#start-of-part-powers-and-inheritance).
 
 **Answers of the user on 24 December**
 
@@ -427,7 +441,7 @@ Run these in Git Bash from the project folder. Each one finishes in less than 90
 | Pictures of the city, the light, the skins and the effects | `BOSS=city bash tools/film.sh <scene>`, and the same with `sky`, `skins`, `fx` (`STAGE=<boss>` selects the stage for `fx`) or `flora`. The scene names are in `game/tests/shots_<name>.gd`. |
 | Video of one boss: each attack at full speed and slow, then the last stand | `NAME=talos_weight ONLY=talos SCRIPT=showcase_talos bash tools/showcase.sh`, and `showcase_hydra`, `showcase_minotaur`, `showcase_medusa` |
 | A fight that starts in the last stand | The film scene `despair` of each boss. `DIRE=1` with the scene `play` (Medusa). In code: set the health to 24% and step. |
-| A before and after video again | 1. Put the old game in `.work/before` (`git archive 6d1ba24 game`, see the second section). 2. `bash tools/reel/batch.sh before tools/reel/beats.txt`, then the same with `after` (`FORCE=1` records a clip again). 3. `FORCE=1 bash tools/reel/cut.sh <out.mp4>` builds the segments of `tools/reel/cut.txt`. The clips go to `.work/reel`. The cut has no hero segment now, because its two clips came from an older thread and are deleted. |
+| A before and after video again | 1. Put the old game in `.work/before` (`git archive 6d1ba24 game`, see the section of the aesthetics pass). 2. `bash tools/reel/batch.sh before tools/reel/beats.txt`, then the same with `after` (`FORCE=1` records a clip again). 3. `FORCE=1 bash tools/reel/cut.sh <out.mp4>` builds the segments of `tools/reel/cut.txt`. The clips go to `.work/reel`. The cut has no hero segment now, because its two clips came from an older thread and are deleted. |
 | One beat of the showcase as a sheet of pictures | `SHEET=1 bash tools/reel/reel.sh <before\|after> <beat>`. The beat names are in `tools/reel/beats.txt`. |
 | Build the leaf atlas, the mark textures, the place of Medusa | `bash tools/flora.sh`, `bash tools/fx.sh`, `bash tools/medusa.sh place` |
 
@@ -466,6 +480,7 @@ cd game
 | Find script errors | `"$G" --headless --path . --quit-after 40` |
 | Balance over eight bot fights | `"$G" --headless --path . -s tests/balance.gd` |
 | Balance of another boss | The same command with `BOSS=hydra`, `minotaur` or `medusa` before it. Add `-- 3` for seed 3 only. |
+| Frame rate of a bot fight at 4K, one `BENCH` line | `"$G" --path . --fixed-fps 120 --disable-vsync -s tests/bench.gd`, with `BOSS=<boss>` or `SIZE=1920x1080` before it |
 | GPU time for each frame, mirror cameras included | `"$G" --path . --resolution 1920x1080 -s tests/perf.gd`, with `BOSS=hydra`, `minotaur` or `medusa` before it for another stage |
 
 The user may play while you work. Never stop a Godot process that you did not start. For risky changes, use a git worktree.
@@ -537,6 +552,7 @@ Two test limits are looser than before, because the old values needed fists and 
 | File in `game/` | Job |
 |---|---|
 | `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input. `STAGES` lists each titan with its place, objects and camera scenes. `travel()` changes the stage. |
+| `lean.gd`, `bake.gd`, `dome.gd` | Mac only: resolution, simple shadow meshes and LODs. Then the baked floors. Then the baked sky. |
 | `boss.gd` | The parts that each titan shares: health, stagger, attack state, flash on a hit |
 | `hydra.gd` | The attacks of the Hydra and the choice of the next attack |
 | `hydra_body.gd` | The rest of the Hydra: heads, stumps, damage, idle motion, necks that keep apart, claws, kneel, death |
@@ -749,7 +765,7 @@ Read PLAN sections 5 and 6 first. The rule: break a part, and the boss loses tha
 
 ### Decisions for the user
 
-The user answered all three on 26 December. The answers are in the first section.
+The user answered all three on 26 December. The answers are in the section "The fair hits and the bull charge".
 
 Later, not urgent: are the titans only mythical creatures, or half machine? (PLAN section 15)
 

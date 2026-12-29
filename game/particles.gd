@@ -64,14 +64,16 @@ const LOOKS := {
 }
 
 static var _made := {}
-static var _rock: Mesh
+static var _shapes := {}
 
 
 static func make(title: String, size := 1.0, tint := Color.WHITE) -> GPUParticles3D:
 	var look: Dictionary = LOOKS[title]
 	var key := "%s %.1f %s" % [title, size, tint.to_html()]
 	if not _made.has(key):
-		_made[key] = [_motion(look, size, tint), _shape(look)]
+		if not _shapes.has(title):
+			_shapes[title] = _shape(look)
+		_made[key] = [_motion(look, size, tint), _shapes[title]]
 	var node := GPUParticles3D.new()
 	node.amount = look.amount
 	node.lifetime = look.life
@@ -184,14 +186,13 @@ static func _shape(look: Dictionary) -> Mesh:
 		ribbon.material = Build.shade(SPARKLE)
 		return ribbon
 	elif look.has("rock"):
-		if _rock == null:
+		if not _shapes.has("rock"):
 			var bits := Build.parts("res://assets/city/street_bits.glb")
-			_rock = bits.Rock0.get_child(0).mesh
+			_shapes.rock = bits.Rock0.get_child(0).mesh.duplicate()
+			_shapes.rock.surface_set_material(0, Build.shade(RUBBLE))
 			for title: String in bits:
 				bits[title].free()
-		mesh = _rock.duplicate()
-		mesh.surface_set_material(0, Build.shade(RUBBLE))
-		return mesh
+		return _shapes.rock
 	elif look.has("drop"):
 		var drop := SphereMesh.new()
 		drop.radius = 0.36

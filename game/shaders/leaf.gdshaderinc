@@ -32,6 +32,9 @@ void vertex() {
 	vec3 wind = breeze(VERTEX.xz, TIME);
 	float shiver = sin(TIME * (3.1 + own.x * 2.0) + own.x * 40.0 + VERTEX.y * 1.7) * 0.35 + sin(TIME * 7.3 + own.x * 90.0) * 0.12;
 	VERTEX += lean(root, TIME) + (wind + (out_way + vec3(0.0, 0.4, 0.0)) * shiver * length(wind)) * COLOR.r * COLOR.r * flex;
+#if CURRENT_RENDERER == RENDERER_MOBILE
+	NORMAL = normalize(mix(NORMAL * sign(dot(NORMAL, CAMERA_POSITION_WORLD - VERTEX)), out_way, soft));
+#endif
 }
 
 void fragment() {

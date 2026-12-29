@@ -2,6 +2,9 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "noise.gdshaderinc"
+#if defined(BAKE) || defined(BAKED)
+#include "bake.gdshaderinc"
+#endif
 
 const float DISC = 30.0;
 const float RING = 19.0;
@@ -28,6 +31,9 @@ void vertex() {
 	float far = outside(at) * (1.0 - smoothstep(-2.4, -0.6, verge(at)));
 	sunk = mix((swell(at) - 0.62) * 0.11, (swell(at) - 0.7) * 1.1, far);
 	VERTEX.y += clamp(sunk, mix(-0.045, -0.5, far), mix(0.01, 0.12, far));
+#ifdef BAKE
+	POSITION = vec4(folded(at) * 2.0 - 1.0, 0.5, 1.0);
+#endif
 }
 
 float hollow(vec2 p, float road) {
@@ -73,6 +79,31 @@ float box(vec2 p, vec2 half_size) {
 }
 
 void fragment() {
+#ifdef BAKED
+	float px = max(fwidth(at.x), fwidth(at.y));
+	float far = length(at);
+	vec2 uv = folded(at);
+	vec3 skin = texture(pages[0], uv).rgb;
+	vec3 bent = texture(pages[1], uv).rgb;
+	vec3 kind = texture(pages[2], uv).rgb;
+	float spoke = min(abs(at.x) + 99.0 * step(26.0, abs(at.y)), abs(at.y) + 99.0 * step(29.0, abs(at.x))) + 99.0 * step(far, RING);
+	float inlay = min(abs(far - RING), spoke);
+	float along = inlay == spoke ? (abs(at.y) > abs(at.x) ? (at.y > 0.0 ? 26.0 - at.y : 47.7 + far) : 17.8 + far) : 7.0 + RING * abs(atan(at.x, at.y));
+	float bed = line(inlay, 0.32, px);
+	float metal_line = line(inlay, 0.25, px);
+	float beat = fract(along / 40.0 - TIME * 0.09);
+	float flow = power * smoothstep(along, along + 4.0, lit * 80.0) * (0.35 + 0.65 * smoothstep(0.55, 0.9, beat) * smoothstep(1.0, 0.92, beat));
+	float front = exp(-abs(along - lit * 80.0) * 0.3) * step(0.001, lit) * step(lit, 0.995);
+	flow += front * 9.0;
+	EMISSION = vec3(1.5, 0.72, 0.16) * flow * (line(inlay, 0.09, px) + 0.16 * metal_line + (0.05 + 0.12 * front) * exp(-inlay * 2.2) * (1.0 - metal_line)) * step(inlay, 9.0);
+	vec2 bend = bent.xy * 2.0 - 1.0;
+	ALBEDO = skin;
+	METALLIC = kind.r;
+	SPECULAR = 0.35;
+	ROUGHNESS = bent.z;
+	AO = kind.g;
+	NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(bend.x, sqrt(max(1.0 - dot(bend, bend), 0.0)), bend.y));
+#else
 	vec2 p = at;
 	vec3 ray = normalize(vec3(at.x, 0.0, at.y) - CAMERA_POSITION_WORLD);
 	float px = max(fwidth(at.x), fwidth(at.y));
@@ -270,4 +301,12 @@ void fragment() {
 	ROUGHNESS = rough;
 	AO = shade;
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(bend.x, 0.0, bend.y));
+#ifdef BAKE
+	EMISSION = paged(ALBEDO, normalize(vec3(bend.x, 1.0, bend.y)), ROUGHNESS, METALLIC, AO);
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	METALLIC = 0.0;
+	ROUGHNESS = 1.0;
+#endif
+#endif
 }

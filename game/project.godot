@@ -20,9 +20,11 @@ common/physics_interpolation=true
 [rendering]
 
 renderer/rendering_method="forward_plus"
+renderer/rendering_method.macos="mobile"
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.macos=2
 environment/ssao/quality=3
 environment/volumetric_fog/volume_size=160
 environment/volumetric_fog/volume_depth=128
@@ -30,6 +32,7 @@ lights_and_shadows/contact_shadow/enabled=true
 lights_and_shadows/contact_shadow/shadow_length=0.6
 lights_and_shadows/multi_bounce_occlusion/enabled=true
 anti_aliasing/quality/screen_space_aa=2
+anti_aliasing/quality/screen_space_aa.macos=0
 anti_aliasing/quality/use_debanding=true
 
 [shader_globals]
@@ -49,4 +52,16 @@ cue={
 mirror_rect={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 1)
+}
+cloud_slide={
+"type": "float",
+"value": 0.0
+}
+noise_lattice={
+"type": "sampler3D",
+"value": "res://assets/noise/lattice.res"
+}
+noise_corners={
+"type": "sampler3D",
+"value": "res://assets/noise/corners.res"
 }

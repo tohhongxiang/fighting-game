@@ -4,6 +4,18 @@ vec4 rough(vec3 p) {
 	vec3 i = floor(p);
 	vec3 f = fract(p);
 	vec3 u = f * f * (3.0 - 2.0 * f);
+#if CURRENT_RENDERER == RENDERER_MOBILE
+	vec4 low = textureLod(noise_corners, (i + 0.5) * LATTICE, 0.0);
+	vec4 high = textureLod(noise_corners, (i + vec3(0.5, 0.5, 1.5)) * LATTICE, 0.0);
+	float a = low.r;
+	float b = low.g;
+	float c = low.b;
+	float d = low.a;
+	float e = high.r;
+	float g = high.g;
+	float h = high.b;
+	float k = high.a;
+#else
 	float a = hash3(i);
 	float b = hash3(i + vec3(1, 0, 0));
 	float c = hash3(i + vec3(0, 1, 0));
@@ -12,6 +24,7 @@ vec4 rough(vec3 p) {
 	float g = hash3(i + vec3(1, 0, 1));
 	float h = hash3(i + vec3(0, 1, 1));
 	float k = hash3(i + vec3(1, 1, 1));
+#endif
 	vec3 one = vec3(b - a, c - a, e - a);
 	vec3 two = vec3(a - b - c + d, a - c - e + h, a - b - e + g);
 	float three = b + c - a - d + e - g - h + k;
@@ -43,9 +56,17 @@ Cell cells(vec3 p, float loose, float brick) {
 	vec3 one = vec3(9.0);
 	vec3 two = vec3(9.0);
 	vec3 home = base;
+#if CURRENT_RENDERER == RENDERER_MOBILE
+	vec4 low = textureLod(noise_corners, (base + 0.5) * LATTICE, 0.0);
+	vec4 high = textureLod(noise_corners, (base + vec3(0.5, 0.5, 1.5)) * LATTICE, 0.0);
+#endif
 	for (int i = 0; i < 8; i++) {
 		vec3 at = base + vec3(float(i & 1), float((i >> 1) & 1), float(i >> 2));
+#if CURRENT_RENDERER == RENDERER_MOBILE
+		float h = i < 4 ? low[i] : high[i - 4];
+#else
 		float h = hash3(at);
+#endif
 		float row = (fract(at.y * 0.5) * 4.0 - 1.0) * 0.25 * brick;
 		vec3 to = at + 0.5 + vec3(row, 0.0, row) + (vec3(h, fract(h * 57.31), fract(h * 113.7)) - 0.5) * loose - p;
 		if (dot(to, to) < dot(one, one)) {

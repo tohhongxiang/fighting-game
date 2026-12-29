@@ -52,6 +52,7 @@ var _pour := Particles.make("pour")
 
 func _build() -> void:
 	_sheet(preload("res://shaders/mud.gdshader"), Vector2(150, 110), Vector3(0, 0, 9.0), Vector2i(150, 110))
+	Bake.lay(get_child(-1), Rect2(-75, -46, 150, 110), Rect2(-41.447, -16.536, 82.895, 55.0))
 	_pond = _sheet(preload("res://shaders/pond.gdshader"), POND, Vector3(0, 0.02, SOUTH - POND.y * 0.5), Vector2i(260, 150))
 	_pond.set_shader_parameter("pool", Vector4(POOL.position.x, POOL.position.y, POOL.size.x, POOL.size.y))
 	_float(_pond, POND)
@@ -296,12 +297,16 @@ func _catch() -> void:
 func _sheet(shader: Shader, size: Vector2, at: Vector3, cuts := Vector2i.ZERO) -> ShaderMaterial:
 	var sheet := PlaneMesh.new()
 	sheet.size = size
+	if Lean.on():
+		cuts /= 2
 	sheet.subdivide_width = cuts.x
 	sheet.subdivide_depth = cuts.y
 	var paint := ShaderMaterial.new()
 	paint.shader = shader
 	var node := Build.add(self, sheet, paint, at)
 	node.extra_cull_margin = 10.0
+	if Lean.on():
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return paint
 
 

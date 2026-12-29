@@ -3,6 +3,7 @@ extends Node3D
 const Build = preload("res://build.gd")
 const Flora = preload("res://flora.gd")
 const BITS := "res://assets/city/clutter.glb"
+const Lean = preload("res://lean.gd")
 const ROCKS := "res://assets/city/street_bits.glb"
 const ART := "res://assets/city/decals/%s.png"
 const STOREY := 0.7
@@ -211,6 +212,8 @@ func _plant() -> void:
 		if row.title in SMALL:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
+		if Lean.on():
+			Lean.slim(node)
 	for title: String in bits:
 		bits[title].free()
 

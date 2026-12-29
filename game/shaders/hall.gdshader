@@ -3,11 +3,19 @@ render_mode specular_schlick_ggx;
 
 #include "noise.gdshaderinc"
 #include "key.gdshaderinc"
+#if defined(BAKE) || defined(BAKED)
+#include "bake.gdshaderinc"
+#endif
 
 const float WIDE = 16.4;
 const float LANE = 1.5;
 const float OUTER = 14.9;
 const float CORE = 4.4;
+#ifdef BAKE
+#define CUTS 0
+#else
+#define CUTS cut_count
+#endif
 const vec3 PLAIN = vec3(0.17, 0.175, 0.19);
 
 uniform vec4 cuts[32];
@@ -21,6 +29,9 @@ varying float calm;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef BAKE
+	POSITION = vec4(folded(at.xz) * 2.0 - 1.0, 0.5, 1.0);
+#endif
 }
 
 float inside(float d, float soft) {
@@ -93,6 +104,23 @@ void fragment() {
 	float edge = edge_of(p);
 	float wing = wing_of(p);
 	calm = smoothstep(-2.0, 1.0, max(edge, wing)) * smoothstep(14.0, 28.0, -VERTEX.z);
+#ifdef BAKED
+	vec2 spot_ = folded(p);
+	vec3 color = texture(pages[0], spot_).rgb;
+	vec3 bent = texture(pages[1], spot_).rgb;
+	vec3 kind = texture(pages[2], spot_).rgb;
+	vec2 bow = bent.xy * 2.0 - 1.0;
+	float brass = kind.r * (1.0 - 0.7 * calm);
+	float wild = 0.5;
+	float grit = 0.5;
+	if (cut_count > 0) {
+		wild = noise3(vec3(p * 2.4, 6.0).xzy);
+		grit = noise3(vec3(p * 9.0, 2.0).xzy);
+	}
+#else
+#ifdef BAKE
+	calm = 0.0;
+#endif
 	vec2 q = p;
 	float r = length(q);
 	float vein;
@@ -197,10 +225,11 @@ void fragment() {
 	color = mix(color, vec3(0.42, 0.4, 0.37), score * 0.28);
 	color *= 1.0 - 0.6 * max(max(joint, crack * 0.8), gone * 0.6);
 	color = mix(color, vec3(0.23, 0.2, 0.165), dirty * 0.5);
+#endif
 	color = mix(color, PLAIN, 0.5 * calm);
 	float slit = 9.0;
 	float broke = 0.0;
-	for (int i = 0; i < cut_count; i++) {
+	for (int i = 0; i < CUTS; i++) {
 		vec2 a = cuts[i].xy, b = cuts[i].zw;
 		vec2 d = b - a;
 		float far = length(p - a - d * clamp(dot(p - a, d) / max(dot(d, d), 0.01), 0.0, 1.0));
@@ -218,12 +247,18 @@ void fragment() {
 	float shade = 1.0 - smoothstep(0.0, 1.1, slit);
 	color = mix(color, vec3(0.3, 0.27, 0.23) * (0.45 + 0.6 * layers(vec3(p * 2.4, 4.0).xzy)) * (0.7 + 0.5 * grit), broke);
 	color *= (1.0 - 0.8 * trench) * (1.0 - 0.35 * shade * (1.0 - broke));
+#ifdef BAKED
+	vec3 lump = broke > 0.0 ? slope(vec3(p.x, 3.0, p.y) * 5.0) * 0.5 * broke : vec3(0.0);
+	vec3 normal = normalize(vec3(bow.x + lump.x, sqrt(max(1.0 - dot(bow, bow), 0.0)), bow.y + lump.z));
+	float rough = clamp(mix(bent.z + 0.4 * (max(kind.g, max(shade * wild, broke)) - kind.g), 0.95, broke), 0.12, 1.0);
+#else
 	dirty = max(dirty, max(shade * wild, broke));
 	vec3 tilt = vec3(hash3(vec3(own, 1.0, 2.0)) - 0.5, 0.0, hash3(vec3(own, 2.0, 5.0)) - 0.5) * 0.02;
 	vec3 lump = slope(vec3(p.x, 0.0, p.y) * 0.8) * 0.035 + slope(vec3(p.x, 3.0, p.y) * 5.0) * (0.006 + 0.2 * gone + 0.5 * broke);
 	vec3 normal = normalize(vec3(0.0, 1.0, 0.0) + vec3(tilt.x + lump.x, 0.0, tilt.z + lump.z));
 	float rough = mix(0.16, 0.44, worn) + 0.4 * dirty + 0.35 * max(joint, gone) + 0.3 * score + 0.08 * vein + 0.12 * grit * worn;
 	rough = clamp(mix(max(rough, brass * 0.42), 0.95, broke) + (1.0 - gloss) * 0.3, 0.12, 1.0);
+#endif
 	float polish = (1.0 - smoothstep(0.14, 0.72, rough)) * glassy;
 	vec3 view = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 	float bare = pow(1.0 - clamp(view.y, 0.0, 1.0), 4.0);
@@ -246,6 +281,13 @@ void fragment() {
 	SPECULAR = mix(0.45, 0.12, glassy);
 	AO = 1.0 - 0.6 * shade;
 	AO_LIGHT_AFFECT = 0.3;
+#ifdef BAKE
+	EMISSION = paged(color, normal, rough, brass, dirty);
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	METALLIC = 0.0;
+	ROUGHNESS = 1.0;
+#endif
 }
 
 void light() {

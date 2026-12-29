@@ -51,6 +51,8 @@ const POOLS := ["acid", "water", "ice", "gas"]
 const Reflection = preload("res://reflection.gd")
 const ARROW_FRAMES := 78
 
+static var _sleeve := Build.shade(preload("res://shaders/halo.gdshader"))
+
 
 func _ready() -> void:
 	super()
@@ -976,6 +978,8 @@ func _tracer(from: Vector3, to: Vector3) -> void:
 	var paint := Build.paint(Color(2.6, 1.0, 0.7, 0.8), true)
 	paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	var line := Build.add(self, _pipe(0.13), paint)
+	if Lean.on():
+		Build.add(line, _pipe(1.1), _sleeve)
 	_track("bit", line, func(t: int, _node: Node3D) -> bool:
 		var left := 1.0 - float(t) / TRACER_FRAMES
 		line.transform = Transform3D(_along(to - from).scaled_local(Vector3(left, from.distance_to(to), left)), (from + to) * 0.5)

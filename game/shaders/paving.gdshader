@@ -4,6 +4,9 @@ render_mode specular_schlick_ggx;
 #include "noise.gdshaderinc"
 #include "grain.gdshaderinc"
 #include "caustic.gdshaderinc"
+#if defined(BAKE) || defined(BAKED)
+#include "bake.gdshaderinc"
+#endif
 
 const vec2 SLAB = vec2(3.4, 2.2);
 const vec3 GLASS_TINT = vec3(0.62, 0.9, 0.84);
@@ -21,6 +24,9 @@ void vertex() {
 	float quiet = 1.0 - smoothstep(0.0, 2.0, inland);
 	VERTEX.y -= mix(0.03, 0.09, min(quiet, 1.0)) * noise3(vec3(at.xz * 0.21, 3.0));
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef BAKE
+	POSITION = vec4(folded(at.xz) * 2.0 - 1.0, 0.5, 1.0);
+#endif
 }
 
 vec3 snake(vec2 p) {
@@ -53,6 +59,19 @@ float joint(vec2 p, out vec2 id, out vec2 lean) {
 }
 
 void fragment() {
+#ifdef BAKED
+	vec2 uv = folded(at.xz);
+	vec3 bent = texture(pages[1], uv).rgb;
+	vec3 kind = texture(pages[2], uv).rgb;
+	vec2 bend = bent.xy * 2.0 - 1.0;
+	ALBEDO = texture(pages[0], uv).rgb;
+	METALLIC = kind.r;
+	ROUGHNESS = bent.z;
+	SPECULAR = mix(0.7, 0.45, smoothstep(0.05, 0.3, bent.z));
+	AO = kind.g;
+	AO_LIGHT_AFFECT = 0.4;
+	NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(bend.x, sqrt(max(1.0 - dot(bend, bend), 0.0)), bend.y));
+#else
 	vec3 look = normalize(at - CAMERA_POSITION_WORLD);
 	vec2 px = max(fwidth(at.xz), vec2(0.001));
 	float far = length(px);
@@ -136,6 +155,14 @@ void fragment() {
 	bend += vec3(-dip.x, 0.0, -dip.y) * mix(0.8, 3.0, max(moss, chip));
 	bend = mix(bend * close, vec3(0.0), pool);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(0.0, 1.0, 0.0) + bend), 0.0)).xyz);
+#ifdef BAKE
+	EMISSION = paged(ALBEDO, normalize(vec3(0.0, 1.0, 0.0) + bend), ROUGHNESS, METALLIC, AO);
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	METALLIC = 0.0;
+	ROUGHNESS = 1.0;
+#endif
+#endif
 }
 
 float window(vec2 q, vec2 size, float soft) {

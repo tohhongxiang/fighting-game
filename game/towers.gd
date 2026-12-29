@@ -178,7 +178,8 @@ func _floor() -> void:
 					tool.set_color(Color(clampf(_inland(part[k]) / 8.0, 0.0, 1.0), 0, 0))
 					tool.add_vertex(Vector3(part[k].x, 0, part[k].y))
 	tool.index()
-	Build.add(self, tool.commit(), paving)
+	var whole := bounds.grow(1.0)
+	Bake.lay(Build.add(self, tool.commit(), paving), whole, whole.grow(-0.1 * whole.size.x) if whole.size.x < whole.size.y else whole.grow(-0.1 * whole.size.y))
 	Build.add(self, _skirt(shape, SLAB), Build.paint(Color("5a6067")), Vector3(0, -0.1, 0))
 
 

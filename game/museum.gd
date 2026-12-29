@@ -58,13 +58,14 @@ func _build() -> void:
 	_case.shader = CASE
 	_linen.shader = LINEN
 	_linen.set_shader_parameter("size", BANNER)
-	var sheet := PlaneMesh.new()
-	sheet.size = Vector2(SIDE * 2.0 + 28.0, 146)
+	var wide := Vector2(SIDE * 2.0 + 28.0, 146)
+	var sheet := Build.quilt(Rect2(wide * -0.5, wide), Rect2(-42, -49, 84, 66), 200.0, 200.0)
 	var ground := Build.add(self, sheet, _floor, Vector3(0, 0, 14))
 	ground.layers = Build.WATER
+	Bake.lay(ground, Rect2(wide.x * -0.5, -59, wide.x, 146), Rect2(-42, -35, 84, 66), func(flat: ShaderMaterial) -> void: _floor = flat)
 	if DisplayServer.get_name() != "headless":
 		var mirrored := Reflection.of(main)
-		mirrored.lay(ground, _floor, sheet.size)
+		mirrored.lay(ground, _floor, wide)
 		_floor.set_shader_parameter("glassy", 1.0)
 	for i in REAR.size():
 		var x := (i - 3.5) * BAY

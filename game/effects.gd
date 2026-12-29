@@ -10,6 +10,7 @@ const SHOCK = preload("res://shaders/shock.gdshader")
 const HAZE = preload("res://shaders/haze.gdshader")
 const FLASH = preload("res://shaders/flash.gdshader")
 const Cap = preload("res://cap.gd")
+const Lean = preload("res://lean.gd")
 const FALL := 0.022
 const FLASH_KNEE := 6.0
 const VAST := 9.0
@@ -51,7 +52,7 @@ func _ready() -> void:
 	scars = Scars.new()
 	scars.main = main
 	add_child(scars)
-	if RenderingServer.get_rendering_device() and main._camera.compositor == null:
+	if not Lean.on() and RenderingServer.get_rendering_device() and main._camera.compositor == null:
 		main._camera.compositor = Compositor.new()
 		main._camera.compositor.compositor_effects = [Cap.new()] as Array[CompositorEffect]
 

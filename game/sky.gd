@@ -3,6 +3,13 @@ extends Node3D
 const Build = preload("res://build.gd")
 const SKY = preload("res://shaders/sky.gdshader")
 const SHADE = preload("res://shaders/shade.gdshader")
+const Lean = preload("res://lean.gd")
+const Dome = preload("res://dome.gd")
+const SKY_LEAN = preload("res://shaders/sky_lean.gdshader")
+const AIR = preload("res://shaders/air.gdshader")
+const CUBE := 16
+const HAZE := 0.11
+const VEIL := {Talos = 2.4, Hydra = 2.8, Minotaur = 0.7, Medusa = 1.8}
 const PUFFS := 84
 const SKYLINE := -80.0
 const BANKS := {Talos = AABB(Vector3(-70, -6, -92), Vector3(140, 48, 76)), Hydra = AABB(Vector3(-80, -6, -92), Vector3(160, 44, 80)), Minotaur = AABB(Vector3(-38, -2, -36), Vector3(76, 34, 60)), Medusa = AABB(Vector3(-90, -46, -96), Vector3(180, 58, 78))}
@@ -44,8 +51,11 @@ var _paint := ShaderMaterial.new()
 var _shade := ShaderMaterial.new()
 var _bank := FogMaterial.new()
 var _where: AABB
+var _veil := 1.0
 var _drift := 0.0
 var _last := Vector2.INF
+var _air_paint: ShaderMaterial
+var _dome: Dome
 
 
 static func puff() -> NoiseTexture3D:
@@ -65,11 +75,15 @@ static func puff() -> NoiseTexture3D:
 func _init(title: String) -> void:
 	_plan = LOOKS[title]
 	_where = BANKS[title]
+	_veil = VEIL[title]
 
 
 func _ready() -> void:
-	_paint.shader = SKY
-	_paint.set_shader_parameter("puff", puff())
+	_paint.shader = SKY_LEAN if Lean.on() else SKY
+	if Lean.on():
+		_dome = Dome.new(_paint)
+		add_child(_dome)
+	_feed("puff", puff())
 	_air()
 	var world := WorldEnvironment.new()
 	world.environment = env
@@ -103,6 +117,8 @@ func _ready() -> void:
 	_bank.edge_fade = 0.45
 	add_child(bank)
 	_cover()
+	if Lean.on():
+		_thin()
 	get_parent().ready.connect(_open, CONNECT_ONE_SHOT)
 	blend(0.0, 0.0)
 
@@ -156,6 +172,13 @@ func _air() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.2
 	env.tonemap_agx_contrast = 1.5
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.2
+	env.set_glow_level(4, 0.2)
+	if Lean.on():
+		return
 	env.ssao_enabled = true
 	env.ssao_radius = 2.6
 	env.ssao_intensity = 2.8
@@ -168,16 +191,48 @@ func _air() -> void:
 	env.volumetric_fog_length = 125.0
 	env.volumetric_fog_ambient_inject = 0.0
 	env.volumetric_fog_sky_affect = 1.0
-	env.glow_enabled = true
-	env.glow_intensity = 0.6
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.2
-	env.set_glow_level(4, 0.2)
 	env.sdfgi_enabled = true
 	env.sdfgi_cascades = 4
 	env.sdfgi_min_cell_size = 0.4
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_bounce_feedback = 0.4
+
+
+func _thin() -> void:
+	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sun.light_angular_distance = 0.0
+	env.adjustment_enabled = true
+	_air_paint = Build.shade(AIR, {low = _where.position, high = _where.end})
+	_air_paint.render_priority = Material.RENDER_PRIORITY_MIN
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE
+	var node := Build.add(self, sheet, _air_paint)
+	node.custom_aabb = AABB(Vector3.ONE * -500.0, Vector3.ONE * 1000.0)
+	node.layers = Build.SUN
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+
+
+func _cube() -> ImageTexture3D:
+	const LUMA := Vector3(0.2126, 0.7152, 0.0722)
+	var cool := Vector3(look.cool.srgb_to_linear().r, look.cool.srgb_to_linear().g, look.cool.srgb_to_linear().b)
+	var warm := Vector3(look.warm.srgb_to_linear().r, look.warm.srgb_to_linear().g, look.warm.srgb_to_linear().b)
+	cool /= cool.dot(LUMA)
+	warm /= warm.dot(LUMA)
+	var layers: Array[Image] = []
+	for b in CUBE:
+		var bytes := PackedByteArray()
+		for g in CUBE:
+			for r in CUBE:
+				var shot := Vector3(r, g, b) / (CUBE - 1.0)
+				shot *= Vector3.ONE.lerp(cool.lerp(warm, smoothstep(0.02, 0.62, shot.dot(LUMA))), 0.28)
+				shot = (Vector3.ONE * shot.dot(LUMA)).lerp(shot, look.rich).clampf(0.0, 1.0) * 255.0
+				bytes.append_array([roundi(shot.x), roundi(shot.y), roundi(shot.z)])
+		layers.append(Image.create_from_data(CUBE, CUBE, false, Image.FORMAT_RGB8, bytes))
+	var cube := ImageTexture3D.new()
+	cube.create(Image.FORMAT_RGB8, CUBE, CUBE, CUBE, false, layers)
+	return cube
 
 
 func blend(fury: float, dread: float) -> void:
@@ -199,16 +254,27 @@ func blend(fury: float, dread: float) -> void:
 	env.fog_light_color = look.veil
 	env.fog_aerial_perspective = look.open
 	env.fog_depth_end = look.far
-	_paint.set_shader_parameter("sun", sun.basis.z)
-	_paint.set_shader_parameter("light", look.glow)
+	_feed("sun", sun.basis.z)
+	_feed("light", look.glow)
 	env.volumetric_fog_albedo = look.mist
 	_bank.albedo = look.mist
-	_paint.set_shader_parameter("power", look.glare)
-	_paint.set_shader_parameter("low", maxf(fury, dread))
+	_feed("power", look.glare)
+	_feed("low", maxf(fury, dread))
 	for key: String in ["dust", "veil", "shade", "cover"]:
-		_paint.set_shader_parameter(key, look[key])
+		_feed(key, look[key])
 	_shade.set_shader_parameter("sun", sun.basis.z)
 	_shade.set_shader_parameter("cover", look.gloom)
+	if _air_paint:
+		env.adjustment_color_correction = _cube()
+		_air_paint.set_shader_parameter("mist", look.mist * look.sun * look.shaft * look.power * HAZE)
+		_air_paint.set_shader_parameter("thin", look.fog * _veil)
+
+
+func _feed(key: String, value: Variant) -> void:
+	if _dome:
+		_dome.feed(key, value)
+	else:
+		_paint.set_shader_parameter(key, value)
 
 
 func grade(film: ShaderMaterial) -> void:
@@ -220,5 +286,10 @@ func _process(delta: float) -> void:
 	_drift += delta * look.pace
 	var eye := get_viewport().get_camera_3d()
 	_bank.density = look.bank * (1.0 - 0.75 * smoothstep(26.0, 38.0, eye.position.y if eye else 0.0))
-	_paint.set_shader_parameter("drift", _drift)
+	if _air_paint:
+		_air_paint.set_shader_parameter("thick", _bank.density * _veil)
+	if _dome:
+		_dome.drift = _drift
+	else:
+		_paint.set_shader_parameter("drift", _drift)
 	_shade.set_shader_parameter("drift", _drift)

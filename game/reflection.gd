@@ -2,6 +2,7 @@ extends SubViewport
 
 const Build = preload("res://build.gd")
 const Ripples = preload("res://ripples.gd")
+const Lean = preload("res://lean.gd")
 const SIZE := Vector2i(640, 360)
 const REACH := 100.0
 const LOWEST := 0.4
@@ -21,6 +22,7 @@ var _wet := {}
 var _basin: Ripples
 var _clock := 0
 var _from: Environment
+var _tick := -1
 
 
 static func of(main: Node) -> SubViewport:
@@ -68,9 +70,13 @@ func _ready() -> void:
 	use_hdr_2d = true
 	msaa_3d = Viewport.MSAA_DISABLED
 	positional_shadow_atlas_size = 0
+	if Lean.on():
+		mesh_lod_threshold = 6.0
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_lens.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_lens.cull_mask = 0xFFFFF & ~Build.WATER
+	if Lean.on():
+		_lens.cull_mask = Lean.SEEN | Build.ACTORS
 	add_child(_lens)
 
 
@@ -121,6 +127,11 @@ func _process(_delta: float) -> void:
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS if seen.has_area() else SubViewport.UPDATE_DISABLED
 	if not seen.has_area():
 		return
+	if Lean.on():
+		if Engine.get_physics_frames() == _tick:
+			render_target_update_mode = SubViewport.UPDATE_DISABLED
+			return
+		_tick = Engine.get_physics_frames()
 	get_parent().street._sun.layers = Build.SUN
 	_match(eye.get_world_3d().environment)
 	_aim(eye.get_global_transform_interpolated().origin, seen)
