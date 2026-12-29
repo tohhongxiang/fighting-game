@@ -548,6 +548,7 @@ func _sweep_hit(title: String) -> void:
 	var arm := Build.flat(_blade - frame.at)
 	var past := Build.flat(_blade_was - frame.at)
 	var off := arm.signed_angle_to(gap, Vector3.UP)
+	main.trace(["pill", frame.at + arm.normalized() * 3.0, frame.at + arm.normalized() * WHIRL_RADIUS, 0.3])
 	var swept := absf(past.signed_angle_to(arm, Vector3.UP)) + 0.2
 	if gap.length() < WHIRL_RADIUS and gap.length() > 3.0 and off < 0.2 and off > -swept:
 		main.hit_point(main.player.position, 1.0, title)

@@ -62,6 +62,8 @@ var hit_shake := 0.0
 var full_effects := true
 var on_gamepad := false
 var manual := false
+var tracing := false
+var areas := []
 var marked := {}
 var marked_hit := 0.0
 var hit_at := Vector3.ZERO
@@ -124,6 +126,11 @@ func _ready() -> void:
 	var hud := Hud.new()
 	hud.main = self
 	add_child(hud)
+	if OS.is_debug_build() and not manual:
+		var lab: CanvasLayer = load("res://lab/lab.gd").new()
+		lab.name = "Lab"
+		lab.main = self
+		add_child(lab)
 
 
 func _screen(shader: Shader) -> ColorRect:
@@ -471,6 +478,11 @@ func lock(from: Vector3, way: Vector3) -> Dictionary:
 	return found
 
 
+func trace(shape: Array) -> void:
+	if tracing:
+		areas.append(shape)
+
+
 func hit_circle(center: Vector3, radius: float, title: String, fire := true, element := "") -> void:
 	if title != "":
 		hit_point(center, radius + Player.RADIUS, title, element)
@@ -481,22 +493,26 @@ func hit_circle(center: Vector3, radius: float, title: String, fire := true, ele
 
 
 func hit_point(center: Vector3, radius: float, title: String, element := "") -> bool:
+	trace(["disc", center, radius - Player.RADIUS])
 	return Build.flat(player.position - center).length() < radius and _hurt(center, title, element)
 
 
 func hit_box(center: Vector3, half: Vector2, title: String, element := "") -> void:
 	var gap := player.position - center
+	trace(["lane", center - Vector3(half.x, 0, 0), center + Vector3(half.x, 0, 0), half.y])
 	if absf(gap.x) < half.x + Player.RADIUS and absf(gap.z) < half.y + Player.RADIUS:
 		_hurt(center, title, element)
 
 
 func hit_box_turned(center: Vector3, way: Vector3, half: Vector2, title: String) -> void:
 	var gap := Build.flat(player.position - center)
+	trace(["lane", center - way * half.y, center + way * half.y, half.x])
 	if absf(gap.dot(way)) < half.y + Player.RADIUS and gap.slide(way).length() < half.x + Player.RADIUS:
 		_hurt(center, title)
 
 
 func hit_lane(from: Vector3, to: Vector3, half: float, title: String, element := "") -> void:
+	trace(["pill", from, to, half])
 	if near_line(player.position, Build.flat(from), Build.flat(to), half + Player.RADIUS):
 		_hurt(Geometry3D.get_closest_point_to_segment(player.position, Build.flat(from), Build.flat(to)), title, element)
 
@@ -607,6 +623,8 @@ func regrown(at: Vector3) -> void:
 
 
 func hit_ring(center: Vector3, radius: float, half: float, title: String, element := "") -> void:
+	trace(["disc", center, radius - half])
+	trace(["disc", center, radius + half])
 	if absf(Build.flat(player.position - center).length() - radius) < half:
 		_hurt(center, title, element)
 

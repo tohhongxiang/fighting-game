@@ -742,6 +742,7 @@ func _between(beat: int) -> Array[PackedVector3Array]:
 func _tail_hits(beat: int, title: String) -> void:
 	for path in _between(beat):
 		for i in path.size() - 1:
+			main.trace(["pill", path[i], path[i + 1], SWEEP_HALF - main.Player.RADIUS])
 			if main.near_line(main.player.position, Build.flat(path[i]), Build.flat(path[i + 1]), SWEEP_HALF):
 				main.hit_point(main.player.position + (Build.flat(path[i]) - main.player.position).normalized() * 0.4, 1.0, title)
 

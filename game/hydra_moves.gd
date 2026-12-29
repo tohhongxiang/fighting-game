@@ -924,6 +924,8 @@ func _arc(way: float, u: float) -> Vector3:
 
 func _hit_arc(at: Vector3, along: float, away: float, half: float, title: String, element := "") -> void:
 	var hero: Vector3 = main.player.position
+	var turn := along / (Coast.RADIUS + away)
+	main.trace(["pill", Coast.point(Coast.angle(at) - turn, away), Coast.point(Coast.angle(at) + turn, away), half])
 	var off := absf(wrapf(Coast.angle(hero) - Coast.angle(at), -PI, PI)) * (Coast.RADIUS + away)
 	if off < along + main.Player.RADIUS and absf(Coast.at(hero) - away) < half + main.Player.RADIUS:
 		main._hurt(at, title, element)

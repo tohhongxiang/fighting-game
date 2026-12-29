@@ -140,6 +140,8 @@ func _draw_start() -> void:
 	var go: String = "LB" if main.on_gamepad else "Space"
 	var wide := _key_width(go, "Fight", 1.35)
 	_key(go, "Fight", Vector2(size.x - left - wide, size.y - 146), 1.35, 1.0 if fmod(_since, 1.4) < 1.0 else 0.55)
+	if OS.is_debug_build():
+		_key("L", "Test lab", Vector2(size.x - left - _key_width("L", "Test lab"), 60))
 
 
 func _draw_boss() -> void:

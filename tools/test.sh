@@ -26,6 +26,9 @@ for boss in minotaur medusa; do
 		suite "$boss$part" tests/test_$boss.gd -- $part 4
 	done
 done
+for part in talos hydra minotaur medusa hero; do
+	suite "lab_$part" tests/test_lab.gd -- $part
+done
 wait
 suite input tests/test_input.gd
 wait

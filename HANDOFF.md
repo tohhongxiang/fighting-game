@@ -2,7 +2,19 @@
 
 Date: 29 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
-## The Mac performance round (29 December, the newest work)
+## The test lab (29 December, the newest work)
+
+The user asked for a debug interface in the game, to examine each attack, map, animation and effect. The user did not try it yet. It is on `master` and on GitHub.
+
+- **Open it:** press **L** in the game, or run `godot --path . -- lab minotaur cleave` in `game` (boss and attack are optional). The code is in [game/lab](game/lab). It exists only in a debug build.
+- **What it shows:** each attack in each phase, the scenes, broken parts, the hero animations, elements, arena events, all particles and all sounds. It has seven cameras, a timeline, slow motion, single frames, hit zones and a photo button (`.work/lab`). A part that you break stays broken in the next attacks.
+- **How the timeline works:** the lab saves the input of each frame. To go back, it starts a new round with the same seed and plays the frames again (0.2 to 1 second). So state that stays after `restart()` can give a different picture. `calm_street()` in `acts.gd` resets the state of the Hydra pond. After 1800 frames without a stop, the lab cannot go back. It starts again.
+- **Damage areas:** the red lines come from `main.trace()`, which each `hit_...` function in `main.gd` calls. If you write a hit test of your own in a boss file, call `main.trace()` there too. The tidal wave and the venom balls have no red lines yet.
+- **Near limit of the boss camera:** `SIZES` in `view.gd` cuts away scenery in front of the boss. If the number is too small, the picture cuts the boss or the ground, and that looks like a fault of the game.
+- **When you add an attack, an animation or an arena event:** add one row to the tables in `lab/acts.gd`. `tests/test_lab.gd` then tests it. Particles and sounds appear without a new row.
+- **The lab uses `main.manual = true`,** the same as the tests. The game does not read input or move by itself then.
+
+## The Mac performance round (29 December)
 
 The user plays on a MacBook Air M4 now, and the game ran at about 7 fps at 4K. The goal was 120 fps at 4K. The game reaches 54 to 84 fps (36 to 53 when the Mac is hot). The numbers, pictures and limits are in [the report](docs/mac-performance/README.md).
 
@@ -480,6 +492,7 @@ cd game
 | Find script errors | `"$G" --headless --path . --quit-after 40` |
 | Balance over eight bot fights | `"$G" --headless --path . -s tests/balance.gd` |
 | Balance of another boss | The same command with `BOSS=hydra`, `minotaur` or `medusa` before it. Add `-- 3` for seed 3 only. |
+| Test lab, with one attack | `"$G" --path . -- lab hydra breath` |
 | Frame rate of a bot fight at 4K, one `BENCH` line | `"$G" --path . --fixed-fps 120 --disable-vsync -s tests/bench.gd`, with `BOSS=<boss>` or `SIZE=1920x1080` before it |
 | GPU time for each frame, mirror cameras included | `"$G" --path . --resolution 1920x1080 -s tests/perf.gd`, with `BOSS=hydra`, `minotaur` or `medusa` before it for another stage |
 
@@ -553,6 +566,7 @@ Two test limits are looser than before, because the old values needed fists and 
 |---|---|
 | `main.gd` | Rules, phases, hits, hitstop, impact frames, last shot, input. `STAGES` lists each titan with its place, objects and camera scenes. `travel()` changes the stage. |
 | `lean.gd`, `bake.gd`, `dome.gd` | Mac only: resolution, simple shadow meshes and LODs. Then the baked floors. Then the baked sky. |
+| `lab/` | The test lab: `lab.gd` (time and replay), `acts.gd` (tables of attacks and events), `panel.gd` (buttons), `view.gd` (cameras), `marks.gd` (hit zones) |
 | `boss.gd` | The parts that each titan shares: health, stagger, attack state, flash on a hit |
 | `hydra.gd` | The attacks of the Hydra and the choice of the next attack |
 | `hydra_body.gd` | The rest of the Hydra: heads, stumps, damage, idle motion, necks that keep apart, claws, kneel, death |
