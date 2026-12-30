@@ -66,6 +66,7 @@ const KNEE_OUT := 0.3
 const WRIST_TURN := 0.9
 const WRIST_SPIN := 0.12
 const REGRIP := 0.07
+const ROLL := 0.6
 const TWIST_MOST := 1.5
 const CAP_SHARE := 0.55
 
@@ -401,20 +402,21 @@ func _pose_arms() -> void:
 		if elbow == Vector3.ZERO:
 			elbow = chest * _own(ELBOW, side)
 		var fore := (hand.pos - elbow).normalized()
-		var haft := hand.haft if hand.haft != Vector3.ZERO else (chest.basis.orthonormalized() * Vector3(-0.25 * side, 0.2, 1.0)).slide(fore).normalized()
-		if hand.haft == Vector3.ZERO:
-			if hand.face != Vector3.ZERO:
-				haft = fore.cross(-hand.face).normalized() * side
+		var body := chest.basis.orthonormalized()
+		var face := hand.face if hand.face != Vector3.ZERO else body * Vector3(-side, -0.3, -0.2 + 1.5 * maxf(fore.dot(body.y), 0.0))
+		var haft := hand.haft
+		var held := fore
+		if haft == Vector3.ZERO:
+			haft = face.cross(fore).normalized() * side
 			var kept := hand.grain.slide(fore).normalized()
 			hand.grain = haft if kept == Vector3.ZERO else kept.rotated(fore, clampf(kept.signed_angle_to(haft, fore) * 0.25, -WRIST_SPIN, WRIST_SPIN))
 			haft = hand.grain
-		var held := fore.slide(haft).normalized()
-		if hand.haft == Vector3.ZERO:
 			hand.turned = 0.0
 		else:
 			hand.turned = move_toward(hand.turned, float(hand.trails), REGRIP)
-			haft = haft.rotated(held, PI * hand.turned * side)
+			haft = haft.rotated(fore.slide(haft).normalized(), PI * hand.turned * side)
 			hand.grain = haft
+			held = (fore.slide(haft) + haft.cross(face) * side * ROLL * clampf(1.0 - 2.0 * fore.dot(body.y), 0.0, 1.0)).normalized()
 		hand.trails = false
 		if held.dot(fore) < cos(WRIST_TURN):
 			held = fore.slerp(held, clampf(WRIST_TURN / maxf(fore.angle_to(held), 0.01), 0.0, 1.0)).normalized()

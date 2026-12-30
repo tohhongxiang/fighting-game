@@ -166,14 +166,14 @@ func _roar(t: int) -> bool:
 		_sink_to = 1.6 * u
 		_lean_to = Vector3(0.5 * u, 0, 0)
 		_look_to = Vector3(0.1, 0, 0)
-		_blade_to = frame.base() * Vector3(11.0, 2.0, 8.0)
+		_blade_to = frame.base() * Vector3(9.4, 2.4, 7.8)
 	elif t < 58:
 		_sink_to = -0.5
 		_lean_to = Vector3(-0.32, 0.06 * sin(t * 0.7), 0)
 		_look_to = Vector3(-0.24, 0.14 * sin(t * 0.55), 0.05 * sin(t * 0.9))
 		_jaw_to = 0.62
 		_heat = 1.0
-		_blade_to = frame.base() * Vector3(15.0, 13.0, 2.0)
+		_blade_to = frame.base() * Vector3(12.6, 17.0, 3.0)
 		_normal_to = frame.base().basis * Vector3(0.2, 0.3, 1.0)
 		frame.hands[1].goal = frame.base() * Vector3(9.6, 11.5, 2.4)
 		frame.hands[0].goal = frame.base() * Vector3(-11.0, 11.0, 4.0)
@@ -267,7 +267,7 @@ func _raise_axe(t: int, strike: int, base: Transform3D) -> void:
 	_elbow_out(frame.hands[1])
 	_blade_gain = 2.0
 	_blade_to = base * _blade_from.bezier_interpolate(Vector3(13.5, 8.0, 7.0), Vector3(10.0, 20.0, -1.0), Vector3(3.0, 17.2, -8.2), u) + _tremble(0.15 * u)
-	frame.hands[1].goal = base * Vector3(7.6, 5.4, 4.0).bezier_interpolate(Vector3(9.0, 10.0, 6.5), Vector3(6.0, 18.0, 5.0), Vector3(0.5, 18.6, -1.2), u)
+	frame.hands[1].goal = base * REST_GRIP.bezier_interpolate(Vector3(9.0, 10.0, 6.5), Vector3(6.0, 18.0, 5.0), Vector3(0.5, 18.6, -1.2), u)
 
 
 func _chop(k: int, base: Transform3D) -> void:
@@ -540,7 +540,7 @@ func _stumble(k: int, rest: int) -> void:
 	_look_to = Vector3(-0.3, 0.12 * sin(k * 0.17), 0.12 * sin(k * 0.13))
 	_jaw_to = 0.4
 	_blade_to = frame.base() * Vector3(9.0, BLADE_LOW + 0.2, 7.5)
-	hand.goal = frame.base() * Vector3(7.4, 4.6, 2.5)
+	hand.goal = frame.base() * Vector3(8.6, 4.4, 2.0)
 
 
 func _sweep_hit(title: String) -> void:
@@ -708,7 +708,7 @@ func _skid(k: int) -> bool:
 	_look_to = Vector3(-0.25, 0.35 * sin(k * 0.16) * (1.0 - brakes), 0.15 * sin(k * 0.21))
 	_jaw_to = 0.4
 	frame.hands[0].goal = frame.base() * Vector3(-10.0, 7.5, 3.5)
-	_blade_to = frame.base() * Vector3(12.0, 5.0, 4.0)
+	_blade_to = frame.base() * Vector3(11.4, 5.0, 6.0)
 	if k == 1:
 		main.sfx.play("scrape")
 		main.sfx.play("rock")
@@ -936,9 +936,9 @@ func _draw_back(t: int, whip: int) -> void:
 	_jaw_to = 0.3 * u
 	_blade_gain = 1.8
 	_blade_to = base * REST_BLADE.bezier_interpolate(Vector3(13.0, 5.0, 7.0), Vector3(16.0, 7.0, 0.0), Vector3(14.0, 8.0, -5.0), u) + _tremble(0.14 * u)
-	frame.hands[1].goal = base * Vector3(7.6, 5.4, 3.2).lerp(Vector3(10.0, 8.6, 2.2), u)
+	frame.hands[1].goal = base * REST_GRIP.lerp(Vector3(10.0, 8.6, 2.2), u)
 	frame.hands[1].gain = 2.0
-	frame.hands[0].goal = base * Vector3(-8.4, 5.2, 3.2).lerp(Vector3(-5.0, 8.4, 10.0), u)
+	frame.hands[0].goal = base * REST_LEFT.lerp(Vector3(-5.0, 8.4, 10.0), u)
 	frame.hands[0].open_to = 0.8
 	_normal_to = Vector3.UP
 	_axe_heat = u
@@ -1130,7 +1130,7 @@ func _stomp(t: int) -> bool:
 		_look_to = Vector3(0.1, 0, -0.16 * side)
 		_heat = maxf(_heat, 0.7 * u)
 		frame.hands[0].goal = base * Vector3(-10.0, 9.5, 3.0)
-		_blade_to = base * Vector3(14.0, 9.0, 5.0)
+		_blade_to = base * Vector3(10.6, 8.6, 7.0)
 		_warm(beat, tell, foot.pos + Vector3.UP * foot.lift)
 	elif beat <= tell:
 		var run := (beat - tell + STOMP_DROP + 1.0) / (STOMP_DROP + 1.0)
@@ -1151,7 +1151,7 @@ func _stomp(t: int) -> bool:
 		_jaw_to = 0.6
 		frame.hands[0].goal = base * Vector3(-9.0, 4.0, 5.0)
 		frame.hands[0].gain = 2.4
-		_blade_to = base * Vector3(13.0, 3.6, 6.0)
+		_blade_to = base * Vector3(10.0, 3.0, 7.5)
 		if beat == tell:
 			foot.lift = 0.0
 			_bob += 0.6
@@ -1228,6 +1228,7 @@ func _hurl(t: int) -> bool:
 			_drive_throw()
 		else:
 			_carry_through(after)
+		frame.hands[1].trails = true
 		_blade_to = base * Vector3(12.0, 5.6, -3.0)
 		_blade_gain = 1.6
 		frame.feet[0].heel = 0.8 * u
@@ -1584,8 +1585,8 @@ func _reel(t: int, frames: int) -> bool:
 	_look_to = Vector3(-0.05 if t > 10 else -0.6, 0.3 * sin(t * 0.11), 0.2 * sin(t * 0.08))
 	_jaw_to = 0.45
 	frame.hands[0].goal = frame.base() * Vector3(-4.6, 4.4, 9.0)
-	_blade_to = frame.base() * Vector3(12.0, BLADE_LOW + 0.2, 6.0)
-	frame.hands[1].goal = frame.base() * Vector3(7.8, 4.0, 3.5)
+	_blade_to = frame.base() * Vector3(9.4, BLADE_LOW + 0.2, 7.6)
+	frame.hands[1].goal = frame.base() * Vector3(8.8, 4.0, 2.4)
 	if t == 0:
 		main.sfx.play("cry")
 	return t >= frames

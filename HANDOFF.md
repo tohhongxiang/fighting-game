@@ -32,6 +32,7 @@ The user plays on a MacBook Air M4 now, and the game ran at about 7 fps at 4K. T
 
 The user could not use the computer, and asked for three fixes from the list of open faults. The user saw the first video, found the wrong wrist of the Minotaur, and said "the rest is ok". The user did not play it yet.
 
+- **Hands of the Minotaur, 30 December:** the user saw that the wrists were still wrong in the walk. The second fix is on `master` with the Mac round and the test lab. All 39 test suites pass, and the audit list is saved. The user did not see it yet. Film on the Windows computer: `.work/film/minotaur_palms.mp4` (before beside after).
 - **Show the user first:** `.work/film/bull_charge_fixes.mp4` (16 MB, before above after, with the correct wrist). Git ignores this file.
 - **The commit is on GitHub.** Push with `git push origin main:master`, only when the user asks.
 
@@ -42,7 +43,8 @@ The user could not use the computer, and asked for three fixes from the list of 
 | Talos: the fall after a knockdown in the air hurt the hero | The circle came too late, and a knockdown must not punish the player | The fall does no damage | `titan.gd` `_tick_drop()` |
 | Minotaur: snout and horns up to 2 m in the floor in the charge and the horn strike | `INERTIA` added up to 14° of lean in the whole run | The bull pose (see below) | `minotaur_moves.gd` `_plough()`, `minotaur_frame.gd` `trunk()` |
 | Hero: her leg folds too far in the run and at a hit | At a hit her hips fell 25 cm in one frame, but the raised foot stayed in place | A raised foot moves with the hips (`flinch()`). A knee folds to 125° at most (`LEG_FOLD`), and more only in a roll. | `hero_rig.gd` |
-| Minotaur: the wrist of the axe hand was turned by 180° (found by the user) | The thumb always pointed along the shaft to the blade, so the hand turned palm-out when the axe trailed behind him | The hand turns half a turn on the shaft while the axe trails (`trails`, `turned`, `REGRIP`). An empty hand does not turn. | `minotaur_frame.gd` `_pose_arms()` |
+| Minotaur: the palms did not face his body (found by the user two times) | **Empty hand:** the thumb followed the direction of his chest. When he leaned down (rush, stagger), that direction was parallel to his arm, and the claws turned out. **Axe hand:** the axe rested too far to the side, so the palm looked up in the walk. | The palm of an empty hand now looks at his body (`face`). The axe hand rolls on the shaft until the palm looks in (`ROLL`). It turns half a turn on the shaft while the axe trails (`trails`, `REGRIP`). The rest position moved (`REST_GRIP`, `REST_BLADE`). Tests: `_his_palm_stays_inward`, `_his_wrists_never_flip`. | `minotaur_frame.gd` `_pose_arms()` |
+| Known exception | In the wind-up of the axe throw and of the big swings, the palm looks up or forward | This is correct. A hand cannot throw with a reverse grip. | `_draw_back()`, `_raise_axe()` |
 
 **The bull pose.** The user asked for the charge of a bull in a Spanish bullfight as the reference. The pictures are `.work/film/ref_bull_photos.jpg` and `.work/film/ref_bull_charge_1914.jpg`. The bull stands with a level head and lowers it in the first strides. The muzzle goes just above the sand, the shoulders stay the highest point, and at the contact he throws the head up. One photo shows a horn that ploughs the sand. So one horn of the Minotaur ploughs the floor with sparks, and the sides change with each charge. `trunk()` rolls his head when a horn meets the floor.
 
@@ -52,7 +54,7 @@ The user could not use the computer, and asked for three fixes from the list of 
 - 60 bot fights for each version of the Minotaur: 187 s and 12.3 hits a minute before, 172 s and 12.2 now.
 - Opus reviewers: bugs 9, regressions 9, code 9 for the last version.
 - **No hit without a warning** in 730 games of Talos and 690 games of Medusa.
-- The Minotaur, old and new game with the same measure (230 games each, frames a minute): head in the floor 56 to 0, palm outward 165 to 5.5, head jumps 1.3 to 0.9, head in a building 10.2 to 14.4.
+- The Minotaur, old and new game with the same measure (230 games each, frames a minute): head in the floor 56 to 0, palm outward 165 to 0.05, head jumps 1.3 to 0.9, head in a building 10.2 to 14.4.
 - The bot test of the Minotaur has a limit of 420 s (300 s before), because 2 of 60 fights of the old code were longer than 296 s.
 
 **The audit is finished.** The lists of all four bosses are saved (230 games each).

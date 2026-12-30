@@ -61,8 +61,8 @@ const BLADE_PULL := 0.6
 const HAND_ROOM := 1.3
 const HEAD_ROOM := 3.4
 const BODY_ROOM := 4.2
-const REST_BLADE := Vector3(9.5, 3.4, 8.2)
-const REST_GRIP := Vector3(7.6, 5.4, 3.2)
+const REST_BLADE := Vector3(8.6, 3.4, 7.6)
+const REST_GRIP := Vector3(9.0, 4.8, 2.0)
 const REST_LEFT := Vector3(-8.4, 5.2, 3.2)
 const REST_NORMAL := Vector3(0.75, 0.6, -0.3)
 const BUCKLE := 86
@@ -737,7 +737,8 @@ func _move_blade() -> void:
 	_blade_was = _blade
 	var face := _normal_to.normalized() * (1.0 if _normal.dot(_normal_to) >= 0.0 else -1.0)
 	_normal = _normal.lerp(face, 0.4 if _blade_driven else 0.14).normalized()
-	_point = _point.slerp(_point_to.normalized(), 0.14).normalized() if _point.dot(_point_to) > -0.95 else _point_to.normalized()
+	var way := _point_to.normalized()
+	_point = _point.slerp(way if _point.dot(way) > -0.9 else -frame.chest.basis.x.slide(_point).normalized(), 0.14).normalized()
 	_point.y = maxf(_point.y, (0.2 - frame.hands[0].pos.y) / SHAFT_TIP)
 	_point = _point.normalized()
 
@@ -795,7 +796,11 @@ func _move_hand(hand: Hand) -> void:
 			hand.pos = _blade - gap.normalized() * (Frame.LONG - 0.6)
 		elif gap.length() < HAFT_NEAR:
 			hand.pos = _blade - gap.normalized() * HAFT_NEAR
-	hand.haft = (_blade - frame.hands[1].pos).normalized() if holds or hand.side < 0.0 and _clasp > 0.4 else _point if hand.side < 0.0 and _shaft else Vector3.ZERO
+	var grasped := (_blade - frame.hands[1].pos).normalized()
+	if hand.side < 0.0:
+		hand.haft = hand.grain.slerp(grasped, _clasp * _clasp) if _clasp > 0.4 else _point if _shaft else Vector3.ZERO
+	else:
+		hand.haft = grasped if holds else Vector3.ZERO
 	hand.was = hand.pos
 	hand.open = lerpf(hand.open, hand.open_to, 0.2)
 
