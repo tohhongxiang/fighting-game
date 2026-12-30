@@ -31,6 +31,12 @@ const PALM := 1.35
 const FINGERS := [-0.98, -0.33, 0.33, 0.98]
 const CHAIN := [Vector2(0.72, 0.1), Vector2(0.6, 0.98), Vector2(-0.42, 1.04), Vector2(-0.82, 0.3)]
 const OPEN := [0.35, 1.4, 0.95]
+const FIST := [-0.5, 0.1, -0.2]
+const HOLLOW := 0.15
+const THUMB := [Vector3(0.3, -0.5, 0.95), Vector3(-0.6, -0.35, 0.95), Vector3(-1.05, 0.35, 0.4)]
+const THUMB_FIST := [Vector3(-0.3, -0.8, 1.7), Vector3(-0.95, 0.15, 1.7)]
+const THUMB_OPEN := [Vector3(-0.1, 0.2, 2.2), Vector3(-0.7, 0.9, 3.4)]
+const THUMB_HELD := [Vector3(-0.7, 0.3, 1.9), Vector3(-2.0, 1.3, 1.9)]
 const STONE := Vector3(-1.4, 0.95, 0.0)
 const STONE_WIDE := 2.05
 const HIP := Vector3(2.5, 7.1, -1.5)
@@ -427,7 +433,7 @@ func _pose_arms() -> void:
 		var rest_out := Vector3(side, 0, 0)
 		var out := haft.cross(hand.way) * side
 		var turn := Basis(out, haft, hand.way) * Basis(rest_out, along, rest_down).inverse()
-		var grip := _own(WRIST, side) + rest_down * PALM
+		var grip := _own(WRIST, side) + rest_down * PALM - rest_out * HOLLOW
 		var palm := Transform3D(turn, hand.pos) * Transform3D(Basis.IDENTITY, -grip)
 		var wrist := palm * _own(WRIST, side)
 		var hinge := _untwist(hand, wrist - top, chest.basis * Vector3(1.0 * side, -0.3, -0.4))
@@ -461,10 +467,8 @@ static func _spot(at: Vector3) -> Vector3:
 
 func _give_fingers(hand: Hand) -> void:
 	var chains := FINGERS.map(func(along: float) -> Array: return CHAIN.map(func(at: Vector2) -> Vector3: return _spot(Vector3(at.x, at.y, along))))
-	hand.grip = Grip.new(chains, -(WRIST - ELBOW).normalized().cross(Vector3.RIGHT).normalized(), OPEN)
+	hand.grip = Grip.new(chains, -(WRIST - ELBOW).normalized().cross(Vector3.RIGHT).normalized(), OPEN, FIST)
 	hand.grip.wrap(_spot(STONE), STONE_WIDE)
-	var thumb := [_spot(Vector3(0.3, -0.5, 0.95)), _spot(Vector3(-0.6, -0.35, 0.95)), _spot(Vector3(-1.05, 0.35, 0.4))]
-	hand.thumb = [Grip.aim(thumb, [_spot(Vector3(-0.1, 0.2, 2.2)), _spot(Vector3(-0.7, 0.9, 3.4))]), Grip.aim(thumb, [_spot(Vector3(-0.7, 0.3, 1.9)), _spot(Vector3(-2.0, 1.3, 1.9))])]
 
 
 func _close_fingers(hand: Hand, mark: String) -> void:
@@ -473,9 +477,10 @@ func _close_fingers(hand: Hand, mark: String) -> void:
 	for f in FINGERS.size():
 		for i in 3:
 			_move("digit%d%d%s" % [f, i, mark], hand.palm * flip * hand.grip.bone(f, i) * flip)
+	var goals := range(2).map(func(i: int) -> Vector3: return _spot(THUMB_FIST[i].lerp(THUMB_OPEN[i], hand.open).lerp(THUMB_HELD[i], hand.held)))
+	hand.thumb = Grip.aim(THUMB.map(_spot), goals)
 	for i in 2:
-		var turn := Transform3D.IDENTITY.interpolate_with(hand.thumb[0][i], hand.open).interpolate_with(hand.thumb[1][i], hand.held)
-		_move("digit4%d%s" % [i, mark], hand.palm * flip * turn * flip)
+		_move("digit4%d%s" % [i, mark], hand.palm * flip * hand.thumb[i] * flip)
 
 
 func grasp(hand: Hand) -> Transform3D:

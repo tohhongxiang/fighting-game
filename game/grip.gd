@@ -5,17 +5,19 @@ const STEP := 0.05
 var chains: Array = []
 var hinge := Vector3.RIGHT
 var wide: Array = []
+var shut: Array = []
 var turns: Array = []
 
 var _held: Array = []
 
 
-func _init(fingers: Array, axis: Vector3, open: Array) -> void:
+func _init(fingers: Array, axis: Vector3, open: Array, fist := [0.0, 0.0, 0.0]) -> void:
 	chains = fingers
 	hinge = axis
 	wide = open
+	shut = fist
 	for chain: Array in chains:
-		turns.append([0.0, 0.0, 0.0])
+		turns.append(fist.duplicate())
 		_held.append(open.duplicate())
 
 
@@ -31,7 +33,7 @@ func wrap(center: Vector3, radius: float) -> void:
 func close(open: float, held: float, gain: float) -> void:
 	for f in chains.size():
 		for i in 3:
-			turns[f][i] = lerpf(turns[f][i], lerpf(wide[i] * open, _held[f][i], held), gain)
+			turns[f][i] = lerpf(turns[f][i], lerpf(lerpf(shut[i], wide[i], open), _held[f][i], held), gain)
 
 
 func bone(f: int, i: int) -> Transform3D:

@@ -145,7 +145,7 @@ def torso(step):
     f.add(f.ball(tuple(g + OUT * 0.55 - DOWN * 0.3), (0.72, 1.0, 1.05)), 0.25)
     f.add(f.cone(WRIST, tuple(g + OUT * 0.4 - DOWN * 0.4), 0.85, 0.8), 0.25)
     for o in FINGERS:
-        f.add(f.ball(tuple(g + HAFT * o + CHAIN[0] - DOWN * 0.1), 0.4), 0.2)
+        f.add(f.cone(tuple(Vector(WRIST) + HAFT * o * 0.5 + OUT * 0.3 + DOWN * 0.3), tuple(g + HAFT * o + CHAIN[0] + OUT * 0.06 - DOWN * 0.02), 0.45, 0.48), 0.08)
     f.add(f.ball(tuple(g + THUMB[0]), 0.52), 0.25)
     f.add(f.cone(HIP, KNEE, 2.05, 1.3), 0.6)
     f.add(f.ball((3.1, 6.6, 0.2), (1.7, 1.9, 1.5)), 0.5)
