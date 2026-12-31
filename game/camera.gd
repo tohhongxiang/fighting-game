@@ -12,6 +12,7 @@ const KICK_MOST := 1.1
 const BODY := 12.0
 const PULL := 0.07
 const BLUR_LEAST := 0.004
+const REARS := 0.7
 
 var main: Node3D
 var shot := Callable()
@@ -76,7 +77,7 @@ func tick() -> void:
 	var hero: Vector3 = main.player.position
 	_view = _view.lerp(Vector3(hero.x * 0.58 + main.titan.center().x * 0.15, 0, hero.z + main.player.velocity.z * 6.0), 0.09)
 	var blend := smoothstep(0.0, 1.0, title)
-	_vista = move_toward(_vista, 1.0 if main.titan.clinging() else 0.0, 0.022)
+	_vista = move_toward(_vista, 1.0 if main.titan.clinging() else REARS if main.titan.rears() else 0.0, 0.022)
 	var high := smoothstep(0.0, 1.0, _vista)
 	var him: Vector3 = main.titan.center() - hero
 	var blocked := smoothstep(-8.0, 1.0, him.z) * smoothstep(main.stage.overhead, main.stage.overhead - 10.0, absf(him.x)) if main.stage.has("overhead") and main.titan.fallen == 0 else 0.0

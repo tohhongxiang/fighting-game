@@ -7,6 +7,7 @@ const LIMITS := {
 	"in a building": 0.5, "in the road": 0.35, "in an object": 0.6, "in his own body": 0.8,
 	"jumps": 0.9, "shakes": 4.0, "spins": 40.0, "stretches": 1.06, "foot slides": 0.8,
 	"elbow bends backward": 45.0, "elbow folds too far": 150.0, "arm behind the back": 65.0,
+	"elbow points the wrong way": 80.0, "elbow in his chest": 0.8, "wrist comes off": 0.35, "wrist breaks": 60.0,
 	"knee points away from the foot": 75.0, "knee folds too far": 155.0, "ankle breaks": 60.0,
 	"neck twists": 85.0, "waist twists": 80.0,
 	"hero in his body": 0.5, "hero in a wall": 0.3, "hero in an object": 0.4, "hero leaves the arena": 0.05,
@@ -28,6 +29,8 @@ const FIST_ON_ROAD := 2.2
 const DASH := 3.0
 const SLOW_HURTS := ["Burns", "Poison"]
 const TRENCH := 1.7
+const ELBOW := 1.6
+const SIDEWAYS := 0.75
 
 var main: Node3D
 var limits := LIMITS
@@ -49,6 +52,7 @@ var _resting := {}
 var _awake := 0
 var _lens := SphereShape3D.new()
 var _capsule := CapsuleShape3D.new()
+var _elbow := SphereShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
 
 
@@ -57,6 +61,7 @@ func _init(game: Node3D) -> void:
 	_lens.radius = LENS
 	_capsule.radius = 0.35
 	_capsule.height = 1.8
+	_elbow.radius = ELBOW
 	for mesh: MeshInstance3D in main.street.find_children("*", "MeshInstance3D", true, false):
 		var box: AABB = mesh.global_transform * mesh.get_aabb()
 		if box.size.y > 6.0 and minf(box.size.x, box.size.z) > 2.0 and mesh.mesh is ArrayMesh and not main.street._furniture.is_ancestor_of(mesh):
@@ -100,6 +105,7 @@ func watch() -> void:
 	_check_strikes()
 	if main.titan.fallen == 0:
 		_check_angles()
+		_check_elbows(body)
 	if main.phase == main.Phase.FIGHT and main.titan.health > 0.0:
 		_check_hero(body)
 		_check_flow()
@@ -258,6 +264,31 @@ func _check_angles() -> void:
 	_note("neck twists", "head", rad_to_deg(t._head.global_basis.z.angle_to(chest.z)), t._head.global_position)
 	if absf(chest.z.y) < 0.8 and Build.flat(ahead).length() > 0.5:
 		_note("waist twists", "torso", rad_to_deg(Build.flat(chest.z).angle_to(Build.flat(ahead))), t._torso.global_position)
+
+
+func _check_elbows(body: Array[Dictionary]) -> void:
+	var t: Node3D = main.titan
+	if not "hands" in t or not "_torso" in t:
+		return
+	var chest: Basis = t._torso.global_basis.orthonormalized()
+	for hand: RefCounted in t.hands:
+		if hand.health <= 0.0 or t._on_wall > 0.0:
+			continue
+		var side := "left" if hand.side < 0 else "right"
+		var from: Vector3 = hand.arm.upper.global_position
+		var joint: Vector3 = hand.arm.lower.global_position
+		var low: Vector3 = hand.arm.lower.global_basis.y.normalized()
+		var top := (joint - from).normalized()
+		var fist: Vector3 = hand.fist.global_position
+		var solid := {shapes = [_elbow], reach = ELBOW, middle = Vector3.ZERO}
+		_note("elbow in his chest", "arm", _between({solid = solid, pose = Transform3D(Basis.IDENTITY, joint)}, body[0]).depth, joint, side)
+		_note("wrist comes off", "arm", (fist - joint).slide(low).length(), fist, side)
+		_note("wrist breaks", "arm", rad_to_deg(low.angle_to(hand.fist.global_basis.z)), fist, side)
+		if rad_to_deg(top.angle_to(low)) > 25.0 and absf(top.dot(chest.x)) < SIDEWAYS:
+			var pitch := atan2(top.dot(chest.z), -top.dot(chest.y))
+			var natural := -chest.y * sin(pitch) - chest.z * cos(pitch)
+			var axis := (fist - from).normalized()
+			_note("elbow points the wrong way", "arm", rad_to_deg((joint - from).slide(axis).angle_to(natural.slide(axis))), joint, side)
 
 
 func _check_camera(body: Array[Dictionary]) -> void:

@@ -2,7 +2,38 @@
 
 Date: 31 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
-## The native 4K round (31 December, the newest work)
+## The Talos arms round (31 December, the newest work)
+
+The user played Talos again and gave five points about his arms and his jump. All five are done. The user did not play the result yet.
+
+- **Show the user first:** `.work/film/talos_arms.mp4` (before on the left, after on the right). Git ignores this file.
+
+| Point of the user | Answer | Where |
+|---|---|---|
+| 1. Double slam: the arms turn in a strange way | He scoops low, lifts both arms straight up with the elbows ahead, and slams, as at a high striker. The quake uses the same motion. The camera goes back a little while the fists are up. | `titan.gd` `_sledge()`, `rears()` |
+| 2. Sweep: the other arm is awkward | It guards in the wind-up, goes out against the turn in the strike, then hangs. | `titan.gd` `_sweep()`, `_swing_free()` |
+| 3. Boulder: the wrist snaps into the forearm | The fist was placed 1.3 m from the wrist toward the shoulder. Now the hand is one piece with the forearm. | `ARM`, `_lay_arm()` |
+| 4. Barrage and others: wrong elbows, arms through the chest | Each arm lives in the space of its shoulder with real limits. | new `shoulder.gd`, class `Hand` |
+| 5. Wall jump: he flies a curve | His path from above is a straight line now (0.2 m off, 9.5 m before). He goes up first. | `_perch()`, `_wall_torso()` |
+| Later: his knee goes into his arm | The chest stays above the knees, and a knee gives way to a planted arm. | `_over_knee()`, `_free_knee()` |
+
+**Frames a minute with a fault** (230 bot games after, 48 before):
+
+| Fault | Before | After |
+|---|---:|---:|
+| Wrist off the forearm | 2622 | 0 |
+| Elbow points the wrong way | 333 | 43 |
+| Arm in the chest | 123 | 13 |
+| Elbow in the chest | 93 | 1 |
+| Arm in the head | 50 | 3 |
+| Knee or leg in an arm | 437 | 128 |
+
+- **Why the last rounds missed it:** the audit saw these faults, but they were in the list of known faults, so it said `same`. `MOST` in `tools/audit.mjs` is now a hard limit that no list can hide. The audit also did not look at the elbow of a raised arm, at the wrist, or at the upper arm in the chest. It does now.
+- **Read "Arms" in the `build-boss` skill** before you change an arm.
+- **He does not punch a hero who is under him or behind him** (`UNDER_HIM`, `_in_front()`). The old arm went through his belly for that punch. He chooses a stomp, a leap or a sweep now. In the bot games he punches less often, because the bots often walk under him. Ask the user if the fight still has enough punches.
+- **Still there:** his wide arms touch columns more often (99 to 139 frames a minute).
+
+## The native 4K round (31 December)
 
 The user said: "I don't like that you cheated with upscaling." Windows now draws each pixel of the screen. **Never add upscaling on Windows again.** The Mac still upscales with MetalFX, as before.
 
@@ -24,7 +55,7 @@ The user said: "I don't like that you cheated with upscaling." Windows now draws
 - **A `Color` in a shader uniform becomes linear by itself.** Send a `Vector3` if the value is already linear.
 - **MSAA is on only up to 1440 lines** (`FINE` in `lean.gd`). SMAA is always on. Sun shadows use the plain filter, because the next two levels show dots at 4K.
 - **Depth of field runs only in scenes and on the title screen.** So the background is sharp in a fight.
-- **A dark lamp costs as much as a bright one.** Hide it (`visible`) when its energy is 0. The hands of Talos still have two dark lamps (`hand.glow` in `titan.gd`), because another agent changed that file at the same time.
+- **A dark lamp costs as much as a bright one.** Hide it (`visible`) when its energy is 0.
 - **The loading screen builds all effects** (`_sparks()` in `main.gd`). Before, the first fight after an update stopped 23 times, for up to 1.8 s. Now it stops 2 to 4 times, and two of these stops are 1 to 2 s (Talos at the start, the Minotaur with the boulders). The cause of these two is not known. The start takes 4 s, and about 37 s after an update.
 - **`dome.gd` attaches the clouds after their first draw.** If the sky reads the empty texture, the stage stays black for 2 s.
 - **The next steps for the Hydra:** the game step (3.2 ms, 60 times a second) limits it more than the graphics card (3.7 ms a frame).
@@ -478,8 +509,8 @@ PLAN section 6 has the full table of objects.
 | Sword hits felt gentle | Body whip, bright cut line, 7 to 12 frames of hitstop, new low impact sounds |
 | The bullet attack felt weak | A furnace beam rakes the street, and the trench explodes after it |
 | The wall climb looked awkward, the shoulder bent backward, and the hips turned against the legs | He hangs from a high ledge by one almost straight arm. He faces the wall and leans back, so the arm reaches up in front of his chest. His hips are 11 m from the wall. Both soles are flat on it with the toes up, and the knees point up. Tests check each contact, the elbow, the arm direction and the knees. |
-| Joints rotated in strange ways (a knee during the stomp) | `limb.gd` keeps each knee and elbow inside a hinge cone and turns a bend at most 7° in a frame (26° when the cone itself moves). The heel lifts when the shin leans more than 45° over the foot. The hips (`_pelvis()`) blend smoothly between the road and the wall. The chest turns toward a hand that goes behind it. The bot fights in the test check every joint in every frame. |
-| A wind-up pulled the shoulder far back | The chest turns toward a hand that goes behind it (`_windup()`), as a boxer winds up. The slam and hurl twists had the wrong sign and are fixed. |
+| Joints rotated in strange ways (a knee during the stomp) | `limb.gd` keeps each knee inside a hinge cone (elbows: `shoulder.gd`) and turns a bend at most 7° in a frame (26° when the cone itself moves). The heel lifts when the shin leans more than 45° over the foot. The hips (`_pelvis()`) blend smoothly between the road and the wall. The bot fights in the test check every joint in every frame. |
+| A wind-up pulled the shoulder far back | Each wind-up turns the chest itself (`_lean_to`). The slam and hurl twists had the wrong sign and are fixed. |
 | Talos walked through the corner buildings to reach a hero in a bottom corner | The allowed width ramps from the street to the plaza between z -5.5 and -3 (`CORNER`). Each step aims inside that area, so he walks around the corner. Fists stay 2 m inside a building front, the chest stays 9.5 m inside, and elbows and knees stay off a front (`Limb.keep_off()`). Feet keep 5 m from a front (`_escape()`). A test lets him fight with the hero at 5 spots and checks hips, head, knees, feet, fists and elbows against every building box. |
 | The fingers were plain blocks | Each finger has three round bronze segments with gold joint balls and a domed knuckle. Bronze straps cross the palm. The left fist is a mirror image, so both thumbs are on the inner side. |
 | The defeat collapse flopped, then a kneel looked like a squat, and a knee jumped. Then he turned to the right to fall, looked like he took a nap, and his legs moved on the end screen. | The fall follows motion capture of real falls and the clip `Death_B` of the hero pack: stagger, knees, hold, face. He never turns. `_lying_spot()` finds a spot where he can fall toward the hero with no building in the way. A dead titan does not breathe. Tests check the direction, the knee turn, face down, the distance to the hero, the fronts, and that no joint moves at the end. |
@@ -635,7 +666,7 @@ Open and visible:
 Two test limits are looser than before, because the old values needed fists and elbows that jumped:
 
 - A joint can go 1.0 m into a building (before: 0.5 m). An elbow is 0.7 m inside for a few frames of a strike at the corner. The audit measures the real meshes.
-- An elbow can pass its cone by 60° in a single frame (45° before the gameplay pass), and by more than 25° in at most 4 frames of a fight (before: 1°). In return, the limit for a twist in one frame went from 70° to 45°.
+- The elbows have no cone now. The audit checks them (`elbow points the wrong way`), and a bot test limits a twist in one frame to 45°.
 
 ## Code map
 
@@ -794,9 +825,9 @@ Two test limits are looser than before, because the old values needed fists and 
 - `lagging()` skips every third frame of an attack and of its warnings, so both stay together. The pose targets hold on a skipped frame, and `_late()` lets the drawn arm glide. During a strike the arm is drawn exactly at the hit.
 - On the wall, `_wall_stand()` places both soles flat and `_wall_torso()` turns the chest toward the wall and opens it a little toward the hero. The gripping fist stays on the ledge from `street.gd`. `_on_wall` blends between the road and the wall.
 - `_balance()` finds how far the body must lean so that each hand and foot is in reach, at most `LEAN_FAR` (6 m). `_strain` follows this value and gains speed slowly, so the body cannot jump. A strike sets `hand.goal`, so the body leans before the fist arrives.
-- `limb.pose()` takes a hinge axis and a spread. The bend stays inside a cone around `axis × hinge`. `Limb.opening()` opens the cone when a limb points almost along the hinge axis. Knees use `_pelvis().x`, elbows use the negative chest x.
-- `_place_hand()` holds all rules for a hand, in a fixed order: building at the elbow, own body and columns (`_off_body()`), reach, road, building front, slow start, fold limit. The audit without each rule showed that every one of them is needed. A strike or a sweep skips the slow start, because the fist must stay in its warning circle.
-- `_windup()` turns the chest toward a hand that is behind it. `_shove` spreads a hit push over a few frames.
+- `limb.pose()` takes a hinge axis and a spread. The bend stays inside a cone around `axis × hinge`. `Limb.opening()` opens the cone when a limb points almost along the hinge axis. Knees use `_pelvis().x`. Elbows: `shoulder.gd`.
+- `_place_hand()` holds all rules for a hand, in a fixed order: legs and columns (`_obstacles()`), limits of the shoulder, slow start, building at the elbow, limits again, building at the fist, road. The audit without each rule showed that every one of them is needed. A strike, a sweep or a planted fist skips the slow start, because the fist must stay in its warning circle.
+- `_shove` spreads a hit push over a few frames.
 - `street.front(z)` gives the x of the building front at a z. `street.CORNER_Z` (-9) is where the street houses start.
 - A blast that Talos causes, or a car that the hero strikes, does not hurt the hero. An empty title turns the damage off.
 - At zero health `doomed()` is true and `_step_finale()` takes control. `shot_down()` starts the fall. `fallen` counts its frames: `_tick_fall()` moves him back to `_grave`, and from `BUCKLE` on `_collapse()` places hips, feet and hands in the space of `_grave`. `KNEES`, `TOPPLE` and `THUD` are the moments of the hits. `cinema.defeat()` films it in one take.

@@ -39,6 +39,20 @@ Find the cause in this table before you write code. Measure first: print the joi
 
 **Before you add a rule, switch off the old ones.** In a private copy (`git worktree`), let an environment variable (`OS.get_environment()`) disable one rule, and compare the audit with and without it. For Talos, 3 of 19 rules did nothing, so they are gone. Keep a rule only when the numbers show its work.
 
+## Arms
+
+The user found bad arms on Talos three times. The rules on the elbow were not the cure. These rules are (`game/shoulder.gd`, 31 December 2026):
+
+- **Keep an arm in the space of its shoulder**: swing out, swing up, reach. Mix two poses in this space (`Hand.bring()`), not with a `lerp` of world points. A straight line between two world points goes through the chest or the head.
+- **The elbow is a function of the direction of the hand** (`Shoulder.elbow()`): back when the arm hangs, down when it reaches ahead, ahead when it is up. It has no memory. The only filter is a limit on its twist about the arm.
+- **The hand is one rigid piece with the forearm.** The solver uses forearm plus hand as one bone. A wrist with its own offset slides off the forearm when the elbow bends.
+- **Calculate a strike from the shoulder of this frame** (`Hand.follow()`). With the shoulder of the last frame, the fist stays 3 to 5 m behind a fast chest.
+- **Write a wind-up as a pose**, for example `OVERHEAD`, `COCKED`, `SCOOP`. Then the pose is correct on both sides and for each lean of the body.
+- **The free arm has a job:** guard in the wind-up, thrown out against the turn in the strike, hanging in the rest.
+- **When a planted arm and a knee touch, the knee gives way** (`_free_knee()`).
+
+Before you show an arm attack to the user, look at a sheet of pictures from the play view, the front and the side.
+
 ## The model
 
 The first Hydra came from boxes and cones, and the user called it "a stuffed animal". These points made it a threat:
@@ -130,7 +144,6 @@ Thirteen agents rebuilt the look and the motion of all four bosses in one night 
 - **Move the hips first, and let the hand arrive with the speed of the flight.** A hand that chases a moving shoulder is far too fast at the release.
 - **A thrown thing is on the palm until the release frame.** Its first free frame continues the velocity of the palm (`Hazards.launch()`, `Limb.fling()`). A stone that stands still in its first free frame goes through the hand.
 - **A flight is a tangent of the arm swing.** For a near target, shorten the flight. Do not slow the hand.
-- Keep the fist of Talos at least 9.5 m from the shoulder in a strike (`_chop`). Closer than that, the elbow flips over.
 - Turn the knee hinge with the body. A fast spin leaves the knees behind.
 - When an attack drives a foot, hold the foot from the first frame. If not, the walk takes it back.
 - Reset each value that an attack sets on a limb (`foot.tip`, `_drive`) in each frame. A value that stays from a broken attack bends the next pose.

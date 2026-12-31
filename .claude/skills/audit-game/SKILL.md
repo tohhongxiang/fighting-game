@@ -21,6 +21,8 @@ The referee does not read the limits in `titan.gd`. Keep it independent: a limit
 
 **`same` means that the fault was there before. It does not mean good.** Save the list only after a fix, or for a fault that you looked at and report to the user. Never save it to make a red run green.
 
+**`TOO MUCH` cannot be saved.** `MOST` in `tools/audit.mjs` is the most frames a minute for the arm faults of Talos. The old list had an arm 5.1 m deep in the chest as a known fault, so each run said `same`, and the user found it. Give each new check a row in `MOST` when the fault is fixed. Lower the numbers, never raise them.
+
 | Need | Command |
 |---|---|
 | The Hydra | `BOSS=hydra` before the command |

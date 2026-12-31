@@ -109,6 +109,13 @@ func pose(from: Vector3, to: Vector3, pole: Vector3, hinge: Vector3, spread: flo
 		var turn := clampf(bend.signed_angle_to(want, axis) * FOLLOW, -MAX_TURN, MAX_TURN)
 		var kept := _inside(bend.rotated(axis, turn), ideal, axis, spread, bend)
 		_bend = bend.rotated(axis, clampf(bend.signed_angle_to(kept, axis), -MAX_SNAP, MAX_SNAP))
+	lay(from, to, _bend, floor_height)
+
+
+func lay(from: Vector3, to: Vector3, pole: Vector3, floor_height := -INF) -> void:
+	var far := maxf(from.distance_to(to), 0.5)
+	var way := (to - from) / far
+	_bend = pole.slide(way.normalized()).normalized()
 	var fold := _fold(far)
 	var joint := from + way * fold.x + _bend * fold.y
 	for i in FLOOR_STEPS:
@@ -119,6 +126,12 @@ func pose(from: Vector3, to: Vector3, pole: Vector3, hinge: Vector3, spread: flo
 	var side := way.cross(_bend).normalized()
 	_lay(upper, from, joint, sizes[0], side)
 	_lay(lower, joint, to, sizes[1], side)
+
+
+func joint(from: Vector3, to: Vector3, pole: Vector3) -> Vector3:
+	var way := (to - from).normalized()
+	var fold := _fold(maxf(from.distance_to(to), 0.5))
+	return from + way * fold.x + pole.slide(way).normalized() * fold.y
 
 
 func keep_off(from: Vector3, to: Vector3, pole: Vector3, escape: Callable) -> Vector3:

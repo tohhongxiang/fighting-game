@@ -10,6 +10,7 @@ const TIME_LIMIT = 1200000
 const VIEWS = ['play', 'before', 'close', 'side']
 const SIGMAS = 4
 const NEW_GAMES = 5
+const MOST = process.env.BOSS === 'talos' ? { 'wrist comes off | arm': 0, 'elbow in his chest | arm': 10, 'in his own body | arm in torso': 15, 'in his own body | arm in head': 8, 'elbow points the wrong way | arm': 80, 'in his own body | leg in arm': 160 } : {}
 const errors = new Set()
 
 function run(args) {
@@ -76,12 +77,13 @@ const kinds = [...new Set(Object.keys(now).map(kind))].map((name) => {
   const faults = Object.values(all).filter((f) => kind(f.key) === name).sort((a, b) => b.value - a.value)
   const past = Object.keys(old.faults).filter((k) => kind(k) === name).map((k) => old.faults[k].worst)
   const up = faults.filter(rises)
-  const verdict = !past.length ? 'NEW' : up.length ? 'WORSE' : 'same'
-  return { name, faults, up, verdict, past: past.length ? Math.max(...past) : '-', rate: faults.flatMap((f) => f.frames).reduce((a, b) => a + b, 0) / minutes }
+  const rate = faults.flatMap((f) => f.frames).reduce((a, b) => a + b, 0) / minutes
+  const verdict = rate > MOST[name] ? 'TOO MUCH' : !past.length ? 'NEW' : up.length ? 'WORSE' : 'same'
+  return { name, faults, up, verdict, past: past.length ? Math.max(...past) : '-', rate }
 }).sort((a, b) => (a.verdict === 'same') - (b.verdict === 'same') || b.rate - a.rate)
 
 for (const k of kinds) {
-  console.log(`${k.verdict.padEnd(6)} ${k.name}: worst ${k.faults[0].value.toFixed(1)} (${k.past}), ${k.rate.toFixed(1)} frames a minute`)
+  console.log(`${k.verdict.padEnd(8)} ${k.name}: worst ${k.faults[0].value.toFixed(1)} (${k.past}), ${k.rate.toFixed(1)} frames a minute`)
   for (const f of k.up) console.log(`         more in ${f.key.split(' | ')[2]}: ${f.values.length} games, ${now[f.key].frames[0]} frames a game (${old.faults[f.key]?.frames[0] ?? 0})`)
   console.log(`         ${k.faults.slice(0, 6).map((f) => `${f.key.split(' | ')[2]} ${f.value.toFixed(1)}`).join(', ')}`)
 }
@@ -100,5 +102,5 @@ const rows = shown.map((f) => `<h3>${f.id + 1}. ${f.key}, ${f.part} worst ${f.va
 for (let i = 0; i < rows.length; i += 6) fs.writeFileSync(`${out}/page_${i / 6}.html`, `<meta charset="utf-8"><style>body{margin:0;font:18px sans-serif}h3{margin:4px}img{width:25%}</style>${rows.slice(i, i + 6).join('')}`)
 
 for (const line of errors) console.log(line)
-if (ACCEPT && !errors.size) fs.writeFileSync(known, `{"games": ${games.length}, "faults": {\n${Object.keys(now).sort().map((k) => `\t${JSON.stringify(k)}: ${JSON.stringify(now[k])}`).join(',\n')}\n}}\n`)
+if (ACCEPT && !errors.size && !kinds.some((k) => k.verdict === 'TOO MUCH')) fs.writeFileSync(known, `{"games": ${games.length}, "faults": {\n${Object.keys(now).sort().map((k) => `\t${JSON.stringify(k)}: ${JSON.stringify(now[k])}`).join(',\n')}\n}}\n`)
 process.exitCode = errors.size || kinds.some((k) => k.verdict !== 'same') ? 1 : 0

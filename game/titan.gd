@@ -3,6 +3,7 @@ extends "res://boss.gd"
 const Particles = preload("res://particles.gd")
 const Keres = preload("res://keres.gd")
 const Limb = preload("res://limb.gd")
+const Shoulder = preload("res://shoulder.gd")
 const Grip = preload("res://grip.gd")
 const Plinth = preload("res://plinth.gd")
 const Pigeons = preload("res://pigeons.gd")
@@ -12,7 +13,7 @@ const FIST_HEALTH := 150.0
 const MAX_STAGGER := 100.0
 const HIP := 11.6
 const WALL_GAP := 11.0
-const ARM := [6.6, 7.0]
+const ARM := [6.6, 8.3]
 const BULK := 1.05
 const ARM_BULK := 1.1
 const HAND_BULK := 1.17
@@ -39,8 +40,8 @@ const PITCH_SPEED := 3.4
 const HAND_SPEED := 2.75
 const ELBOW_TUCK := 1.5
 const SLANT := 0.4
-const OUTWARD := 0.9
 const HEAVE_ROOM := 5.0
+const SWING_ROOM := 6.0
 const THROW_LEAST := 15.0
 const THROW_ASIDE := 0.9
 const STONE_SIZE := 3.8
@@ -55,6 +56,10 @@ const REACH_AHEAD := 15.0
 const CROWDED := 3.0
 const SIDE_ROOM := 3.5
 const SHOULDER_SLIDE := 1.7
+const SHOULDER_ROOM := 4.6
+const KNEE_ROOM := 4.0
+const DOUBLE_NEAR := 10.0
+const DOUBLE_TELL := 54
 const HIP_JOINT := Vector3(2.2, -0.6, 0)
 const RIM := 5.5
 const LAND_RIM := 3.5
@@ -66,17 +71,21 @@ const CORNER := Vector2(-9.5, -5.0)
 const RING := 19.0
 const CHEST_ROOM := 9.5
 const FIST_ROOM := 2.0
+const FREE_ROOM := 3.2
 const FIST_LOW := 2.3
 const CAR_REACH := 5.0
-const RAISE_ROOM := 10.0
-const ELBOW_ROOM := 2.2
-const FOLD_REACH := 6.0
+const ELBOW_LOW := 2.6
+const BOW_TURN := 0.4
+const SWUNG := 0.7
+const CARRY := 0.7
+const COLUMN_NEAR := 26.0
 const HAND_START := 0.8
+const TURN_BACK := 0.2
 const LIMP_START := 0.25
 const ARM_THICK := 2.0
 const LEG_THICK := 2.1
 const CHEST_THICK := 4.1
-const HEAD_THICK := 2.8
+const CHEST := [[Vector3(-5.9, -5.0, -0.1), Vector3(-5.9, 0.2, -0.1), 4.3], [Vector3(-5.9, 2.0, 0.7), Vector3(-5.9, 6.5, 0.7), 3.3]]
 const LEAN_START := 0.3
 const WAIST := 1.0
 const PIVOT_AT := 0.75
@@ -87,6 +96,7 @@ const HUNT_STEP := 9.0
 const HUNT_LEAST := 5.0
 const BODY_PULL := 0.05
 const BODY_DRAG := 0.26
+const FACE_MOST := 1.2
 const TURN_MOST := 0.045
 const TURN_GAIN := 0.0025
 const LEAN_FAR := 6.0
@@ -95,7 +105,7 @@ const CROUCH_LOW := 6.8
 const LEAN_BACK := 2.5
 const HEAD_TURN := 0.2
 const JOINT_ROOM := 4.0
-const PERCH := Vector3(10.4, 7.0, 0)
+const PERCH_HIGH := 7.0
 const WALL_HEIGHT := 14.5
 const GRIP_SIDE := 5.0
 const KNEE_FLOOR := 1.9
@@ -104,9 +114,10 @@ const FROG_SPREAD := 1.6
 const ANKLE_UP := 0.8
 const HEEL_MAX := 1.2
 const TOE_PIVOT := Vector3(0, 0, 2.6 * FOOT_BULK)
-const ELBOW_SPREAD := 1.75
-const WIND := 0.75
-const FIST_UP := Vector3(0, 1, 0.3)
+const PALM := 0.8
+const PALM_IN := -1.2
+const PALM_DOWN := 1.75
+const REACH := 14.4
 const GRIP_HITS := 3
 const NUMB_FRAMES := 480
 const COLD_FRAMES := 420
@@ -126,9 +137,13 @@ const TAKEOFF_RADIUS := 4.4
 const DROP_RADIUS := 1.5
 const STRIKE_FRAMES := 8
 const PUNCH_FAR := 22.0
-const CHOP_REACH := 9.5
-const CHOP_FAR := 12.8
+const PUNCH_NEAR := 5.5
+const UNDER_HIM := 1.0
 const SMASH_FRAMES := 11
+const ARMS_BACK := Vector3(10.2, -5.0, -4.0)
+const SCOOP := Vector3(0.05, -0.45, 11.5)
+const OVERHEAD := Vector3(0.02, 1.85, 14.3)
+const COCKED := Vector3(0.75, 1.15, 7.8)
 const GLINT_FRAMES := 16
 const CHIMNEYS := [Vector3(2.1, 8.8, -2.9), Vector3(-2.1, 8.8, -2.9)]
 const BLOCK := 2.4
@@ -178,6 +193,7 @@ const QUAKE_HALF := 1.8
 const QUAKE_TURNS := [-1.25, 0.0, 1.25]
 const QUAKE_REST := 130
 const QUAKE_HOLD := 88
+const QUAKE_HIT := 66
 const QUAKE_SPIKES := 18
 const QUAKE_FIRE := 58
 const QUAKE_TELL := 42
@@ -224,7 +240,12 @@ class Hand:
 	var prey := {}
 	var smoke: GPUParticles3D
 	var heat := 0.0
-	var roll := Vector3.UP
+	var roll := PALM
+	var root := Transform3D.IDENTITY
+	var cocked := Vector3.ZERO
+	var blow := []
+	var bow := Vector3.DOWN
+	var last := Vector3.BACK
 	var scrape := false
 	var blaze: StandardMaterial3D
 	var embers: GPUParticles3D
@@ -236,7 +257,6 @@ class Hand:
 	var grip: Grip
 	var open := 0.0
 	var held := 0.0
-	var hoist := 0.0
 	var hold := STONE
 	var face := Vector3.ZERO
 	var aim := Vector3.ZERO
@@ -246,6 +266,32 @@ class Hand:
 
 	func out() -> bool:
 		return health <= 0.0 or numb > 0
+
+	func bring(at: Vector3, gain: float) -> void:
+		var own := root.affine_inverse()
+		pos = root * Shoulder.between(own * pos, own * at, gain)
+
+	func reach(pose: Vector3, gain: float) -> void:
+		bring(root * Shoulder.point(pose), gain)
+
+	func cock() -> void:
+		cocked = Shoulder.coords(root.affine_inverse() * pos)
+
+	func strike(at: Vector3, part: float) -> void:
+		pos = swing(at, part)
+		blow = [at, part, pos]
+
+	func follow() -> void:
+		if not blow.is_empty():
+			var at := swing(blow[0], blow[1])
+			pos += at - blow[2]
+			blow[2] = at
+
+	func swing(at: Vector3, part: float) -> Vector3:
+		var own := root.affine_inverse() * at
+		var pose := cocked.lerp(Shoulder.coords(own), part)
+		pose.z = lerpf(cocked.z, own.length(), pow(part, 0.8))
+		return root * Shoulder.point(pose)
 
 	func title() -> String:
 		return "left fist" if side < 0 else "right fist"
@@ -336,7 +382,6 @@ var _yaw := 0.0
 var _cold := 0
 var _grip := 0
 var _on_wall := 0.0
-var _wind := 0.0
 var _shove := Vector3.ZERO
 var _strain := Vector3.ZERO
 var _strain_speed := Vector3.ZERO
@@ -458,7 +503,6 @@ func _seize(hand: Hand, hold: Dictionary) -> void:
 
 
 func _close_fingers(hand: Hand) -> void:
-	hand.hoist = lerpf(hand.hoist, hand.held, 0.1)
 	hand.grip.close(hand.open, hand.held, 0.3)
 	for f in FINGERS.size():
 		for i in 3:
@@ -541,6 +585,10 @@ func clinging() -> bool:
 	return _grip > 0
 
 
+func rears() -> bool:
+	return _t > 4 and (_doing("_double") and _t < DOUBLE_TELL - 4 or _doing("_quake") and _t < QUAKE_HIT - 4)
+
+
 func quench() -> void:
 	if health <= 0.0 or _doing("_despair"):
 		return
@@ -592,9 +640,9 @@ func _recoil(t: int, way: Vector3) -> bool:
 	_lean_to = Vector3(lerpf(-0.42, 0.6, hurt) + 0.03 * sin(t * 0.25), 0.16 * sin(t * 0.16) * (1.0 - t / float(RECOIL_FRAMES)), 0.12 * sin(t * 0.21))
 	_shift_to = way * lerpf(3.0, 0.8, hurt)
 	for hand in hands:
-		var flung := _torso.transform * Vector3(11.0 * hand.side, 9.0, 1.0)
+		var flung := _torso.transform * Vector3(16.5 * hand.side, 12.5, 1.5)
 		var hung := _body + Basis(Vector3.UP, _yaw) * Vector3(9.8 * hand.side, 2.2 + 0.3 * sin(t * 0.2 + hand.side), 6.0)
-		hand.pos = hand.pos.lerp(flung.lerp(hung, hurt), 0.04 + 0.1 * minf(t / 14.0, 1.0))
+		hand.bring(flung.lerp(hung, hurt), 0.04 + 0.1 * minf(t / 14.0, 1.0))
 	if t == 26:
 		main.sfx.play("groan")
 	return t >= RECOIL_FRAMES
@@ -739,7 +787,8 @@ func _wake(t: int) -> bool:
 		var swing := _torso.transform * Vector3(9.4 * hand.side, -3.0, 2.6 + 3.0 * hand.side * sin(t * 0.09))
 		var road := _body + Vector3(10.0, FIST_LOW, 9.5) if hand.side > 0.0 else feet[0].leg.lower.transform.origin + Vector3(-1.4, 1.7, 1.6)
 		var spot := post.lerp(swing, smoothstep(WAKE.off, WAKE.down, t)).lerp(road, bow)
-		hand.pos = hand.pos.lerp(spot, 0.22 if t > WAKE.off else 0.5) + _tremble(0.05 * blow)
+		hand.bring(spot, 0.22 if t > WAKE.off else 0.5)
+		hand.pos += _tremble(0.05 * blow)
 		hand.resting = hand.side > 0.0 and t > WAKE.bow and t < WAKE.shut
 	if t == WAKE.bow - 6:
 		main.hazards.impact(_body + Vector3(10.0, 0, 9.5), 0.8)
@@ -923,7 +972,7 @@ func _reel(t: int) -> bool:
 	for foot in feet:
 		foot.lift = move_toward(foot.lift, 0.0, 0.75)
 	for hand in hands:
-		hand.pos = hand.pos.lerp(ankle() + (Vector3(2.4, 0.4, 0.6) if hand.side > 0 else Vector3(-4.5, -0.6, 2.4)) + _tremble(0.12), 0.16)
+		hand.bring(ankle() + (Vector3(2.4, 0.4, 0.6) if hand.side > 0 else Vector3(-4.5, -0.6, 2.4)) + _tremble(0.12), 0.16)
 	if t == 4:
 		main.sfx.play("last")
 	return t >= REEL_FRAMES
@@ -961,6 +1010,7 @@ func tick() -> void:
 		if not lagging() or not _attack.is_valid():
 			hand.goal = Vector3.INF
 			hand.scrape = false
+			hand.blow = []
 	var facing := clampf(_bearing(main.player.position), -0.95, 0.95)
 	var limp := feet[0].lift < 0.1 and bleed > 0
 	_stand = lagging() and _attack.is_valid()
@@ -1081,7 +1131,7 @@ func _choose() -> void:
 		options.perch = _perch.bind(near)
 	if ready.size() == 2 and _fury:
 		options.double = _double
-	if Build.flat(main.player.position - _body).length() > PUNCH_FAR:
+	if Build.flat(main.player.position - _body).length() > PUNCH_FAR or main.player.position.z < _body.z + UNDER_HIM:
 		for title: String in ["slam", "barrage", "double"]:
 			options.erase(title)
 	if _dire and _fury:
@@ -1156,7 +1206,7 @@ func _gasp(t: int) -> bool:
 		if up > 0.0:
 			_send_home(hand)
 		else:
-			hand.pos = hand.pos.lerp(road if hand.side > 0.0 else knee, 0.14)
+			hand.bring(road if hand.side > 0.0 else knee, 0.14)
 		if hand.side > 0.0 and t == 10:
 			main.hazards.impact(road, 0.5)
 	return t >= GASP_FRAMES
@@ -1188,7 +1238,7 @@ func _despair(t: int) -> bool:
 		_lean_to = Vector3(0.98 + 0.05 * heave, _yaw, 0.1)
 		_nod = 0.3
 		for hand in ready:
-			hand.pos = hand.pos.lerp(_body + turned * Vector3(10.2 * hand.side, FIST_LOW, 7.4), 0.16)
+			hand.bring(_body + turned * Vector3(10.2 * hand.side, FIST_LOW, 7.4), 0.16)
 		if t in [9, 15]:
 			main.hazards.impact(_body + turned * Vector3(-10.2 if t == 9 else 10.2, 0, 7.4), 0.7)
 			main.jolt(0.3)
@@ -1204,7 +1254,8 @@ func _despair(t: int) -> bool:
 		_lean_to = Vector3(lerpf(0.9, 0.35, pull), _yaw + 0.05 * sin(t * 1.3) * pull, 0.04 * sin(t * 1.7) * pull)
 		_gather.emitting = true
 		for hand in ready:
-			hand.pos = hand.pos.lerp(_torso.transform * (FURNACE + Vector3(2.0 * hand.side, 0.2, 2.6 + 1.0 * pull)), 0.2) + _tremble(0.12 * pull)
+			hand.bring(_torso.transform * (FURNACE + Vector3(2.0 * hand.side, 0.2, 2.6 + 1.0 * pull)), 0.2)
+			hand.pos += _tremble(0.12 * pull)
 		if t == DESPAIR.grab + 12:
 			main.sfx.play("scrape")
 			main.sfx.play("stoke")
@@ -1231,8 +1282,8 @@ func _despair(t: int) -> bool:
 	_lean_to = Vector3(lerpf(-0.3, 0.6, calm), _yaw + 0.09 * sin(burst * 0.8) * (1.0 - calm), 0.05 * sin(burst * 1.1) * (1.0 - calm))
 	for hand in ready:
 		hand.heat = 0.7 * (1.0 - calm)
-		var wide := Vector3(12.5 * hand.side, 9.5, 2.0) + Vector3(0, 0.7 * sin(burst * 0.7 + hand.side), 0)
-		hand.pos = hand.pos.lerp(_torso.transform * wide.lerp(Vector3(8.0 * hand.side, 0.0, 7.0), calm), 0.24)
+		var wide := Vector3(15.0 * hand.side, 11.0, 2.0) + Vector3(0, 0.7 * sin(burst * 0.7 + hand.side), 0)
+		hand.bring(_torso.transform * wide.lerp(Vector3(8.0 * hand.side, 0.0, 7.0), calm), 0.24)
 	if t == DESPAIR.end - 55 and main._camera.shot.is_valid():
 		main.curtain()
 	return t >= DESPAIR.end
@@ -1245,13 +1296,12 @@ func _quake(t: int) -> bool:
 	if fists.is_empty():
 		main.hazards.clear(["warning"])
 		return true
-	var tell := 66
-	var strike := tell - SMASH_FRAMES - 1
+	var tell := QUAKE_HIT
 	var after := t - tell
 	var rest := QUAKE_REST if _fresh else QUAKE_HOLD
-	_stand = true
 	if t == 0:
 		var gap := Build.flat(main.player.position - _body)
+		gap.z = maxf(gap.z, PUNCH_NEAR + 0.4 * absf(gap.x))
 		_aim = main.clamp_to_street(_body + gap.normalized() * clampf(gap.length(), 12.0, 16.0), RIM)
 		_aims.clear()
 		main.hazards.warn_circle(_aim, QUAKE_RADIUS, tell)
@@ -1261,45 +1311,60 @@ func _quake(t: int) -> bool:
 			main.hazards.warn_rake(_aim + out * QUAKE_RADIUS * 0.8, _aims[-1], QUAKE_HALF, tell + 2, "warning", 16)
 		main.sfx.play("groan")
 		main.sfx.play("stoke")
-	var face := clampf(_bearing(_aim), -0.8, 0.8)
-	var turned := Basis(Vector3.UP, face)
-	var apart := 3.8 if fists.size() == 2 else 0.0
-	var lunge := clampf(_aim.z - _body.z - 11.0, -2.0, 7.0)
-	var drift := clampf((_aim.x - _body.x) * 0.3, -4.0, 4.0)
-	var hold := smoothstep(12.0, strike, t)
+	var across := Basis(Vector3.UP, clampf(_bearing(_aim), -FACE_MOST, FACE_MOST)).x * (3.8 if fists.size() == 2 else 0.0)
+	_sledge(t, tell, rest, fists, [_aim - across, _aim + across])
+	if t in [14, 32]:
+		var foot := feet[int(t == 32)]
+		_take_step(foot, _stance(foot, _body - Basis(Vector3.UP, _yaw).z), 16, 1.2)
+	if after == 0:
+		plug_open = maxi(plug_open, rest)
+		main.landing(_aim, QUAKE_RADIUS, "Quake", false)
+		for end in _aims:
+			_run.rows.append(main.hazards.spikes(_quake_root(end), end, QUAKE_HALF, QUAKE_SPIKES, "Quake"))
+		_hits_column(_aim, QUAKE_RADIUS * 0.4)
+	elif after > 0 and after < rest:
+		_stoke_quake(after, fists)
+	return after >= rest + _tail(12)
+
+
+func _sledge(t: int, tell: int, rest: int, fists: Array, spots: Array) -> void:
+	_stand = true
+	var strike := tell - SMASH_FRAMES - 1
+	var after := t - tell
+	var middle: Vector3 = (spots[0] + spots[1]) * 0.5
+	var face := clampf(_bearing(middle), -FACE_MOST, FACE_MOST)
+	var lunge := clampf(middle.z - _body.z - 11.0, -2.0, 7.0)
+	var drift := clampf((middle.x - _body.x) * 0.3, -4.0, 4.0)
+	var lift := smoothstep(strike * 0.15, strike * 0.8, t)
 	for hand in hands:
-		if not hand in fists:
+		hand.resting = hand in fists and after > 0 and after < rest
+		if not hand in fists or after >= rest:
 			_send_home(hand)
-	for hand: Hand in fists:
-		var down := _aim + turned * Vector3(apart * hand.side, FIST_LOW, 0)
-		hand.resting = after > 0 and after < rest
+			continue
 		if t < strike:
 			hand.heat = maxf(hand.heat, float(t) / strike)
-			hand.pos = hand.pos.lerp(_torso.transform * Vector3(lerpf(apart + 1.4, 7.4, hold) * hand.side, lerpf(4.0, 13.0, hold), lerpf(9.5, -1.5, hold)), 0.15) + _tremble(0.2 * hold)
+			hand.reach(SCOOP.lerp(OVERHEAD, lift), 0.22)
+			hand.pos += _tremble(0.2 * lift)
 		elif after <= 0:
 			if t == strike:
-				hand.from = hand.pos
-			hand.goal = down
-			_hammer(hand, down, pow((t - strike + 1.0) / (tell - strike + 1.0), 2.4))
-		elif after >= rest:
-			_send_home(hand)
+				hand.cock()
+			hand.goal = spots[int(hand.side > 0.0)] + Vector3.UP * FIST_LOW
+			hand.strike(hand.goal, pow((t - strike + 1.0) / (tell - strike + 1.0), 2.4))
 	if t < strike:
-		_sink_to = lerpf(1.2, 2.8, hold)
-		_lean_to = Vector3(lerpf(0.4, -0.1, hold), face, 0)
-		_shift_to = Vector3(0, 0, -3.4 * hold)
+		_sink_to = lerpf(2.8, 1.2, lift)
+		_lean_to = Vector3(lerpf(0.6, -0.2, lift), face, 0)
+		_shift_to = Vector3(0, 0, -2.6 * lift)
 		_yaw = lerp_angle(_yaw, face, 0.1)
-		if t in [14, 32]:
-			var foot := feet[int(t == 32)]
-			_take_step(foot, _stance(foot, _body - turned.z), 16, 1.2)
+		for foot in feet:
+			foot.tip = 0.5 * lift * float(foot.step < 0)
 		if t == tell - GLINT_FRAMES - 4:
 			main.glint((fists[0].pos + fists[-1].pos) * 0.5, 15.0)
 	elif after < 0:
 		if t == strike:
 			_lean_speed += Vector3(0.1, 0, 0)
-			_sink_speed -= 1.3
 			main.sfx.play("swing_heavy")
 		_drive = 1.7
-		_sink_to = lerpf(-1.4, 0.8, smoothstep(strike + 3, tell, t))
+		_sink_to = lerpf(-0.8, 0.8, smoothstep(strike + 3, tell, t))
 		for foot in feet:
 			foot.tip = 0.6
 		_lean_to = Vector3(1.1, face, 0)
@@ -1307,21 +1372,13 @@ func _quake(t: int) -> bool:
 	elif after == 0:
 		_sink_speed += 0.4
 		_nod = 0.4
-		plug_open = maxi(plug_open, rest)
 		for foot in feet:
 			foot.tip = 0.0
-		main.landing(_aim, QUAKE_RADIUS, "Quake", false)
-		for end in _aims:
-			_run.rows.append(main.hazards.spikes(_quake_root(end), end, QUAKE_HALF, QUAKE_SPIKES, "Quake"))
-		if _hits_column(_aim, QUAKE_RADIUS * 0.4):
-			return false
 	elif after < rest:
 		var push := smoothstep(rest - minf(24.0, rest * 0.5), rest, after)
 		_sink_to = lerpf(1.0, 0.3, smoothstep(4.0, 24.0, after))
 		_lean_to = Vector3(lerpf(1.08, 0.92, smoothstep(6.0, 26.0, after)) - 0.3 * push + 0.04 * sin(t * 0.14), face, 0)
 		_shift_to = Vector3(drift, -2.0, lunge)
-		_stoke_quake(after, fists)
-	return after >= rest + _tail(12)
 
 
 func _quake_root(end: Vector3) -> Vector3:
@@ -1398,8 +1455,9 @@ func _charge(t: int) -> bool:
 		_foot_heat = maxf(_foot_heat, hold)
 		_heat = maxf(_heat, 1.4 * hold)
 		for hand in hands:
-			var spot := _body + turned * Vector3(8.0 * hand.side, FIST_LOW, 6.0) if hand == lead else _torso.transform * Vector3(9.5 * hand.side, 1.0, -5.0)
-			hand.pos = hand.pos.lerp(spot, 0.13) + _tremble(0.1 * hold)
+			var spot := _body + turned * Vector3(8.0 * hand.side, FIST_LOW, 6.0) if hand == lead else _torso.transform * (ARMS_BACK * Vector3(hand.side, 1, 1))
+			hand.bring(spot, 0.13)
+			hand.pos += _tremble(0.1 * hold)
 		for foot in feet:
 			foot.tip = 0.7 * hold
 		if t in [int(CHARGE_TELL * 0.25), int(CHARGE_TELL * 0.65)] and feet.all(func(f: Foot) -> bool: return f.step < 0):
@@ -1434,7 +1492,7 @@ func _charge(t: int) -> bool:
 		_shift_to = way * lerpf(3.4, 0.6, up)
 		for hand in hands:
 			var hang := Vector3(9.0 * hand.side, lerpf(3.0, 4.6, up), 9.5 if hand == lead else 4.5)
-			hand.pos = hand.pos.lerp(_body + turned * hang, 0.13)
+			hand.bring(_body + turned * hang, 0.13)
 		return t >= halt + CATCH + _rest(44, 44)
 	if t == CHARGE_TELL:
 		_leap_from = _body
@@ -1444,8 +1502,8 @@ func _charge(t: int) -> bool:
 		u = 1.0 - (1.0 - CHARGE_RUN) * pow(1.0 - float(t + 1 - rush) / _run.slide, 2.0)
 	_body = _leap_from.lerp(_aim, u)
 	var spot := _body + way * CHARGE_AHEAD
-	lead.pos = lead.pos.lerp(_torso.transform * Vector3(3.5 * lead.side, 2.0, 7.5), 0.25)
-	back.pos = back.pos.lerp(_torso.transform * Vector3(9.8 * back.side, 1.0, -6.5), 0.2)
+	lead.bring(_torso.transform * Vector3(3.5 * lead.side, 2.0, 7.5), 0.25)
+	back.bring(_torso.transform * (ARMS_BACK * Vector3(back.side, 1, 1)), 0.2)
 	_drive = 1.4
 	if t == CHARGE_TELL:
 		main.sfx.play("roar")
@@ -1494,8 +1552,8 @@ func _roar(t: int) -> bool:
 		_reach_out = clampf((t - 18) * 0.7, 0.0, 60.0)
 		_gather.emitting = t < 20
 	for hand in hands:
-		var out := _torso.transform * Vector3(11.5 * hand.side, 6.5 if t >= 24 else 1.0, 4.0)
-		hand.pos = hand.pos.lerp(out, 0.16)
+		var out := _torso.transform * Vector3(14.5 * hand.side if t >= 24 else 9.5 * hand.side, 8.5 if t >= 24 else -1.0, 3.0)
+		hand.bring(out, 0.16)
 	if t == 26:
 		_enraged = _fury
 		main.roar(_torso.transform * NECK)
@@ -1512,7 +1570,7 @@ func _slam(t: int, hand: Hand) -> bool:
 	_led = _led and t > 0
 	var radius := FURY_SLAM if _fury else SLAM_RADIUS
 	if t == 0:
-		_aim = main.clamp_to_street(main.player.position + main.player.velocity * 16.0, BLOCK)
+		_aim = _in_front(main.player.position + main.player.velocity * 16.0)
 		main.hazards.warn_circle(_aim, radius, tell)
 	if t >= tell / 2 - 3 and t < tell / 2 + 5:
 		_step_in(feet[int(hand.side < 0.0)], _aim, tell - 7 - t)
@@ -1529,7 +1587,7 @@ func _wrench(hand: Hand, after: int, spot: Vector3) -> bool:
 		hand.resting = false
 		return true
 	var side := hand.side
-	var turn := clampf(_bearing(spot), -0.8, 0.8)
+	var turn := clampf(_bearing(spot), -FACE_MOST, FACE_MOST)
 	var pull := pow(clampf((after - 8.0) / (STUCK - 8.0), 0.0, 1.0), 1.6)
 	var tug := pull * absf(sin(after * 0.24))
 	var rear := feet[int(side > 0.0)]
@@ -1545,7 +1603,8 @@ func _wrench(hand: Hand, after: int, spot: Vector3) -> bool:
 	_shift_to = Vector3(clampf((spot.x - _body.x) * 0.3, -4.0, 4.0), -2.0 + 1.0 * pull, clampf(spot.z - _body.z - 11.0, -2.0, 7.0) - 1.4 * pull)
 	_lean_to = Vector3(lerpf(1.02, 0.62, pull) - 0.12 * tug, turn - 0.28 * side + 0.4 * side * pull, -0.2 * side * (1.0 - pull))
 	if after < STUCK:
-		hand.pos = hand.pos.lerp(spot + Vector3.UP * (SUNK + 0.8 * pull), 0.5) + _tremble(0.05 + 0.24 * pull)
+		hand.bring(spot + Vector3.UP * (SUNK + 0.8 * pull), 0.5)
+		hand.pos += _tremble(0.05 + 0.24 * pull)
 		hand.goal = hand.pos
 		hand.heat = maxf(hand.heat, 0.25 + 0.75 * pull)
 		if after == 8:
@@ -1565,7 +1624,7 @@ func _wrench(hand: Hand, after: int, spot: Vector3) -> bool:
 		_sink_speed -= 0.4
 	if after < STUCK + 14:
 		_lean_to = Vector3(-0.1, turn + 0.5 * side, 0.18 * side)
-		hand.pos = hand.pos.lerp(_torso.transform * Vector3(10.5 * side, 9.0, 5.5), 0.2)
+		hand.bring(_torso.transform * Vector3(10.5 * side, 9.0, 5.5), 0.2)
 	else:
 		_send_home(hand)
 	return after >= STUCK + FREED
@@ -1585,7 +1644,7 @@ func _barrage(t: int, fists: Array) -> bool:
 		if own < 0 or (own > gap * fists.size() and i < hits - 1):
 			continue
 		if own == 0:
-			_aims.append(main.clamp_to_street(main.player.position + main.player.velocity * 12.0, BLOCK))
+			_aims.append(_in_front(main.player.position + main.player.velocity * 12.0))
 			if not hand.out():
 				main.hazards.warn_circle(_aims[i], BARRAGE_RADIUS, tell)
 		if _punch(hand, own, tell, _rest(60, 60) if i == hits - 1 else 6, _aims[i], "Barrage", BARRAGE_RADIUS) and i == hits - 1 and own > tell:
@@ -1594,19 +1653,38 @@ func _barrage(t: int, fists: Array) -> bool:
 
 
 func _double(t: int) -> bool:
-	var tell := 48
+	var tell := DOUBLE_TELL
+	var rest := _rest(60, 60)
 	if t == 0:
 		var middle: Vector3 = main.clamp_to_street(main.player.position, BLOCK)
 		middle.x = clampf(middle.x, _body.x - 7.0, _body.x + 7.0)
+		middle.z = maxf(middle.z, _body.z + DOUBLE_NEAR)
 		_aims = [main.clamp_to_street(middle + Vector3(-5.7, 0, 0), BLOCK), main.clamp_to_street(middle + Vector3(5.7, 0, 0), BLOCK)]
 		for spot in _aims:
 			main.hazards.warn_circle(spot, SLAM_RADIUS, tell)
-	var done := true
-	for i in 2:
-		done = _punch(hands[i], t, tell, _rest(60, 60), _aims[i], "Double slam") and done
-	_lean_to = Vector3(_lean_to.x, clampf(_bearing((_aims[0] + _aims[1]) * 0.5), -0.8, 0.8), 0.0)
-	_shift_to.x *= 0.3 * float(t >= tell - SMASH_FRAMES)
-	return done
+		main.sfx.play("groan")
+	var fists := _ready_hands()
+	if fists.is_empty():
+		return true
+	_sledge(t, tell, rest, fists, _aims)
+	if t == tell:
+		for hand: Hand in fists:
+			if _doing("_double"):
+				_smash(hand, _aims[int(hand.side > 0.0)], SLAM_RADIUS, "Double slam", true)
+	return t >= tell + rest + _tail(12)
+
+
+func _in_front(spot: Vector3) -> Vector3:
+	return main.clamp_to_street(Vector3(spot.x, 0, maxf(spot.z, _body.z + PUNCH_NEAR)), BLOCK)
+
+
+func _smash(hand: Hand, spot: Vector3, radius: float, title: String, spills: bool) -> void:
+	if main.arena.burst(spot, radius * 0.6):
+		numb(hand.title())
+	main.crash(spot, radius, title, 0.75)
+	if spills:
+		_spill(spot)
+	_hits_column(spot, radius * 0.45)
 
 
 func _punch(hand: Hand, t: int, tell: int, rest: int, spot: Vector3, title: String, radius := SLAM_RADIUS) -> bool:
@@ -1619,7 +1697,7 @@ func _punch(hand: Hand, t: int, tell: int, rest: int, spot: Vector3, title: Stri
 	_stand = _stand or t >= raised
 	var strike := tell - (SMASH_FRAMES if heavy else STRIKE_FRAMES)
 	var down := spot + Vector3(0, FIST_LOW, 0)
-	var turn := clampf(_bearing(spot), -0.8, 0.8)
+	var turn := clampf(_bearing(spot), -FACE_MOST, FACE_MOST)
 	var lunge := clampf(spot.z - _body.z - 11.0, -2.0, 7.0)
 	var drift := clampf((spot.x - _body.x) * 0.3, -4.0, 4.0)
 	var after := t - tell
@@ -1636,27 +1714,26 @@ func _punch(hand: Hand, t: int, tell: int, rest: int, spot: Vector3, title: Stri
 		if t > strike - 5:
 			_drive = 1.0 + 0.4 * heavy
 			_shift_to = Vector3(drift * 0.4, -1.4, lunge * 0.5)
-		var across := clampf(side * (_body.x - spot.x) / 9.0, 0.0, 1.0)
-		var up := _body + Vector3((10.5 - 4.0 * across) * side, 15.5 + 1.4 * hold + across, -1.0 - 2.4 * hold)
-		up += _escape(up, RAISE_ROOM)
-		hand.pos = hand.pos.lerp(up, 0.17) + _tremble(0.16 * hold)
-		if t > raised:
-			_cock(hand, 0.22)
+		_sink_to = 2.4 * heavy
+		_yaw = lerp_angle(_yaw, turn, 0.08)
+		hand.reach(COCKED, 0.17)
+		hand.pos += _tremble(0.16 * hold)
 		_swing_free(other, Vector3(5.0 * other.side, 2.5 + 2.0 * hold, 9.5), 0.12)
 		if t == tell - GLINT_FRAMES:
 			main.glint(hand.pos)
 	elif t <= tell:
 		if t == strike:
-			hand.from = hand.pos
+			hand.cock()
 			_lean_speed += Vector3(0.12 + 0.05 * heavy, -0.05 * side, -0.03 * side)
 			main.sfx.play("swing_heavy")
 		_drive = 1.6
+		_sink_to = 0.0
 		_lean_to = Vector3(0.94 + 0.1 * heavy, turn - 0.32 * side, -0.26 * side)
 		_shift_to = Vector3(drift, -1.9 - 0.5 * heavy, lunge)
 		_swing_free(other, Vector3(10.5 * other.side, -2.0, -1.5 + 2.0 * (1.0 - heavy)), 0.2)
 		hand.goal = down
 		var u := pow((t - strike + 1.0) / (tell - strike + 1.0), 2.0 + 0.3 * heavy)
-		_chop(hand, down, 11.0 + 4.0 * heavy, u)
+		hand.strike(down, u)
 		if heavy and rear.step < 0:
 			rear.tip = 0.4
 			rear.lift = 1.2 * sin(PI * 0.5 * (t - strike) / (tell - strike))
@@ -1665,13 +1742,7 @@ func _punch(hand: Hand, t: int, tell: int, rest: int, spot: Vector3, title: Stri
 		_lean_speed += Vector3(0.05, 0, -0.03 * side) * (0.5 + 0.5 * heavy)
 		_sink_speed += 0.12 + 0.18 * heavy
 		_nod = 0.35 * (0.5 + 0.5 * heavy)
-		if main.arena.burst(spot, radius * 0.6):
-			numb(hand.title())
-		main.crash(spot, radius, title, 0.75)
-		if heavy or rest > 6:
-			_spill(spot)
-		if _hits_column(spot, radius * 0.45):
-			return false
+		_smash(hand, spot, radius, title, heavy > 0.0 or rest > 6)
 	elif after < rest:
 		var push := smoothstep(rest - minf(20.0, rest * 0.5), rest, after)
 		_lean_to = Vector3(lerpf(1.0, 0.82, smoothstep(5.0, 20.0, after)) - 0.2 * push + 0.03 * sin(t * 0.13), turn - 0.28 * side * (1.0 - push), -0.2 * side * (1.0 - push))
@@ -1699,34 +1770,10 @@ func _spill(from: Vector3) -> void:
 		main.hazards.gob(from + Vector3.UP * 2.0, main.clamp_to_street(main.player.position + ahead, 1.0), GOB_TELL + 7 * i, GOB_WIDE)
 
 
-func _chop(hand: Hand, down: Vector3, high: float, u: float) -> void:
-	var shoulder := _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1))
-	var arm := hand.from.bezier_interpolate(hand.from + Vector3(0, high * 0.25, 2.0), hand.from.lerp(down, 0.55) + Vector3(0, high, 0), down, u) - shoulder
-	hand.pos = shoulder + arm.normalized() * clampf(arm.length(), CHOP_REACH * (1.0 - pow(u, 10.0)), lerpf(CHOP_FAR, arm.length(), pow(u, 10.0)))
-	_cock(hand, 0.2 * (1.0 - 0.4 * u))
-
-
-func _hammer(hand: Hand, down: Vector3, u: float) -> void:
-	var shoulder := _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1))
-	var turn := Basis(Vector3.UP, _lean.y)
-	var back := (hand.from - shoulder) * turn
-	var ahead := (down - shoulder) * turn
-	var angle := lerpf(atan2(back.y, back.z), atan2(ahead.y, ahead.z), u)
-	var far := lerpf(Vector2(back.y, back.z).length(), Vector2(ahead.y, ahead.z).length(), sqrt(u))
-	hand.pos = shoulder + turn * Vector3(lerpf(back.x, ahead.x, u), sin(angle) * far, cos(angle) * far)
-	_cock(hand, 0.2 * (1.0 - 0.4 * u))
-
-
-func _cock(hand: Hand, gain: float) -> void:
-	var arm := hand.pos - _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1))
-	var pole := arm.cross(-_torso.basis.x)
-	if pole.length() > arm.length() * 0.6 and hand.arm.heading().angle_to(pole) < 1.8 and _escape(hand.arm.lower.transform.origin, JOINT_ROOM) == Vector3.ZERO:
-		hand.arm.bend(pole, gain)
-
-
 func _swing_free(other: Hand, at: Vector3, gain: float) -> void:
 	if other.health > 0.0 and other.numb == 0 and not other.resting and other.heat < 0.1 and other.held == 0.0:
-		other.pos = other.pos.lerp(_torso.transform * at, gain)
+		var goal := _torso.transform * at
+		other.bring(goal + _escape(goal, SWING_ROOM), gain)
 
 
 func _sweep(t: int, hand: Hand) -> bool:
@@ -1764,10 +1811,11 @@ func _sweep(t: int, hand: Hand) -> bool:
 		var lead := smoothstep(tell - 7, tell, t)
 		hand.heat = maxf(hand.heat, float(t) / tell)
 		_drive = 1.0 + 0.5 * lead
-		_lean_to = Vector3(0.62 + 0.2 * lead, (0.85 + 0.12 * hold - 0.5 * lead) * side, 0.24 * side)
+		_lean_to = Vector3(0.62 + 0.2 * lead, (0.85 + 0.12 * hold - 0.5 * lead + 0.25 * float(side != hand.side)) * side, 0.24 * side)
 		_shift_to = Vector3((3.0 + 2.8 * hold - 4.4 * lead) * side, -2.0, lunge - 1.5)
 		_sink_to = 0.4 * hold
-		hand.pos = hand.pos.lerp(start + Vector3(0, 0, -3.0 * (1.0 - hold)), 0.13) + _tremble(0.14 * hold)
+		hand.bring(start + Vector3(0, 0, -3.0 * (1.0 - hold)), 0.13)
+		hand.pos += _tremble(0.14 * hold)
 		_swing_free(other, Vector3(7.0 * other.side, 3.5, 8.5), 0.1)
 		if t == tell / 2:
 			main.sfx.play("scrape")
@@ -1780,7 +1828,7 @@ func _sweep(t: int, hand: Hand) -> bool:
 		_lean_to = Vector3(0.88, lerpf(0.5, -0.9, ahead) * side, -0.16 * side)
 		_shift_to = Vector3(lerpf(2.6, -5.4, ahead) * side, -2.2, lunge)
 		hand.pos = start.lerp(stop, part)
-		_swing_free(other, Vector3(9.8 * other.side, 5.0, -4.0), 0.14)
+		_swing_free(other, Vector3(18.0 * other.side, 7.5, 0.5), 0.16)
 		main.hit_box(hand.pos, Vector2(2.3, SWEEP_HALF), "Sweep of the " + hand.title())
 		if _hits_column(hand.pos, 1.6):
 			return false
@@ -1841,6 +1889,8 @@ func _throw(hand: Hand, t: int, tell: int) -> void:
 		hand.dig += _escape(hand.dig, HEAVE_ROOM)
 		main.hazards.warn_circle(hand.dig, DIG_RADIUS, DIG)
 		main.sfx.play("groan")
+	if t < RIP:
+		_swing_free(hands[int(way < 0.0)], Vector3(-9.5 * way, -3.0, 5.0), 0.12)
 	if t < DIG:
 		hand.face = Vector3(0.15 * way, -1.0, 0.4)
 		hand.open = smoothstep(2.0, 10.0, t)
@@ -1849,18 +1899,16 @@ func _throw(hand: Hand, t: int, tell: int) -> void:
 			_lean_to = Vector3(-0.3, 0.6 * way, 0.25 * way)
 			_shift = _shift.lerp(Vector3(0.6 * way, 0.9, -2.2), 0.1)
 			_shift_to = _shift
-			hand.pos = hand.pos.lerp(_torso.transform * Vector3(9.6 * way, 15.0, -1.0), 0.3)
-			hand.from = hand.pos
+			hand.bring(_torso.transform * Vector3(9.6 * way, 15.0, -1.0), 0.3)
 			return
 		if t == REAR:
+			hand.cock()
 			_lean_speed += Vector3(0.2, -0.1 * way, 0)
 			main.sfx.play("swing_heavy")
 		_lean_to = Vector3(0.95, -0.25 * way, -0.3 * way)
 		_shift = _shift.lerp(Vector3(2.8 * way, -2.5, 1.6), 0.25)
 		_shift_to = _shift
-		var over := _torso.transform * Vector3(9.5 * way, 9.0, 11.5)
-		over += _escape(over, HEAVE_ROOM)
-		hand.pos = hand.from.bezier_interpolate(over, over, hand.dig, pow(float(t - REAR + 1) / (DIG - REAR + 1), 1.8))
+		hand.strike(hand.dig, pow(float(t - REAR + 1) / (DIG - REAR + 1), 1.8))
 		hand.goal = hand.pos
 		return
 	if t == DIG:
@@ -1886,7 +1934,7 @@ func _throw(hand: Hand, t: int, tell: int) -> void:
 	if t == RIP:
 		main.tear(Build.flat(hand.dig))
 		_lean_speed += Vector3(-0.2, 0.12 * way, 0.05 * way)
-		hand.from = hand.pos
+		hand.cock()
 	_pitch(hand, t, tell - hand.flight)
 
 
@@ -1913,11 +1961,11 @@ func _pitch(hand: Hand, t: int, release: int) -> void:
 		_drive = 1.2
 		_lean_to = Vector3(-0.34, 0.8 * way, 0.2 * way)
 		_shift_to = Vector3(-0.6 * way, 0.2 - 1.2 * u, -3.8) if t < loaded else Vector3(-0.8 * way, -1.6, lerpf(-1.6, 1.0, far))
-		hand.pos = Limb.heave(hand.from, at.call(10.5, 2.0, 5.0), at.call(13.0, 9.0, -3.2 - 1.4 * stretch), u) + _tremble(0.2 * stretch)
+		hand.strike(at.call(12.6, 13.4, -4.4 - 1.0 * stretch), smoothstep(0.0, 1.0, u))
+		hand.pos += _tremble(0.2 * stretch)
 		hand.pos += _escape(hand.pos, HEAVE_ROOM)
 		hand.goal = hand.pos
 		hand.face = Limb.palm(_torso.basis.x, hand.pos - shoulder)
-		hand.arm.bend((hand.pos - shoulder).cross(-_torso.basis.x), 0.3)
 		_help(glove, at.call(-3.0, 7.0, 11.5))
 	elif t <= release + FOLLOW:
 		if t == whip:
@@ -1943,7 +1991,6 @@ func _pitch(hand: Hand, t: int, release: int) -> void:
 		hand.face = Limb.palm(_plan.basis.z, next - shoulder)
 		hand.pos = Vector3(next.x, maxf(next.y, FIST_LOW), next.z)
 		hand.goal = hand.pos
-		hand.arm.bend(_plan.basis.z.lerp(_torso.basis.x, smoothstep(2.0, 10.0, after)).cross(hand.pos - shoulder).normalized() + (_torso.basis.x * way * OUTWARD + Vector3.UP) * smoothstep(0.0, 4.0, after), 0.5)
 		if after <= 0:
 			_help(glove, at.call(-5.4, 1.6, 1.0))
 		rear.tip = 0.6 * float(after < 1)
@@ -1959,7 +2006,7 @@ func _pitch(hand: Hand, t: int, release: int) -> void:
 		hand.goal = Vector3.INF
 		_lean_to = Vector3(0.6, -0.75 * way * (1.0 - smoothstep(16.0, 40.0, t - release)), 0.18 * way)
 		_shift_to = Vector3(-0.8 * way, -1.4, 3.0)
-		hand.pos = hand.pos.lerp(at.call(9.6, 0.0, 8.5), 0.1)
+		hand.bring(at.call(9.6, 0.0, 8.5), 0.1)
 	_lean_to.y += _yaw
 
 
@@ -1973,7 +2020,7 @@ func _chest_ahead(lean: Vector3, shift: Vector3, left: int) -> Transform3D:
 
 func _help(glove: Hand, at: Vector3) -> void:
 	if not glove.out() and glove.held == 0.0:
-		glove.pos = glove.pos.lerp(at, 0.2)
+		glove.bring(at, 0.2)
 
 
 func _stride(foot: Foot, t: int, plant: int) -> void:
@@ -2025,8 +2072,9 @@ func _stomp(t: int) -> bool:
 	var loaded := smoothstep(0.0, tell * 0.25, t)
 	var after := t - tell
 	for hand in hands:
-		var spot := Vector3(10.0 * hand.side, 5.0 + 1.5 * hand.side, 2.0) if t < strike else Vector3(9.2 * hand.side, -1.0, 5.0)
-		hand.pos = hand.pos.lerp(_torso.transform * spot, 0.12 if t < strike else 0.2)
+		var spot := Vector3(17.6 * hand.side, 6.5 + 2.5 * hand.side, 2.5) if t < strike else Vector3(9.2 * hand.side, -1.0, 5.0)
+		spot = _torso.transform * spot
+		hand.bring(spot + _escape(spot, HEAVE_ROOM), 0.12 if t < strike else 0.2)
 	if t < strike:
 		var hold := smoothstep(tell * 0.45, strike, t)
 		_foot_heat = maxf(_foot_heat, float(t) / strike)
@@ -2096,7 +2144,8 @@ func _leap(t: int) -> bool:
 			foot.tip = 0.25 * hold
 		_foot_heat = maxf(_foot_heat, float(t) / crouch)
 		for hand in hands:
-			hand.pos = hand.pos.lerp(_torso.transform * Vector3(9.5 * hand.side, 0.5, -6.0), 0.14) + _tremble(0.14 * hold)
+			hand.bring(_torso.transform * (ARMS_BACK * Vector3(hand.side, 1, 1)), 0.14)
+			hand.pos += _tremble(0.14 * hold)
 		if t == crouch - GLINT_FRAMES:
 			main.glint(_torso.transform * (NECK + Vector3(0, 2.0, 3.0)))
 		if t % 8 == 0:
@@ -2112,7 +2161,7 @@ func _leap(t: int) -> bool:
 		_lean_to = Vector3(-0.2 if u < 0.5 else 0.5, 0, 0)
 		_carry_feet(smoothstep(0.55, 1.0, u))
 		for hand in hands:
-			hand.pos = hand.pos.lerp(_torso.transform * Vector3(8.5 * hand.side, 11.0, 2.0), 0.25)
+			hand.bring(_torso.transform * Vector3(9.5 * hand.side, 16.0, 1.0), 0.25)
 	else:
 		return _crash_down(t - land)
 	return false
@@ -2147,8 +2196,7 @@ func _crash_down(t: int) -> bool:
 	_lean_to = Vector3(0.86 + 0.04 * sin(t * 0.14), 0.05 * sin(t * 0.09), 0) if held else Vector3(0.42, 0, 0)
 	for hand in hands:
 		if held:
-			hand.pos = hand.pos.lerp(_body + Vector3(9.0 * hand.side, FIST_LOW, 5.5), 0.3)
-			_cock(hand, 0.14)
+			hand.bring(_body + Vector3(9.0 * hand.side, FIST_LOW, 5.5), 0.3)
 			hand.resting = hand.health > 0.0 and t > 6
 		else:
 			hand.resting = false
@@ -2189,26 +2237,26 @@ func _perch(t: int, grip: Hand) -> bool:
 		_wall = main.street.walls[side] + Vector3.UP * WALL_HEIGHT
 		main.hazards.warn_circle(_leap_from, TAKEOFF_RADIUS, jump)
 		main.sfx.play("groan")
-	var below := Vector3(_wall.x - PERCH.x * side, 0, _wall.z)
+	var below := Build.flat(_wall + out * WALL_GAP - _wall_side() * GRIP_SIDE)
 	var ledge: Vector3 = _wall + out * (main.street.LEDGE.x - 0.3) + Vector3.UP * (main.street.LEDGE.y - WALL_HEIGHT + 0.6)
 	if t < jump:
 		_sink_to = 5.0
 		_lean_to = Vector3(0.75, 0.5 * side, 0)
 		_foot_heat = maxf(_foot_heat, float(t) / jump)
 		for hand in hands:
-			hand.pos = hand.pos.lerp(_torso.transform * Vector3(9.0 * hand.side, 1.0, -5.0), 0.14)
+			hand.bring(_torso.transform * (ARMS_BACK * Vector3(hand.side, 1, 1)), 0.14)
 	elif t < grab:
 		var u := float(t - jump + 1) / (grab - jump)
 		if t == jump:
 			main.crash(_leap_from, TAKEOFF_RADIUS, "Leap", 0.5)
 		_body = _leap_from.lerp(below, u)
-		_rise = maxf(PERCH.y * u + _peak(26.0) * u * (1.0 - u), 0.01)
+		_rise = maxf(PERCH_HIGH * u + _peak(26.0) * u * (1.0 - u), 0.01)
 		_lean_to = Vector3(0.1, 0.8 * side, 0)
 		_carry_feet()
 		_on_wall = clampf((u - 0.3) / 0.7, 0.0, 1.0)
 		_crouch = -2.0
-		grip.pos = grip.pos.lerp(ledge, 0.1 + 0.9 * _on_wall * _on_wall)
-		free.pos = free.pos.lerp(_torso.transform * Vector3(12.0 * free.side, 4.0, 3.0), 0.3)
+		grip.bring(ledge, 0.1 + 0.9 * _on_wall * _on_wall)
+		free.bring(_torso.transform * Vector3(12.0 * free.side, 4.0, 3.0), 0.3)
 	elif t < pounce:
 		if t == grab:
 			if grip.out():
@@ -2220,13 +2268,14 @@ func _perch(t: int, grip: Hand) -> bool:
 		var hold := clampf(float(t - grab - 40) / 36.0, 0.0, 1.0)
 		_on_wall = 1.0
 		_body = below
-		_rise = PERCH.y
+		_rise = PERCH_HIGH
 		_crouch = lerpf(_crouch, lerpf(0.3 * sin(t * 0.09), 2.0, coil), 0.14)
 		_carry_feet()
 		grip.pos = ledge
 		free.heat = maxf(free.heat, hold)
 		var spot := Vector3(10.5 * free.side, 1.5, 4.0) if hold <= 0.0 else Vector3(10.0 * free.side, 13.0, -1.5 - 2.0 * coil)
-		free.pos = free.pos.lerp(_torso.transform * spot, 0.16) + _tremble(0.12 * hold)
+		free.bring(_torso.transform * spot, 0.16)
+		free.pos += _tremble(0.12 * hold)
 		if (t - grab) % 22 == 0:
 			main.hazards.rocks(ledge + Vector3.DOWN, 4, 0.22, 1.0)
 			main.sfx.play("crumble")
@@ -2237,19 +2286,19 @@ func _perch(t: int, grip: Hand) -> bool:
 		var u := float(t - pounce + 1) / (land - pounce)
 		if t == pounce:
 			_grip = 0
+			_leap_from = Build.flat(_torso.position)
 			main.cling(ledge, out)
 			main.sfx.play("roar")
 		if t == land - GLINT_FRAMES:
 			main.glint(free.pos)
 		_on_wall = maxf(1.0 - u * 2.2, 0.0)
-		_crouch = move_toward(_crouch, -6.0, 0.7)
-		_body = Vector3(lerpf(below.x, _aim.x, smoothstep(0.6, 1.0, u)), 0, lerpf(below.z, _aim.z, u))
-		_rise = maxf(lerpf(PERCH.y, 0.0, u * u) + _peak(22.0) * u * (1.0 - u), 0.01)
+		_body = _leap_from.lerp(_aim, u)
+		_rise = maxf(PERCH_HIGH * (1.0 - u) + _peak(40.0) * u * (1.0 - u), 0.01)
 		_lean_to = Vector3(0.2 if u < 0.5 else 0.9, 0, 0)
 		_yaw = lerpf(_yaw, 0.0, 0.1)
 		_carry_feet(smoothstep(0.6, 1.0, u))
 		for hand in hands:
-			hand.pos = hand.pos.lerp(_torso.transform * Vector3(6.0 * hand.side, 12.0, 4.0), 0.25)
+			hand.bring(_torso.transform * Vector3(9.0 * hand.side, 16.0, 1.5), 0.25)
 	else:
 		return _crash_down(t - land)
 	return false
@@ -2260,7 +2309,7 @@ func _off_wall() -> Vector3:
 
 
 func _wall_torso() -> Transform3D:
-	var root := _wall + _off_wall() * (WALL_GAP - _crouch) + Vector3.DOWN * maxf(_crouch, 0.0)
+	var root := _wall + _off_wall() * (WALL_GAP - _crouch) + Vector3.UP * (maxf(_rise - PERCH_HIGH, 0.0) * float(_grip == 0) - maxf(_crouch, 0.0))
 	var gaze := Build.flat(main.player.position - root)
 	var up := (Vector3.UP + _off_wall() * 0.1).normalized()
 	var x := up.cross(gaze.normalized() * 0.6 - _off_wall()).normalized()
@@ -2284,7 +2333,7 @@ func _rake(t: int) -> bool:
 	var start := 16 if _dire and _fury else 26 if _fury else 38
 	var rakes := 2 if _dire and _fury else 4 if _fury else 3
 	for hand in hands:
-		hand.pos = hand.pos.lerp(_torso.transform * Vector3(10.5 * hand.side, 0.5, -2.5), 0.12)
+		hand.bring(_torso.transform * Vector3(12.5 * hand.side, -4.0, -1.5), 0.12)
 	_heat = 1.6
 	_gather.emitting = t < start + gap * (rakes - 1)
 	if t == 2:
@@ -2429,7 +2478,7 @@ func _step_in(foot: Foot, to: Vector3, frames: int) -> void:
 		return
 	_led = true
 	var gap := Build.flat(to - _body)
-	var goal := _within(_body + gap.normalized() * clampf(gap.length() - 13.0, 0.0, 4.0))
+	var goal := _within(_body + gap.normalized() * clampf(gap.length() - 13.0, -4.0, 4.0))
 	_take_step(foot, foot.pos + goal - _body, frames, 2.9)
 
 
@@ -2474,7 +2523,7 @@ func _tick_kneel() -> void:
 	for hand in hands:
 		hand.resting = down
 		if down:
-			hand.pos = hand.pos.lerp(_body + Basis(Vector3.UP, _yaw) * Vector3(9.2 * hand.side, FIST_LOW, 5.0), 0.18)
+			hand.bring(_body + Basis(Vector3.UP, _yaw) * Vector3(10.8 * hand.side, FIST_LOW, 5.5), 0.18)
 		else:
 			_send_home(hand)
 
@@ -2484,8 +2533,9 @@ func _tick_doomed() -> void:
 	_sink_to = 5.0
 	_lean_to = Vector3(0.72 + 0.04 * sin(_clock * 0.07), 0.1 * sin(_clock * 0.03), 0.1)
 	var breath := sin(_clock * 0.07)
-	hands[0].pos = hands[0].pos.lerp(ankle() + Vector3(-4.2, 0.2, 1.6), 0.06)
-	hands[1].pos = hands[1].pos.lerp(main.player.position + Vector3(7.5, 5.0 + 0.4 * breath, -8.0), 0.025) + _tremble(0.03)
+	hands[0].bring(ankle() + Vector3(-4.2, 0.2, 1.6), 0.06)
+	hands[1].bring(main.player.position + Vector3(7.5, 5.0 + 0.4 * breath, -8.0), 0.025)
+	hands[1].pos += _tremble(0.03)
 
 
 func _tick_fall() -> void:
@@ -2506,8 +2556,8 @@ func _tick_fall() -> void:
 	_shift_to = _grave.basis * Vector3(0, 0, lerpf(-2.0, 0.0, tall))
 	_lean_to = Vector3(lerpf(-0.3, -0.12, tall), _heading() + 0.12 * sway, 0.14 * sway * (1.0 - 0.6 * tall))
 	for hand in hands:
-		var flail := Vector3(10.0 * hand.side, 5.5 + 3.0 * hand.side + 3.0 * sin(fallen * 0.1 + hand.side * 1.3), 4.5)
-		hand.pos = hand.pos.lerp(_torso.transform * flail.lerp(Vector3(9.0 * hand.side, -3.0, 5.0), tall), 0.09)
+		var flail := Vector3(13.0 * hand.side, 8.5 + 3.0 * hand.side + 3.0 * sin(fallen * 0.1 + hand.side * 1.3), 4.5)
+		hand.bring(_torso.transform * flail.lerp(Vector3(9.0 * hand.side, -3.0, 5.0), tall), 0.09)
 
 
 func _collapse() -> void:
@@ -2545,8 +2595,9 @@ func _collapse() -> void:
 		foot.lift = 1.1 * fold
 	var limp := Vector3(-8.2, FIST_LOW, knee + 1.5).lerp(Vector3(-10.0, FIST_LOW, 10.5), tip)
 	var plea := Vector3(8.2, FIST_LOW, knee + 1.5).lerp(Vector3(4.5, 11.0, knee + 11.0), heave).lerp(Vector3(8.5, FIST_LOW, 28.0), tip)
-	hands[0].pos = hands[0].pos.lerp(_grave * limp, 0.02 + 0.16 * fold)
-	hands[1].pos = hands[1].pos.lerp(_grave * plea, 0.02 + 0.16 * fold) + _tremble(0.04 * heave)
+	hands[0].bring(_grave * limp, 0.02 + 0.16 * fold)
+	hands[1].bring(_grave * plea, 0.02 + 0.16 * fold)
+	hands[1].pos += _tremble(0.04 * heave)
 	hands[0].open = LIMP * smoothstep(TOPPLE, THUD, fallen)
 	hands[1].open = smoothstep(KNEES + 16.0, KNEES + 56.0, fallen) * lerpf(1.0, LIMP, tip)
 	if fallen == KNEES:
@@ -2628,6 +2679,7 @@ func _stop() -> void:
 		hand.goal = Vector3.INF
 		hand.resting = false
 		hand.scrape = false
+		hand.blow = []
 		_let_go(hand)
 	for foot in feet:
 		foot.tip = 0.0
@@ -2653,15 +2705,15 @@ func _ready_hands() -> Array:
 
 func _hand_home(hand: Hand) -> Vector3:
 	var swing := sin(_clock * 0.045 + hand.side) * 0.5 + feet[0 if hand.side > 0 else 1].lift * 0.9
-	return _torso.transform * Vector3(8.0 * hand.side, -5.0, 3.4 + swing)
+	return _torso.transform * Vector3(8.3 * hand.side, -5.0, 3.4 + swing)
 
 
 func _send_home(hand: Hand) -> void:
 	if hand.numb > 0:
 		var drag := _body + Basis(Vector3.UP, _yaw) * Vector3(9.5 * hand.side, 0, 4.0)
-		hand.pos = hand.pos.lerp(Vector3(drag.x, FIST_LOW + _rise, drag.z), 0.09)
+		hand.bring(Vector3(drag.x, FIST_LOW + _rise, drag.z), 0.09)
 		return
-	hand.pos = hand.pos.lerp(_hand_home(hand), 0.12)
+	hand.bring(_hand_home(hand), 0.12)
 
 
 func _stance(foot: Foot, body: Vector3) -> Vector3:
@@ -2710,8 +2762,6 @@ func _pose() -> void:
 		foot.stand = foot.stand * Transform3D(lift, TOE_PIVOT - lift * TOE_PIVOT)
 	if mix > 0.0:
 		torso = torso.interpolate_with(_wall_torso(), mix)
-	_wind = lerpf(_wind, _windup(torso) if fallen < BUCKLE else 0.0, 0.12)
-	torso.basis = Basis(Vector3.UP, _wind) * torso.basis
 	_torso.transform = _balance(torso)
 	var gaze: Vector3 = _torso.transform.affine_inverse() * (main.player.position + Vector3(0, 1.5, 0)) - NECK
 	if _still > 0.5:
@@ -2759,21 +2809,11 @@ func _pose() -> void:
 		smoke.emitting = _spark > 0.5
 		smoke.amount_ratio = 1.0 if strong or _heat > 0.5 else 0.4
 	for hand in hands:
-		var shoulder := _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1))
-		_place_hand(hand, shoulder)
-		var late := _late(hand)
-		var wrist := _wrist(hand, shoulder) + late
-		shoulder += hand.arm.missing(shoulder, wrist).limit_length(SHOULDER_SLIDE)
-		var elbow := hand.arm.keep_off(shoulder, wrist, _elbow(hand, (wrist - shoulder).normalized()), _escape.bind(JOINT_ROOM))
-		hand.arm.pose(shoulder, wrist, elbow, -_torso.basis.x, ELBOW_SPREAD, KNEE_FLOOR if fallen > TOPPLE else -INF)
-		var way := hand.arm.lower.basis.y.normalized()
-		var back := -hand.face if hand.face != Vector3.ZERO else FIST_UP
-		var like := back - way * way.dot(back)
-		hand.roll = ((hand.roll - way * hand.roll.dot(way)).normalized() + like * 0.25).normalized()
-		hand.fist.transform = Transform3D(_aim_basis(way, hand.roll) * Basis.from_scale(Vector3(hand.side, 1, 1) * HAND_BULK), hand.pos + late)
+		_lay_arm(hand)
 		_close_fingers(hand)
 		hand.blaze.albedo_color.a = 0.45 * hand.heat * hand.heat
 		hand.glow.light_energy = 7.0 * hand.heat * hand.heat
+		hand.glow.visible = hand.heat > 0.0
 		hand.embers.emitting = hand.heat > 0.25 and not hand.scrape
 		for stream in hand.streams:
 			stream.emitting = hand.scrape
@@ -2783,7 +2823,7 @@ func _pose() -> void:
 		for part: Node3D in [hand.fist] + hand.digits.values():
 			_shine(part, _lit.has(hand.title()), _char if hand.numb > 0 else hand.blaze if hand.heat > 0.02 else null)
 	for foot in feet:
-		var knee := foot.stand.basis * Vector3(0.3 * foot.side, 0.25, 1.0) + Vector3.UP
+		var knee := _knee(foot)
 		if mix > 0.0:
 			var along := (_torso.basis.x * foot.side + _torso.basis.z * 0.6).slide(_off_wall()).normalized()
 			var frog := along * 0.7 + Vector3.UP
@@ -2791,7 +2831,7 @@ func _pose() -> void:
 		if fallen >= BUCKLE:
 			knee = _grave.basis * Vector3(0.1 * foot.side, -1.0, 1.0)
 		var hip := _torso.position + _hip(foot)
-		knee = foot.leg.keep_off(hip, _shin(foot), knee, _escape.bind(JOINT_ROOM))
+		knee = foot.leg.keep_off(hip, _shin(foot), knee, _free_knee.bind(hands[int(foot.side > 0.0)]))
 		foot.leg.pose(hip, _shin(foot), knee, _pelvis().x, lerpf(KNEE_SPREAD, FROG_SPREAD, mix), KNEE_FLOOR)
 		var shin := foot.stand.basis.orthonormalized().inverse() * (foot.leg.lower.transform.origin - _shin(foot))
 		var tilt := maxf(atan2(shin.z, shin.y) - ANKLE_UP, foot.tip - foot.heel if foot.tip > 0.0 else -INF) if mix == 0.0 else -HEEL_MAX
@@ -2814,24 +2854,60 @@ func _late(hand: Hand) -> Vector3:
 	return mean - hand.pos
 
 
-func _place_hand(hand: Hand, shoulder: Vector3) -> void:
-	var driven := hand.goal != Vector3.INF or hand.scrape
-	if not (driven or hand.resting and kneel == 0 or _hangs(hand)):
-		hand.pos += _escape(hand.arm.lower.transform.origin, ELBOW_ROOM) + _off_body(hand) * 0.75
-		var short := hand.arm.missing(shoulder, _wrist(hand, shoulder))
-		hand.pos -= short - short.limit_length(SHOULDER_SLIDE)
-		hand.pos.y = maxf(hand.pos.y, FIST_LOW)
-	hand.pos += _escape(hand.pos, FIST_ROOM)
+func _lay_arm(hand: Hand) -> void:
+	var root := Transform3D(_torso.basis * Basis.from_scale(Vector3(hand.side, 1, 1)), _torso.transform * (SHOULDER * Vector3(hand.side, 1, 1)))
+	if hand.goal == Vector3.INF and not hand.scrape and not hand.resting and not _hangs(hand) and fallen == 0:
+		var carried := (root * hand.root.affine_inverse() * hand.pos - hand.pos) * CARRY
+		hand.pos += carried
+		hand.was += carried
+	hand.root = root
+	_place_hand(hand)
+	var at := hand.pos + _late(hand)
+	var shoulder := hand.root.origin + hand.arm.missing(hand.root.origin, at).limit_length(SHOULDER_SLIDE)
+	var reach := (hand.root.basis.inverse() * (at - shoulder)).normalized()
+	var bow := (hand.root.basis.inverse() * hand.arm.keep_off(shoulder, at, _elbow(hand), _free_elbow)).slide(reach).normalized()
+	hand.bow = (Quaternion(hand.last, reach) * hand.bow).slide(reach).normalized()
+	hand.last = reach
+	hand.bow = hand.bow.slerp(bow, minf(BOW_TURN / maxf(hand.bow.angle_to(bow), 0.001), 1.0)).normalized()
+	hand.arm.lay(shoulder, at, hand.root.basis * hand.bow, KNEE_FLOOR if fallen > TOPPLE else -INF)
+	var way := hand.arm.lower.basis.y.normalized()
+	var ridge := -hand.arm.heading().slide(way).normalized()
+	var out := ridge.cross(way) * hand.side
+	var turn := PALM
+	if hand.face != Vector3.ZERO:
+		turn = clampf(wrapf(atan2(-hand.face.dot(ridge), -hand.face.dot(out)), -PI * 0.75, PI * 1.25), PALM_IN, PALM_DOWN)
+	hand.roll = lerpf(hand.roll, turn, 0.25)
+	hand.fist.transform = Transform3D(_aim_basis(way, out * cos(hand.roll) + ridge * sin(hand.roll)) * Basis.from_scale(Vector3(hand.side, 1, 1) * HAND_BULK), at)
+
+
+func _place_hand(hand: Hand) -> void:
+	var driven := hand.goal != Vector3.INF or hand.scrape or hand.resting and kneel == 0 and fallen == 0
+	hand.follow()
+	if _hangs(hand):
+		hand.speed = hand.pos - hand.was
+		hand.was = hand.pos
+		return
+	if not driven:
+		if fallen == 0:
+			hand.pos = hand.pos.lerp(_reachable(hand, INF, _obstacles(hand)), 0.5)
+		hand.pos = _reachable(hand, REACH + (SHOULDER_SLIDE if hand.numb > 0 else 0.0), CHEST)
 	hand.speed = hand.pos - hand.was if driven else _start_slowly(hand.pos - hand.was, hand.speed, HAND_START if fallen == 0 else LIMP_START)
 	hand.pos = hand.was + hand.speed
-	var near := hand.pos - shoulder
-	if near.length() < FOLD_REACH:
-		hand.pos = shoulder + (near if near.length() > 0.1 else _torso.basis.z).normalized() * FOLD_REACH
+	if fallen == 0 and (not driven or not hand.blow.is_empty() and hand.blow[1] < SWUNG):
+		hand.pos += _escape(hand.arm.joint(hand.root.origin, hand.pos, _elbow(hand)), FREE_ROOM)
+	hand.pos = _reachable(hand, REACH + SHOULDER_SLIDE, CHEST)
+	hand.pos += _escape(hand.pos, FIST_ROOM)
+	hand.pos.y = maxf(hand.pos.y, FIST_LOW)
 	hand.was = hand.pos
 
 
+func _reachable(hand: Hand, far: float, parts: Array) -> Vector3:
+	return hand.root * Shoulder.inside(Shoulder.clear(hand.root.affine_inverse() * hand.pos, hand.arm, parts), far)
+
+
 func _start_slowly(step: Vector3, speed: Vector3, gain: float) -> Vector3:
-	return step.limit_length(maxf(speed.dot(step.normalized()), 0.0) + gain)
+	var along := speed.dot(step.normalized())
+	return step.limit_length(maxf(along, 0.0) + gain * (TURN_BACK if along < 0.0 else 1.0))
 
 
 func _balance(torso: Transform3D) -> Transform3D:
@@ -2844,9 +2920,10 @@ func _balance(torso: Transform3D) -> Transform3D:
 		for hand in hands:
 			if hand.health > 0.0:
 				var shoulder := torso * (SHOULDER * Vector3(hand.side, 1, 1))
-				var short := hand.arm.missing(shoulder, hand.goal if hand.goal != Vector3.INF else _wrist(hand, shoulder))
+				var short := hand.arm.missing(shoulder, hand.goal if hand.goal != Vector3.INF else hand.pos)
 				torso.origin += (short - short.limit_length(SHOULDER_SLIDE)) * 0.6
 		for foot in feet:
+			torso.origin += _over_knee(torso, foot)
 			torso.origin += foot.leg.missing(torso.origin + _hip(foot), _shin(foot))
 	var chest := _aisle(torso.origin.z + LEAN_BACK) - CHEST_ROOM
 	torso.origin.x = clampf(torso.origin.x, -chest, chest)
@@ -2858,22 +2935,32 @@ func _balance(torso: Transform3D) -> Transform3D:
 	return torso
 
 
-func _off_body(hand: Hand) -> Vector3:
-	var push := Vector3.ZERO
-	var elbow := hand.arm.lower.transform.origin
-	var parts := [[_torso.position, _torso.transform * (NECK * 0.8), CHEST_THICK], [_torso.transform * NECK, _head.global_transform * Vector3(0, 3.5, 0), HEAD_THICK]]
+func _over_knee(torso: Transform3D, foot: Foot) -> Vector3:
+	if _on_wall > 0.0:
+		return Vector3.ZERO
+	var hip := torso.origin + _hip(foot)
+	var knee := foot.leg.joint(hip, _shin(foot), _knee(foot))
+	var shoulder := torso * (SHOULDER * Vector3(foot.side, 1, 1))
+	var deep := 0.0
+	for bone: Array in [[hip, knee], [knee, _shin(foot)]]:
+		deep = maxf(deep, SHOULDER_ROOM - shoulder.distance_to(Geometry3D.get_closest_point_to_segment(shoulder, bone[0], bone[1])))
+	return Vector3.UP * deep * 0.5
+
+
+func _knee(foot: Foot) -> Vector3:
+	return foot.stand.basis * Vector3(0.3 * foot.side, 0.25, 1.0) + Vector3.UP
+
+
+func _obstacles(hand: Hand) -> Array:
+	var parts := []
 	for foot in feet:
 		var knee := foot.leg.lower.transform.origin
 		parts.append_array([[foot.leg.upper.transform.origin, knee, LEG_THICK], [knee, foot.stand.origin, LEG_THICK]])
 	for column: Dictionary in main.arena.columns:
-		parts.append([column.pos, column.pos + Vector3.UP * main.arena.COLUMN_TALL, main.arena.COLUMN_SIZE])
-	for part: Array in parts:
-		var near := Geometry3D.get_closest_points_between_segments(elbow, hand.pos + push, part[0], part[1])
-		var gap := near[0] - near[1]
-		var deep: float = part[2] + ARM_THICK - gap.length()
-		if deep > 0.0:
-			push += (gap.normalized() + _torso.basis.x * hand.side * 0.5).normalized() * deep
-	return push
+		if column.pos.distance_to(_body) < COLUMN_NEAR:
+			parts.append([column.pos, column.pos + Vector3.UP * main.arena.COLUMN_TALL, main.arena.COLUMN_SIZE])
+	var own := hand.root.affine_inverse()
+	return parts.map(func(part: Array) -> Array: return [own * part[0], own * part[1], part[2]])
 
 
 func _escape(joint: Vector3, room: float) -> Vector3:
@@ -2887,23 +2974,8 @@ func _escape(joint: Vector3, room: float) -> Vector3:
 	return Vector3(-signf(joint.x) * deep, 0, 0) if deep < back else Vector3(0, 0, back)
 
 
-func _windup(chest: Transform3D) -> float:
-	var turn := 0.0
-	for hand in hands:
-		if hand.health <= 0.0:
-			continue
-		var reach := chest.affine_inverse() * hand.pos - SHOULDER * Vector3(hand.side, 1, 1)
-		turn += hand.side * WIND * clampf(-reach.z / maxf(reach.length(), 0.1) - 0.2, 0.0, 1.0)
-	return turn
-
-
 func _hangs(hand: Hand) -> bool:
-	return hand == _grip_hand and _on_wall > 0.5
-
-
-func _wrist(hand: Hand, shoulder: Vector3) -> Vector3:
-	var way := (shoulder - hand.pos).normalized() + Vector3(0, 0.0 if _hangs(hand) else 0.35, 0)
-	return hand.pos + way.normalized().lerp(Vector3.DOWN, hand.hoist).normalized() * 1.3
+	return hand == _grip_hand and _on_wall > 0.5 and kneel == 0
 
 
 func _hip(foot: Foot) -> Vector3:
@@ -2921,20 +2993,29 @@ func _shin(foot: Foot) -> Vector3:
 	return foot.stand * Vector3(0, 2.1, -0.3)
 
 
-func _elbow(hand: Hand, way: Vector3) -> Vector3:
-	if _hangs(hand):
-		return _off_wall() + Vector3.DOWN * 0.3
-	if _on_wall > 0.5:
-		return _torso.basis * Vector3(hand.side, 0.3, -0.7)
-	var turn := Basis(Vector3.UP, _lean.y)
-	var out := turn * Vector3(hand.side, 0, 0)
+func _elbow(hand: Hand) -> Vector3:
+	var own := hand.root.affine_inverse() * hand.pos
+	var way := hand.root.basis * Shoulder.elbow(own) + hand.root.basis.x * smoothstep(7.0, 3.0, hand.pos.y)
+	if hand == _grip_hand and _on_wall > 0.0:
+		way = way.lerp(_off_wall() + Vector3.DOWN * 0.3, 0.5 * smoothstep(0.0, 0.5, _on_wall))
 	if fallen > TOPPLE:
-		return out + Vector3.UP * lerpf(0.2, -1.5, smoothstep(THUD - 20.0, THUD, fallen))
-	var crossed := smoothstep(-0.1, 0.7, -way.dot(out))
-	var raised := smoothstep(0.1, 0.8, way.y)
-	var low := smoothstep(-0.5, -0.8, way.y) * float(fallen == 0)
-	var bent := out * lerpf(1.0, 0.45, crossed) + turn * Vector3(0, 0, -0.55 + 0.5 * raised) + Vector3.UP * (0.45 + 0.5 * crossed - 0.9 * raised)
-	return bent.lerp(out * 0.45 + turn * Vector3(0, 0, -0.9), low * (0.5 if _attack.is_valid() else 1.0)).lerp(out * 0.6 + Vector3.DOWN - turn.z * 0.3, hand.hoist)
+		way = way.lerp(hand.root.basis.x + Vector3.UP * lerpf(0.2, -1.5, smoothstep(THUD - 20.0, THUD, fallen)), smoothstep(TOPPLE, TOPPLE + 20.0, fallen))
+	return way
+
+
+func _free_knee(joint: Vector3, hand: Hand) -> Vector3:
+	var push := _escape(joint, JOINT_ROOM)
+	if hand.health <= 0.0 or fallen > 0:
+		return push
+	var elbow := hand.arm.lower.position
+	for bone: Array in [[hand.arm.upper.position, elbow], [elbow, hand.pos]]:
+		var gap := joint - Geometry3D.get_closest_point_to_segment(joint, bone[0], bone[1])
+		push += gap.normalized() * maxf(KNEE_ROOM - gap.length(), 0.0)
+	return push
+
+
+func _free_elbow(joint: Vector3) -> Vector3:
+	return _escape(joint, JOINT_ROOM) + Vector3.UP * maxf(ELBOW_LOW - joint.y, 0.0)
 
 
 func _aim_basis(way: Vector3, up: Vector3) -> Basis:

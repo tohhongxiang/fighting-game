@@ -33,6 +33,10 @@ func _initialize() -> void:
 		"elbow bends backward": func() -> void: _aim(main.titan.hands[0].arm, Vector3.DOWN, Vector3(0, -0.3, -1)),
 		"elbow folds too far": func() -> void: _aim(main.titan.hands[0].arm, Vector3.DOWN, Vector3(0, 1, 0.1)),
 		"arm behind the back": func() -> void: _aim(main.titan.hands[0].arm, Vector3.FORWARD, Vector3.FORWARD),
+		"elbow points the wrong way": func() -> void: _raise(),
+		"elbow in his chest": func() -> void: main.titan.hands[0].arm.lower.position = main.titan._torso.transform * Vector3(-1, 5, 0),
+		"wrist comes off": func() -> void: main.titan.hands[0].fist.position += main.titan.hands[0].arm.lower.basis.x,
+		"wrist breaks": func() -> void: main.titan.hands[0].fist.rotate_object_local(Vector3.RIGHT, 1.3),
 		"knee points away from the foot": func() -> void: _aim(main.titan.feet[0].leg, Vector3(0, -1, -0.8), Vector3(0, -1, 0.8)),
 		"knee folds too far": func() -> void: _aim(main.titan.feet[0].leg, Vector3.DOWN, Vector3(0, 1, -0.1)),
 		"ankle breaks": func() -> void: main.titan.feet[0].sole.rotate_object_local(Vector3.RIGHT, 1.6),
@@ -93,6 +97,15 @@ func _aim(limb: RefCounted, top: Vector3, low: Vector3) -> void:
 	for pair: Array in [[limb.upper, top], [limb.lower, low]]:
 		var way: Vector3 = pair[1].normalized()
 		pair[0].basis = Basis(Quaternion(Vector3.UP, way)) if way.y > -0.99 else Basis(Vector3.RIGHT, PI)
+
+
+func _raise() -> void:
+	var hand: RefCounted = main.titan.hands[0]
+	var root: Vector3 = hand.arm.upper.position
+	var turn: Basis = main.titan._torso.basis * Basis.from_scale(Vector3(-1, 1, 1))
+	hand.arm.lower.position = root + turn * Vector3(0.5, 4.5, -4.0)
+	hand.fist.position = root + turn * Vector3(1.0, 11.0, 0)
+	hand.arm.lower.basis = Basis(Quaternion(Vector3.UP, (hand.fist.position - hand.arm.lower.position).normalized()))
 
 
 func _fail(what: String) -> void:
