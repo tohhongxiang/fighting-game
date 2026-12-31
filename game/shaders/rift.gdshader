@@ -13,8 +13,11 @@ uniform vec3 hue : source_color = vec3(1.0, 0.45, 0.03);
 void fragment() {
 	vec4 spot = floor_at(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, MODEL_MATRIX, CAMERA_POSITION_WORLD);
 	vec2 at = spot.xz;
-	float jag = (noise3(vec3(at * 1.3, 3.0)) - 0.5) * 0.5 + (noise3(vec3(at * 4.1, 5.0)) - 0.5) * 0.25;
 	float off = length(at) - radius;
+	if (off > 1.1 || spot.w <= 0.0) {
+		discard;
+	}
+	float jag = (noise3(vec3(at * 1.3, 3.0)) - 0.5) * 0.5 + (noise3(vec3(at * 4.1, 5.0)) - 0.5) * 0.25;
 	float line = 1.0 - smoothstep(0.16, 0.34, abs(off + jag * 0.5));
 	float behind = -(off + 0.2);
 	float tail = step(0.0, behind) * exp(-behind * 0.85);

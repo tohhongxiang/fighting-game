@@ -11,6 +11,7 @@ const SHAKE_MOST := 0.75
 const KICK_MOST := 1.1
 const BODY := 12.0
 const PULL := 0.07
+const BLUR_LEAST := 0.004
 
 var main: Node3D
 var shot := Callable()
@@ -34,8 +35,6 @@ func _ready() -> void:
 	far = 400.0
 	_noise.frequency = 0.09
 	attributes = CameraAttributesPractical.new()
-	attributes.dof_blur_far_enabled = true
-	attributes.dof_blur_near_enabled = true
 
 
 func leave() -> void:
@@ -115,7 +114,7 @@ func _depth(place: Transform3D, at: Vector3) -> float:
 func _in_play(place: Transform3D, blend: float) -> Vector3:
 	var beast := _depth(place, main.titan.center())
 	var hero := lerpf(_depth(place, main.player.position), beast, blend)
-	return Vector3(minf(hero, beast) - lerpf(9.0, BODY, blend), maxf(hero, beast) + BODY, lerpf(0.045, 0.08, blend))
+	return Vector3(minf(hero, beast) - lerpf(9.0, BODY, blend), maxf(hero, beast) + BODY, 0.08 * blend)
 
 
 func _in_scene(place: Transform3D, at: Vector3) -> Vector3:
@@ -132,3 +131,5 @@ func _focus(sharp: Vector3) -> void:
 	attributes.dof_blur_far_distance = _sharp.y
 	attributes.dof_blur_far_transition = _sharp.y * 0.9
 	attributes.dof_blur_amount = _sharp.z
+	attributes.dof_blur_far_enabled = _sharp.z > BLUR_LEAST
+	attributes.dof_blur_near_enabled = _sharp.z > BLUR_LEAST

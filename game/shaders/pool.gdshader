@@ -66,6 +66,9 @@ void vertex() {
 void fragment() {
 	float ragged = 0.28 * (noise3(vec3(local * 2.6, seed)) - 0.5) + 0.09 * (noise3(vec3(rest * 1.9, seed)) - 0.5);
 	float edge = length(local) * 1.1 + ragged;
+	if (edge > spread + 0.07) {
+		discard;
+	}
 	float inside = 1.0 - smoothstep(spread - 0.02, spread, edge);
 	float rim = smoothstep(spread - 0.11, spread - 0.05, edge) * inside;
 	float deep = smoothstep(0.0, 0.3, spread - edge);

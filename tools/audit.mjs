@@ -93,7 +93,7 @@ const groups = Array.from({ length: CAMERAS }, () => [])
 for (const [i, game] of [...new Set(shown.map((f) => f.game))].entries()) groups[i % CAMERAS].push(...shown.filter((f) => f.game === game))
 await Promise.all(groups.filter((g) => g.length).map((g, i) => {
   fs.writeFileSync(`${out}/shoot_${i}.json`, JSON.stringify(g))
-  return run(['--resolution', '800x450', '--', 'shoot', `${out}/shoot_${i}.json`, out])
+  return run(['--audio-driver', 'Dummy', '--screen', '1', '--resolution', '800x450', '--', 'shoot', `${out}/shoot_${i}.json`, out])
 }))
 for (const f of shown) if (!fs.existsSync(`${out}/${f.id}_side.jpg`)) errors.add(`NO PICTURE: ${f.key}`)
 const rows = shown.map((f) => `<h3>${f.id + 1}. ${f.key}, ${f.part} worst ${f.value.toFixed(2)}, ${f.values.length} games, game ${f.game} step ${f.step}</h3>` + VIEWS.map((v) => `<img src="${f.id}_${v}.jpg">`).join(''))

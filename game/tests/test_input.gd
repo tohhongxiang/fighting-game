@@ -11,6 +11,9 @@ func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await _frames(3)
+	while main.loaded < main.STAGES.size():
+		await process_frame
+	await _frames(3)
 	await _key(KEY_SPACE, true)
 	await _frames(4)
 	await _key(KEY_SPACE, false)
@@ -49,8 +52,12 @@ func _initialize() -> void:
 	await _key(KEY_V, false)
 	_check(not main.full_effects, "V turns shake off")
 	await _lab()
-	print("FAILED %d" % failures if failures else "ALL PASSED")
-	quit(1 if failures else 0)
+	main.tree_exiting.connect(func() -> void: print("FAILED %d" % failures if failures else "ALL PASSED"))
+	main._present(0)
+	await _key(KEY_ESCAPE, true)
+	await _frames(20)
+	_check(false, "Esc closes the game on the start screen")
+	quit(1)
 
 
 func _press(key: Key) -> void:

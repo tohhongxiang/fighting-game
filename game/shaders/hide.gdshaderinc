@@ -227,8 +227,6 @@ void fragment() {
 	}
 	ALBEDO = color * (1.0 + flash * 0.9);
 	ROUGHNESS = gloss;
-	CLEARCOAT = tide * 0.8;
-	CLEARCOAT_ROUGHNESS = 0.12;
 	AO = 1.0 - 0.55 * max(c.pit, nook);
 	vec3 ember = mix(glow, vec3(1.0, 0.42, 0.03), heat * 0.2);
 	float beat = 0.75 + 0.25 * sin(TIME * 2.1 - along * 0.35);
@@ -277,7 +275,6 @@ void fragment() {
 		NORMAL = normalize(mix(NORMAL, raw, rock));
 		ROUGHNESS = mix(ROUGHNESS, 0.92, rock);
 		METALLIC *= 1.0 - rock;
-		CLEARCOAT *= 1.0 - rock;
 		EMISSION = EMISSION * (1.0 - rock) + vec3(1.0, 0.8, 0.35) * petrify_edge(front, grain) * (0.2 + 1.6 * max(crack, c.pit));
 	}
 	EMISSION += vec3(1.0, 0.25, 0.02) * ash * smoothstep(0.62, 0.7, patch_) * 0.5 * gleam;

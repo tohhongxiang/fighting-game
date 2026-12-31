@@ -53,7 +53,9 @@ var _ichor := Build.shade(_socket.shader)
 var _blind := false
 
 
-func _exit_tree() -> void:
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
 	for hand in hands:
 		hand.free_limb()
 	for title: String in _parts:

@@ -110,7 +110,8 @@ func _close(title: String) -> void:
 	wing.walls.append(_panel(node, "Maze", _block(Vector3(plan.half * 2.0 + 2.8, plan.tall, 1.4), 0.0, Vector3(0, 0, -plan.deep - 0.7))))
 	wing.lamp.light_color = main.street.WARM
 	wing.lamp.omni_range = 17.0
-	wing.lamp.light_energy = 0.0
+	wing.lamp.light_energy = WING_LIGHT
+	wing.lamp.visible = false
 	wing.lamp.position = Vector3(0, 4.2, -plan.deep * 0.6)
 	node.add_child(wing.lamp)
 	wings[title] = wing
@@ -184,7 +185,7 @@ func _open_wing(title: String) -> void:
 		main.hazards.spray("drag_dust", inside + across * (i - 2) * 0.4, 2.2, Color.WHITE, -plan.out + Vector3.UP * 0.5)
 	main.hazards.rocks(plan.at + Vector3.UP * 3.0, 14, 0.4, 1.5, Color("c9c5bd"))
 	main.hazards.flash(plan.at + plan.out * 3.0 + Vector3.UP * 3.0, 16.0, main.street.WARM, main.Hazards.FLARE, 16)
-	wing.lamp.light_energy = WING_LIGHT
+	wing.lamp.visible = true
 	main.freeze = maxi(main.freeze, 6)
 	main.jolt(0.7, plan.out)
 	main.sfx.play("wreck")

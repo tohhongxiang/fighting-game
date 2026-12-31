@@ -5,14 +5,17 @@ render_mode specular_schlick_ggx, fog_disabled;
 
 const float PITS = 0.45;
 uniform vec3 tint : source_color = vec3(0.6, 0.63, 0.7);
+uniform float heat = 0.0;
 varying vec3 at;
 varying vec3 out_way;
 varying vec2 data;
+varying float high;
 
 void vertex() {
 	at = VERTEX * 4.0;
 	out_way = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	data = UV2;
+	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 
 void fragment() {
@@ -43,5 +46,6 @@ void fragment() {
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX * bend * mix(1.0, 0.5, tar));
 	ROUGHNESS = mix(mix(0.92, 0.7, edge), 0.96, tar);
 	SPECULAR = 0.35;
+	EMISSION = vec3(1.0, 0.33, 0.05) * heat * (2.4 * exp(-max(high, 0.0) * 1.5) + 2.2 * crack * exp(-max(high, 0.0) * 0.35));
 	AO = 1.0 - 0.55 * max(crack, pit * PITS);
 }

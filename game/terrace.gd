@@ -129,7 +129,6 @@ func blocks() -> Array:
 func statue(at: Vector3, node: Node3D, turn := 0.0) -> void:
 	Towers.stony(node, STONE)
 	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		mesh.material_override.next_pass = Build.cue(Color("00a3bd"), 0.02)
 	var holder := Node3D.new()
 	holder.position = at

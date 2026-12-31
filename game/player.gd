@@ -28,6 +28,7 @@ const COUNTER_FRAMES := 60
 const REACH := 2.9
 const MARK := 1.0
 const REEL := 3.0
+const KNOCK := 0.62
 const NEAR_SHOT := 3.5
 const HIGH_SHOT := 3.0
 const LUNGE := 7.5
@@ -53,12 +54,15 @@ const POISON_CURE := 60
 const CHILL := 0.55
 const SKID := 0.045
 const LUNGS := 44
-const STAGGER := 44
+const SAFE := 72
+const GUARD := 44
+const REEL_FRAMES := 26
+const REEL_ROLL := 17
 const SEEN := 7
 const HALO := 0.05
 const PULSE := 15.0
 
-enum State { MOVE, ROLL, SWING, CHARGE, DEAD }
+enum State { MOVE, ROLL, SWING, CHARGE, HURT, DEAD }
 
 var main: Node3D
 var state := State.MOVE
@@ -72,7 +76,7 @@ var ills := {}
 
 var _t := 0
 var _swing := 0
-var _reaches := false
+var _prey := {}
 var _power := 0.0
 var _held := 0
 var _shot_wait := 0
@@ -184,10 +188,11 @@ func tick(input: Dictionary) -> void:
 	var aim: Vector3 = Build.flat(input.aim - position)
 	_gaze = input.aim
 	_suffer()
-	if ills.has("lightning") or ills.has("stone"):
+	var held := ills.has("lightning") or ills.has("stone")
+	if held:
 		move = Vector3.ZERO
 	match state:
-		State.MOVE when ills.has("lightning") or ills.has("stone"):
+		State.MOVE when held:
 			_speed = Vector3.ZERO
 		State.MOVE:
 			var icy: bool = not main.hazards.pools("ice", position, 0.0).is_empty()
@@ -200,6 +205,7 @@ func tick(input: Dictionary) -> void:
 			_try_actions(input, move, aim)
 		State.ROLL:
 			position += _roll_dir * (ROLL_OUT + 2.0 * (ROLL_DISTANCE / ROLL_FRAMES - ROLL_OUT) * (1.0 - (_t - 0.5) / ROLL_FRAMES))
+			main.street.barge(position, _roll_dir)
 			if _t == ROLL_LAND:
 				main.hazards.spray("step_dust", position, 1.8, Color.WHITE, _roll_dir + Vector3.UP * 0.8)
 			if _t >= ROLL_FRAMES:
@@ -208,6 +214,11 @@ func tick(input: Dictionary) -> void:
 			_tick_swing(input, move, aim)
 		State.CHARGE:
 			_tick_charge(input, move, aim)
+		State.HURT:
+			if _t >= REEL_FRAMES:
+				_enter(State.MOVE)
+			elif _t >= REEL_ROLL and _buffer.roll > 0 and not held:
+				_try_actions(input, move, aim)
 	position += _knock
 	_knock *= 0.8
 	position = main.keep_inside(position, before.distance_to(position))
@@ -298,15 +309,16 @@ func hurt(from: Vector3, element := "") -> bool:
 			counter = COUNTER_FRAMES
 			main.perfect_dodge()
 		return false
-	health = maxi(health - (0 if element == "poison" else 2 if ills.has("acid") else 1), 0)
-	safe = 60
+	var harm := 0 if element == "poison" else 2 if ills.has("acid") else 1
+	health = maxi(health - main.toll(harm), 0)
+	safe = SAFE
 	if element == "fire":
 		ills.erase("cold")
 	if element != "":
 		ills[element] = ILLS[element]
-	_knock = (Build.flat(position - from).normalized() if position.distance_to(from) > 0.1 else -facing) * 0.5
+	_knock = (Build.flat(position - from).normalized() if position.distance_to(from) > 0.1 else -facing) * KNOCK
 	_speed = Vector3.ZERO
-	_enter(State.DEAD if health <= 0 else State.MOVE)
+	_enter(State.DEAD if health <= 0 else State.HURT if harm > 0 else State.MOVE)
 	_pose()
 	_model.flinch()
 	return true
@@ -415,7 +427,7 @@ func _try_shot(input: Dictionary, aim: Vector3) -> void:
 func _tick_charge(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 	_glide(move * RUN * 0.3)
 	position += _speed
-	var target: Dictionary = main.lock(position, aim)
+	var target: Dictionary = main.lock(position, aim, _gaze)
 	var way: Vector3 = Build.flat(target.pos - position) if not target.is_empty() else aim
 	if way.length() > 0.3:
 		_turn(way)
@@ -440,10 +452,9 @@ func _start_swing(index: int, aim: Vector3) -> void:
 	_swing = index
 	_aiming = 0
 	_enter(State.SWING)
-	var target: Dictionary = main.lock(position, aim)
-	_reaches = not target.is_empty()
-	if _reaches and Build.flat(target.pos - position).length() > 0.2:
-		facing = Build.flat(target.pos - position).normalized()
+	_prey = main.lock(position, aim, _gaze)
+	if not _prey.is_empty() and Build.flat(_prey.pos - position).length() > 0.2:
+		facing = Build.flat(_prey.pos - position).normalized()
 	elif aim.length() > 0.3:
 		facing = aim.normalized()
 	if index != HEAVY:
@@ -459,7 +470,8 @@ func _tick_swing(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 	_speed *= CARRY
 	position += _speed
 	if _t <= s.hit:
-		var target: Dictionary = main.lock(position, facing) if _reaches else {}
+		var target: Dictionary = main.follow(position, _prey)
+		_prey = target
 		var gap: float = Build.flat(target.pos - position).length() - target.radius - 1.1 if not target.is_empty() else 0.0
 		if not target.is_empty() and gap > 0.1:
 			facing = Build.flat(target.pos - position).normalized()
@@ -470,7 +482,7 @@ func _tick_swing(input: Dictionary, move: Vector3, aim: Vector3) -> void:
 		var heavy := _swing == HEAVY
 		var damage: float = s.damage * (2.0 if counter > 0 else 1.0) * (1.0 + _power if heavy else 1.0)
 		_speed = facing * s.thrust
-		if main.strike(position, facing, REACH + (0.8 if heavy else 0.0), damage, s.freeze + int(9.0 * _power) if heavy else s.freeze, heavy, _power, TILTS[_swing]):
+		if main.strike(position, facing, REACH + (0.8 if heavy else 0.0), damage, s.freeze + int(9.0 * _power) if heavy else s.freeze, heavy, _power, TILTS[_swing], _prey):
 			counter = 0
 			_speed *= BITE
 		if heavy:
@@ -533,13 +545,14 @@ func _pose(scene := "", age := 0.0) -> void:
 	for flame in _flames:
 		flame.visible = _burn > 0.0
 	_glow.light_energy = lerpf(_glow.light_energy, hot * 1.8, 0.3)
+	_glow.visible = _glow.light_energy > 0.01
 	_model.paint_trail(Build.ACT if counter > 0 else Build.CRIMSON, _power if striking else 0.0)
 	_model.position = Vector3.ZERO
 	_mark.visible = scene == "" and state != State.DEAD and _gaze != Vector3.INF
 	_mark.position.y = -position.y
 	if _mark.visible:
 		_mark.rotation.y = atan2(_gaze.x - position.x, _gaze.z - position.z)
-	_model.step(clip, age if scene != "" else 60.0 + REEL - safe if clip == "hurt" else float(_t), position, facing, _gaze)
+	_model.step(clip, age if scene != "" else _t + REEL if clip == "hurt" else float(_t), position, facing, _gaze)
 	if _fired:
 		_model.kick(_gaze)
 		_fired = false
@@ -550,7 +563,7 @@ func _pose(scene := "", age := 0.0) -> void:
 		_auras[ill].emitting = ills.has(ill) and state != State.DEAD
 		if ills.has(ill):
 			hue = Color(0.5, 0.51, 0.52) if ill == "stone" else hue.lerp(Build.hue(ill) * 1.3, 0.45)
-	var guard := 0.5 - 0.5 * cos(TAU * safe / PULSE) if safe <= STAGGER and state != State.DEAD else 0.0
+	var guard := 0.5 - 0.5 * cos(TAU * safe / PULSE) if safe <= GUARD and state != State.DEAD else 0.0
 	for i in _halo.size():
 		_halo[i].set_shader_parameter("shift", Vector2.from_angle(TAU * i / _halo.size()) * (HALO + 0.11 * guard))
 	hue *= 1.0 + guard
@@ -569,8 +582,8 @@ func _clip() -> String:
 			return "aim" if _aiming > 0 and _t >= SWINGS[_swing].free else "swing%d" % _swing
 		State.CHARGE:
 			return "charge"
+		State.HURT:
+			return "hurt"
 		State.DEAD:
 			return "death"
-	if safe > STAGGER:
-		return "hurt"
 	return "aim" if _aiming > 0 else "move"

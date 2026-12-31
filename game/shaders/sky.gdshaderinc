@@ -41,22 +41,24 @@ float cloud(vec3 at, bool fine) {
 	return max(body * (0.55 + 0.45 * shape) - (1.0 - cover), 0.0) * shape * 0.024;
 }
 
-vec4 clouds(vec3 way, int steps, bool fine, float luck) {
+const int STEPS = 48;
+
+vec4 clouds(vec3 way, float luck) {
 	if (way.y < 0.03) {
 		return vec4(0.0);
 	}
 	float near = FLOOR / way.y;
-	float pace = min((ROOF - FLOOR) / way.y, 5200.0) / float(steps);
+	float pace = min((ROOF - FLOOR) / way.y, 5200.0) / float(STEPS);
 	float mu = dot(way, sun);
 	vec3 glow = warm() * power * (0.4 * lobe(mu, 0.7) + 0.5 * lobe(mu, -0.1));
 	vec3 toward = normalize(vec3(sun.x, max(sun.y, 0.22), sun.z));
 	vec4 sum = vec4(0.0, 0.0, 0.0, 1.0);
-	for (int i = 0; i < steps && sum.a > 0.03; i++) {
+	for (int i = 0; i < STEPS && sum.a > 0.03; i++) {
 		vec3 at = way * (near + (float(i) + luck) * pace);
-		float thick = cloud(at, fine);
+		float thick = cloud(at, true);
 		if (thick > 0.0) {
 			float blocked = 0.0;
-			for (int j = 1; j < (fine ? 5 : 3); j++) {
+			for (int j = 1; j < 5; j++) {
 				blocked += cloud(at + toward * 75.0 * float(j * j), false) * 75.0 * float(2 * j - 1);
 			}
 			float high = (at.y - FLOOR) / (ROOF - FLOOR);

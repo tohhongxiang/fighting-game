@@ -177,19 +177,34 @@ const QUAKE_LONG := 26.0
 const QUAKE_HALF := 1.8
 const QUAKE_TURNS := [-1.25, 0.0, 1.25]
 const QUAKE_REST := 130
+const QUAKE_HOLD := 88
+const QUAKE_SPIKES := 18
+const QUAKE_FIRE := 58
+const QUAKE_TELL := 42
+const QUAKE_BLAZE := 3.2
+const STUCK := 46
+const FREED := 30
+const SUNK := 1.3
+const LIMP := 0.62
 const CHARGE_TELL := 48
 const CHARGE_HALF := 4.8
 const CHARGE_LEAST := 11.0
+const CHARGE_NEAR := 5.0
+const CHARGE_CHEST := Vector3(0, 5.0, 1.5)
 const CHARGE_TURN := 1.2
 const CHARGE_AHEAD := 4.0
 const CHARGE_LOW := 11.0
 const CHARGE_SPEED := 1.5
+const CHARGE_RUN := 0.58
+const CHARGE_BUILD := 1.7
+const CATCH := 15
+const CATCH_FAR := 4.5
 const DESPAIR := {still = 34, grab = 74, rip = 104, end = 200}
 const WAKE := {spark = 74, stir = 92, off = 128, down = 164, plant = 202, bow = 250, horn = 266, shut = 346, end = 410}
 const STRIDES := [[1, 134, 164, Vector3(4.6, 0, -15.0), 1.2], [0, 170, 202, Vector3(-4.3, 0, -5.0), 3.4], [1, 208, 230, Vector3(4.3, 0, -8.8), 1.8]]
 const TALL_SINK := -2.3
 const WOKEN := Vector3(0, 0, -7.0)
-const LIVE := ["warning", "step", "ring", "beam", "trench", "fire", "rend", "splat", "glob"]
+const LIVE := ["warning", "step", "ring", "beam", "trench", "fire", "rend", "splat", "glob", "spikes"]
 const LAST_WORD := "Shoot"
 const BLOOD := Build.ICHOR
 const TINT := Color("a8622a")
@@ -1225,7 +1240,7 @@ func _despair(t: int) -> bool:
 
 func _quake(t: int) -> bool:
 	if t == 0:
-		_run = {fists = _ready_hands()}
+		_run = {fists = _ready_hands(), rows = []}
 	var fists: Array = _run.fists.filter(func(h: Hand) -> bool: return not h.out())
 	if fists.is_empty():
 		main.hazards.clear(["warning"])
@@ -1233,11 +1248,11 @@ func _quake(t: int) -> bool:
 	var tell := 66
 	var strike := tell - SMASH_FRAMES - 1
 	var after := t - tell
-	var rest := QUAKE_REST if _fresh else 34
+	var rest := QUAKE_REST if _fresh else QUAKE_HOLD
 	_stand = true
 	if t == 0:
 		var gap := Build.flat(main.player.position - _body)
-		_aim = main.clamp_to_street(_body + gap.normalized() * clampf(gap.length(), 12.0, 16.0), BLOCK)
+		_aim = main.clamp_to_street(_body + gap.normalized() * clampf(gap.length(), 12.0, 16.0), RIM)
 		_aims.clear()
 		main.hazards.warn_circle(_aim, QUAKE_RADIUS, tell)
 		for turn: float in QUAKE_TURNS:
@@ -1295,13 +1310,9 @@ func _quake(t: int) -> bool:
 		plug_open = maxi(plug_open, rest)
 		for foot in feet:
 			foot.tip = 0.0
-		main.landing(_aim, QUAKE_RADIUS, "Quake")
+		main.landing(_aim, QUAKE_RADIUS, "Quake", false)
 		for end in _aims:
-			var out := (end - _aim).normalized()
-			main.hazards.rend(_aim + out * QUAKE_RADIUS * 0.8, end, QUAKE_HALF, 12, "Quake")
-			main.hazards.scar("split", _aim + out * QUAKE_LONG * 0.55, out, QUAKE_LONG * 0.45, Build.MOLTEN)
-			for i in 4:
-				main.hazards.trench(_aim + out * (QUAKE_RADIUS + 5.0 * i), 34 + 4 * i)
+			_run.rows.append(main.hazards.spikes(_quake_root(end), end, QUAKE_HALF, QUAKE_SPIKES, "Quake"))
 		if _hits_column(_aim, QUAKE_RADIUS * 0.4):
 			return false
 	elif after < rest:
@@ -1309,14 +1320,49 @@ func _quake(t: int) -> bool:
 		_sink_to = lerpf(1.0, 0.3, smoothstep(4.0, 24.0, after))
 		_lean_to = Vector3(lerpf(1.08, 0.92, smoothstep(6.0, 26.0, after)) - 0.3 * push + 0.04 * sin(t * 0.14), face, 0)
 		_shift_to = Vector3(drift, -2.0, lunge)
+		_stoke_quake(after, fists)
 	return after >= rest + _tail(12)
+
+
+func _quake_root(end: Vector3) -> Vector3:
+	return _aim + (end - _aim).normalized() * QUAKE_RADIUS * 0.8
+
+
+func _stoke_quake(after: int, fists: Array) -> void:
+	var load_ := smoothstep(QUAKE_FIRE - QUAKE_TELL, QUAKE_FIRE - 4.0, after)
+	if after > QUAKE_FIRE:
+		return
+	_heat = maxf(_heat, 1.5 * load_)
+	for hand: Hand in fists:
+		hand.heat = maxf(hand.heat, load_)
+	if after == QUAKE_FIRE - QUAKE_TELL:
+		for end in _aims:
+			main.hazards.warn_rake(_quake_root(end), end, QUAKE_BLAZE, QUAKE_TELL, "warning", QUAKE_SPIKES)
+		main.sfx.play("stoke")
+	elif after > QUAKE_FIRE - 14 and after < QUAKE_FIRE - 3:
+		_lean_to.x -= 0.42
+		_sink_to -= 1.6
+		_shift_to.y += 1.4
+	elif after == QUAKE_FIRE - 3:
+		_lean_speed += Vector3(0.16, 0, 0)
+		_sink_speed += 0.5
+		main.sfx.play("swing_heavy")
+	elif after == QUAKE_FIRE:
+		_sink_speed += 0.4
+		_nod = 0.3
+		main.jolt(0.6, Vector3.DOWN)
+		main.hazards.impact(_aim, 1.0, Vector3.UP, Build.DANGER)
+		main.sfx.play("erupt")
+		for row: Node3D in _run.rows:
+			if is_instance_valid(row):
+				main.hazards.kindle(row, QUAKE_BLAZE, QUAKE_SPIKES, "Quake fire")
 
 
 func _charge_end() -> Vector3:
 	var gap := Build.flat(main.player.position - _body)
-	if absf(atan2(gap.x, gap.z)) > CHARGE_TURN:
+	if absf(atan2(gap.x, gap.z)) > CHARGE_TURN or gap.length() < CHARGE_NEAR:
 		return _body
-	for far in range(int(gap.length()) + 6, int(CHARGE_LEAST) - 1, -1):
+	for far in range(int(maxf(gap.length() + 6.0 - CATCH_FAR, CHARGE_LEAST)), int(CHARGE_LEAST) - 1, -1):
 		var at := _body + gap.normalized() * far
 		if at.z <= CHARGE_LOW and at.is_equal_approx(_within(at)):
 			return at if main.near_line(main.player.position, _body, at + gap.normalized() * CHARGE_AHEAD, CHARGE_HALF) else _body
@@ -1330,8 +1376,7 @@ func _charge(t: int) -> bool:
 		if _aim == _body:
 			return true
 		var gap := Build.flat(_aim - _body)
-		var pace := 1.7 * 0.72 * gap.length() / CHARGE_SPEED
-		_run = {way = gap.normalized(), long = gap.length(), rush = int(pace), slide = int(0.56 * gap.length() / CHARGE_SPEED), foot = 0}
+		_run = {way = gap.normalized(), rush = int(CHARGE_BUILD * CHARGE_RUN * gap.length() / CHARGE_SPEED), slide = int(2.0 * (1.0 - CHARGE_RUN) * gap.length() / CHARGE_SPEED), foot = 0}
 		main.hazards.warn_rake(_body, _aim + _run.way * (CHARGE_AHEAD + CHARGE_HALF), CHARGE_HALF, CHARGE_TELL, "warning", _run.rush + _run.slide)
 		main.sfx.play("groan")
 	var way: Vector3 = _run.way
@@ -1363,18 +1408,40 @@ func _charge(t: int) -> bool:
 			main.glint(_torso.transform * (NECK + Vector3(0, 1.0, 3.0)))
 		return false
 	if t >= halt:
-		_sink_to = 2.4 * (1.0 - smoothstep(halt + 16, halt + 40, t))
-		_lean_to = Vector3(0.95 - 0.35 * smoothstep(halt + 10, halt + 36, t), heading * (1.0 - smoothstep(halt + 10, halt + 40, t)), 0)
-		_shift_to = way * 1.5
+		var after := t - halt
+		var up := smoothstep(CATCH + 14, CATCH + 40, after)
+		if after == 0:
+			_leap_from = _body
+			_run.last = _within(_body + way * CATCH_FAR)
+			_run.foot = int((feet[1].pos - feet[0].pos).dot(way) < 0.0)
+			feet[_run.foot].tip = 0.5
+			_take_step(feet[_run.foot], _run.last + turned * Vector3(4.3 * feet[_run.foot].side, 0, 4.5), CATCH, 2.4)
+		_body = _leap_from.lerp(_run.last, smoothstep(0.0, CATCH, after + 1))
+		if after <= CATCH + 8:
+			_drive = 1.05
+			var chest := Build.flat(_torso.transform * CHARGE_CHEST)
+			main.arena.burst(chest, 2.6)
+			if _hits_column(chest, 2.6):
+				return false
+		if after == CATCH:
+			_sink_speed += 0.55
+			_nod = 0.25
+			main.jolt(0.45, Vector3.DOWN * 0.8)
+			main.hazards.impact(feet[_run.foot].pos, 0.9, way * 0.4 + Vector3.UP)
+			main.sfx.play("land")
+		_sink_to = 2.7 * (1.0 - up)
+		_lean_to = Vector3(1.12, heading + 0.45 * side, 0.08 * side).lerp(Vector3(0.45, 0, 0), up)
+		_shift_to = way * lerpf(3.4, 0.6, up)
 		for hand in hands:
-			hand.pos = hand.pos.lerp(_body + turned * Vector3(8.6 * hand.side, 3.6, 7.0), 0.14)
-		return t >= halt + _rest(50, 50)
+			var hang := Vector3(9.0 * hand.side, lerpf(3.0, 4.6, up), 9.5 if hand == lead else 4.5)
+			hand.pos = hand.pos.lerp(_body + turned * hang, 0.13)
+		return t >= halt + CATCH + _rest(44, 44)
 	if t == CHARGE_TELL:
 		_leap_from = _body
 	var ahead := t + 1 - CHARGE_TELL
-	var u := pow(minf(float(ahead) / _run.rush, 1.0), 1.7) * 0.72
+	var u := pow(minf(float(ahead) / _run.rush, 1.0), CHARGE_BUILD) * CHARGE_RUN
 	if t >= rush:
-		u = 1.0 - 0.28 * pow(1.0 - float(t + 1 - rush) / _run.slide, 2.0)
+		u = 1.0 - (1.0 - CHARGE_RUN) * pow(1.0 - float(t + 1 - rush) / _run.slide, 2.0)
 	_body = _leap_from.lerp(_aim, u)
 	var spot := _body + way * CHARGE_AHEAD
 	lead.pos = lead.pos.lerp(_torso.transform * Vector3(3.5 * lead.side, 2.0, 7.5), 0.25)
@@ -1395,12 +1462,12 @@ func _charge(t: int) -> bool:
 	else:
 		if t == rush:
 			main.sfx.play("scrape")
-			_lean_speed += Vector3(-0.12, 0, 0)
 			for foot in feet:
 				foot.tip = 0.0
-		_sink_to = 2.6
-		_lean_to = Vector3(0.45, heading - 0.75 * side, 0.1 * side)
-		_shift_to = -way * 2.6
+		var slid := smoothstep(0.0, 1.0, float(t - rush) / _run.slide)
+		_sink_to = lerpf(1.4, 2.4, slid)
+		_lean_to = Vector3(lerpf(0.95, 1.1, slid), heading + lerpf(-0.5, 0.45, slid) * side, lerpf(-0.12, 0.08, slid) * side)
+		_shift_to = way * lerpf(1.5, 3.4, slid)
 		for foot in feet:
 			if foot.step < 0:
 				foot.pos = foot.pos.lerp(_footing(_stance(foot, _body) + way * 2.0), 0.35)
@@ -1449,9 +1516,59 @@ func _slam(t: int, hand: Hand) -> bool:
 		main.hazards.warn_circle(_aim, radius, tell)
 	if t >= tell / 2 - 3 and t < tell / 2 + 5:
 		_step_in(feet[int(hand.side < 0.0)], _aim, tell - 7 - t)
-	if _fury and t == tell and not hand.out():
-		main.hazards.ring(_aim, 18)
-	return _punch(hand, t, tell, _rest(66, 40), _aim, "Slam of the " + hand.title(), radius)
+	if _fury and t > tell and not (_dire and _chain > 0):
+		return _wrench(hand, t - tell, _aim)
+	var done := _punch(hand, t, tell, _rest(66, 40), _aim, "Slam of the " + hand.title(), radius)
+	if _fury and t == tell and _doing("_slam"):
+		main.hazards.ring(_aim)
+	return done
+
+
+func _wrench(hand: Hand, after: int, spot: Vector3) -> bool:
+	if hand.out():
+		hand.resting = false
+		return true
+	var side := hand.side
+	var turn := clampf(_bearing(spot), -0.8, 0.8)
+	var pull := pow(clampf((after - 8.0) / (STUCK - 8.0), 0.0, 1.0), 1.6)
+	var tug := pull * absf(sin(after * 0.24))
+	var rear := feet[int(side > 0.0)]
+	_stand = true
+	_swing_free(hands[int(side < 0.0)], Vector3(-10.8 * side, -2.5, 4.5), 0.09)
+	if rear.step < 0:
+		rear.tip = 0.0
+		rear.lift = 1.2 * maxf(1.0 - pow(after / 9.0, 2.0), 0.0)
+		if after == 9:
+			main.hazards.impact(rear.pos, 0.35)
+	hand.resting = after < STUCK
+	_sink_to = 0.6 * (1.0 - pull)
+	_shift_to = Vector3(clampf((spot.x - _body.x) * 0.3, -4.0, 4.0), -2.0 + 1.0 * pull, clampf(spot.z - _body.z - 11.0, -2.0, 7.0) - 1.4 * pull)
+	_lean_to = Vector3(lerpf(1.02, 0.62, pull) - 0.12 * tug, turn - 0.28 * side + 0.4 * side * pull, -0.2 * side * (1.0 - pull))
+	if after < STUCK:
+		hand.pos = hand.pos.lerp(spot + Vector3.UP * (SUNK + 0.8 * pull), 0.5) + _tremble(0.05 + 0.24 * pull)
+		hand.goal = hand.pos
+		hand.heat = maxf(hand.heat, 0.25 + 0.75 * pull)
+		if after == 8:
+			main.sfx.play("groan")
+		if after >= 10 and after % 7 == 3:
+			main.strain(spot, pull)
+		if after in [12, 26, 38]:
+			main.hazards.scar("crack", spot, Vector3.BACK, 2.6 + 0.07 * after, Build.MOLTEN)
+		if after == STUCK - GLINT_FRAMES:
+			main.glint(spot + Vector3.UP * 3.0)
+		return false
+	if after == STUCK:
+		main.tear(spot)
+		main.hazards.ring(spot)
+		main.sfx.play("land")
+		_lean_speed += Vector3(-0.2, 0.12 * side, 0.05 * side)
+		_sink_speed -= 0.4
+	if after < STUCK + 14:
+		_lean_to = Vector3(-0.1, turn + 0.5 * side, 0.18 * side)
+		hand.pos = hand.pos.lerp(_torso.transform * Vector3(10.5 * side, 9.0, 5.5), 0.2)
+	else:
+		_send_home(hand)
+	return after >= STUCK + FREED
 
 
 func _barrage(t: int, fists: Array) -> bool:
@@ -1944,8 +2061,6 @@ func _stomp(t: int) -> bool:
 		var grazed: bool = main.hazards.crush(foot.pos, STOMP_RADIUS)
 		main.crash(foot.pos, STOMP_RADIUS, "Stomp", 0.9)
 		main.hazards.ring(foot.pos)
-		if _fury:
-			main.hazards.ring(foot.pos, 34)
 		_spill(foot.pos)
 		if grazed:
 			graze(0.5)
@@ -2017,8 +2132,6 @@ func _crash_down(t: int) -> bool:
 			foot.tip = 0.0
 		plug_open = PLUG_FRAMES
 		main.landing(_body, LEAP_RADIUS, "Leap")
-		if _fury:
-			main.hazards.ring(_body, 34)
 		if _hits_column(_body, LEAP_RADIUS * 0.6):
 			return false
 	var held := t < _rest(70, 52)
@@ -2434,6 +2547,8 @@ func _collapse() -> void:
 	var plea := Vector3(8.2, FIST_LOW, knee + 1.5).lerp(Vector3(4.5, 11.0, knee + 11.0), heave).lerp(Vector3(8.5, FIST_LOW, 28.0), tip)
 	hands[0].pos = hands[0].pos.lerp(_grave * limp, 0.02 + 0.16 * fold)
 	hands[1].pos = hands[1].pos.lerp(_grave * plea, 0.02 + 0.16 * fold) + _tremble(0.04 * heave)
+	hands[0].open = LIMP * smoothstep(TOPPLE, THUD, fallen)
+	hands[1].open = smoothstep(KNEES + 16.0, KNEES + 56.0, fallen) * lerpf(1.0, LIMP, tip)
 	if fallen == KNEES:
 		main.arena.clear_path(_grave * Vector3(-9, 0, knee), _grave * Vector3(9, 0, knee))
 		_strike_road(knee, 6.0, 0.9)

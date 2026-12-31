@@ -913,10 +913,11 @@ func _hang(clip: String, age: float) -> void:
 	var ahead := Basis(Vector3.UP, yaw).z
 	var legs: Vector3 = ((knees[0] + knees[1]) * 0.5 - hips.origin).normalized()
 	var lap := Basis(Quaternion.IDENTITY.slerp(Quaternion(-hips.basis.y, legs), 0.45 if clip == "roll" and age < 19.0 else 0.15)) * hips.basis
-	sheets[0].cloth.step(sheets[0].pins(frames[0]), body.values() + [body.seat, body.waist, _padded(body.thigh_l), _padded(body.thigh_r), _padded(body.seat), body.skirt], wind, Plane(ahead, ahead.dot(_at + chest.origin) + 0.12), turn, sheets[0].whole(frames[0]) if clip in ["roll", "hurt"] else PackedVector3Array(), CLING)
-	sheets[1].cloth.step(sheets[1].pins(frames[1]), [body.seat.slice(0, 5) + [Vector3.ZERO], body.thigh_l, body.thigh_r, body.fore_l, body.fore_r], wind, Plane(), turn, sheets[1].whole(Transform3D(lap, frames[1].origin)), LEASH)
 	for sheet in sheets:
 		sheet.cloth.tow = draft
+	sheets[0].step(sheets[0].pins(frames[0]), body.values() + [body.seat, body.waist, _padded(body.thigh_l), _padded(body.thigh_r), _padded(body.seat), body.skirt], wind, Plane(ahead, ahead.dot(_at + chest.origin) + 0.12), turn, sheets[0].whole(frames[0]) if clip in ["roll", "hurt"] else PackedVector3Array(), CLING)
+	sheets[1].step(sheets[1].pins(frames[1]), [body.seat.slice(0, 5) + [Vector3.ZERO], body.thigh_l, body.thigh_r, body.fore_l, body.fore_r], wind, Plane(), turn, sheets[1].whole(Transform3D(lap, frames[1].origin)), LEASH)
+	for sheet in sheets:
 		sheet.keep(_at)
 
 

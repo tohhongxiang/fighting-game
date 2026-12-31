@@ -19,6 +19,8 @@ const BLAST_FUSE := 24
 const SLIDE_FUSE := 48
 const COLUMN_SIZE := 2.7
 const COLUMN_TALL := 11.6
+const COLUMN_HITS := 3
+const COLUMN_SWAY := 22
 const COLUMN_SCALE := Vector3(1.65, 1.15, 1.65)
 const TOPPLE_FRAMES := 30
 const TOWER_SIZE := 3.4
@@ -72,7 +74,9 @@ func _ready() -> void:
 		main.hazards.puddle(spot[0], spot[1])
 
 
-func _exit_tree() -> void:
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
 	for title: String in _bits:
 		_bits[title].free()
 
@@ -210,9 +214,31 @@ func strike(reaches: Callable, way: Vector3, force: float) -> Vector3:
 	for column in columns.duplicate():
 		if reaches.call(column.pos, column.size - 0.6):
 			contact = column.pos + Vector3.UP * 1.5
-			if force >= 1.0:
+			if force >= 1.0 or column.kind == "column" and _crack(column, way):
 				_topple(column, aimed(column.pos, way, column.tall + 3.0), "Falling " + column.kind)
 	return contact
+
+
+func _crack(column: Dictionary, way: Vector3) -> bool:
+	var hit: int = column.get("hits", 0) + 1
+	column.hits = hit
+	if hit >= COLUMN_HITS:
+		return true
+	column.rest = column.get("rest", column.node.basis)
+	var face: Vector3 = column.pos - way * column.size * 0.6 + Vector3.UP * (1.2 + 1.4 * hit)
+	var axis := Vector3.UP.cross(way).normalized()
+	main.hazards.scars.fracture(column.node, Transform3D(Basis(axis, -way, axis.cross(-way)), face), Vector3(3.4, 3.0, 5.0) * (0.8 + 0.4 * hit))
+	main.hazards.rocks(face, 9, 0.3, 1.1)
+	main.hazards.spray("plume", face, 0.7)
+	main.hazards.spray("debris", face, 0.7, Color.WHITE, Vector3.UP - way)
+	main.sfx.play("rock")
+	main.hazards._track("bit", Node3D.new(), func(t: int, _node: Node3D) -> bool:
+		if not column in columns or column.hits > hit:
+			return true
+		var left := 1.0 - t / float(COLUMN_SWAY)
+		column.node.basis = Basis(axis, 0.02 * hit * (1.0 - left) + 0.06 * left * left * sin(t * 0.7)) * column.rest
+		return t >= COLUMN_SWAY)
+	return false
 
 
 func aimed(from: Vector3, way: Vector3, reach: float) -> Vector3:

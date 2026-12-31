@@ -23,6 +23,9 @@ void fragment() {
 	vec3 look = transpose(turn) * normalize(ground - CAMERA_POSITION_WORLD);
 	vec2 uv = spot.xz / radius * 0.5 + 0.5;
 	float open = textureLod(sheet, uv, 0.0).a * step(abs(uv.x - 0.5), 0.5) * step(abs(uv.y - 0.5), 0.5);
+	if (open * spot.w * left <= 0.0) {
+		discard;
+	}
 	int steps = distance(ground, CAMERA_POSITION_WORLD) < 16.0 ? CLOSE : STEPS;
 	float rung = 1.0 / float(steps);
 	vec2 slide = look.xz / max(-look.y, 0.2) * deep * rung / radius * 0.5;

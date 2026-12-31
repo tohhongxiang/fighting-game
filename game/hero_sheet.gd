@@ -4,12 +4,17 @@ const Cloth = preload("res://hero_cloth.gd")
 const PAINT = preload("res://shaders/hero_cloth.gdshader")
 const FINE := 2
 
-var cloth: Cloth
+var cloth: Cloth:
+	get:
+		_land()
+		return cloth
 var paint := ShaderMaterial.new()
 
 var _rest: PackedVector3Array
 var _was: PackedVector3Array
 var _now: PackedVector3Array
+var _task := -1
+var _due := []
 
 
 func _init(rest: PackedVector3Array, cols: int, loop: bool, hem: Array, dye: Callable, fine := FINE) -> void:
@@ -48,7 +53,29 @@ func whole(frame: Transform3D) -> PackedVector3Array:
 	return frame * _rest
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_land()
+
+
+func step(held: PackedVector3Array, body: Array, wind: Vector3, front: Plane, turn: float, home := PackedVector3Array(), leash := 0.0) -> void:
+	_task = WorkerThreadPool.add_task(cloth.step.bind(held, body, wind, front, turn, home, leash), true)
+
+
+func _land() -> void:
+	if _task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	if _due:
+		keep.callv(_due)
+		_due = []
+
+
 func keep(at: Vector3, fresh := false) -> void:
+	if _task >= 0:
+		_due = [at, fresh]
+		return
 	_was = _now
 	_now = Transform3D(Basis.IDENTITY, -at) * cloth.points
 	if fresh:
@@ -56,6 +83,7 @@ func keep(at: Vector3, fresh := false) -> void:
 
 
 func draw(part: float) -> void:
+	_land()
 	var mixed := PackedVector3Array()
 	for i in _now.size():
 		mixed.append(_was[i].lerp(_now[i], part))

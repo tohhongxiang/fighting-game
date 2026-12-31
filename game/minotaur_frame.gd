@@ -159,7 +159,9 @@ var _solid := {}
 var _belt := Transform3D.IDENTITY
 
 
-func _exit_tree() -> void:
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
 	for part: RefCounted in hands + feet:
 		part.limb.upper.free()
 		part.limb.lower.free()
@@ -345,7 +347,7 @@ func _drape(clock: int, alive: float) -> void:
 		var out := belt.basis.z * (1.0 if i == 0 else -1.0)
 		sheet.cloth.haul = Vector3.DOWN * WEIGHT + Build.flat(out).normalized() * minf(absf(turn) * FLING.x, FLING.y)
 		var wind := -moved * STREAM + Vector3(0.01, 0, 0.006) * sin(clock * 0.02) * alive
-		sheet.cloth.step(sheet.pins(frame), body if i else legs, wind, Plane(), turn - over)
+		sheet.step(sheet.pins(frame), body if i else legs, wind, Plane(), turn - over)
 		sheet.keep(Vector3.ZERO, fresh)
 
 

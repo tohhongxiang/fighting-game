@@ -104,7 +104,6 @@ func build(parts: Dictionary) -> void:
 	_ring = Build.add(self, Build.hoop(0.88, 1.0), Build.paint(Color(1.9, 0.62, 0.06, 0.95), true))
 	_ring.layers = Build.WORLD | Build.ACTORS
 	_ring.material_override.no_depth_test = true
-	_glow.omni_range = 11.0
 	_glow.position = Vector3(0, -0.2, 1.4)
 	_glow.shadow_enabled = false
 	skull.add_child(_glow)
@@ -202,7 +201,6 @@ func girth(knot: int) -> float:
 func pose(fury: float, alive: bool, lit: bool) -> void:
 	var side := Vector3.UP.cross(look).normalized()
 	var up := look.cross(side)
-	neck.close(size)
 	_spine.bend(neck)
 	var grown := smoothstep(0.0, GROW_FRAMES, age) if life == Life.GROWING else 1.0
 	skull.visible = has_skull()
@@ -218,6 +216,8 @@ func pose(fury: float, alive: bool, lit: bool) -> void:
 		_hide.tell("glow", light)
 	_glow.light_color = light
 	_glow.light_energy = (0.9 + 5.0 * heat * heat) * gleam
+	_glow.omni_range = 6.0 + 5.0 * heat
+	_glow.visible = _glow.light_energy > 0.0
 	_drool.emitting = life == Life.WHOLE and gleam > 0.5
 	_stump.visible = not has_skull()
 	var swell := smoothstep(span - 60.0, span, age) if life == Life.STUMP else 0.0

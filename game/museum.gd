@@ -118,7 +118,7 @@ func _column(at: Vector3, turn: float) -> void:
 func _lamp(at: Vector3, lit: bool) -> void:
 	piece("Globe", at, 1.25, 0.0)
 	if lit:
-		_glow(at, 15.0, 5.0)
+		_glow(at, 11.5, 5.5)
 
 
 func _glow(at: Vector3, reach: float, power: float) -> void:
@@ -208,7 +208,6 @@ func _bay(title: String, at: Vector3, turn: float) -> void:
 func _glaze(glass: MeshInstance3D, skin: Material) -> void:
 	glass.material_override = skin
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glass.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 
 
 func _exhibit(spot: Array, side := 1.0) -> void:
@@ -252,7 +251,9 @@ func carve(cuts: PackedVector4Array, raised: PackedFloat32Array) -> void:
 	_floor.set_shader_parameter("raised", raised)
 
 
-func _exit_tree() -> void:
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
 	for title: String in _bits:
 		_bits[title].free()
 	for pot in _pots:

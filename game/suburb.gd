@@ -174,7 +174,9 @@ func _fall(at: Vector3, side: float) -> void:
 		add_child(spray)
 
 
-func _exit_tree() -> void:
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
 	for title: String in _plants:
 		_plants[title].free()
 
@@ -297,16 +299,14 @@ func _catch() -> void:
 func _sheet(shader: Shader, size: Vector2, at: Vector3, cuts := Vector2i.ZERO) -> ShaderMaterial:
 	var sheet := PlaneMesh.new()
 	sheet.size = size
-	if Lean.on():
-		cuts /= 2
+	cuts /= 2
 	sheet.subdivide_width = cuts.x
 	sheet.subdivide_depth = cuts.y
 	var paint := ShaderMaterial.new()
 	paint.shader = shader
 	var node := Build.add(self, sheet, paint, at)
 	node.extra_cull_margin = 10.0
-	if Lean.on():
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return paint
 
 

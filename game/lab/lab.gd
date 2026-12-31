@@ -84,6 +84,7 @@ func open() -> void:
 	visible = true
 	main.manual = true
 	main.tracing = true
+	main.warded = false
 	dock.visible = true
 	broken = []
 	attack = ""
@@ -111,7 +112,6 @@ func close() -> void:
 	main.areas.clear()
 	main.sfx.music(false)
 	main._present(main.STAGES.find(main.stage))
-	main._camera.title = 1.0
 
 
 func travel(index: int) -> void:
@@ -385,7 +385,7 @@ func _live() -> Dictionary:
 	if who == "bot":
 		return _bot.think(main)
 	var input: Dictionary = main._read_input()
-	input.merge({pause = false, effects = false, pick = 0}, true)
+	input.merge({pause = false, effects = false, ward = false, pick = 0}, true)
 	if view.mode == "game":
 		if get_viewport().gui_get_hovered_control():
 			input.merge({melee = false, melee_held = false, shoot = false, shoot_held = false}, true)

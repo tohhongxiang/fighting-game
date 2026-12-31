@@ -1,5 +1,6 @@
 extends Node3D
 
+const Particles = preload("res://particles.gd")
 const Build = preload("res://build.gd")
 const Player = preload("res://player.gd")
 const Street = preload("res://street.gd")
@@ -10,17 +11,19 @@ const Hud = preload("res://hud.gd")
 const Sfx = preload("res://sfx.gd")
 const Eye = preload("res://camera.gd")
 const IMPACT = preload("res://shaders/impact.gdshader")
+const BLOOD = preload("res://shaders/blood.gdshader")
 const GRADE = preload("res://shaders/grade.gdshader")
 const FILM = preload("res://shaders/film.gdshader")
 const Lean = preload("res://lean.gd")
 
 const STAGES := [
-	{title = "Talos", note = "Bronze guardian of Crete", voice = "horn", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, overhead = 14.0, ground = CROSSING, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
+	{title = "Talos", note = "Bronze guardian of Crete", voice = "horn", won = "Talos has fallen", save = "talos_open", back = 1.0, gaze = 0.4, overhead = 14.0, ground = PLAZA, boss = preload("res://titan.gd"), place = preload("res://street.gd"), props = preload("res://arena.gd"), cinema = preload("res://cinema.gd")},
 	{title = "Hydra", note = "Nine heads in the drowned suburb", won = "The Hydra has fallen", save = "hydra_open", back = 1.0, gaze = 0.06, overhead = 40.0, ground = BANK, boss = preload("res://hydra.gd"), place = preload("res://suburb.gd"), props = preload("res://yard.gd"), cinema = preload("res://beheading.gd")},
 	{title = "Minotaur", note = "Asterion, loose in the museum", won = "Asterion has fallen", save = "minotaur_open", back = 1.0, overhead = 24.0, ground = HALL, boss = preload("res://minotaur.gd"), place = preload("res://museum.gd"), props = preload("res://gallery.gd"), cinema = preload("res://labyrinth.gd")},
 	{title = "Medusa", note = "Gorgon among the glass towers", won = "Medusa is stone", save = "medusa_open", back = 1.0, ground = TERRACE, boss = preload("res://medusa.gd"), place = preload("res://towers.gd"), props = preload("res://terrace.gd"), cinema = preload("res://mirror.gd")},
 ]
 const CROSSING: PackedVector2Array = [Vector2(-14, -40), Vector2(14, -40), Vector2(14, -26.5), Vector2(17.5, -24.4), Vector2(20.6, -21.8), Vector2(23.4, -18.8), Vector2(25.7, -15.5), Vector2(27.6, -11.8), Vector2(28.9, -8), Vector2(43, -8), Vector2(43, 8), Vector2(28.9, 8), Vector2(27.6, 11.8), Vector2(25.7, 15.5), Vector2(23.4, 18.8), Vector2(20.6, 21.8), Vector2(17.5, 24.4), Vector2(14, 26.5), Vector2(14, 30), Vector2(-14, 30), Vector2(-14, 26.5), Vector2(-17.5, 24.4), Vector2(-20.6, 21.8), Vector2(-23.4, 18.8), Vector2(-25.7, 15.5), Vector2(-27.6, 11.8), Vector2(-28.9, 8), Vector2(-43, 8), Vector2(-43, -8), Vector2(-28.9, -8), Vector2(-27.6, -11.8), Vector2(-25.7, -15.5), Vector2(-23.4, -18.8), Vector2(-20.6, -21.8), Vector2(-17.5, -24.4), Vector2(-14, -26.5)]
+const PLAZA: PackedVector2Array = [Vector2(-17.4, -40), Vector2(17.4, -40), Vector2(17.4, -34.6), Vector2(26.4, -27.6), Vector2(26.4, -11.8), Vector2(43, -11.8), Vector2(43, 11.8), Vector2(43, 15.4), Vector2(36.3, 30), Vector2(-36.3, 30), Vector2(-43, 15.4), Vector2(-43, 11.8), Vector2(-43, -11.8), Vector2(-26.4, -11.8), Vector2(-26.4, -27.6), Vector2(-17.4, -34.6)]
 const HALL: PackedVector2Array = [Vector2(-16, -23), Vector2(16, -23), Vector2(30, -9), Vector2(30, 9), Vector2(16, 23), Vector2(-16, 23), Vector2(-30, 9), Vector2(-30, -9)]
 const BANK: PackedVector2Array = [Vector2(-21.2, -15.1), Vector2(-20, -11.8), Vector2(-18.2, -8.7), Vector2(-16, -5.9), Vector2(-13.3, -3.5), Vector2(-10.3, -1.6), Vector2(-7, -0.2), Vector2(-3.6, 0.7), Vector2(0, 1), Vector2(3.6, 0.7), Vector2(7, -0.2), Vector2(10.3, -1.6), Vector2(13.3, -3.5), Vector2(16, -5.9), Vector2(18.2, -8.7), Vector2(20, -11.8), Vector2(21.2, -15.1), Vector2(36.7, -14.9), Vector2(35.4, -7.5), Vector2(33.3, -0.5), Vector2(30.3, 6), Vector2(26.5, 11.7), Vector2(22.1, 16.7), Vector2(17.1, 20.7), Vector2(11.6, 23.6), Vector2(5.9, 25.4), Vector2(0, 26), Vector2(-5.9, 25.4), Vector2(-11.6, 23.6), Vector2(-17.1, 20.7), Vector2(-22.1, 16.7), Vector2(-26.5, 11.7), Vector2(-30.3, 6), Vector2(-33.3, -0.5), Vector2(-35.4, -7.5), Vector2(-36.7, -14.9)]
 const TERRACE: PackedVector2Array = preload("res://towers.gd").MOON
@@ -31,6 +34,11 @@ const SWORD_PUSH := 0.18
 const INK_GAP := 240
 const INK_DEEP := 9
 const INK_FADE := 7
+const STING_FADE := 0.035
+const SWORD_HIGH := 2.6
+const SWORD_STRETCH := 1.4
+const AIMED := 13.0
+const AIMED_NEAR := 2.0
 const BOULDER_REACH := 2.0
 const SHOVE := 0.7
 const STUMP_REACH := 1.8
@@ -41,13 +49,17 @@ const MARK := Vector3(3.0, 0, 13.0)
 const VAULT_FRAMES := 30
 const DRAW_FRAMES := 70
 const HINT_FRAMES := 300
+const WARM_FRAMES := 6
+const FADES := ["marble.gdshader", "edge.gdshader", "boulder.gdshader", "boulder_line.gdshader", "leaf.gdshader", "bark.gdshader", "stone.gdshader"]
 const KEYS := {
 	left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT], up = [KEY_W, KEY_UP], down = [KEY_S, KEY_DOWN],
-	roll = [KEY_SPACE], pause = [KEY_ESCAPE], effects = [KEY_V], melee = [], shoot = [],
+	roll = [KEY_SPACE], pause = [KEY_ESCAPE], effects = [KEY_V], ward = [KEY_G], melee = [], shoot = [],
 }
 const PADS := {
 	roll = [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_A], melee = [JOY_BUTTON_RIGHT_SHOULDER], pause = [JOY_BUTTON_START], effects = [JOY_BUTTON_Y],
 }
+
+const CAST := ["_round", "hazards", "player", "arena", "titan", "outline"]
 
 enum Phase { START, FIGHT, PAUSED, LOST, WON }
 
@@ -60,11 +72,14 @@ var cause := ""
 var freeze := 0
 var hit_shake := 0.0
 var full_effects := true
+var warded := false
+var ward_used := false
 var on_gamepad := false
 var manual := false
 var tracing := false
 var areas := []
 var marked := {}
+var eyed := {}
 var marked_hit := 0.0
 var hit_at := Vector3.ZERO
 var kicked := 0.0
@@ -91,9 +106,16 @@ var _clock := 0
 var _ink: ColorRect
 var _ink_left := 0
 var _ink_last := -INK_GAP
+var _sting := 0.0
+var _blood: ColorRect
 var _slow := 0
 var _wait := 0
 var _round: Node3D
+var loaded := STAGES.size()
+var kindled := 0.0
+var _streets := {}
+var _fresh := {}
+var _untouched := false
 var _vault := 0
 var rite: RefCounted
 var caption := ""
@@ -116,16 +138,16 @@ func _ready() -> void:
 	_present(0)
 	_grade = _screen(GRADE)
 	_grade.visible = true
-	if Lean.on():
-		Lean.fit(get_window())
-		get_window().size_changed.connect(Lean.fit.bind(get_window()))
-		_film = _screen(FILM)
-		for key: String in ["cool", "warm", "rich"]:
-			_grade.material.set_shader_parameter(key, 1.0 if key == "rich" else Color.WHITE)
+	Lean.fit(get_window())
+	get_window().size_changed.connect(Lean.fit.bind(get_window()))
+	_film = _screen(FILM)
 	_ink = _screen(IMPACT)
+	_blood = _screen(BLOOD)
 	var hud := Hud.new()
 	hud.main = self
 	add_child(hud)
+	if not manual:
+		await _warm()
 	if OS.is_debug_build() and not manual:
 		var lab: CanvasLayer = load("res://lab/lab.gd").new()
 		lab.name = "Lab"
@@ -145,24 +167,99 @@ func _screen(shader: Shader) -> ColorRect:
 
 
 func travel(index: int) -> void:
-	stage = STAGES[index]
 	if _round:
-		_round.free()
+		if not _untouched:
+			restart()
+		remove_child(_round)
+		_fresh[stage.title] = CAST.map(get)
 		_round = null
+	_untouched = false
 	if street:
-		street.free()
-	street = stage.place.new()
-	street.main = self
+		remove_child(street)
+	stage = STAGES[index]
+	if not _streets.has(stage.title):
+		_streets[stage.title] = stage.place.new()
+		_streets[stage.title].main = self
+	street = _streets[stage.title]
 	add_child(street)
 	var file := ConfigFile.new()
 	file.load(BEST_PATH)
 	best = file.get_value(stage.save, "best_frames", 0)
-	restart()
+	if not _fresh.has(stage.title):
+		restart()
+		return
+	for i in CAST.size():
+		set(CAST[i], _fresh[stage.title][i])
+	_fresh.erase(stage.title)
+	open_ground(outline)
+	add_child(_round)
+	player.visible = true
+	_begin()
+
+
+func _warm() -> void:
+	loaded = 0
+	var sparks := Node3D.new()
+	sparks.position = Vector3(0, 0, -9)
+	_camera.add_child(sparks)
+	var kinds := _sparks()
+	for node in kinds:
+		node.visible = false
+		sparks.add_child(node)
+	for i in kinds.size():
+		kinds[i].visible = true
+		kindled = (i + 1.0) / kinds.size()
+		if i % 3 == 0:
+			await get_tree().process_frame
+	for i in STAGES.size():
+		loaded = i
+		await _drawn()
+		_present((i + 1) % STAGES.size())
+		titan.idle()
+		_camera.tick()
+	await _drawn()
+	sparks.free()
+	loaded = STAGES.size()
+
+
+func _sparks() -> Array[Node]:
+	var kinds: Array[Node] = []
+	for title: String in Particles.LOOKS:
+		kinds.append(Particles.make(title))
+	var slash := MeshInstance3D.new()
+	slash.mesh = Build.ball(0.01)
+	slash.material_override = Build.paint(Color.WHITE, true)
+	slash.material_override.no_depth_test = true
+	kinds.append(slash)
+	for file in ResourceLoader.list_directory("res://shaders"):
+		var shader := load("res://shaders/" + file) as Shader if file.ends_with(".gdshader") else null
+		if shader and shader.get_mode() == Shader.MODE_SPATIAL:
+			for faded: float in [0.0, 0.5] if file in FADES else [0.0]:
+				var ball := MeshInstance3D.new()
+				ball.mesh = Build.ball(0.01)
+				ball.material_override = Build.shade(shader)
+				ball.transparency = faded
+				kinds.append(ball)
+		elif shader and shader.get_mode() == Shader.MODE_CANVAS_ITEM:
+			var dot := ColorRect.new()
+			dot.material = Build.shade(shader)
+			dot.size = Vector2.ONE
+			kinds.append(dot)
+	return kinds
+
+
+func _drawn() -> void:
+	for i in WARM_FRAMES:
+		await get_tree().process_frame
+	while get_tree().get_node_count_in_group("bake"):
+		await get_tree().process_frame
 
 
 func _present(index: int) -> void:
 	travel(index)
 	player.visible = false
+	_untouched = true
+	_camera.title = 1.0
 	phase = Phase.START
 
 
@@ -175,8 +272,10 @@ func next_stage() -> int:
 
 
 func restart(rng_seed := 0) -> void:
-	if _round:
-		_round.free()
+	var old := _round
+	if old:
+		remove_child(old)
+	_untouched = false
 	_round = Node3D.new()
 	add_child(_round)
 	open_ground(stage.ground)
@@ -198,17 +297,23 @@ func restart(rng_seed := 0) -> void:
 	for actor: Node3D in [player, titan]:
 		for mesh: MeshInstance3D in actor.find_children("*", "MeshInstance3D", true, false):
 			mesh.layers = Build.WORLD | Build.ACTORS
-	for mesh: GeometryInstance3D in _round.find_children("*", "GeometryInstance3D", true, false):
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	street.furnish()
-	if Lean.on():
-		Lean.trim(self)
+	Lean.trim(self)
+	if old:
+		old.free()
+	_begin()
+
+
+func _begin() -> void:
 	frame = 0
 	freeze = 0
 	broken = 0
 	cause = ""
 	new_best = false
+	ward_used = false
 	marked = {}
+	eyed = {}
+	_sting = 0.0
 	hit_shake = 0.0
 	_ink_last = _clock - INK_GAP
 	_wet = 0.0
@@ -226,7 +331,7 @@ func restart(rng_seed := 0) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if not manual:
+	if not manual and loaded == STAGES.size():
 		step(_read_input())
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN if phase == Phase.FIGHT and not manual else Input.MOUSE_MODE_VISIBLE
 
@@ -234,6 +339,10 @@ func _physics_process(_delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and phase == Phase.FIGHT and not manual:
 		phase = Phase.PAUSED
+	if what == NOTIFICATION_PREDELETE:
+		for node: Node in _streets.values() + _fresh.values().map(func(cast: Array) -> Node: return cast[0]):
+			if node.get_parent() == null:
+				node.free()
 
 
 func _input(event: InputEvent) -> void:
@@ -249,6 +358,9 @@ func step(input: Dictionary) -> void:
 	kicked = maxf(kicked - 0.09, 0.0)
 	if input.effects:
 		full_effects = not full_effects
+	if input.get("ward", false) and OS.is_debug_build():
+		warded = not warded
+		sfx.play("select")
 	_tick_ink()
 	if _slow > 0:
 		_slow -= 1
@@ -257,10 +369,13 @@ func step(input: Dictionary) -> void:
 	match phase:
 		Phase.START:
 			titan.idle()
+			if input.pause and not on_gamepad:
+				get_tree().quit()
 			if input.get("pick", 0) != 0:
 				_present(posmod(STAGES.find(stage) + input.pick, STAGES.size()))
 				sfx.play("select")
 			if input.roll:
+				_untouched = false
 				phase = Phase.FIGHT
 				sfx.play("select")
 				sfx.music(true)
@@ -282,7 +397,10 @@ func step(input: Dictionary) -> void:
 			hazards.tick()
 			arena.tick()
 			player.idle()
-			if _wait <= 0 and input.roll:
+			if input.pause and _wait <= 0:
+				_present(STAGES.find(stage))
+				sfx.play("select")
+			elif _wait <= 0 and input.roll:
 				if phase == Phase.WON and next_stage() > 0:
 					travel(next_stage())
 					titan.greet()
@@ -292,11 +410,11 @@ func step(input: Dictionary) -> void:
 				sfx.music(true)
 	_drain = move_toward(_drain, 1.0 if phase == Phase.LOST else 0.0, 0.03 if phase == Phase.LOST else 1.0)
 	_wet = maxf(_wet - 0.015, 0.0)
-	if _film:
-		_grade.visible = _wet > 0.0 or _drain > 0.0
-		_film.visible = not _grade.visible
-	else:
-		street.sky.grade(_grade.material)
+	_sting = maxf(_sting - STING_FADE, 0.0)
+	_blood.visible = _sting > 0.0
+	_blood.material.set_shader_parameter("power", _sting * _sting * (1.0 if full_effects else 0.4))
+	_grade.visible = _wet > 0.0 or _drain > 0.0
+	_film.visible = not _grade.visible
 	_grade.material.set_shader_parameter("wet", _wet)
 	_grade.material.set_shader_parameter("drain", _drain)
 	_camera.tick()
@@ -315,7 +433,8 @@ func _step_fight(input: Dictionary) -> void:
 		freeze -= 1
 		_shake_struck()
 		return
-	marked = lock(player.position, Build.flat(input.aim - player.position))
+	marked = lock(player.position, Build.flat(input.aim - player.position), input.aim)
+	eyed = _eyed(input.aim)
 	if titan.health <= 0.0:
 		_step_finale(input)
 	elif watching:
@@ -409,7 +528,7 @@ func vault() -> void:
 func _win() -> void:
 	phase = Phase.WON
 	_wait = 30
-	if best == 0 or frame < best:
+	if not ward_used and (best == 0 or frame < best):
 		best = frame
 		new_best = true
 		if not manual:
@@ -422,6 +541,8 @@ func _win() -> void:
 func keep_inside(pos: Vector3, own := 0.0) -> Vector3:
 	var blocks: Array = titan.solids().map(func(p: Vector3) -> Array: return [p, titan.BLOCK])
 	blocks.append_array(arena.blocks())
+	blocks.append_array(street.blocks())
+	blocks.append_array(hazards.thorns())
 	for stone: Node3D in hazards.boulders():
 		blocks.append([Build.flat(stone.position), BOULDER_REACH])
 	for block: Array in blocks:
@@ -458,22 +579,48 @@ func _inside(inset: float) -> Array[PackedVector2Array]:
 	return _insets[inset]
 
 
-func lock(from: Vector3, way: Vector3) -> Dictionary:
-	var best_score := INF
-	var found := {}
+func _prey() -> Array:
 	var stones := hazards.boulders().map(func(s: Node3D) -> Dictionary: return {part = "boulder", pos = s.position, radius = BOULDER_REACH})
 	var open: Array = titan.stumps().map(func(s: Node3D) -> Dictionary: return {part = "stump", pos = Build.flat(s.pos), radius = STUMP_REACH}) if player.burning() else []
-	for target: Dictionary in titan.targets() + stones + open + hazards.incoming():
+	return titan.targets() + stones + open + hazards.incoming()
+
+
+func _eyed(at: Vector3) -> Dictionary:
+	for target: Dictionary in titan.targets():
+		if target.part != "body" and target.pos.is_equal_approx(at):
+			return target
+	return {}
+
+
+func _sword_finds(target: Dictionary, from: Vector3, aimed: bool) -> bool:
+	return target.pos.y - target.radius <= SWORD_HIGH + (SWORD_STRETCH if aimed else 0.0) and Build.flat(target.pos - from).length() - target.radius <= player.lunge()
+
+
+func lock(from: Vector3, way: Vector3, at := Vector3.INF) -> Dictionary:
+	var best_score := INF
+	var found := {}
+	var cone := 0.1 if on_gamepad or _eyed(at).is_empty() else 0.9
+	for target: Dictionary in _prey():
+		var aimed: bool = target.pos.distance_to(at) < AIMED_NEAR
+		if not _sword_finds(target, from, aimed):
+			continue
+		var urgent: bool = target.part in ["stump", "incoming"]
 		var gap := Build.flat(target.pos - from)
 		var far: float = gap.length() - target.radius
-		if target.pos.y - target.radius > 2.6 or far > player.lunge():
-			continue
 		var turn := gap.normalized().dot(way.normalized()) if way.length() > 0.2 else 1.0
-		if turn < 0.1 and far > 1.5:
+		if far > 1.5 and not aimed and turn < (0.1 if urgent else cone):
 			continue
-		var score := far - turn * 5.0 - ((12.0 if titan.kneel > 0 or titan.reeling() else 3.0) if target.part == "plug" else 14.0 if target.part in ["stump", "incoming"] else 0.0)
+		var score := far * 0.4 - turn * 9.0 - ((12.0 if titan.kneel > 0 or titan.reeling() else 3.0) if target.part == "plug" else 14.0 if urgent else 0.0) - (AIMED if aimed else 0.0)
 		if score < best_score:
 			best_score = score
+			found = target
+	return found
+
+
+func follow(from: Vector3, prey: Dictionary) -> Dictionary:
+	var found := {}
+	for target: Dictionary in _prey():
+		if not prey.is_empty() and target.part == prey.part and _sword_finds(target, from, true) and (found.is_empty() or target.pos.distance_to(prey.pos) < found.pos.distance_to(prey.pos)):
 			found = target
 	return found
 
@@ -545,11 +692,17 @@ func breathe(at: Vector3, radius: float) -> void:
 
 func wither(title: String, element: String) -> void:
 	if player.health > 1 and titan.health > 0.0:
-		player.health -= 1
+		player.health -= toll(1)
 		cause = title
+		_sting = maxf(_sting, 0.6)
 		jolt(0.3)
 		hazards.spray("bloom", player.position + Vector3.UP * 1.4, 0.3, Build.hue(element))
 		sfx.play("hurt")
+
+
+func toll(harm: int) -> int:
+	ward_used = ward_used or warded and harm > 0
+	return 0 if warded else harm
 
 
 func splat(at: Vector3, element: String, wide: float, life := 300) -> void:
@@ -629,18 +782,22 @@ func hit_ring(center: Vector3, radius: float, half: float, title: String, elemen
 		_hurt(center, title, element)
 
 
-func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int, heavy: bool, power := 0.0, tilt := 0.0) -> bool:
+func strike(from: Vector3, way: Vector3, reach: float, damage: float, pause: int, heavy: bool, power := 0.0, tilt := 0.0, prey := {}) -> bool:
 	var contact := Vector3.ZERO
+	var landed := false
 	for target in titan.targets():
-		if target.pos.y - target.radius > 2.6 or not _in_reach(target.pos, target.radius, from, way, reach):
+		var aimed: bool = not prey.is_empty() and target.part == prey.part
+		if target.pos.y - target.radius > SWORD_HIGH + (SWORD_STRETCH if aimed else 0.0) or not _in_reach(target.pos, target.radius, from, way, reach):
 			continue
 		titan.take(target.part, damage, damage * SWORD_PUSH * (1.6 if heavy else 1.0), heavy)
 		titan.flinch(target.part, way, 1.0 + power if heavy else damage / 24.0)
 		player.load_bullet()
-		contact = target.pos.move_toward(from + Vector3.UP * 1.5, target.radius)
-		hazards.scars.wound(contact, way, _camera.basis * Vector3.RIGHT.rotated(Vector3.BACK, tilt), Vector2(1.0, 4.2) * (1.4 + 0.5 * power if heavy else 1.0))
+		var spot: Vector3 = target.pos.move_toward(from + Vector3.UP * 1.5, target.radius)
+		contact = spot if aimed or not landed else contact
+		landed = landed or aimed
+		hazards.scars.wound(spot, way, _camera.basis * Vector3.RIGHT.rotated(Vector3.BACK, tilt), Vector2(1.0, 4.2) * (1.4 + 0.5 * power if heavy else 1.0))
 	var moved := arena.strike(_in_reach.bind(from, way, reach), way, 1.0 + power if heavy else 0.0)
-	contact = moved if moved != Vector3.ZERO else contact
+	contact = moved if moved != Vector3.ZERO and not landed else contact
 	for stone: Node3D in hazards.stones():
 		var spot := hazards.strike_spot(stone)
 		if spot != Vector3.INF and _in_reach(spot, BOULDER_REACH, from, way, reach):
@@ -763,10 +920,11 @@ func jolt(power: float, way := Vector3.ZERO) -> void:
 	_camera.jolt(power, way)
 
 
-func ink(at: Vector3, frames: int, way := Vector3.ZERO) -> void:
-	if not full_effects or (frames < INK_DEEP and _clock - _ink_last < INK_GAP) or hazards.beaming():
+func ink(at: Vector3, frames: int, way := Vector3.ZERO, blood := false) -> void:
+	if not full_effects or (frames < INK_DEEP and _clock - _ink_last < INK_GAP) or hazards.beaming() and not blood:
 		return
 	_ink_last = _clock
+	_ink.material.set_shader_parameter("blood", float(blood))
 	_ink_left = frames + INK_FADE
 	var size := Vector2(get_viewport().get_visible_rect().size)
 	var spot := _camera.unproject_position(at)
@@ -788,7 +946,7 @@ func crash(at: Vector3, radius: float, title: String, power: float, fire := true
 		freeze = maxi(freeze, 2 + int(4.0 * power))
 
 
-func landing(at: Vector3, radius: float, title: String) -> void:
+func landing(at: Vector3, radius: float, title: String, rings := true) -> void:
 	crash(at, radius, title, 1.0)
 	hazards.rocks(at, 12, 0.4, 1.4)
 	hazards.tremor(at, radius * 2.6, 40)
@@ -796,7 +954,8 @@ func landing(at: Vector3, radius: float, title: String) -> void:
 	_camera.zoom = 3.5
 	freeze = maxi(freeze, 5)
 	if title != "":
-		hazards.ring(at)
+		if rings:
+			hazards.ring(at)
 		arena.restock(1)
 
 
@@ -1058,11 +1217,17 @@ func _hurt(from: Vector3, title: String, element := "") -> bool:
 	if player.state == Player.State.DEAD:
 		_die()
 		return true
-	freeze = maxi(freeze, 11)
-	jolt(0.85, Build.flat(player.position - from).normalized() * 1.4)
+	var away := Build.flat(player.position - from).normalized()
+	freeze = maxi(freeze, 14 if player.state == Player.State.HURT else 6)
+	if player.state == Player.State.HURT:
+		_sting = 1.0
+		ink(player.position + Vector3.UP * 1.2, INK_DEEP, away, true)
+		_camera.zoom = minf(_camera.zoom, -5.0)
+	jolt(0.85, away * 1.4)
 	hazards.spray("bloom", player.position + Vector3.UP * 1.4, 0.45, Color("ff3a58") if element == "" else Build.hue(element))
 	hazards.spray("scarves", player.position + Vector3.UP, 1.4)
 	sfx.play("hurt")
+	sfx.play("thud")
 	return true
 
 
@@ -1212,7 +1377,7 @@ func _read_input() -> Dictionary:
 		roll = Input.is_action_just_pressed("roll"), melee = Input.is_action_just_pressed("melee"),
 		melee_held = Input.is_action_pressed("melee"), shoot = Input.is_action_just_pressed("shoot"),
 		shoot_held = Input.is_action_pressed("shoot"),
-		pause = Input.is_action_just_pressed("pause"), effects = Input.is_action_just_pressed("effects"),
+		pause = Input.is_action_just_pressed("pause"), effects = Input.is_action_just_pressed("effects"), ward = Input.is_action_just_pressed("ward"),
 	}
 
 

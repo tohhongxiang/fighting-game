@@ -214,7 +214,6 @@ static func _instances(crowd: MultiMesh, kind: String) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = crowd
 	node.material_override = paint(kind)
-	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return node
 
 
@@ -223,7 +222,7 @@ static func _many(kind: String, spots: Array[Transform3D], shades: PackedFloat32
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
 	many.mesh = _card(kind)
-	if Lean.on() and spots.size() > Lean.CROWN.get(LEAVES[kind].form, INF):
+	if spots.size() > Lean.CROWN.get(LEAVES[kind].form, INF):
 		spots = Lean.thin(spots)
 		shades = PackedFloat32Array(range(spots.size()).map(func(i: int) -> float: return shades[i * 2]))
 	many.instance_count = spots.size()
@@ -277,9 +276,8 @@ static func _card(kind: String) -> ArrayMesh:
 	var corner := Vector2(look.cell % int(GRID), floori(look.cell / GRID)) / GRID
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cut := 2 if Lean.on() else 1
 	var sheet := func(across: int, along: int, place: Callable) -> void:
-		along /= cut
+		along /= 2
 		for i in across:
 			for k in along:
 				for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:

@@ -21,9 +21,7 @@ func _initialize() -> void:
 		root.content_scale_size = size
 		for i in 30:
 			await process_frame
-		if Lean.on():
-			Lean.fit(root)
-			root.scaling_3d_scale = Lean.LINES / size.y
+		Lean.fit(root, size.y)
 	else:
 		root.borderless = true
 		root.size = size

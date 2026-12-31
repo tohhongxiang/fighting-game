@@ -85,7 +85,6 @@ static func cast(part: Node3D, react := Color.BLACK, stripe := 0.0) -> Node3D:
 	var m := shade(preload("res://shaders/cast.gdshader"), {react = react, stripe = stripe})
 	for mesh: MeshInstance3D in part.find_children("*Skin", "MeshInstance3D", true, false):
 		mesh.material_override = m
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return part
 
 

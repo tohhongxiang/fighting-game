@@ -1,6 +1,5 @@
 extends Node
 
-const Lean = preload("res://lean.gd")
 const WIDE := [4096, 4096, 2048]
 const PAGES := 3
 
@@ -12,12 +11,13 @@ var _done: Callable
 
 
 static func lay(node: MeshInstance3D, whole: Rect2, dense: Rect2, done := Callable()) -> void:
-	if not Lean.on() or DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless":
 		return
 	var baker := new()
 	baker._node = node
 	baker._done = done
 	baker._values = {whole = Vector4(whole.position.x, whole.position.y, whole.end.x, whole.end.y), dense = Vector4(dense.position.x, dense.position.y, dense.end.x, dense.end.y)}
+	baker.add_to_group("bake")
 	node.add_child(baker)
 
 

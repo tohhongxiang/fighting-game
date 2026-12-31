@@ -245,14 +245,14 @@ In [Apollonius](https://www.theoi.com/Gigante/GiganteTalos.html), Talos throws b
 | Ichor is his life | At half health it glows in his veins. A wound dims the glow and takes his fury away. |
 | The arrow of Poeas | At zero health the hero raises the pistol. One press fires the arrow, and the light runs out of his body through the ankle. |
 
-**Second phase:** each wind-up is shorter. A slam adds a shock ring, a sweep comes back, and he throws two boulders.
+**Second phase:** each wind-up is shorter. A slam makes a shock ring, the fist sticks in the road, and the pull makes a second ring. A sweep comes back, and he throws two boulders.
 
 **The square and the street.** The arena is a narrow street that opens into a wide square.
 
 | Object | Helps you | Hurts you |
 |---|---|---|
 | Car, tanker | Strike it, and it slides to his foot and explodes. He reels. A fist that hits a car is dead for 8 seconds. | He throws cars. A blast from a shot hurts you too. |
-| Column | An attack that hits it stops, and he reels with an open ankle. A heavy strike drops it on him. It blocks the furnace beam. | It breaks, so each one helps once |
+| Column | An attack that hits it stops, and he reels with an open ankle. A heavy strike or a full sword combo drops it on him. It blocks the furnace beam. | It breaks, so each one helps once |
 | Water tower | One shot drops it on him. He falls for 2.8 seconds, loses his fury and is slow for 7 seconds. | There are only four |
 | Tall building | He climbs it. Three shots at the glowing grip pull him down. | He jumps from it with a large slam |
 

@@ -14,6 +14,7 @@ var _rects: Array[ColorRect] = []
 var _from := [0.0, 0.0]
 var _back := 1
 var _strip := 0
+var _tick := -1
 
 
 func _init(sky: ShaderMaterial) -> void:
@@ -24,7 +25,7 @@ func _init(sky: ShaderMaterial) -> void:
 		view.use_hdr_2d = true
 		view.disable_3d = true
 		view.transparent_bg = true
-		view.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+		view.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		var rect := ColorRect.new()
 		rect.size = Vector2(WIDE, WIDE)
@@ -44,6 +45,8 @@ func feed(key: String, value: Variant) -> void:
 
 
 func _ready() -> void:
+	_whole()
+	await RenderingServer.frame_post_draw
 	_sky.set_shader_parameter("dome", _views[0].get_texture())
 
 
@@ -58,6 +61,9 @@ func _whole() -> void:
 
 func _process(_delta: float) -> void:
 	RenderingServer.global_shader_parameter_set(SLIDE, drift - _from[1 - _back])
+	if Engine.get_physics_frames() == _tick:
+		return
+	_tick = Engine.get_physics_frames()
 	if _strip == STRIPS:
 		_sky.set_shader_parameter("dome", _views[_back].get_texture())
 		_sky.set_shader_parameter("drift", drift)

@@ -52,8 +52,6 @@ func _build() -> void:
 	for title: String in _bits:
 		for mesh: MeshInstance3D in _bits[title].get_children():
 			mesh.material_override = _shard if title.begins_with("Shard") else _fitting
-			if title.begins_with("Shard") or title in ["Panel", "Gondola", "Cable"]:
-				mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	_floor()
 	for row: Array in SIDES:
 		_tower(Vector3(row[0] * (row[4] + 7.0), 0, row[1] - row[2] * 0.5), Vector3(14.0, row[3], row[2]))
@@ -76,8 +74,7 @@ func _build() -> void:
 	pond.bottom_radius = 4.8
 	pond.height = 0.05
 	var water := Build.paint(Color("20383c"))
-	water.roughness = 0.03
-	water.metallic_specular = 0.8
+	water.roughness = 0.3
 	Build.add(self, pond, water, Vector3(-22.8, 0.62, -22.2))
 	_put("Tram", Vector3(18.6, 0, -23.6), 0.95, 0.1)
 	for row: Array in PEOPLE:
@@ -91,7 +88,9 @@ func _build() -> void:
 			_put("Person%d" % (i / 2 % 3), at + Vector3.UP * 0.7, 1.3, atan2(-at.x, -8.0 - at.z) + [2.7, 0.3, -2.4][i / 2 % 3])
 
 
-func _exit_tree() -> void:
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
 	for title: String in _bits:
 		_bits[title].free()
 
@@ -179,7 +178,7 @@ func _floor() -> void:
 					tool.add_vertex(Vector3(part[k].x, 0, part[k].y))
 	tool.index()
 	var whole := bounds.grow(1.0)
-	Bake.lay(Build.add(self, tool.commit(), paving), whole, whole.grow(-0.1 * whole.size.x) if whole.size.x < whole.size.y else whole.grow(-0.1 * whole.size.y))
+	Bake.lay(Build.add(self, tool.commit(), paving), whole, whole.grow(-0.1 * whole.size.x) if whole.size.x < whole.size.y else whole.grow(-0.1 * whole.size.y), func(flat: ShaderMaterial) -> void: paving = flat)
 	Build.add(self, _skirt(shape, SLAB), Build.paint(Color("5a6067")), Vector3(0, -0.1, 0))
 
 

@@ -73,6 +73,7 @@ func _attacks(boss: String) -> void:
 					deeds[String(main.titan._attack.get_method())] = true
 					left -= 1
 				_check(left > 0, name_ + ": never ends")
+				_check(row[0] != "charge" or boss != "Talos" or not deeds.has("_recoil") and main.arena.columns.size() == 6, name_ + ": a column stops the charge")
 				print("%s: %d frames, %s, hits %s" % [name_, lab.at, deeds.keys(), lab.hits])
 				await process_frame
 	lab.loop = true

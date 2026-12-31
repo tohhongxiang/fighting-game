@@ -47,10 +47,18 @@ const Coast = preload("res://coast.gd")
 const DRY := 26
 const SMOTHER := 20
 const EVER := 1 << 20
+const SPIKE_GAP := 1.35
+const SPIKE_RISE := 7.0
+const SPIKE_TALL := Vector2(0.6, 2.9)
+const SPIKE_LIFE := 110
+const BASALT := Color("574f5c")
+const SPIKE_LAYERS := [[0.0, 1.0, 0.22, 0.0], [-0.55, 0.66, 0.1, -0.32], [0.6, 0.6, 0.1, 0.34], [-0.95, 0.36, -0.1, -0.6], [0.98, 0.34, -0.1, 0.6], [-0.3, 0.42, -0.45, -0.1], [0.34, 0.46, -0.42, 0.12]]
+const FLAME_LIFE := 34.0
 const POOLS := ["acid", "water", "ice", "gas"]
 const Reflection = preload("res://reflection.gd")
 const ARROW_FRAMES := 78
 
+static var _thorn_mesh: Mesh
 static var _sleeve := Build.shade(preload("res://shaders/halo.gdshader"))
 
 
@@ -64,7 +72,7 @@ func _ready() -> void:
 
 
 func clear_all() -> void:
-	clear(["warning", "stray", "splat", "fire", "pool", "glob", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "rend", "tide", "sweep", "breath", "bullet", "sight"])
+	clear(["warning", "stray", "splat", "fire", "pool", "glob", "step", "blast", "rock", "boulder", "returned", "beam", "trench", "topple", "falling", "ring", "rend", "tide", "sweep", "breath", "bullet", "sight", "spikes"])
 
 
 func warn_circle(pos: Vector3, radius: float, tell: int, kind := "warning", element := "") -> Node3D:
@@ -435,6 +443,157 @@ func rend(from: Vector3, to: Vector3, half: float, time: int, title := "Claw ren
 		if t % 5 == 1:
 			main.sfx.play("rock")
 		return t >= time)
+
+
+func spikes(from: Vector3, to: Vector3, half: float, time: int, title: String) -> Node3D:
+	var way := (to - from).normalized()
+	var across := Vector3.UP.cross(way)
+	var paint := Build.stone(BASALT)
+	paint.next_pass = Build.paint(Color.WHITE, false, Build.INK, 0.05).next_pass
+	var rows := int(from.distance_to(to) / SPIKE_GAP)
+	var node := _crowd(rows * SPIKE_LAYERS.size(), paint, _thorn())
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	node.custom_aabb = AABB(from, Vector3.ZERO).expand(to).grow(7.0)
+	var list := []
+	for i in rows:
+		var u := (i + 0.5) / rows
+		var at := from.lerp(to, u)
+		if main.clamp_to_street(at).distance_to(at) > half:
+			continue
+		for layer: Array in SPIKE_LAYERS:
+			var size: float = lerpf(SPIKE_TALL.x, SPIKE_TALL.y, pow(u, 0.75)) * layer[1] * randf_range(0.85, 1.15)
+			var turn := Basis(way, -layer[3] * randf_range(0.8, 1.2)) * Basis(across, layer[2] + randf_range(-0.08, 0.08)) * Basis(Vector3.UP, randf() * TAU)
+			list.append({at = at + across * layer[0] * half + way * randf_range(-0.35, 0.35), u = u, size = size, turn = turn * Basis.from_scale(Vector3(size * 0.85, size, size * 0.85)), gone = false})
+	for i in node.multimesh.instance_count:
+		node.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), from))
+	var state := {list = list, from = from, to = to, half = half, wall = [], age = 0, grown = time, lit = -1}
+	node.set_meta("state", state)
+	_track("spikes", node, func(t: int, _node: Node3D) -> bool:
+		state.age = t
+		if t <= time + SPIKE_RISE or state.lit < 0 and t > SPIKE_LIFE:
+			var sunk := smoothstep(SPIKE_LIFE, SPIKE_LIFE + 40.0, t)
+			for i in list.size():
+				var spike: Dictionary = list[i]
+				var risen: float = clampf((t - spike.u * time) / SPIKE_RISE, 0.0, 1.0)
+				var high := 1.0 - pow(1.0 - risen, 3.0) + 0.22 * sin(PI * risen)
+				if risen > 0.0:
+					node.multimesh.set_instance_transform(i, Transform3D(spike.turn, spike.at + Vector3.UP * 2.3 * spike.size * (high - 1.0 - sunk)))
+		if t <= time:
+			_thrust(state, float(t) / time, t, title)
+		paint.set_shader_parameter("heat", smoothstep(time, time + 34.0, t))
+		if state.lit >= 0:
+			return _blaze(node, state, t - state.lit)
+		if t == SPIKE_LIFE:
+			state.wall.clear()
+		return t >= SPIKE_LIFE + 40)
+	return node
+
+
+func _thrust(state: Dictionary, u: float, t: int, title: String) -> void:
+	var spot: Vector3 = state.from.lerp(state.to, u)
+	_scythe(state, spot, state.half, title)
+	if main.clamp_to_street(spot).distance_to(spot) > state.half:
+		return
+	state.wall.append([Build.flat(spot), state.half * lerpf(0.5, 0.85, u), u])
+	main.street.crush(spot, state.half)
+	rocks(spot, 2, 0.26 + 0.12 * u, 0.9)
+	if t % 2 == 0:
+		spray("plume", spot, 0.5 + 0.5 * u)
+		spray("grit", spot, 0.6)
+		main.jolt(0.2)
+	if t % 5 == 1:
+		main.sfx.play("rock")
+
+
+func _scythe(state: Dictionary, spot: Vector3, half: float, title: String) -> void:
+	if main.titan._doing("_quake"):
+		main.hit_box_turned(spot, (state.to - state.from).normalized(), Vector2(half, 1.0), title)
+
+
+func thorns() -> Array:
+	var list := []
+	for item in _items:
+		if item.kind != "spikes" or not is_instance_valid(item.node):
+			continue
+		var state: Dictionary = item.node.get_meta("state")
+		if state.age > state.grown:
+			list.append_array(state.wall)
+	return list
+
+
+func kindle(node: Node3D, half: float, time: int, title: String) -> void:
+	var state: Dictionary = node.get_meta("state")
+	var paint := Build.ramp(BLAZE, "fire")
+	paint.render_priority = 4
+	var way: Vector3 = (state.to - state.from).normalized()
+	var fires := []
+	for i in int(state.from.distance_to(state.to) / 0.4):
+		var u: float = i * 0.4 / state.from.distance_to(state.to)
+		var at: Vector3 = state.from.lerp(state.to, u)
+		if main.clamp_to_street(at).distance_to(at) <= half:
+			fires.append({at = at + Vector3.UP.cross(way) * half * 0.75 * sin(i * 2.4), u = u, tall = lerpf(4.0, 9.5, u) * randf_range(0.65, 1.2)})
+	var flames := _crowd(fires.size(), paint)
+	flames.custom_aabb = AABB(state.from, Vector3.ZERO).expand(state.to).grow(8.0)
+	for i in fires.size():
+		flames.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), fires[i].at))
+	node.add_child(flames)
+	state.merge({lit = state.age, blaze = half, time = time, title = title, fires = fires, flames = flames, glow = _lamp(node, Color("ff7a1e"), 0.0, 15.0)}, true)
+
+
+func _blaze(node: MultiMeshInstance3D, state: Dictionary, t: int) -> bool:
+	var u: float = float(t) / state.time
+	var spot: Vector3 = state.from.lerp(state.to, minf(u, 1.0))
+	for i in state.list.size():
+		var spike: Dictionary = state.list[i]
+		if spike.gone or spike.u > u:
+			continue
+		spike.gone = true
+		node.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), spike.at))
+		if spike.size > 0.5:
+			rocks(spike.at + Vector3.UP * spike.size, 2 + int(2.0 * spike.size), 0.3, 0.5 + 0.4 * spike.size)
+	state.wall.assign(state.wall.filter(func(w: Array) -> bool: return w[2] > u))
+	for i in state.fires.size():
+		var fire_: Dictionary = state.fires[i]
+		var age: float = t - fire_.u * state.time
+		var high: float = fire_.tall * smoothstep(0.0, 4.0, age) * (1.0 - smoothstep(12.0, FLAME_LIFE, age))
+		state.flames.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(maxf(high * 0.7, 0.001), maxf(high, 0.001), 1.0)), fire_.at))
+	state.glow.position = spot + Vector3.UP * 2.5
+	state.glow.light_energy = 14.0 * (1.0 - smoothstep(1.0, 1.0 + FLAME_LIFE / state.time, u))
+	if u <= 1.0:
+		_scythe(state, spot, state.blaze, state.title)
+		if main.clamp_to_street(spot).distance_to(spot) <= state.half:
+			main.arena.light_near(spot, state.half * 0.5)
+			main.street.crush(spot, state.blaze)
+			if t % 2 == 0:
+				spray("embers", spot, 1.2)
+				spray("pillar", spot, lerpf(0.5, 1.1, u))
+				spray("debris", spot + Vector3.UP, 0.7)
+				main.jolt(0.24)
+			if t % 5 == 0:
+				scar("scorch", spot, Vector3.BACK, state.blaze * 0.8, Build.DANGER)
+				main.sfx.play("rock")
+	return u >= 1.0 + FLAME_LIFE / state.time
+
+
+static func _thorn() -> Mesh:
+	if _thorn_mesh:
+		return _thorn_mesh
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	var rings := [[-0.35, 0.62], [0.55, 0.46], [1.35, 0.27]]
+	var spot := func(k: int, i: int) -> Vector3:
+		if k == rings.size():
+			return Vector3(0.12, 2.0, -0.05)
+		var a := TAU * (i % 6) / 6.0 + 0.35 * k
+		return Vector3(cos(a), 0, sin(a)) * rings[k][1] * (1.0 + 0.24 * sin((i % 6) * 2.3 + k * 1.7)) + Vector3(0.05 * k, rings[k][0] + 0.12 * sin((i % 6) * 3.1 + k), 0)
+	for k in rings.size():
+		for i in 6:
+			for corner: Array in [[k, i], [k, i + 1], [k + 1, i]] if k == rings.size() - 1 else [[k, i], [k, i + 1], [k + 1, i], [k, i + 1], [k + 1, i + 1], [k + 1, i]]:
+				tool.add_vertex(spot.call(corner[0], corner[1]))
+	tool.generate_normals()
+	_thorn_mesh = tool.commit()
+	return _thorn_mesh
 
 
 func ray(mouth: Callable, reach: Callable, time: int, element: String) -> void:

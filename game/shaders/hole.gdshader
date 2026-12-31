@@ -26,6 +26,9 @@ void fragment() {
 	vec4 spot = floor_at(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, MODEL_MATRIX, CAMERA_POSITION_WORLD);
 	vec3 ground = MODEL_MATRIX[3].xyz + spot.xyz;
 	vec2 p = spot.xz / size;
+	if (max(abs(p.x), abs(p.y)) > 1.0 || spot.w <= 0.0) {
+		discard;
+	}
 	float edge = edge_at(p);
 	float far = length(p) / edge;
 	vec3 look = normalize(ground - CAMERA_POSITION_WORLD);
@@ -50,7 +53,7 @@ void fragment() {
 	ALBEDO = mix(rim, soil, inside);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	ALPHA = max(inside, (1.0 - crumbs) * step(0.42, noise3(vec3(p * 7.0, seed + 2.0)))) * smoothstep(0.0, 0.3, left) * spot.w * step(max(abs(p.x), abs(p.y)), 1.0);
+	ALPHA = max(inside, (1.0 - crumbs) * step(0.42, noise3(vec3(p * 7.0, seed + 2.0)))) * smoothstep(0.0, 0.3, left) * spot.w;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	LIGHT_VERTEX = (VIEW_MATRIX * vec4(ground, 1.0)).xyz;
 }

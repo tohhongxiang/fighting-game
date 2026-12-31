@@ -553,7 +553,7 @@ func _ail(element: String) -> void:
 	main.player.position = _spot(0, 8)
 	main.player.health = 5
 	main._hurt(Vector3(0, 0, 7), "Test", element)
-	_play(20, {}, true)
+	_play(40, {}, true)
 
 
 func _walked(frames: int) -> float:
@@ -568,7 +568,7 @@ func _each_element_hurts_in_its_own_way() -> void:
 	_ail("cold")
 	_check(_walked(60) < free * 0.7 and main.player.health == 4, "cold slows the hero")
 	_ail("lightning")
-	_check(_walked(10) < 0.6, "lightning holds the hero still")
+	_check(_walked(7) < 0.1, "lightning holds the hero still")
 	_ail("fire")
 	_play(100, {}, true)
 	_check(main.player.health == 3, "fire burns on")

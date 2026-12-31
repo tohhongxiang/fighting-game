@@ -69,12 +69,10 @@ func _film() -> void:
 func _sky() -> void:
 	_fresh(Vector3(3, 0, 7))
 	main.titan.visible = false
-	main._camera.attributes.dof_blur_far_enabled = false
-	main._camera.attributes.dof_blur_near_enabled = false
 	for turn: Vector2 in MOODS:
 		blend = turn
 		for view: Array in [[Vector3(0, 3, 16), Vector3(0, 14, -30)], [Vector3(0, 3, 0), Vector3(24, 18, 30)]]:
-			_cast(view[0], view[1], 75.0)
+			_cast(view[0], view[1], 75.0, {deep = true})
 			await _hold(50)
 			await _snap()
 
@@ -108,20 +106,6 @@ func _blend() -> void:
 		blend = Vector2(clampf(i / 5.0, 0.0, 1.0), clampf((i - 6) / 5.0, 0.0, 1.0))
 		await _hold(30)
 		await _snap()
-
-
-func _bounce() -> void:
-	_fresh(Vector3(3, 0, 7))
-	var env: Environment = main.street._env
-	for turn: bool in [false, true]:
-		env.sdfgi_enabled = turn
-		env.ssil_enabled = turn
-		for view: int in 2:
-			if view == 1:
-				_cast(Vector3(4, 5, 14), Vector3(-20, 5, -6), 60.0)
-			await _hold(80)
-			await _snap()
-		main._camera.shot = Callable()
 
 
 func _smooth() -> void:
@@ -164,9 +148,8 @@ func _cost() -> void:
 	await _hold(60)
 	var env: Environment = main.street._env
 	var sun: DirectionalLight3D = main.street._sun
-	var eye: CameraAttributesPractical = main._camera.attributes
 	await _spend("all")
-	for turn: Array in [[env, "sdfgi_enabled", false], [env, "ssil_enabled", false], [env, "ssao_enabled", false], [env, "volumetric_fog_enabled", false], [env, "glow_enabled", false], [env, "background_mode", Environment.BG_COLOR], [sun, "shadow_enabled", false], [sun, "light_angular_distance", 0.0], [main.street.sky.lid, "visible", false], [eye, "dof_blur_amount", 0.0], [main._grade, "visible", false]]:
+	for turn: Array in [[env, "volumetric_fog_enabled", false], [env, "glow_enabled", false], [env, "background_mode", Environment.BG_COLOR], [sun, "shadow_enabled", false], [main.street.sky.lid, "visible", false], [main._grade, "visible", false]]:
 		var old: Variant = turn[0].get(turn[1])
 		var gaps := []
 		var spent := {}
@@ -204,8 +187,8 @@ func _title() -> void:
 	main._camera.title = 1.0
 
 
-func _cast(from: Vector3, to: Vector3, wide: float) -> void:
-	main._camera.shot = func() -> Dictionary: return {from = from, to = to, fov = wide}
+func _cast(from: Vector3, to: Vector3, wide: float, more := {}) -> void:
+	main._camera.shot = func() -> Dictionary: return {from = from, to = to, fov = wide}.merged(more)
 	main._camera.cine = 1.0
 
 

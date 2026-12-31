@@ -185,7 +185,9 @@ func _ready() -> void:
 	_pose()
 
 
-func _exit_tree() -> void:
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
 	for title: String in _parts:
 		if is_instance_valid(_parts[title]) and not _parts[title].is_inside_tree():
 			_parts[title].free()
@@ -701,6 +703,7 @@ func slump() -> void:
 			head.gain = SLUMP
 			_move_head(head)
 			_bend(head)
+			head.neck.close(head.size)
 			_dress(head)
 
 
@@ -993,6 +996,9 @@ func _overlap(a: Head, b: Head, one: PackedVector3Array, two: PackedVector3Array
 			if i > 1 and k > 1:
 				continue
 			var room := (SKULL_ROOM if i == 0 else NECK_ROOM) * a.size + (SKULL_ROOM if k == 0 else NECK_ROOM) * b.size
+			var reach := 2.0 * (room - most) + one[i].distance_to(one[i + 1]) + two[k].distance_to(two[k + 1])
+			if (one[i] + one[i + 1]).distance_squared_to(two[k] + two[k + 1]) >= reach * reach:
+				continue
 			var near := Geometry3D.get_closest_points_between_segments(one[i], one[i + 1], two[k], two[k + 1])
 			var gap := near[0] - near[1]
 			if room - gap.length() > most:
@@ -1260,6 +1266,10 @@ func _bend(head: Head) -> void:
 	head.arch(_root(head), _way(head), _trunk.chest * (LANES[head.lane].root * CORE - Vector3(0, 1.0, 2.0)), _trunk.chest.basis * Vector3(0, 1.0, -0.8))
 
 
+func _close_neck(i: int) -> void:
+	heads[i].neck.close(heads[i].size)
+
+
 func _dress(head: Head) -> void:
 	head.pose(_power, health > 0.0, _lit.has(head.title()) or head.kind == "crown" and _lit.has("plug"))
 
@@ -1275,6 +1285,7 @@ func _pose() -> void:
 	for head in heads:
 		_bend(head)
 	Tangle.part(heads, _limbs() + main.arena.columns.map(func(c: Dictionary) -> Array: return [c.pos, c.pos + Vector3.UP * c.tall, c.size]), _side_of, _frame.basis.x)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_close_neck, heads.size(), -1, true))
 	for head in heads:
 		_dress(head)
 	for i in LANES.size():

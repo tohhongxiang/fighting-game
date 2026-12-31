@@ -21,7 +21,9 @@ var _swing := Vector3.ZERO
 var _swung := Vector3.ZERO
 
 
-func _exit_tree() -> void:
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
 	for paw in paws:
 		paw.free_limb()
 
@@ -57,6 +59,7 @@ func pose(at: Vector3, sunk: float, clock: int, life: float, looks: Dictionary, 
 		var bones := paw.bones(chest)
 		paw.lamp.position = paw.pos + Vector3.UP * 0.5 + paw.ahead() * 3.0
 		paw.lamp.light_energy = 7.0 * paw.heat
+		paw.lamp.visible = paw.heat > 0.0
 		for title: String in bones:
 			_move(title + ("_l" if paw.side < 0.0 else "_r"), bones[title])
 	_hide.wound(_rig, {hand_l = 1.0 - paws[0].health / Paw.HEALTH, hand_r = 1.0 - paws[1].health / Paw.HEALTH})

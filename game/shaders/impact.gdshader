@@ -6,6 +6,7 @@ uniform vec2 way = vec2(0.0);
 uniform vec2 hero = vec2(0.5);
 uniform float aspect = 1.78;
 uniform float seed = 0.0;
+uniform float blood = 0.0;
 uniform float power : hint_range(0.0, 1.0) = 1.0;
 
 float luma(vec2 uv) {
@@ -35,6 +36,7 @@ void fragment() {
 	paper = mix(paper, paper * paper * (3.0 - 2.0 * paper), 0.7);
 	vec3 ink = vec3(0.07, 0.06, 0.11);
 	vec3 color = mix(paper, ink, max(edge * 0.6 * (1.0 - red), streak * 0.6));
+	color = mix(color, mix(vec3(0.16, 0.0, 0.03), vec3(1.0, 0.24, 0.2), smoothstep(0.08, 0.75, dot(color, vec3(0.3, 0.59, 0.11)))), 0.5 * blood);
 	float clear = smoothstep(0.07, 0.16, length((SCREEN_UV - hero) * vec2(aspect, 1.0)));
 	COLOR = vec4(mix(shot, color, power * clear), 1.0);
 }

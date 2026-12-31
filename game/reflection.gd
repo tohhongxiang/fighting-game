@@ -70,13 +70,10 @@ func _ready() -> void:
 	use_hdr_2d = true
 	msaa_3d = Viewport.MSAA_DISABLED
 	positional_shadow_atlas_size = 0
-	if Lean.on():
-		mesh_lod_threshold = 6.0
+	mesh_lod_threshold = 6.0
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_lens.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_lens.cull_mask = 0xFFFFF & ~Build.WATER
-	if Lean.on():
-		_lens.cull_mask = Lean.SEEN | Build.ACTORS
+	_lens.cull_mask = Lean.SEEN | Build.ACTORS
 	add_child(_lens)
 
 
@@ -98,12 +95,13 @@ func _physics_process(_delta: float) -> void:
 		for node: Variant in nodes.keys():
 			if not is_instance_valid(node):
 				nodes.erase(node)
-	if _wet.is_empty():
+	var paints := _wet.keys().filter(func(node: Node3D) -> bool: return node.is_inside_tree()).map(func(node: Node3D) -> ShaderMaterial: return _wet[node])
+	if paints.is_empty():
 		return
 	_clock += 1
 	_tread()
-	_basin.tick(_wet.values())
-	for paint: ShaderMaterial in _wet.values():
+	_basin.tick(paints)
+	for paint: ShaderMaterial in paints:
 		paint.set_shader_parameter("clock", _clock / 60.0)
 
 
@@ -127,11 +125,10 @@ func _process(_delta: float) -> void:
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS if seen.has_area() else SubViewport.UPDATE_DISABLED
 	if not seen.has_area():
 		return
-	if Lean.on():
-		if Engine.get_physics_frames() == _tick:
-			render_target_update_mode = SubViewport.UPDATE_DISABLED
-			return
-		_tick = Engine.get_physics_frames()
+	if Engine.get_physics_frames() == _tick:
+		render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	_tick = Engine.get_physics_frames()
 	get_parent().street._sun.layers = Build.SUN
 	_match(eye.get_world_3d().environment)
 	_aim(eye.get_global_transform_interpolated().origin, seen)
@@ -152,7 +149,7 @@ func _seen(eye: Camera3D) -> Rect2:
 	view = view.grow(MARGIN)
 	var seen := Rect2()
 	for node: Variant in _still.keys():
-		if not is_instance_valid(node) or not node.is_visible_in_tree():
+		if not is_instance_valid(node) or not node.is_inside_tree() or not node.is_visible_in_tree():
 			continue
 		var part := view.intersection(Rect2(Vector2(node.global_position.x, node.global_position.z) - _still[node] * 0.5, _still[node]))
 		if part.has_area():
@@ -174,7 +171,7 @@ func _match(env: Environment) -> void:
 		_from = env
 		_lens.environment = env.duplicate()
 		_lens.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-		for effect: String in ["glow_enabled", "ssao_enabled", "ssil_enabled", "ssr_enabled", "sdfgi_enabled", "volumetric_fog_enabled", "adjustment_enabled"]:
+		for effect: String in ["glow_enabled", "volumetric_fog_enabled", "adjustment_enabled"]:
 			_lens.environment.set(effect, false)
 	for title: String in SHARED:
 		_lens.environment.set(title, env.get(title))

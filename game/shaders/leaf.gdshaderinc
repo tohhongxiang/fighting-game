@@ -1,6 +1,6 @@
 #include "wind.gdshaderinc"
 
-uniform sampler2D atlas : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D atlas : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform vec3 dark : source_color = vec3(0.12, 0.18, 0.1);
 uniform vec3 pale : source_color = vec3(0.5, 0.6, 0.35);
 uniform vec3 aged : source_color = vec3(0.6, 0.55, 0.25);
@@ -32,9 +32,7 @@ void vertex() {
 	vec3 wind = breeze(VERTEX.xz, TIME);
 	float shiver = sin(TIME * (3.1 + own.x * 2.0) + own.x * 40.0 + VERTEX.y * 1.7) * 0.35 + sin(TIME * 7.3 + own.x * 90.0) * 0.12;
 	VERTEX += lean(root, TIME) + (wind + (out_way + vec3(0.0, 0.4, 0.0)) * shiver * length(wind)) * COLOR.r * COLOR.r * flex;
-#if CURRENT_RENDERER == RENDERER_MOBILE
 	NORMAL = normalize(mix(NORMAL * sign(dot(NORMAL, CAMERA_POSITION_WORLD - VERTEX)), out_way, soft));
-#endif
 }
 
 void fragment() {

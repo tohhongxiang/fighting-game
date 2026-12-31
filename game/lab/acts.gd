@@ -18,7 +18,7 @@ const BOSSES := {
 			["slam", "Fist slam", Vector3(2, 0, 8), ANY], ["barrage", "Fist barrage", Vector3(-3, 0, 8), ANY], ["double", "Double slam", Vector3(0, 0, 8), LATE],
 			["sweep", "Arm sweep", Vector3(3, 0, 10), ANY], ["hurl", "Boulder throw", Vector3(3, 0, 10), ANY], ["stomp", "Stomp", Vector3(-2, 0, 5), ANY],
 			["rake", "Furnace beam", Vector3(3, 0, 6), ANY], ["leap", "Leap", Vector3(3, 0, 10), ANY], ["perch", "Wall climb", Vector3(2, 0, 2), EARLY],
-			["quake", "Quake", Vector3(1, 0, 8), LAST], ["charge", "Charge", Vector3(-16, 0, 6), LAST], ["gasp", "Out of breath", Vector3(3, 0, 8), LAST],
+			["quake", "Quake", Vector3(1, 0, 8), LAST], ["charge", "Charge", Vector3(0, 0, 4), LAST], ["gasp", "Out of breath", Vector3(3, 0, 8), LAST],
 		],
 		moments = [["trip", "Ankle hit", Vector3(3, 0, 8), ANY], ["recoil", "Recoil from a column", Vector3(8, 0, 4), ANY]],
 		parts = [["left fist", "Left fist"], ["right fist", "Right fist"]],

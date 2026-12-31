@@ -1,8 +1,82 @@
 # Handoff
 
-Date: 29 December 2026. Read this file first, then [PLAN.md](PLAN.md).
+Date: 31 December 2026. Read this file first, then [PLAN.md](PLAN.md).
 
-## The test lab (29 December, the newest work)
+## The native 4K round (31 December, the newest work)
+
+The user said: "I don't like that you cheated with upscaling." Windows now draws each pixel of the screen. **Never add upscaling on Windows again.** The Mac still upscales with MetalFX, as before.
+
+- **Show the user first:** `.work/film/native_4k.png` (two parts of the picture at 100%, before and after). Git ignores this file.
+
+**Frames per second** on the RTX 5070 Ti, a bot fight at half health, without vsync (`tests/bench.gd`):
+
+| Output | Talos | Hydra | Minotaur | Medusa |
+|---|---:|---:|---:|---:|
+| Native 4K, before the two rounds | 55 | 43 | 56 | 70 |
+| Native 4K, at the start of this round | 120 | 94 | 103 | 113 |
+| **Native 4K, now** | **262** | **227** | **237** | **252** |
+| 1080p, now | 509 | 431 | 501 | 436 |
+| Native 4K, now, slowest 1% of the frames | 7.6 ms | 10 ms | 7.8 ms | 7.9 ms |
+
+- **SDFGI and SSAO are gone.** They need a second pass over all materials (normals), which cost 1.3 to 1.7 ms of the 4.17 ms. Do not read `hint_normal_roughness_texture` in a shader and do not switch on SSAO, SSIL, SSR or SDFGI: each one brings the second pass back.
+- **The bounced light is a colour in the sky.** The cubemap pass of `sky.gdshader` paints `bounce` (the sunlit ground) below and `roof` (the old fill light) above. The sky reflections and the ambient light read this map, so it costs nothing. `EARTH` in `sky.gd` has one colour for each stage. The values come from a fit against frames of the old renderer in three moods.
+- **`INDOORS` (Minotaur) starts the ground colour higher,** because walls hide the sky there. Outdoors it must start low: Godot reads the same map for the colour of the distance fog.
+- **A `Color` in a shader uniform becomes linear by itself.** Send a `Vector3` if the value is already linear.
+- **MSAA is on only up to 1440 lines** (`FINE` in `lean.gd`). SMAA is always on. Sun shadows use the plain filter, because the next two levels show dots at 4K.
+- **Depth of field runs only in scenes and on the title screen.** So the background is sharp in a fight.
+- **A dark lamp costs as much as a bright one.** Hide it (`visible`) when its energy is 0. The hands of Talos still have two dark lamps (`hand.glow` in `titan.gd`), because another agent changed that file at the same time.
+- **The loading screen builds all effects** (`_sparks()` in `main.gd`). Before, the first fight after an update stopped 23 times, for up to 1.8 s. Now it stops 2 to 4 times, and two of these stops are 1 to 2 s (Talos at the start, the Minotaur with the boulders). The cause of these two is not known. The start takes 4 s, and about 37 s after an update.
+- **`dome.gd` attaches the clouds after their first draw.** If the sky reads the empty texture, the stage stays black for 2 s.
+- **The next steps for the Hydra:** the game step (3.2 ms, 60 times a second) limits it more than the graphics card (3.7 ms a frame).
+- **Tools for this work** are in `.work/keep` and `.work/*.sh`: `zz_knob.gd` (price of each effect on a frozen frame), `zz_cost.gd` (price of each material), `zz_mood.gd` with `fit6.py` (fit of the light), `zz_cold.gd` (stops with an empty shader cache), `quiet.sh` (waits until no other Godot runs).
+- **Not tested:** a real 4K 240 Hz screen, the Mac itself (only its renderer on Windows), and the game in the hands of a person.
+
+## The 240 fps round (30 December)
+
+The user gave four points. All four are done. The user did not play the result yet.
+
+- **Show the user first:** `.work/film/talos_charge.mp4` (before on the left, after on the right). Git ignores this file.
+- **The game before this round** is a copy in `.work/before_round31`.
+
+| Point of the user | Answer | Where |
+|---|---|---|
+| 1. A and D stall on the title screen | Each press built a complete stage on the main thread. The game now builds all four stages one time, behind a loading screen, and keeps them. A press takes 4 to 10 ms (450 to 900 ms before the change). The start takes 5 s, and 12 s after a change of the shaders. | `main.gd` `_warm()`, `travel()`, `_fresh`, `_streets` |
+| 1. 240 fps at 4K | See the section "The native 4K round". | |
+| 2. Death screen | The health bar of the boss stays. Escape goes to the title screen. | `hud.gd` `_draw_health()`, `main.gd` `step()` |
+| 3. The charge of Talos stops suddenly | His chest stopped in 4 frames, before his feet. Now the feet brake, the chest goes on, a foot catches him 4.5 m ahead, and he pushes himself up. | `titan.gd` `_charge()`, test `_his_weight_follows_his_charge` |
+| 4. No damage | **G** switches it (title, fight, pause). She keeps her hearts, but each hit still staggers her. A win with it saves no best time. Debug build only. | `main.gd` `toll()`, `warded` |
+
+- **`Lean.on()` means the Mobile renderer.** Use it only for a thing that Forward+ does in another way.
+- **The step of the game is the limit of the Hydra now** (about 2.5 ms, 60 times a second). `--render-thread separate` made the game three times slower.
+- **Cloth runs on worker threads** (`hero_sheet.gd`). `sheet.cloth` waits for the worker, so it is always safe to read.
+- **A parked stage is not in the tree.** Free spare parts in `NOTIFICATION_PREDELETE`, not in `_exit_tree()`. A test that ends on another stage must call `main._present(0)`.
+- **The colour table was wrong on the Mac too** (too much contrast and saturation). It is correct now, so the Mac looks a little softer in colour.
+- **Not tested:** the Mac, a real 4K 240 Hz display, and the game in the hands of a person.
+- **Results:** all test suites pass, the audit of Talos has no new and no worse row (200 games), two Opus reviewers gave 9/10 for code, bugs and regressions.
+
+## The Talos feedback round (30 December)
+
+The user played the Talos fight and gave nine points. All nine are done. The user did not play the result yet.
+
+- **Show the user first:** `.work/film/talos_feedback.mp4` (before on the left, after on the right). Git ignores this file.
+
+| Point of the user | Answer | Where |
+|---|---|---|
+| 1. A hit on the hero is not felt | A red flash, a red impact frame, a pause of 14 frames, and she stumbles back for 26 frames. A roll ends the stagger after 17 frames. She is safe for 72 frames. This is true for all bosses. The V key makes the flash weaker and removes the impact frame. | `main.gd` `_hurt()`, `player.gd` `State.HURT`, `shaders/blood` |
+| 2. A second shockwave without a reason | The delayed rings are gone. A stomp and a leap make one ring. A slam makes one ring, then the fist is stuck for 46 frames, and the pull makes the second ring. | `titan.gd` `_wrench()` |
+| 3. Columns must break | The third light strike (one combo) fells a column away from her. One heavy strike still does it. | `arena.gd` `_crack()` |
+| 4. Aim at the fist, hit the ankle | The part under the cursor wins, and the swing keeps this part until the end. A fist that hangs down is in reach now. Cyan brackets: the sword reaches it. Four pale dots: only the pistol reaches it. | `main.gd` `lock()`, `follow()` |
+| 5. The edges are not clear | The floor goes to the houses (`PLAZA`). The rails are gone. Lamps stand on the barriers of the four streets. Benches and planters are solid, and a roll breaks them. | `street.gd` |
+| 6. Open hands in death | The right hand opens when he reaches for her. Both hands lie limp. | `titan.gd` `_collapse()` |
+| 7. The quake is not clear | No ring. Three rows of spikes grow away from him. Then he drives his fists down again, and fire runs along a wider lane and breaks the spikes. | `titan.gd` `_quake()`, `hazards.gd` `spikes()`, `kindle()` |
+| 8. The charge in the lab | The hero stands straight in front of him, so no column stops him. | `lab/acts.gd` |
+| 9. Escape on the start screen | It closes the game. | `main.gd` `step()` |
+
+- **Do not add a wait to a ring.** `_each_shockwave_has_a_cause` fails for a ring that waits.
+- **Balance:** 40 bot fights before and after: 100 s and 98 s for a fight, 1.6 and 1.0 hits a minute. The bot does not feel the stagger as a person does. Ask the user if Talos is too easy now.
+- **Windows for pictures** open on the second screen, without sound and without the keyboard focus (`stage` and `SIDE` in `tools/env.sh`). They run from a copy in `.work/stage`, because Godot reads `no_focus` only from the project. The user works on the same computer: keep it so.
+
+## The test lab (29 December)
 
 The user asked for a debug interface in the game, to examine each attack, map, animation and effect. The user did not try it yet. It is on `master` and on GitHub.
 
@@ -19,10 +93,10 @@ The user asked for a debug interface in the game, to examine each attack, map, a
 The user plays on a MacBook Air M4 now, and the game ran at about 7 fps at 4K. The goal was 120 fps at 4K. The game reaches 54 to 84 fps (36 to 53 when the Mac is hot). The numbers, pictures and limits are in [the report](docs/mac-performance/README.md).
 
 - **The work is on `master` and on GitHub.** On the Mac the local branch is `master`, so push with `git push origin master`, only when the user asks.
-- **macOS uses the Mobile renderer, Windows keeps Forward+.** Put each Mac-only change behind `Lean.on()` (`lean.gd`), or behind `CURRENT_RENDERER == RENDERER_MOBILE` in a shader.
+- **macOS uses the Mobile renderer, Windows keeps Forward+.** Since the 240 fps round, Windows also uses most of the cheap paths. Put each Mac-only change behind `Lean.on()` (`lean.gd`).
 - **The Mobile renderer has no SSAO, SSIL, SDFGI, volumetric fog or subsurface scattering.** Do not switch them on there, because Godot prints a warning for each one. `sky.gd` returns from `_air()` before them.
 - **The game starts in full screen** (`_ready()` in `main.gd`). A script that sets `main.manual = true` before it adds the scene stays in a window. Do not use the project setting for this: `--windowed` does not switch it off, so the films would be in full screen too.
-- **After a change of `hash3()` in `shaders/noise.gdshaderinc`:** run `tools/bake_lattice.gd` with a window, because the Mac reads this noise from `assets/noise`.
+- **After a change of `hash3()` in `shaders/noise.gdshaderinc`:** run `tools/bake_lattice.gd` with a window, because the shaders read this noise from `assets/noise`.
 - **The scripts in `tools` look for Godot in the Windows folder.** On the Mac use `/Applications/Godot.app/Contents/MacOS/Godot`.
 - **Not done:** the audit, a play test, and a test on a real Windows computer.
 
@@ -131,7 +205,7 @@ The user asked for a new look and feel of the whole game, and slept while it was
 
 | Area | What exists now | Main files |
 |---|---|---|
-| Light and sky | Sky with scattering and raymarched clouds, cloud shadows, volumetric light shafts, soft shadows, SDFGI bounce light, depth of field, a grade with vignette and grain, three moods for each stage (calm, second phase, last stand) | `sky.gd`, `shaders/sky`, `shade`, `grade`, `camera.gd` |
+| Light and sky | Sky with scattering and raymarched clouds, cloud shadows, volumetric light shafts, bounced light painted in the sky, depth of field in scenes, a grade with vignette and grain, three moods for each stage (calm, second phase, last stand) | `sky.gd`, `shaders/sky`, `shade`, `grade`, `camera.gd` |
 | Water | Gerstner waves, planar reflection (one mirror camera for the ground plane: pond and all puddles), refraction with depth colour, caustics, foam, a ripple simulation that bodies disturb, waterfalls, spray and mist | `reflection.gd`, `ripples.gd`, `shaders/pond`, `water.gdshaderinc`, `pool`, `tide`, `bed`, `cascade` |
 | Talos street | Brick and stone walls with rooms behind the windows, a street with patches, cracks and relief, fluted columns that break, decals, lamps, wires, signs, roof clutter | `street.gd`, `clutter.gd`, `shaders/masonry`, `ground`, `stone`, `cast`, `kit` |
 | Hydra suburb | Generated trees (seven species), instanced grass, reeds and ivy, a paved and muddy bank, new tanks, poles and chimneys, ruined rooms behind the breaches | `flora.gd`, `growth.gd`, `thicket.gd`, `shaders/leaf`, `bark`, `turf`, `mud`, `breach` |
@@ -380,7 +454,7 @@ Attacks: stare, fan, tail sweep, tail slam, constrict, claws, glass rain, lunge.
 | First half | Slam, barrage, sweep, stomp, leap, furnace beam, thrown boulder or car, wall climb |
 | Ankle wound | A returned boulder, his own step or stomp on a boulder, or a heavy hit on the open plug. He holds his ankle, the Keres come, and he turns grey. All attacks are one third slower for 5.5 seconds. |
 | Half health | Ichor glows, the light turns orange, wind-ups are shorter, and more attacks have a second part |
-| Zero health | He kneels. The hero walks to a mark. One press fires the arrow. The shot throws him back, and he reels away from the hero. He stands tall, his knees give way, he reaches for the hero, his eyes go out, and he falls forward. His fist lands in front of the hero. |
+| Zero health | He kneels. The hero walks to a mark. One press fires the arrow. The shot throws him back, and he reels away from the hero. He stands tall, his knees give way, he reaches for the hero, his eyes go out, and he falls forward. His open hand lands in front of the hero. |
 | Fatal hit on the hero | Slow motion, the color drains, and the blade lands beside the hero. Space retries at once. |
 
 PLAN section 6 has the full table of objects.

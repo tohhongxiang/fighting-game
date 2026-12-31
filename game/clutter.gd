@@ -208,12 +208,10 @@ func _plant() -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = many
 		node.material_override = stone if row.title.begins_with("Rock") else cast
-		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		if row.title in SMALL:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
-		if Lean.on():
-			Lean.slim(node)
+		Lean.slim(node)
 	for title: String in bits:
 		bits[title].free()
 

@@ -60,9 +60,12 @@ void fragment() {
 	float out_ = lane ? max(abs(local.x) - size.x, abs(local.y) - size.y) : length(local) - size.x;
 	float deep = lane ? size.y : size.x;
 	float soft = fwidth(out_) + 0.01;
+	if (out_ > HALO || spot.w <= 0.0) {
+		discard;
+	}
 	float inside = 1.0 - smoothstep(-soft, 0.0, out_);
 	float near = lane ? abs(local.y) : length(local);
-	float gap = mix(crack(ground * 0.62), crack(ground * 1.7), 0.28);
+	float gap = cooled > 0.0 || near < deep * fill + soft || !lane && fill > 0.1 ? mix(crack(ground * 0.62), crack(ground * 1.7), 0.28) : 1.0;
 	float vein = 1.0 - smoothstep(0.02, 0.12, gap);
 
 	if (cooled > 0.0) {

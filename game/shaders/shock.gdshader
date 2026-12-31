@@ -12,6 +12,9 @@ uniform float thick = 1.0;
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float far = length(p);
+	if (far > 1.0 || (0.89 - far) * mix(7.0, 16.0, age) > 6.0) {
+		discard;
+	}
 	vec2 way = p / max(far, 0.001);
 	float ragged = noise3(vec3(way * 5.0, age * 2.0)) * 0.6 + noise3(vec3(way * 17.0, age * 4.0)) * 0.4;
 	float front = 0.94 - min(0.05, 0.35 / radius) * ragged - (thick - 1.0) * 0.012;

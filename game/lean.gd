@@ -1,6 +1,7 @@
 extends RefCounted
 
 const LINES := 1080.0
+const FINE := 1440.0
 const LOW := 0.5
 const NEAR := 5.0
 const YARD := 24.0
@@ -20,17 +21,19 @@ static func on() -> bool:
 	return RenderingServer.get_current_rendering_method() == "mobile"
 
 
-static func fit(view: Window) -> void:
-	var share := clampf(LINES / view.size.y, 0.4, 1.0)
+static func fit(view: Window, lines := view.size.y) -> void:
+	var share := clampf(LINES / lines, 0.4, 1.0) if on() else 1.0
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if share < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = share
 	view.mesh_lod_threshold = 6.0
-	view.msaa_3d = Viewport.MSAA_2X
+	view.msaa_3d = Viewport.MSAA_DISABLED if lines * share > FINE else Viewport.MSAA_2X
 	RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_VERY_LOW, false)
 	RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_BOX)
 
 
 static func trim(place: Node) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var held: Array[Mesh] = []
 	for node: GeometryInstance3D in place.find_children("*", "GeometryInstance3D", true, false):
 		if (node.global_transform * node.get_aabb()).size.y > TALL:
@@ -62,7 +65,6 @@ static func _understudy(node: MeshInstance3D) -> void:
 	double.skin = node.skin
 	double.material_override = _dark[side]
 	double.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	double.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	double.layers = node.layers
 	node.add_child(double)
 	if node.skin:
@@ -131,6 +133,8 @@ static func _slight(node: GeometryInstance3D) -> bool:
 
 
 static func slim(node: MultiMeshInstance3D) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var crowd := node.multimesh
 	var piles := {}
 	for i in crowd.instance_count:

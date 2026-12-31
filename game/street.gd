@@ -2,7 +2,6 @@ extends Node3D
 
 const Build = preload("res://build.gd")
 const Bake = preload("res://bake.gd")
-const Lean = preload("res://lean.gd")
 const Clutter = preload("res://clutter.gd")
 const Shrub = preload("res://flora.gd")
 const Heaven = preload("res://sky.gd")
@@ -24,11 +23,8 @@ const LEDGE := Vector3(2.6, 32.5, 13.0)
 const HOUSES := ["building_D", "building_F", "building_H", "building_G", "building_C", "building_E", "building_B"]
 const FAR := 44.6
 const MOUTH := 15.0
-const RAIL := 2.0
-const LOW := 0.6
+const SOLID := {bush = 1.1, bench = 1.0, streetlight = 0.5, trafficlight_A = 0.5, dumpster = 1.4, trash_A = 0.8, firehydrant = 0.6, box_A = 0.8}
 const SQUARE := [["streetlight", Vector3(16.0, 0, -27.8), 5.4], ["bush", Vector3(19.2, 0, -28.2), 9.0], ["bench", Vector3(22.4, 0, -24.4), 5.2], ["streetlight", Vector3(25.4, 0, -19.2), 5.4], ["bush", Vector3(25.8, 0, -23.0), 8.0], ["firehydrant", Vector3(27.0, 0, -16.2), 4.6], ["streetlight", Vector3(15.5, 0, -34.0), 5.4], ["trash_A", Vector3(17.2, 0, -37.0), 5.0], ["dumpster", Vector3(17.2, 0, -42.0), 4.4], ["trafficlight_A", Vector3(15.2, 0, -44.0), 6.0], ["streetlight", Vector3(15.5, 0, -49.0), 5.4], ["box_A", Vector3(17.6, 0, -52.0), 5.4], ["bush", Vector3(17.2, 0, -57.0), 5.0], ["bush", Vector3(31.4, 0, -10.6), 8.0], ["streetlight", Vector3(35.0, 0, -9.3), 5.4], ["bench", Vector3(39.0, 0, -9.8), 5.2], ["trafficlight_A", Vector3(46.0, 0, -9.0), 6.0], ["streetlight", Vector3(53.0, 0, -9.3), 5.4], ["streetlight", Vector3(34.0, 0, 9.6), 5.4], ["bench", Vector3(38.0, 0, 9.8), 5.2], ["bush", Vector3(31.0, 0, 11.6), 9.0], ["bench", Vector3(28.4, 0, 15.6), 5.2], ["bush", Vector3(26.8, 0, 19.4), 8.0], ["bush", Vector3(32.0, 0, 17.0), 9.0], ["bush", Vector3(22.0, 0, 24.4), 8.0], ["bench", Vector3(18.6, 0, 26.2), 5.2], ["bush", Vector3(16.4, 0, 30.0), 9.0], ["bush", Vector3(27.0, 0, 26.0), 9.0]]
-
-static var _railing: Mesh
 
 var main: Node3D
 var props: Array[Dictionary] = []
@@ -58,10 +54,8 @@ func _ready() -> void:
 func _build() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = GROUND
-	var near := 2.0 if Lean.on() else 1.0
-	_ground = Build.add(self, Build.quilt(Rect2(-105, -140, 210, 190), Rect2(-46, -43, 92, 76), near, 5.0 if Lean.on() else 1.0), paint)
-	if Lean.on():
-		_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ground = Build.add(self, Build.quilt(Rect2(-105, -140, 210, 190), Rect2(-46, -43, 92, 76), 2.0, 5.0), paint)
+	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Bake.lay(_ground, Rect2(-105, -140, 210, 190), Rect2(-46, -43, 92, 76))
 	var town := RandomNumberGenerator.new()
 	town.seed = 7
@@ -114,11 +108,11 @@ func _raise(kind: String, at: Vector3, way: Vector3, size: float, tall: float, n
 
 func edge(step: float) -> Array[Transform3D]:
 	var list: Array[Transform3D] = []
-	var line: PackedVector2Array = main.stage.ground
+	var line: PackedVector2Array = main.CROSSING
 	for i in line.size():
 		var a := line[i - 1]
 		var b := line[i]
-		if _mouth(a, b):
+		if a.distance_to(b) > MOUTH:
 			continue
 		var many := maxi(roundi(a.distance_to(b) / step), 1)
 		for k in many:
@@ -129,7 +123,7 @@ func edge(step: float) -> Array[Transform3D]:
 
 
 func _mouth(a: Vector2, b: Vector2) -> bool:
-	return a.distance_to(b) > MOUTH
+	return a.distance_to(b) > 20.0
 
 
 func vein(power: float, lit: float) -> void:
@@ -147,18 +141,14 @@ func furnish() -> void:
 		for side: float in [-1.0, 1.0]:
 			var at := Vector3(spot[1].x * side, 0.05, spot[1].z)
 			_furnish_at(spot[0], at, spot[2], atan2(-at.x, -at.z))
-	var iron := Build.shade(preload("res://shaders/cast.gdshader"), {only = 1.0, tint = Color("4a4038")})
-	for at in edge(RAIL):
-		var node := Build.add(_furniture, _rail(), iron)
-		node.transform = at.translated_local(Vector3(-0.55, 0, 0))
-		node.scale.y = LOW if at.origin.z > 0.0 else 1.0
-		props.append({pos = node.position, node = node})
+			props[-1].size = SOLID[spot[0]]
 	_barricade()
 
 
 func _barricade() -> void:
 	var bits := Build.parts(CITY + "street_bits.glb")
 	Build.cast(bits.Barrier, Color.BLACK, 1.0)
+	var lamp := Build.paint(Color("ffd9a0") * 2.4, true, Build.INK, 0.04)
 	var line: PackedVector2Array = main.stage.ground
 	for i in line.size():
 		var a := Build.level(line[i - 1])
@@ -172,28 +162,10 @@ func _barricade() -> void:
 			wall.rotation.y = atan2(a.z - b.z, b.x - a.x) + 0.05 * sin(k * 4.0 + a.z)
 			wall.scale.y = 0.62 if a.z == b.z and a.z > 0.0 else 1.0
 			_furniture.add_child(wall)
+			Build.add(wall, Build.ball(0.24), lamp, Vector3(0, 1.5, 0)).scale.y = 1.0 / wall.scale.y
 			props.append({pos = wall.position, node = wall, barrier = true})
 	for title: String in bits:
 		bits[title].free()
-
-
-static func _rail() -> Mesh:
-	if _railing:
-		return _railing
-	var tool := SurfaceTool.new()
-	var post := CylinderMesh.new()
-	post.top_radius = 0.11
-	post.bottom_radius = 0.16
-	post.height = 1.0
-	post.radial_segments = 7
-	post.rings = 1
-	tool.append_from(post, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0)))
-	tool.append_from(Build.ball(0.19), 0, Transform3D(Basis.IDENTITY, Vector3(0, 1.08, 0)))
-	for high: float in [0.42, 0.84]:
-		tool.append_from(Build.box(Vector3(0.07, 0.09, 1.0)), 0, Transform3D(Basis.IDENTITY, Vector3(0, high, 0.5)))
-		tool.append_from(Build.box(Vector3(0.07, 0.09, 1.0)), 0, Transform3D(Basis.IDENTITY, Vector3(0, high, -0.5)))
-	_railing = tool.commit()
-	return _railing
 
 
 func _furnish_at(kind: String, at: Vector3, size: float, turn: float) -> void:
@@ -210,6 +182,10 @@ func _furnish_at(kind: String, at: Vector3, size: float, turn: float) -> void:
 		node.add_child(lamp)
 	_furniture.add_child(node)
 	props.append({pos = at, node = node})
+
+
+func blocks() -> Array:
+	return props.filter(func(prop: Dictionary) -> bool: return prop.has("size")).map(func(prop: Dictionary) -> Array: return [Build.flat(prop.pos), prop.size])
 
 
 func mood(fury: float, dread := 0.0) -> void:
@@ -233,10 +209,20 @@ func crush(center: Vector3, radius: float) -> void:
 		var away: Vector3 = Build.flat(prop.pos - center)
 		if away.length() > radius + 1.0 or prop.has("barrier") and main.titan.fallen == 0:
 			continue
-		props.erase(prop)
-		var way: Vector3 = away.normalized() * randf_range(0.12, 0.3) + Vector3.UP * randf_range(0.3, 0.55)
-		var spin := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.25
-		main.hazards.toss(prop.node, way, spin)
+		_fling(prop, away.normalized() * randf_range(0.12, 0.3) + Vector3.UP * randf_range(0.3, 0.55))
+
+
+func barge(at: Vector3, way: Vector3) -> void:
+	for prop: Dictionary in props.filter(func(p: Dictionary) -> bool: return p.has("size") and Build.flat(p.pos - at).length() < p.size + 0.6):
+		_fling(prop, way * randf_range(0.16, 0.26) + Vector3.UP * randf_range(0.2, 0.32))
+		main.hazards.spray("chips", prop.pos + Vector3.UP, 0.9, Color("b9ae9e"))
+		main.sfx.play("rock")
+		main.jolt(0.2)
+
+
+func _fling(prop: Dictionary, way: Vector3) -> void:
+	props.erase(prop)
+	main.hazards.toss(prop.node, way, Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.25)
 
 
 func useful(kind: String, spot: Vector3, size: float) -> Node3D:
@@ -245,7 +231,6 @@ func useful(kind: String, spot: Vector3, size: float) -> Node3D:
 	skin.next_pass = Build.cue(Color("00a3bd"), 0.012)
 	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = skin
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return node
 
 

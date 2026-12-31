@@ -33,7 +33,6 @@ static func glaze(panel: Dictionary, seed_: int) -> void:
 	crack.shader = CRACK
 	var web := Build.add(panel.node, Build.box(SLAB), crack, MIDDLE)
 	web.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	web.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	for skin: ShaderMaterial in [paint, crack]:
 		skin.set_shader_parameter("seed", seed_ * 3.7)
 	var sheet := Build.add(panel.node, Build.box(SLAB), paint, MIDDLE)

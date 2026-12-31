@@ -144,6 +144,17 @@ func wound(at: Vector3, way: Vector3, along: Vector3, size: Vector2) -> void:
 	cut.merge({born = _clock, at = _stand(cut).affine_inverse() * Transform3D(Basis(up.cross(side), up, side), at)}, true)
 
 
+func fracture(host: Node3D, at: Transform3D, size: Vector3) -> void:
+	var node := _decal()
+	node.reparent(host, false)
+	node.cull_mask = Build.WORLD
+	node.texture_albedo = _picture("crack_a")
+	node.texture_normal = _picture("crack_a_n")
+	node.normal_fade = 0.0
+	node.size = size
+	node.transform = host.transform.affine_inverse() * at
+
+
 func _stand(wound: Dictionary) -> Transform3D:
 	var pose: Transform3D = wound.host.global_transform
 	return pose if wound.bone < 0 else pose * wound.host.get_bone_global_pose(wound.bone)
@@ -309,7 +320,6 @@ func _decal() -> Decal:
 
 static func ghost(node: GeometryInstance3D) -> GeometryInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return node
 
 
@@ -336,7 +346,6 @@ func _heap(mesh: Mesh, amount: int) -> Dictionary:
 	node.material_override.shader = preload("res://shaders/rubble.gdshader")
 	node.custom_aabb = AABB(Vector3(-60, -4, -60), Vector3(120, 60, 120))
 	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(node)
 	return {crowd = crowd, chips = [], next = 0, most = amount, flying = []}
 
